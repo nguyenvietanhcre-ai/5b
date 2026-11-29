@@ -33,11 +33,6 @@ class GradingTests(unittest.TestCase):
                     grade(kind, answers)
 
 class HttpTests(unittest.TestCase):
-    def setUp(self):
-        # A previous database-demo case deletes its TemporaryDirectory.
-        # Do not leak that unavailable path into unrelated HTTP/maintenance cases.
-        if hasattr(self.server,'database_path'):
-            del self.server.database_path
     @classmethod
     def setUpClass(cls):
         cls.server = ThreadingHTTPServer(("127.0.0.1",0), Handler)
@@ -113,6 +108,9 @@ class HttpTests(unittest.TestCase):
         self.assertTrue(all(r["correct"] for r in result["results"]))
 
     def test_database_demo_reads_only_published_exam_count(self):
+        # The class shares one HTTPServer across tests. This test temporarily
+        # assigns a DB that is removed at exit; restore the prior server state.
+        self.addCleanup(lambda: delattr(self.server, 'database_path'))
         with TemporaryDirectory() as directory:
             path = Path(directory) / "demo.sqlite3"
             self.server.database_path = path

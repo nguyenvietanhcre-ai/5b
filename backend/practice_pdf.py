@@ -8,6 +8,7 @@ def ordered_questions(questions):
     return sorted(questions,key=lambda item: {'choice':0,'typed':1}.get(item['payload']['responseMode'],2))
 
 def render_pdf(document,*,include_solutions,frontend):
+    from .solution_presentation import without_retry, lesson as present_lesson
     document={**document,'questions':ordered_questions(document['questions'])}
     try:
         from reportlab.lib import colors
@@ -152,17 +153,17 @@ def render_pdf(document,*,include_solutions,frontend):
         story.extend([PageBreak(),para('Lời giải chi tiết',heading),para('Phần này được tải khi em chủ động chọn Có lời giải. Không thay đổi bài làm đang lưu.',small)])
         for n,item in enumerate(document['questions'],1):
             q=item['payload'];story.extend([para('Câu '+str(n)+' · '+item['code'],qhead),para('Đáp án: '+str(q['answer']),answer_style)])
-            lesson=q.get('lesson')
+            lesson=present_lesson(q.get('lesson'))
             if lesson:
                 opening=rich(lesson.get('overview',[]),q['assets'])
                 for flow in opening:
                     if isinstance(flow,Paragraph):flow.style=ParagraphStyle('Opening',parent=flow.style,keepWithNext=True)
                     else:flow.keepWithNext=True
                 story.extend(opening)
-                for index,part in enumerate(lesson.get('sections',[]),1):story.append(para(str(index)+'. '+part['title'],section));story.extend(rich(part.get('blocks',[]),q['assets']))
+                for index,part in enumerate(lesson.get('sections',[]),1):story.append(para(('' if lesson.get('solutionMode')=='summary' else str(index)+'. ')+part['title'],section));story.extend(rich(part.get('blocks',[]),q['assets']))
             else:
-                if q['thinking']:story.append(para('Gợi ý đã lưu',section));story.extend(rich(q['thinking'],q['assets']))
-                story.append(para('Các bước giải đã lưu',section));story.extend(rich(q['steps'],q['assets']))
+                if q['thinking']:story.append(para('Gợi ý đã lưu',section));story.extend(rich(without_retry(q['thinking']),q['assets']))
+                story.append(para('Các bước giải đã lưu',section));story.extend(rich(without_retry(q['steps']),q['assets']))
     buf=io.BytesIO();doc=SimpleDocTemplate(buf,pagesize=A4,rightMargin=36,leftMargin=36,topMargin=83,bottomMargin=64,title='5BMath - '+document['title'],author='5BMath',subject='Phiếu luyện tập có mã tra cứu phiên bản',pageCompression=1)
     doc.build(story,onFirstPage=page,onLaterPages=page)
     return buf.getvalue()

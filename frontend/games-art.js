@@ -35,6 +35,8 @@
   }
   const xpFor = p => p.mascotXp ?? p.xp ?? 0;
   const formFor = p => Math.min(2, Math.floor(Math.max(0, Number(xpFor(p)) || 0) / 100));
+  const evolutionFor = p => global.BadgeMascots?.evolutionFor?.(xpFor(p)) ?? 0;
+  const baseFor = (p,base) => evolutionFor(p)>=3 ? '/arena-art/evolution-forms/' : base;
   function imageFor(code, base) {
     const key = base + code;
     if (!cache.has(key)) {
@@ -133,7 +135,7 @@
     ellipse(ctx, x, y - size * .45, size * .3, size * .34, '#e2d8b9'); text(ctx, String(p.name || '?').slice(0, 1), x, y - size * .45, size * .3); text(ctx, 'Đang tải hình', x, y + 10, 17);
   }
   function pet(ctx, p, x, feet, size, time, moving, celebrate, base, reduced, holdingFlag, facing = 1) {
-    const code = codeFor(p), data = D[code], image = imageFor(code, base).image;
+    const code = codeFor(p), data = D[code], image = imageFor(code, baseFor(p,base)).image;
     if (!data || !image) { fallback(ctx, p, x, feet, size); return; }
     const type = speciesFor(p), b = formFor(p), pulse = reduced ? 0 : Math.sin(time / (type === 'insect' ? 68 : type === 'bird' ? 130 : type === 'aquatic' ? 190 : 90));
     let frame = b * 4, dy = 0, angle = 0;
@@ -145,7 +147,7 @@
       else if (type === 'aquatic') { dy = pulse * size * .035; angle = (code === 'crab' ? .02 : .045) * pulse; }
       else { dy = -Math.abs(pulse) * size * (code === 'rabbit' ? .1 : .04); angle = pulse * .025; }
     }
-    const f = data.profile.frames[frame], scale = Math.min(size / Math.max(f.height, f.width * .9), size * 1.1 / f.width);
+    const evo=evolutionFor(p), f=evo>=3?global.BadgeMascots.evolutionFrames[code][evo-3]:data.profile.frames[frame], scale = Math.min(size / Math.max(f.height, f.width * .9), size * 1.1 / f.width);
     ellipse(ctx, x, feet + 4, size * .25, size * .055, '#203a321c');
     ctx.save(); ctx.translate(x, feet + dy); ctx.rotate(angle);
     // Only capture callers supply a facing override. All profile/race/podium
@@ -346,8 +348,7 @@
   function badgeText(p) {
     const xp = p.mascotXp ?? p.xp;
     if (!hasNumber(xp)) return '';
-    const n = Math.min(14, Math.floor(Math.max(0, xp) / 20));
-    return ['Đồng', 'Bạc', 'Vàng'][Math.floor(n / 5)] + ' ' + ['I', 'II', 'III', 'IV', 'V'][n % 5];
+    return global.BadgeMascots?.rankFor?.(xp) || '';
   }
   function scoreMarkup(score) {
     const formatted = score.toLocaleString('vi-VN'), groups = formatted.split('.');
@@ -361,7 +362,7 @@
     const cards = rows.map((p, i) => {
       const rank = Number(p.rank), code = codeFor(p), mascotName = D[code]?.name || 'Linh vật', playerName = String(p.name ?? '').trim();
       const badge = badgeText(p), score = hasNumber(p.score) ? p.score : null, scoreLabel = String(p.scoreLabel ?? options.metricLabel ?? '').trim();
-      return `<li class="garden-podium-slot garden-podium-place-${rank}" data-podium-rank="${rank}"><div class="garden-podium-figure"><span class="garden-podium-halo" aria-hidden="true"></span>${rank === 1 ? `<span class="garden-podium-crown" aria-hidden="true">${trophyIcon}</span>` : ''}<canvas class="garden-podium-actor" data-podium-actor="${i}" aria-hidden="true"></canvas></div><div class="garden-podium-plinth"><span class="garden-podium-place"><span class="garden-podium-place-icon">${rank === 1 ? trophyIcon : medalIcon}</span><span>Hạng <strong>${rank}</strong></span></span><h4 class="garden-podium-mascot">${escapeHTML(mascotName)}</h4>${playerName && playerName !== mascotName ? `<p class="garden-podium-player">${escapeHTML(playerName)}</p>` : ''}${badge ? `<span class="garden-podium-badge">${medalIcon}<span>${escapeHTML(badge)}</span></span>` : ''}${score !== null && scoreLabel ? `<div class="garden-podium-score">${scoreMarkup(score)}<span>${escapeHTML(scoreLabel)}</span></div>` : ''}${p.detailLabel ? `<small class="garden-podium-detail">${escapeHTML(p.detailLabel)}</small>` : ''}</div></li>`;
+      return `<li class="garden-podium-slot garden-podium-place-${rank}" data-podium-rank="${rank}"><div class="garden-podium-figure"><span class="garden-podium-halo" aria-hidden="true"></span>${rank === 1 ? `<span class="garden-podium-crown" aria-hidden="true">${trophyIcon}</span>` : ''}<canvas class="garden-podium-actor" data-podium-actor="${i}" aria-hidden="true"></canvas></div><div class="garden-podium-plinth"><span class="garden-podium-place"><span class="garden-podium-place-icon">${rank === 1 ? trophyIcon : medalIcon}</span><span>Hạng <strong>${rank}</strong></span></span>${playerName ? `<h4 class="garden-podium-player">${escapeHTML(playerName)}</h4>` : ''}<p class="garden-podium-mascot">${escapeHTML(mascotName)}</p>${badge ? `<span class="garden-podium-badge">${medalIcon}<span>${escapeHTML(badge)}</span></span>` : ''}${score !== null && scoreLabel ? `<div class="garden-podium-score">${scoreMarkup(score)}<span>${escapeHTML(scoreLabel)}</span></div>` : ''}${p.detailLabel ? `<small class="garden-podium-detail">${escapeHTML(p.detailLabel)}</small>` : ''}</div></li>`;
     }).join('');
     return `<section class="garden-podium garden-podium-count-${rows.length}" aria-label="Bục vinh danh ba vị trí đầu" data-podium-kind="${escapeHTML(options.kind || '')}">${particles}${head}<ol class="garden-podium-slots">${cards}</ol><div class="garden-podium-ground" aria-hidden="true">${leafIcon}<span>5BMath · Mỗi bước tiến đều đáng tự hào</span>${leafIcon}</div></section>`;
   }
@@ -427,7 +428,7 @@
           samplePosition(prior, now, reduced());
           positions.set(id, { from: prior.value, to, value: prior.value, changed: now, moving: !reduced() });
         }
-        imageFor(codeFor(p), base).promise.then(() => { if (!disposed && !document.hidden && !offscreen) draw(clock()); });
+        imageFor(codeFor(p), baseFor(p,base)).promise.then(() => { if (!disposed && !document.hidden && !offscreen) draw(clock()); });
       }
       const ids = new Set((state.players || []).map(p => String(p.id))); for (const id of positions.keys()) if (!ids.has(id)) positions.delete(id);
     }
@@ -448,7 +449,7 @@
       else capture(ctx, state, time, positions, base, reduced());
       canvas.dataset.artReady = 'true';
       canvas.dataset.mapId = String(mapNumber(state.mapId));
-      canvas.dataset.assetErrors = String((state.players || []).filter(p => imageFor(codeFor(p), base).failed).length);
+      canvas.dataset.assetErrors = String((state.players || []).filter(p => imageFor(codeFor(p), baseFor(p,base)).failed).length);
     }
     function tick(now) { raf = 0; if (!canvas.isConnected) { destroy(); return; } draw(now); schedule(); }
     function raceAssetReady(){if(!disposed&&!document.hidden&&!offscreen)draw(clock());}
@@ -469,7 +470,7 @@
       update(next) { if (disposed) return; state = { ...state, ...next }; sync(); draw(clock()); schedule(); },
       renderAt(ms) { if (disposed) return; manualTime = Math.max(0, Number(ms) || 0); cancelAnimationFrame(raf); raf = 0; draw(start + manualTime); },
       play() { if (disposed) return; const now = performance.now(), shift = now - clock(); for (const p of positions.values()) p.changed += shift; if (pausedAt !== null) pausedAt += shift; manualTime = null; start = now; schedule(); },
-      ready() { return Promise.all([...(state.players || []).map(p => imageFor(codeFor(p), base).promise),raceScene?.promise]); },
+      ready() { return Promise.all([...(state.players || []).map(p => imageFor(codeFor(p), baseFor(p,base)).promise),raceScene?.promise]); },
       destroy,
       getState() { return { disposed, animationScheduled: !!raf, reducedMotion: reduced(), offscreen, motionKey, mode: state.mode, mapId: mapNumber(state.mapId),raceScene:raceScene?{themeKey:raceScene.themeKey,themeName:raceScene.themeName,assetURL:raceScene.assetURL,assetReady:raceScene.assetReady,assetFailed:raceScene.assetFailed,logicalWidth:1000,logicalHeight:raceScene.logicalHeight,actorSize:raceScene.actorSize,labelFontSize:raceScene.labelFontSize,lanes:raceScene.lanes.map(({player,...lane})=>lane),counts:raceScene.counts,stats:global.RaceScenes.getStats()}:null, positions: [...positions].map(([id, p]) => ({ id, value: p.value, target: p.to, moving: p.moving })) }; }
     };

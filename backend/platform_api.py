@@ -18,6 +18,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
+from .mascot_ranks import rank_level
 from .nickname_policy import safe_nickname, validate_nickname
 
 
@@ -321,13 +322,8 @@ def register(handler, db, body, credential=None):
     year, _ = academic()
     if type(birth) is not int or not 1 <= year-birth-5 <= 5:
         raise APIError('Năm sinh cần tương ứng học sinh khối 1–5 trong năm học hiện tại.')
-    invite = body.get('inviteCode', '')
-    if not isinstance(invite, str) or len(invite) > 30:
-        raise APIError('Mã giới thiệu không hợp lệ.')
-    inviter = db.execute('SELECT id FROM accounts WHERE invite_code=? AND status=\'active\'',
-                         (invite.strip().upper(),)).fetchone() if invite.strip() else None
-    if invite.strip() and not inviter:
-        raise APIError('Mã giới thiệu không tồn tại. Em hãy kiểm tra lại.')
+    if body.get('inviteCode') or body.get('referralCode'):
+        raise APIError('Chức năng này đã ngừng sử dụng.', 410)
     credential = credential or password_hash(body.get('password'))
     if (db.execute('SELECT 1 FROM accounts WHERE lower(login_identifier)=?', (login,)).fetchone()
             or db.execute('SELECT 1 FROM staff_users WHERE login=?', (login,)).fetchone()):
@@ -349,9 +345,6 @@ def register(handler, db, body, credential=None):
         db.execute('INSERT INTO learning_preferences(student_id,theme) VALUES (?,?)', (sid,DEFAULT_THEME))
     else:
         db.execute('INSERT INTO learning_preferences(student_id) VALUES (?)', (sid,))
-    if inviter:
-        db.execute('INSERT INTO account_referrals(inviter_account_id,invitee_account_id,invite_code,registered_at) VALUES (?,?,?,?)',
-                   (inviter[0],aid,invite.strip().upper(),stamp()))
     if getattr(handler.server,'website_readiness_enabled',False) or 'legalConsent' in body:
         from .website_legal import record_consent
         record_consent(db,aid,body)
@@ -483,6 +476,12 @@ def exam_view(db, attempt, summary=False):
             question['correct'] = bool(awarded[0]) if awarded else False
         from .curriculum_samples import annotate as annotate_sample
         annotate_sample(db,row['id'],question,submitted=submitted)
+        from .sgk_free_bank import annotate as annotate_sgk
+        annotate_sgk(db,row['id'],question,submitted=submitted)
+        if attempt['grade_level'] in (1,2):
+            from .learning_journey import tag
+            visual=tag(db,'version:'+str(row['id']))['visual_json']
+            if visual:question['visual']={**json.loads(visual),'examId':attempt['exam_id'],'position':row['position']}
         questions.append(question)
     assets = [dict(r) for r in db.execute('SELECT DISTINCT m.* FROM media_assets m JOIN question_assets a ON a.asset_id=m.id '
                                          'JOIN exam_items i ON i.question_version_id=a.question_version_id WHERE i.exam_id=?', (attempt['exam_id'],))]
@@ -529,7 +528,7 @@ def submit(db, attempt):
                (stamp(),earned,len(rows),attempt['id']))
 
 
-def create_exam(db, session, body, *, native_db=None, quote_only=False):
+def create_exam(db, session, body, *, native_db=None, quote_only=False, free_sgk=False):
     from .learning_update import consume, membership
     from . import purchased_credits as credits
     sku=credits.funding(body)
@@ -568,7 +567,7 @@ def create_exam(db, session, body, *, native_db=None, quote_only=False):
     else:
         grade, ayid = ensure_grade(db,sid,session['birth_year'])
     from .content_retirement import retired
-    if retired(db,grade):raise APIError('Kho lớp5 cũ đã ngừng cấp đề mới; em hãy dùng Luyện tập mới.',503)
+    if retired(db,grade) and not free_sgk:raise APIError('Kho lớp5 cũ đã ngừng cấp đề mới; em hãy dùng Luyện tập mới.',503)
     topic = body.get('topic','')
     if not isinstance(topic,str) or len(topic)>60:
         raise APIError('Chuyên đề không hợp lệ.')
@@ -584,15 +583,21 @@ def create_exam(db, session, body, *, native_db=None, quote_only=False):
         if grade!=5: raise APIError('Đề theo trường chỉ dành cho khối 5.',403)
         if body.get('school') not in ('cau-giay','ngoai-ngu','ntt'): raise APIError('Trường không hợp lệ.')
         raise APIError('Bộ đề theo trường đang được biên tập; chưa cấp đề hoặc trừ lượt.',503)
-    max_week = academic()[1] if body.get('maxWeek') is not None else 35
+    max_week = 35 if free_sgk else academic()[1] if body.get('maxWeek') is not None else 35
     exact_week = body.get('week')
     if exact_week is not None and (type(exact_week) is not int or exact_week not in range(1,academic()[1]+1)):
         raise APIError('Tuần học không hợp lệ.')
     from .question_bank import published_version_ids
     pool = published_version_ids(db, grade, difficulty + 1, max_week, topic, exact_week,
                                  session=session, purpose='practice')
+    if free_sgk:
+        from .sgk_free_bank import rows as sgk_rows
+        allowed_sgk={r['version_id'] for r in sgk_rows(db,grade,difficulty-1,topic)}
+        pool=[vid for vid in pool if vid in allowed_sgk]
+    from .learning_identity import fresh_versions
+    pool = fresh_versions(db, sid, pool)
     if len(pool)<count:
-        raise APIError('Chưa đủ câu hỏi trong phạm vi này.')
+        raise APIError('Chưa đủ câu mới chưa từng cấp trong phạm vi này. Lượt được giữ nguyên; em có thể mở lịch sử để ôn lại.',409)
     if sku:
         from .wallet_qa import QuoteChanged
         balances=credits.balance(db,sid,native_db)
@@ -621,6 +626,8 @@ def create_exam(db, session, body, *, native_db=None, quote_only=False):
             return {**ticket,'purchased':purchased,'questionCount':count}
         prior=credits.confirm(db,session,sku,selector,body)
         selected=prior['selected']
+        from .learning_identity import require_fresh
+        require_fresh(db,sid,selected)
         if prior['grade']!=grade or len(selected)!=count or not set(selected)<=eligible_versions:
             raise QuoteChanged({},purchased=True)
         question_keys=[str(candidates[vid]) for vid in selected if candidates[vid] not in seen] if sku==credits.QUESTIONS else []
@@ -645,7 +652,7 @@ def create_exam(db, session, body, *, native_db=None, quote_only=False):
     eid = db.execute('INSERT INTO exams(exam_code,title,grade_level,duration_minutes,status,academic_year_id,owner_student_id,mode,week_limit,created_at) '
                      'VALUES (?,?,?,?,\'published\',?,?,\'test\',?,?)',
                      (code,title,grade,minutes,ayid,session['student_id'],max_week,stamp())).lastrowid
-    db.execute("UPDATE exams SET response_mode='typed' WHERE id=?", (eid,))
+    db.execute("UPDATE exams SET response_mode=? WHERE id=?", ('choice' if free_sgk else 'typed',eid))
     for position, qid in enumerate(selected,1):
         options = json.loads(db.execute('SELECT options_json FROM question_versions WHERE id=?',(qid,)).fetchone()[0])
         secrets.SystemRandom().shuffle(options)
@@ -735,7 +742,7 @@ def identity_view(db, session):
                      'theme':theme if theme in LEARNING_THEMES else DEFAULT_THEME}})
 
 
-def state_view(db, session, review=False, read_only=False, personal_provider=None):
+def state_view(db, session, review=False, read_only=False, personal_provider=None, practice_only=False):
     from .family_features import companion_remaining
     from .family_personal import summary as personal_summary
     if not read_only:
@@ -743,7 +750,7 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
         activate_held(db,session['account_id'])
     from .zoom_classroom import unread_summary
     from .learning_update import usage, membership as member_label
-    from .notifications import inbox, referrals as referral_page
+    from .notifications import inbox
     sid, aid = session['student_id'],session['account_id']
     grade = grade_for_student(db, sid, session['birth_year'])
     if not read_only:
@@ -753,38 +760,38 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
                                'AND (ends_at IS NULL OR ends_at>?)',(aid,stamp(),stamp())).fetchone())
     membership = member_label(db,session)
     lessons = []
-    for row in db.execute("SELECT l.*,t.client_key topic_client FROM lessons l LEFT JOIN topics t ON t.id=l.topic_id WHERE l.grade_id=? AND l.client_key IS NOT NULL AND l.publication_status='published' AND l.week_no<=? ORDER BY l.week_no,l.id",(grade,academic()[1]+1)):
-        from .content_retirement import retired
-        if retired(db,grade):continue
+    for row in (db.execute("SELECT l.*,t.client_key topic_client FROM lessons l LEFT JOIN topics t ON t.id=l.topic_id WHERE l.grade_id=? AND l.client_key IS NOT NULL AND l.publication_status='published' AND l.week_no<=? ORDER BY l.week_no,l.id",(grade,academic()[1]+1)) if not practice_only else ()):
+        from .content_retirement import retired, curriculum_outline_record
+        if retired(db,grade) and not curriculum_outline_record(row):continue
         lesson = lesson_payload(row)
         lesson['assets']=[dict(a) for a in db.execute('SELECT m.* FROM media_assets m JOIN lesson_assets a ON a.asset_id=m.id WHERE a.lesson_id=?',(row['id'],))]
         lessons.append(lesson)
+    from .sgk_free_bank import enrich_lessons
+    enrich_lessons(db,lessons)
     completed = {r['client_key']:{'date':r['first_completed_at'],'grade':r['grade_id']} for r in db.execute(
         'SELECT l.client_key,l.grade_id,p.first_completed_at FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id '
         'WHERE p.student_id=? AND l.client_key IS NOT NULL',(sid,))}
     exams = {}
     for row in db.execute('SELECT a.*,e.title,e.exam_code,e.grade_level,e.response_mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id '
-                          'WHERE a.student_id=? ORDER BY a.id DESC LIMIT 100',(sid,)).fetchall():
+                          "WHERE a.student_id=? AND (?=0 OR a.status='in_progress') ORDER BY a.id DESC LIMIT 100",(sid,int(practice_only))).fetchall():
         if not read_only and row['status']=='in_progress' and row['due_at']<=stamp():
             submit(db,row)
             row = owned_attempt(db,session,row['exam_id'])
         exams[str(row['exam_id'])] = exam_view(db,row,summary=True)
     active = next((eid for eid,exam in exams.items() if not exam.get('submittedAt')),'')
     companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?',(sid,)).fetchone()
-    invited = db.execute('SELECT invite_code FROM account_referrals WHERE invitee_account_id=?',(aid,)).fetchone()
     preferences = db.execute('SELECT * FROM learning_preferences WHERE student_id=?',(sid,)).fetchone()
     theme = preferences['theme'] if preferences and 'theme' in preferences.keys() else DEFAULT_THEME
-    activity = vietnam_activity(db.execute('SELECT started_at,last_seen_at,ended_at FROM online_intervals WHERE student_id=?', (sid,)))
+    activity = {} if practice_only else vietnam_activity(db.execute('SELECT started_at,last_seen_at,ended_at FROM online_intervals WHERE student_id=?', (sid,)))
     notification_page = inbox(db, aid)
-    referral_result = referral_page(db, aid)
     classes = [dict(r) for r in db.execute('SELECT c.id,c.name,c.meeting_ref,t.full_name teacher FROM class_enrollments e '
                    'JOIN online_classes c ON c.id=e.class_id JOIN teachers t ON t.id=c.teacher_id WHERE e.student_id=? AND e.left_at IS NULL AND c.status=\'active\'',(sid,))]
     battles = {str(r['duel_id']):{'id':str(r['duel_id']),'mode':'human','grade':r['grade_id'],'outcome':r['outcome'] or 'left',
                 'completed':r['status']=='completed','reason':'completed' if r['status']=='completed' else 'cancelled',
                 'correct':0,'rounds':0,'points':r['delta'] or 0,'review':[],'date':r['ended_at'] or r['created_at']} for r in db.execute(
         'SELECT p.duel_id,p.outcome,d.grade_id,d.status,d.ended_at,d.created_at,x.delta FROM duel_players p JOIN duels d ON d.id=p.duel_id '
-        'LEFT JOIN xp_events x ON x.duel_player_id=p.id WHERE p.student_id=? AND d.status IN (\'completed\',\'abandoned\') ORDER BY d.id DESC LIMIT 100',(sid,))}
-    for record in db.execute('SELECT result_json FROM arena_members WHERE student_id=? AND result_json IS NOT NULL',(sid,)):
+        'LEFT JOIN xp_events x ON x.duel_player_id=p.id WHERE p.student_id=? AND d.status IN (\'completed\',\'abandoned\') ORDER BY d.id DESC LIMIT 100',(sid,))} if not practice_only else {}
+    for record in (db.execute('SELECT result_json FROM arena_members WHERE student_id=? AND result_json IS NOT NULL',(sid,)) if not practice_only else ()):
         battle=json.loads(record[0])
         if 'opponent' in battle:
             battle['opponent'] = safe_nickname(battle['opponent'])
@@ -798,13 +805,12 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'features':settings(db),'arenaDiscipline':arena_discipline(db,sid),'name':safe_nickname(db.execute('SELECT full_name FROM students WHERE id=?',(sid,)).fetchone()[0]),
             'account':{'id':aid,'login':current['login_identifier'],'membership':membership,'vipExpiresAt':current['vip_expires_at'],'vipPlusExpiresAt':current['vip_plus_expires_at'],'companionChangesRemaining':companion_remaining(db,sid),
                        'notifications':notification_page['rows'],'notificationUnreadCount':notification_page['unreadCount'],
-                       'notificationTotal':notification_page['total'],'referrals':referral_result['rows'],
-                       'referralTotal':referral_result['total'],'classes':classes if internal else [],'usage':usage(db,session),
+                       'notificationTotal':notification_page['total'],'classes':classes if internal else [],'usage':usage(db,session),
                        'classroomUnread':unread_summary(db,session)},
-            'personalSummary': personal_summary(db,session,personal_provider),
+            'personalSummary': None if practice_only else personal_summary(db,session,personal_provider),
             'questionBankReady': bool(db.execute("SELECT 1 FROM questions q JOIN question_versions v ON v.question_id=q.id JOIN topics t ON t.id=q.topic_id WHERE q.grade_id=? AND v.status='published' AND t.client_key IS NOT NULL LIMIT 1", (grade,)).fetchone()),
-            'lessons':lessons,'state':{'birthYear':session['birth_year'],'inviteCode':session['invite_code'],'companionChangesRemaining':companion_remaining(db,sid),
-            'invitedBy':invited[0] if invited else '', 'grade':grade,'week':academic()[1],
+            'lessons':lessons,'state':{'birthYear':session['birth_year'],'companionChangesRemaining':companion_remaining(db,sid),
+            'grade':grade,'week':academic()[1],
             'mascot':mascot_code(companion['name'] if companion else None),'points':companion['xp'] if companion else 0,
             'theme':theme if theme in LEARNING_THEMES else DEFAULT_THEME,
             'completed':completed,'exams':exams,'battles':battles,'activity':activity,'lastLesson':preferences['last_lesson'] if preferences else '', 'activeExam':active}})
@@ -843,7 +849,7 @@ def leaderboard(db, session, query):
                       (start,ayid,scope,grade,scope,session['student_id'])).fetchall()
     return {'rows':[{'rank':i+1,'name':safe_nickname(r['full_name']),'value':round(r['value']/3600,2) if kind=='activity' else r['value'],
                      'mine':r['id']==session['student_id'],'class':r['class_name'] if scope=='class' else 'Lớp '+str(r['grade_id']),
-                     'mascot':mascot_code(r['mascot']),'level':min(15,max(0,r['xp'])//20+1),'xp':r['xp'],
+                     'mascot':mascot_code(r['mascot']),'level':rank_level(r['xp']),'xp':r['xp'],
                      'wins':r['wins'],'losses':r['losses']} for i,r in enumerate(rows)]}
 
 
@@ -927,7 +933,7 @@ def _settle_arena_results(db, arena):
                 db.execute('INSERT INTO arena_discipline_events '
                            '(student_id,duel_id,kind,occurred_at,is_strike,cooldown_until) VALUES (?,?,?,?,?,?)',
                            (sid, did, kind, clock, int(not forgiven), clock + delay if delay else 0))
-                trusted.update(outcome='lose', points=0 if forgiven else -1)
+                trusted.update(outcome='lose', points=0)
                 penalty.update(kind=kind, strike=strike, cooldownSeconds=delay,
                                disconnectForgiven=forgiven)
             elif incomplete:
@@ -935,6 +941,10 @@ def _settle_arena_results(db, arena):
             if refund:
                 db.execute('DELETE FROM daily_usage WHERE student_id=? AND category=\'human\' AND request_key=?',
                            (sid, room['id']))
+            # A loss never deducts XP, including an interrupted/forfeited game.
+            # Discipline and cooldowns remain separate from experience.
+            if trusted['outcome'] == 'lose':
+                trusted['points'] = 0
             xp = db.execute('SELECT xp FROM student_companions WHERE student_id=?', (sid,)).fetchone()[0]
             delta = max(0, xp + trusted['points']) - xp
             p = db.execute('SELECT id FROM duel_players WHERE duel_id=? AND student_id=?', (did, sid)).fetchone()
@@ -997,7 +1007,8 @@ def qa_arena_source(handler, db):
 
 def with_qa_arena_metadata(handler,db,value):
     from .learning_update import unlimited_games
-    value={**value,'gameLimitsUnlimited':unlimited_games()}
+    from .clean_library import enabled
+    value={**value,'gameLimitsUnlimited':unlimited_games(),'cleanLibrary':enabled()}
     if getattr(handler.server,'native_python_backend',False) is True:
         from .practice_export_api import available
         value={**value,'practiceExport':{'enabled':available(handler),'scope':'local-only','websiteLookupPublished':False}}
@@ -1065,12 +1076,14 @@ def _arena_request_locked(handler, db, session, body, snapshot):
     qa_source=native.arena if native is not None else qa_arena_source(handler,db)
     # Source namespace is authoritative server configuration, never body data.
     # LAN keeps the old provider while localhost test rooms stay isolated.
-    payload['sourcePool']='local-test' if native is not None else 'qa-separate' if qa_source is not None else 'legacy'
+    from .sgk_free_bank import namespace as sgk_namespace
+    payload['sourcePool']='local-test' if native is not None else 'qa-separate' if qa_source is not None else sgk_namespace(db) or 'legacy'
     if entering and getattr(handler.server,'qa_arena_enabled',False) is True and qa_source is None:
         raise APIError('Nguồn Đấu trí QA chưa được cấu hình an toàn.',503)
     from .content_retirement import retired
     from .curriculum_samples import active as samples_active
-    if entering and retired(db,grade) and qa_source is None and not samples_active(db,grade):raise APIError('Đấu trí lớp5 đang chờ ngân hàng mới; trận đang diễn và lịch sử được giữ.',503)
+    from .sgk_free_bank import active as sgk_active
+    if entering and retired(db,grade) and qa_source is None and not samples_active(db,grade) and not sgk_active(db):raise APIError('Đấu trí lớp5 đang chờ ngân hàng mới; trận đang diễn và lịch sử được giữ.',503)
     if not entering and action != 'list':
         token=body.get('token')
         if not isinstance(token,str): raise APIError('Phiên phòng không hợp lệ.',403)
@@ -1147,7 +1160,7 @@ def _arena_request_locked(handler, db, session, body, snapshot):
     outcomes = dict(db.execute("SELECT p.outcome,count(*) FROM duel_players p JOIN duels d ON d.id=p.duel_id "
                               "WHERE p.student_id=? AND d.status='completed' GROUP BY p.outcome", (session['student_id'],)))
     xp = pet['xp'] if pet else 0
-    payload['stats'] = {'xp':xp, 'level':min(15,max(0,xp)//20+1), 'wins':outcomes.get('win',0),
+    payload['stats'] = {'xp':xp, 'level':rank_level(xp), 'wins':outcomes.get('win',0),
                         'losses':outcomes.get('lose',0), 'mascot':mascot_code(pet['name'] if pet else None)}
     if action == 'list':
         result = arena.handle({'action': 'list', 'grade': grade, 'accountId': session['account_id'],'sourcePool':payload['sourcePool']})
@@ -1292,6 +1305,9 @@ def read_needs_maintenance(handler, path):
 
 
 def dispatch(handler, method, path, body=None):
+    if path.startswith('/api/v1/free-sgk/'):
+        from .sgk_free_bank import dispatch as sgk_dispatch
+        return sgk_dispatch(handler,method,path,body)
     """Return payload, status. Header mutation is limited to the session cookie."""
     body = body or {}
     if (path == '/api/v1/auth/register' and method == 'POST' and
@@ -1301,6 +1317,9 @@ def dispatch(handler, method, path, body=None):
         from .family_accounts import family_present, request as family_request
         if family_present(handler):
             return family_request(handler, method, '/api/family/logout', body)
+    if path.startswith('/api/v1/boss/'):
+        from .boss_events import dispatch as boss_dispatch
+        return boss_dispatch(handler,method,path,body)
     if path in ('/api/v1/game-claim','/api/v1/bot/adopt'):
         from .game_claims import dispatch as claim_dispatch
         return claim_dispatch(handler,method,path,body)
@@ -1319,7 +1338,7 @@ def dispatch(handler, method, path, body=None):
                 db.execute('BEGIN')
             return game_limits.student_view(db, session['student_id'], game_claims.now(handler)), 200
     if path in ('/api/v1/practice-export','/api/v1/practice-lookup'):
-        if getattr(handler.server,'native_python_backend',False) is not True and getattr(handler.server,'cloud_pdf_enabled',False) is not True:
+        if getattr(handler.server,'native_python_backend',False) is not True:
             raise APIError('PDF và tra cứu mã cục bộ chưa mở trên môi trường này.',503)
         from .practice_export_api import dispatch as export_dispatch
         return export_dispatch(handler,method,path,body)
@@ -1343,14 +1362,15 @@ def dispatch(handler, method, path, body=None):
             if not session:
                 raise APIError('Em hãy đăng nhập để tiếp tục.', 401)
             return order_status(db, session, int(payment_match[1])), 200
-    if method=='GET' and path in ('/api/v1/notifications','/api/v1/referrals'):
-        from .notifications import inbox, page_number, referrals
+    if path == '/api/v1/referrals':
+        raise APIError('Chức năng này đã ngừng sử dụng.', 410)
+    if method=='GET' and path == '/api/v1/notifications':
+        from .notifications import inbox, page_number
         with connect(handler.server.database_path) as db:
             session = read_session(handler,db)
             if not session:
                 raise APIError('Em hãy đăng nhập để tiếp tục.',401)
-            fn = inbox if path.endswith('/notifications') else referrals
-            return fn(db,session['account_id'],page_number(handler.path)),200
+            return inbox(db,session['account_id'],page_number(handler.path)),200
     if method=='POST':
         if not same_origin(handler):
             raise APIError('Yêu cầu phải xuất phát từ website đang mở.',403)
@@ -1362,12 +1382,14 @@ def dispatch(handler, method, path, body=None):
             credential = password_hash(body.get('password'))
         else:
             login_proof = prepare_login(handler.server.database_path, body)
+    practice_view = path=='/api/v1/session' and method=='GET' and parse_qs(urlsplit(handler.path).query).get('view')==['practice']
     compact = path in ('/api/v1/auth/login','/api/v1/auth/register','/api/v1/session') and parse_qs(urlsplit(handler.path).query).get('view') == ['identity']
-    write = method == 'POST' or method == 'GET' and not compact and read_needs_maintenance(handler, path)
+    write = method == 'POST' or path == '/api/v1/member-entitlements' or path.startswith('/api/v1/learning-journey') or method == 'GET' and not compact and read_needs_maintenance(handler, path)
     with connect(handler.server.database_path, write) as db:
         session = read_session(handler,db)
         def snapshot(*args, **kwargs):
             kwargs['personal_provider']=getattr(handler.server,'local_pilot',None)
+            kwargs['practice_only']=practice_view
             if not getattr(handler.server, 'free_vip_pilot', None):
                 return with_qa_arena_metadata(handler,db,state_view(*args, **kwargs))
             from .free_vip_pilot import snapshot as pilot_snapshot
@@ -1393,6 +1415,21 @@ def dispatch(handler, method, path, body=None):
             return material_download(handler, db, session, path), 200
         if method=='POST' and not hmac.compare_digest(handler.headers.get('X-CSRF-Token',''),session['csrf_token']):
             raise APIError('Phiên đăng nhập cần được tải lại.',403)
+        if path == '/api/v1/learning-journey' or path.startswith('/api/v1/learning-journey/'):
+            from .learning_journey import learner
+            return learner(db, session, method, path, body), 200
+        if path == '/api/v1/ai-feedback' or path.startswith('/api/v1/ai-feedback/'):
+            from .ai_feedback import dispatch as ai_dispatch
+            return ai_dispatch(handler, db, session, method, path, body), 200
+        if path == '/api/v1/context-skinning' or path.startswith('/api/v1/context-skinning/'):
+            from .context_skinning import dispatch as context_dispatch
+            return context_dispatch(handler, db, session, method, path, body), 200
+        if path == '/api/v1/school-exams' or path.startswith('/api/v1/school-exams/'):
+            from .school_exams import dispatch as school_dispatch
+            return school_dispatch(handler, db, session, method, path, body), 200
+        if path == '/api/v1/geometry-pilot' or path.startswith('/api/v1/geometry-pilot/'):
+            from .geometry_pilot import dispatch as geometry_dispatch
+            return geometry_dispatch(handler, db, session, method, path, body), 200
         if path in ('/api/v1/lesson-videos/playback', '/api/v1/lesson-videos/progress'):
             if method != 'POST':
                 raise APIError('Phương thức không hợp lệ.',405)
@@ -1427,6 +1464,16 @@ def dispatch(handler, method, path, body=None):
         if method=='GET' and path=='/api/v1/purchased-credits':
             from .purchased_credits import catalogue
             return catalogue(db,session,getattr(handler.server,'local_pilot',None)),200
+        if method=='GET' and path=='/api/v1/member-entitlements':
+            from .member_entitlements import snapshot as entitlement_snapshot
+            from .member_exports import pool
+            values=entitlement_snapshot(db,session['student_id'])
+            grade=grade_for_student(db,session['student_id'],session['birth_year'])
+            values['sourceCounts']={k:len(pool(db,grade,k)) for k in ('question_advanced','question_thinking','exam_general')}
+            return values,200
+        if method=='POST' and path=='/api/v1/member-exports':
+            from .member_exports import create as member_export
+            return member_export(db,session,body),200
         if method=='POST' and path in ('/api/v1/exams','/api/v1/exams/quote'):
             require_feature(db, 'practice_open')
         if method=='POST' and path in ('/api/v1/exams','/api/v1/exams/quote') and (path.endswith('/quote') or 'funding' in body):
@@ -1474,11 +1521,15 @@ def dispatch(handler, method, path, body=None):
                        'ON CONFLICT(student_id) DO UPDATE SET theme=excluded.theme',
                        (session['student_id'],body['theme']))
         elif method=='POST' and re.fullmatch(r'/api/v1/lessons/[a-z0-9-]+/(complete|open)',path):
-            lesson=db.execute("SELECT id,grade_id FROM lessons WHERE client_key=? AND publication_status='published'",(path.split('/')[4],)).fetchone()
+            lesson=db.execute("SELECT id,grade_id,client_key,presentation_json FROM lessons WHERE client_key=? AND publication_status='published'",(path.split('/')[4],)).fetchone()
             grade,_=ensure_grade(db,session['student_id'],session['birth_year'])
             if not lesson or lesson['grade_id']!=grade: raise APIError('Bài học không thuộc khối của em.',404)
-            from .content_retirement import retired
-            if retired(db,grade):raise APIError('Bài cũ đã ngừng mở mới; tiến độ và lịch sử đã lưu được giữ.',409)
+            from .content_retirement import retired, curriculum_outline_record
+            outline = curriculum_outline_record(lesson)
+            if retired(db,grade) and not outline:raise APIError('Bài cũ đã ngừng mở mới; tiến độ và lịch sử đã lưu được giữ.',409)
+            presentation = json.loads(lesson['presentation_json'])
+            preparing = isinstance(presentation, dict) and presentation.get('contentStatus') == 'outline'
+            if preparing and path.endswith('/complete'):raise APIError('Khung bài đang được chuẩn bị; chưa thể đánh dấu hoàn thành.',409)
             db.execute('INSERT INTO learning_preferences(student_id,last_lesson,theme) VALUES (?,?,?) '
                        'ON CONFLICT(student_id) DO UPDATE SET last_lesson=excluded.last_lesson',(session['student_id'],path.split('/')[4],DEFAULT_THEME))
             if path.endswith('/complete'):

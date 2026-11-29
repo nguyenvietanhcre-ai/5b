@@ -1,0 +1,43 @@
+.context-page { margin:0; background:var(--cream); color:var(--ink); }
+.context-header { max-width:960px; margin:auto; padding:16px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.context-header img { display:block; object-fit:contain; }
+.context-header a,.context-links a { color:var(--green); font-weight:700; }
+.context-main { max-width:780px; margin:16px auto 56px; padding:0 24px; }
+.context-main h1 { margin:6px 0 12px; font-size:clamp(28px,6vw,42px); line-height:1.2; }
+.context-eyebrow { color:var(--green); font-size:13px; font-weight:800; letter-spacing:.08em; }
+.context-lead { font-size:18px; line-height:1.6; }
+.context-notice { font-size:13px; line-height:1.7; color:var(--muted); }
+.context-card,.context-section { background:var(--paper); border:1px solid var(--line,#d6dfd1); border-radius:22px; padding:28px; margin:20px 0; box-shadow:0 6px 24px #203a3208; }
+.context-card h2,.context-section h2 { margin-top:0; }
+.context-prompt { font-size:clamp(21px,4.6vw,27px); font-weight:700; line-height:1.7; overflow-wrap:anywhere; }
+.context-main .btn { min-height:48px; max-width:100%; white-space:normal; }
+.context-main .dark { background:var(--green); color:white; border:1px solid var(--green); }
+.context-answer-row { display:flex; align-items:center; gap:12px; margin:10px 0 18px; flex-wrap:wrap; }
+.context-answer-row input { width:150px; max-width:100%; min-height:54px; border:2px solid var(--green); border-radius:12px; padding:8px 14px; color:var(--ink); background:var(--cream); font-family:inherit; font-size:25px; font-weight:700; }
+.context-answer-row input:focus-visible { outline:3px solid var(--orange); outline-offset:3px; }
+.context-hint { font-size:13px; color:var(--muted); }
+#context-result { font-weight:800; font-size:19px; line-height:1.6; }
+.context-section p,.context-section li { line-height:1.8; overflow-wrap:anywhere; }
+.context-section.thinking { background:#edf5e9; }
+.context-section.key { background:#fff0db; border-color:var(--orange); }
+.context-diagram { margin:20px 0; }
+.context-bar { display:flex; min-height:52px; border:2px solid var(--green); border-radius:12px; overflow:hidden; }
+.context-bar span { display:block; min-width:0; }
+.context-bar .removed { background:var(--orange); }
+.context-bar .remaining { background:#dcefd3; border-left:2px solid var(--green); }
+.context-diagram figcaption { margin-bottom:8px; font-weight:700; }
+.context-next { text-align:center; }
+.context-links { display:flex; gap:24px; flex-wrap:wrap; margin-top:28px; }
+.context-page [hidden] { display:none !important; }
+@media(max-width:480px) {
+  .context-header { padding:12px 16px; font-size:14px; }
+  .context-header img { width:112px; height:46px; }
+  .context-main { padding:0 16px; margin-top:12px; }
+  .context-card,.context-section { padding:20px 18px; border-radius:18px; }
+  .context-main .btn { width:100%; }
+}
+@media(max-height:450px) and (orientation:landscape) {
+  .context-header { padding:8px 20px; }
+  .context-main { margin-top:4px; }
+  .context-card,.context-section { padding:18px 22px; }
+}

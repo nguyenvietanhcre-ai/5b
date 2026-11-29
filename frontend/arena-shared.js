@@ -3,15 +3,15 @@
 const e=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const names={duel:'Đấu trí',capture_flag:'Cướp Cờ',animal_race:'Đua Thú'};
 function playerCard({game,mascot='sprout',xp=0,pets=global.BadgeMascots}={}){
- const points=Math.max(0,Number(xp)||0),percent=points>=280?100:points%20*5;
- const rank=pets?.rankFor?.(points)||'Linh vật của em',next=pets?.rankFor?.(points+20-points%20)||'bậc tiếp theo';
+ const points=Math.max(0,Number(xp)||0),progress=pets?.rankInfo?.(points);
+ const percent=progress?.percent??0,rank=progress?.name||'Linh vật của em';
  const portrait=pets?.portrait?.(mascot,points,'','mascot-art')||'';
  const allowance=game?global.GameAllowance?.summary?.(game)||'':'';
  const activeRoom=game?global.GameSession?.inlineMarkup?.()||'':'';
  return `<section class="card card-pad arena-player arena-shared-player" aria-label="Thông tin linh vật">
   <div class="arena-player-overview"><div class="arena-player-pet">${portrait}<div><strong>${e(rank)}</strong><small>${points.toLocaleString('vi-VN')} kinh nghiệm</small></div></div>${allowance}</div>
   <div class="meter" role="progressbar" aria-label="Tiến độ linh vật" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="--value:${percent}%"></span></div>
-  <small>${points>=280?'Đã đạt Vàng V · Tiếp tục tích lũy kinh nghiệm.':`Còn ${20-points%20} kinh nghiệm đến ${e(next)}`}</small>
+  <small>${progress?.next?`Còn ${progress.remaining} kinh nghiệm đến ${e(progress.next.name)}`:'Đã đạt bậc cao nhất · Tiếp tục tích lũy kinh nghiệm.'}</small>
   ${activeRoom}
  </section>`;
 }

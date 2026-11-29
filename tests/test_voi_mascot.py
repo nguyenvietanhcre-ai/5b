@@ -67,7 +67,7 @@ class VoiIntegrationTests(unittest.TestCase):
             rooms = second.call('arena', {'action':'list'})['rooms']
             self.assertEqual(next(row for row in rooms if row['code']==room['code'])['mascot'], 'voi')
             joined = second.call('arena', {'action':'join', 'code':room['code']})
-            self.assertEqual(first.call('arena',{'action':'state',**room})['status'],'preparing')
+            self.assertEqual(server.arena.rooms[room['code']]['status'], 'preparing')
             server.arena.rooms[room['code']]['readyAt'] = 0
             opponent_view = second.call('arena', {'action':'state', **joined})
             self.assertEqual(opponent_view['battle']['opponentMascot'], 'voi')

@@ -1065,3 +1065,19 @@ body.learning-mode .personal-summary dd { margin:5px 0 0; font-size:24px; font-w
 body.learning-mode .personal-invite { display:grid; gap:14px; }
 body.learning-mode .personal-invite .btn { justify-self:start; }
 @media(max-width:480px){body.learning-mode .personal-identity { gap:12px; }body.learning-mode .personal-identity .mascot-art { width:80px; }body.learning-mode .personal-summary dt { font-size:11px; }}
+
+body.learning-mode .subscription-plans .billing-period-selector{gap:6px;margin:12px 0}
+body.learning-mode .subscription-plans .billing-period-selector .btn{min-width:0;flex:1 1 0;max-width:none;padding:10px 6px;font-size:13px;min-height:44px}
+body.learning-mode .subscription-plans .billing-period-note{font-size:12px;margin:8px 0;line-height:1.5}
+body.learning-mode .subscription-plans [hidden]{display:none!important}
+body.learning-mode .parent-plan-picker-controls{display:block}
+body.learning-mode .parent-plan-picker-controls select{width:100%}
+
+.boss-decorations{margin:16px 0}.boss-decor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.boss-decor-item{text-align:center;background:#fff9ed;border:1px solid #d9e7d7;border-radius:16px;padding:12px;min-width:0}
+.boss-decor-item img{display:block;width:min(100%,110px);height:auto;margin:0 auto 8px;border-radius:50%}
+.boss-decor-item h3{font-size:.95rem;margin:5px 0}.boss-decor-item p{font-size:.85rem;margin:5px 0}.boss-decor-item small{display:block;margin-bottom:8px}
+.boss-decor-item .btn{width:100%;min-height:44px}.boss-decor-item.is-locked img{filter:grayscale(1);opacity:.4}
+.boss-decor-selected{display:flex;align-items:center;gap:6px;font-size:.8rem;color:#1f6248}.boss-decor-selected img{width:48px;height:48px;border-radius:50%}
+@media(max-width:420px){.boss-decor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.boss-decor-selected img{width:40px;height:40px}}
+.sgk-inline-choice{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px;margin:8px 0;border:1px solid #b7cfc0;border-radius:12px;cursor:pointer}.sgk-inline-choice input{width:20px;height:20px;accent-color:#1F6248}.sgk-inline-choice math{font-size:1.2em}

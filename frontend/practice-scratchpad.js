@@ -11,7 +11,7 @@ const PracticeScratchpad=(()=>{
   stop();const el=document.querySelector('.practice-scratch');if(!el)return;
   const owner=typeof PlatformAPI!=='undefined'?PlatformAPI.snapshot.account?.id:null,parts=identity.split(':'),provider=parts[0],eid=parts[1],position=Number(parts[2]),key=prefix+JSON.stringify([owner??'offline',identity]);
   const familyContext=typeof PlatformAPI!=='undefined'?PlatformAPI.familyContext||'':'';
-  const online=Boolean(owner&&PlatformAPI.enabled),url=(provider==='pilot'?'/api/local-pilot/':'/api/v1/')+'exams/'+encodeURIComponent(eid)+'/scratch';
+  const online=Boolean(owner&&PlatformAPI.enabled),url=provider==='school'?'/api/v1/school-exams/attempts/'+encodeURIComponent(eid)+'/scratch':(provider==='pilot'?'/api/local-pilot/':'/api/v1/')+'exams/'+encodeURIComponent(eid)+'/scratch';
   if(!entries.has(key)){
    let cache=null;try{const raw=localStorage.getItem(key);if(raw){const n=JSON.parse(raw);if(valid(n))cache=n;}}catch{}
    entries.set(key,{note:cache?copy(cache):blank(),revision:Number(cache?.serverRevision)||0,dirty:Boolean(cache?.pending),legacy:Boolean(cache&&!Object.hasOwn(cache,'serverRevision')),ready:!online,saving:null,loading:null,pending:null,conflict:null,error:false,notify:()=>{}});

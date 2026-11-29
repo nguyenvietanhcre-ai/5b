@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 from . import platform_api as api
 
 
-GAMES = {'duel': 'Đấu trí', 'capture_flag': 'Cướp Cờ', 'animal_race': 'Đua Thú'}
+GAMES = {'duel': 'Đấu trí', 'capture_flag': 'Cướp Cờ', 'animal_race': 'Đua Thú', 'boss': 'Boss chung'}
+VISIBLE_GAMES = ('duel', 'boss', 'animal_race')
 MAX_LIMIT = 1000
 
 
@@ -34,7 +35,8 @@ def _games(db, student_id, start_ms, end_ms):
     limits = dict(db.execute('SELECT game,daily_limit FROM child_game_limits WHERE student_id=?', (student_id,)))
     used = _used(db, student_id, start_ms, end_ms)
     games = []
-    for game, label in GAMES.items():
+    for game in VISIBLE_GAMES:
+        label = GAMES[game]
         count, limit = used.get(game, 0), limits.get(game)
         games.append({'id': game, 'label': label, 'limit': limit, 'used': count,
                       'remaining': None if limit is None else max(0, limit - count)})
@@ -67,11 +69,11 @@ def family_view(db, student_ids, clock_ms):
 
 
 def save(db, student_id, values):
-    if not isinstance(values, dict) or set(values) != GAMES.keys() or any(
+    if not isinstance(values, dict) or set(values) != set(VISIBLE_GAMES) or any(
             value is not None and (type(value) is not int or not 0 <= value <= MAX_LIMIT)
             for value in values.values()):
         raise api.APIError(f'Nhập số lượt nguyên từ 0 đến {MAX_LIMIT} hoặc để trống cho từng trò chơi.')
-    for game in GAMES:
+    for game in VISIBLE_GAMES:
         db.execute('''INSERT INTO child_game_limits(student_id,game,daily_limit) VALUES (?,?,?)
                       ON CONFLICT(student_id,game) DO UPDATE SET daily_limit=excluded.daily_limit''',
                    (student_id, game, values[game]))

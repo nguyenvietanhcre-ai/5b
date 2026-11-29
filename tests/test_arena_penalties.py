@@ -86,7 +86,7 @@ class ArenaPenaltyTests(unittest.TestCase):
     def test_forfeit_debits_once_refunds_survivor_and_never_counts_official_stats(self):
         room, join = self.pair()
         result = self.leave(room)
-        self.assertEqual((result['result']['outcome'], result['result']['points']), ('lose', -1))
+        self.assertEqual((result['result']['outcome'], result['result']['points']), ('lose', 0))
         self.assertEqual(result['arenaDiscipline']['recentStrikes'], 1)
         survivor = self.second.call('arena', {'action':'state', **join})['result']
         self.assertEqual((survivor['outcome'], survivor['points']), ('win', 0))
@@ -94,7 +94,7 @@ class ArenaPenaltyTests(unittest.TestCase):
         self.assertFalse(survivor['completed'])
         self.assertEqual(self.leave(room)['result'], result['result'])
         self.assertEqual(self.second.call('arena', {'action':'leave', **join})['result'], survivor)
-        self.assertEqual(self.first.call('session')['state']['points'], 1005)
+        self.assertEqual(self.first.call('session')['state']['points'], 1006)
         saved = self.second.call('session')
         self.assertEqual(saved['state']['points'], 1006)
         self.assertEqual(saved['account']['usage']['human']['used'], 0)
@@ -155,7 +155,7 @@ class ArenaPenaltyTests(unittest.TestCase):
                 self.assertEqual(caught.exception.status, 429)
             stored = self.first.call('arena', {'action':'state', **room})['result']
             self.assertEqual(stored['penalty']['disconnectForgiven'], attempt == 0)
-            self.assertEqual(stored['points'], 0 if attempt == 0 else -1)
+            self.assertEqual(stored['points'], 0)
             self.assertEqual(stored['penalty']['strike'], attempt)
             # Both stopped polling, so both are disconnected in this scenario.
             self.assertFalse(self.second.call('arena', {'action':'state', **join})['result']['completed'])
@@ -183,7 +183,8 @@ class ArenaPenaltyTests(unittest.TestCase):
         result = self.leave(room)['result']
         self.assertEqual((result['outcome'], result['points']), ('win', 2))
         self.assertTrue(result['completed'])
-        self.assertEqual(self.second.call('arena', {'action':'leave', **join})['result']['points'], -1)
+        self.assertEqual(self.second.call('arena', {'action':'leave', **join})['result']['points'], 0)
+        self.assertEqual(self.second.call('session')['state']['points'], 1006)
         self.assertEqual(self.first.call('session')['arenaDiscipline']['recentAbandons'], 0)
         own = next(r for r in self.first.call('leaderboard?kind=battle&period=all')['rows'] if r['mine'])
         self.assertEqual((own['wins'], own['losses']), (1,0))

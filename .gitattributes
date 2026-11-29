@@ -16,3 +16,5 @@ Dockerfile text eol=lf
 *.jpg binary
 frontend/print-art/*LICENSE.txt -whitespace
 frontend/vendor/*LICENSE.txt -whitespace
+frontend/legal/**/*.html -whitespace
+cloudflare/vendor/print-art/LICENSE.txt -whitespace

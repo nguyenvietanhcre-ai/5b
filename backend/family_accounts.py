@@ -16,11 +16,9 @@ from urllib.parse import parse_qs, urlsplit
 from . import platform_api as api
 
 COOKIE = '5bmath_family'
-PARENT_IDLE = timedelta(minutes=5)
-PARENT_MAX = timedelta(minutes=15)
 PIN_LOCK = timedelta(minutes=15)
 PIN_SETUP = timedelta(minutes=10)
-MAX_DEVICES = 3
+MAX_DEVICES = None
 
 def access_changed(message):
     error=api.APIError(message,403)
@@ -69,11 +67,9 @@ def _row(handler, db):
 
 
 def _parent_expired(row):
-    if row['scope'] not in ('parent_read', 'parent_full'):
-        return False
-    return (not row['parent_opened_at'] or not row['parent_seen_at'] or
-            row['parent_opened_at'] <= api.stamp(api.now() - PARENT_MAX) or
-            row['parent_seen_at'] <= api.stamp(api.now() - PARENT_IDLE))
+    # Parent access lasts until explicit profile change, logout or device expiry.
+    # Device validity, PIN entry, CSRF and context checks remain authoritative.
+    return False
 
 
 def _context(handler, row, required=True):
@@ -147,7 +143,8 @@ def read_learner_session(handler, db):
     # read-only route still validates any supplied context and all child gates.
     material_link = (getattr(handler, 'command', 'GET') == 'GET' and
                      re.fullmatch(r'/api/v1/lesson-materials/(?:main|native)/[A-Za-z0-9._-]{1,120}/[1-9][0-9]{0,8}/[a-f0-9]{32}', path))
-    _context(handler, row, required=not material_link)
+    journey_link = (getattr(handler,'command','GET')=='GET' and re.fullmatch(r'/api/v1/learning-journey/attempts/[a-f0-9]{32}/(?:files/[a-f0-9]{32}|pages/[0-9]{1,3})',path))
+    _context(handler, row, required=not (material_link or journey_link))
     if _parent_expired(row):
         raise access_changed('Góc phụ huynh đã khóa. Hãy mở lại để tiếp tục.')
     if _sensitive(path):
@@ -166,10 +163,7 @@ def learning_payload(session, payload):
         return payload
     account = payload.get('account')
     if isinstance(account, dict):
-        account.update(login='', notifications=[], notificationUnreadCount=0, notificationTotal=0,
-                       referrals=[], referralTotal=0)
-    if isinstance(payload.get('state'), dict):
-        payload['state']['invitedBy']=''
+        account.update(login='', notifications=[], notificationUnreadCount=0, notificationTotal=0)
     if 'fees' in payload:
         payload['fees'] = []
     for source in (payload, account or {}):
@@ -261,6 +255,7 @@ def _new_device(handler, db, family, remember=True, name=None, existing=None):
         db.execute('DELETE FROM auth_sessions WHERE token_hash=?', (hashlib.sha256(legacy.encode()).hexdigest(),))
     _revoke_staff_on_browser(handler,db)
     token, csrf, context = (secrets.token_urlsafe(32) for _ in range(3))
+    name = _browser_device_name(handler) if name is None else name
     days = 30 if remember else 7
     setup_until = api.stamp(api.now() + PIN_SETUP) if not family['pin_hash'] else None
     if existing:
@@ -279,6 +274,36 @@ def _new_device(handler, db, family, remember=True, name=None, existing=None):
                 'parent' if not family['pin_hash'] else 'profiles', setup_until))
     handler.api_headers = {'Set-Cookie': api.session_cookie(COOKIE, token, days * 86400)}
     return _row(handler_with_token(handler, token), db)
+
+
+def _browser_device_name(handler):
+    ua = handler.headers.get('User-Agent', '')[:1024]
+    if 'iPad' in ua or ('Macintosh' in ua and 'Mobile/' in ua):
+        device = 'iPad'
+    elif 'iPhone' in ua:
+        device = 'iPhone'
+    elif 'Android' in ua:
+        model = re.search(r'Android[^;)]*;\s*(?:[a-z]{2}[-_][A-Z]{2};\s*)?([^;)]+)', ua)
+        device = re.sub(r'\s+Build/.*', '', model.group(1)).strip() if model else 'Android'
+        if device in ('K', 'wv') or len(device) > 45:
+            device = 'Android'
+    elif 'Windows' in ua:
+        device = 'Máy tính Windows'
+    elif 'CrOS' in ua:
+        device = 'Chromebook'
+    elif 'Macintosh' in ua:
+        device = 'Mac'
+    elif 'Linux' in ua:
+        device = 'Máy tính Linux'
+    else:
+        device = 'Thiết bị'
+    browser = next((label for token, label in (
+        ('Edg/', 'Edge'), ('EdgA/', 'Edge'), ('EdgiOS/', 'Edge'),
+        ('OPR/', 'Opera'), ('SamsungBrowser/', 'Samsung Internet'),
+        ('Firefox/', 'Firefox'), ('FxiOS/', 'Firefox'),
+        ('Chrome/', 'Chrome'), ('CriOS/', 'Chrome'), ('Safari/', 'Safari')
+        ) if token in ua), 'Trình duyệt')
+    return (device + ' · ' + browser)[:80]
 
 
 def _device_name(value):
@@ -309,7 +334,7 @@ def _state(db, row):
             'selectedChildId': selected, 'children': children, 'parentPinSet': bool(row['family_pin_hash']),
             'device': {'id': row['id'], 'name': row['device_name'], 'remember': bool(row['remembered']),
                        'childOnly': row['allowed_student_id'] is not None, 'expiresAt': row['expires_at']},
-            'family': family, 'parentIdleSeconds': 300, 'parentMaxSeconds': 900}
+            'family': family, 'parentIdleSeconds': None, 'parentMaxSeconds': None}
 
 
 def _art(code):
@@ -414,16 +439,13 @@ def _add_child(db, family_id, body, key, consent_body, legacy=False):
 def _pin(handler, db, row, value, encoded):
     if row['pin_locked_until'] and row['pin_locked_until'] > api.stamp():
         raise api.APIError('Cổng PIN trên thiết bị tạm khóa 15 phút. Hãy thử lại sau.', 429)
-    if isinstance(value,str) and encoded and callable(getattr(db,'prepare_verification',None)):db.prepare_verification(value,encoded)
     if not isinstance(value, str) or not re.fullmatch(r'[0-9]{4,6}', value) or not encoded or not api.verify_password(value, encoded):
         count = row['pin_failures'] + 1 if not row['pin_locked_until'] or row['pin_locked_until'] > api.stamp() else 1
         db.execute('UPDATE family_devices SET pin_failures=?,pin_locked_until=? WHERE id=?',
                    (count, api.stamp(api.now() + PIN_LOCK) if count >= 5 else None, row['id']))
         # Failed attempts must survive the APIError/transaction rollback.
-        error=api.APIError('PIN chưa đúng.' if count < 5 else 'Cổng PIN trên thiết bị tạm khóa 15 phút.', 403 if count < 5 else 429)
-        if callable(getattr(db,'commit_and_raise',None)):db.commit_and_raise(error)
         db.commit()
-        raise error
+        raise api.APIError('PIN chưa đúng.' if count < 5 else 'Cổng PIN trên thiết bị tạm khóa 15 phút.', 403 if count < 5 else 429)
     db.execute('UPDATE family_devices SET pin_failures=0,pin_locked_until=NULL WHERE id=?', (row['id'],))
 
 
@@ -440,17 +462,15 @@ def _replacement_pin(db, family, value):
     row = db.execute('SELECT * FROM family_replacement_pin_locks WHERE family_id=?', (family['id'],)).fetchone()
     if row and row['locked_until'] and row['locked_until'] > api.stamp():
         raise api.APIError('Cổng PIN thay thiết bị tạm khóa 15 phút.', 429)
-    if isinstance(value,str) and family['pin_hash'] and callable(getattr(db,'prepare_verification',None)):db.prepare_verification(value,family['pin_hash'])
     if (not isinstance(value, str) or not re.fullmatch(r'[0-9]{6}', value) or not family['pin_hash']
             or not api.verify_password(value, family['pin_hash'])):
         count = row['failures'] + 1 if row and not row['locked_until'] else 1
         db.execute('INSERT INTO family_replacement_pin_locks VALUES(?,?,?) ON CONFLICT(family_id) '
                    'DO UPDATE SET failures=excluded.failures,locked_until=excluded.locked_until',
                    (family['id'], count, api.stamp(api.now() + PIN_LOCK) if count >= 5 else None))
-        error=api.APIError('PIN phụ huynh chưa đúng.' if count < 5 else 'Cổng PIN thay thiết bị tạm khóa 15 phút.',403 if count < 5 else 429)
-        if callable(getattr(db,'commit_and_raise',None)):db.commit_and_raise(error)
         db.commit()
-        raise error
+        raise api.APIError('PIN phụ huynh chưa đúng.' if count < 5 else 'Cổng PIN thay thiết bị tạm khóa 15 phút.',
+                           403 if count < 5 else 429)
     db.execute('DELETE FROM family_replacement_pin_locks WHERE family_id=?', (family['id'],))
 
 
@@ -484,6 +504,8 @@ def _overview(db, row, handler=None, include_game_usage=False):
                  'submittedExams': db.execute("SELECT count(*) FROM exam_attempts WHERE student_id=? AND status='submitted'", (student_id,)).fetchone()[0],
                  'today': today(handler, db, child)}
         if include_game_usage:
+            from .member_entitlements import snapshot as entitlement_snapshot
+            entry['entitlements'] = entitlement_snapshot(db,student_id)
             entry['gameUsage'] = {**games_by_child[student_id], 'day': game_usage['day'], 'maxLimit': game_limits.MAX_LIMIT}
         result.append(entry)
     return {'overview': result, **({'gameUsage': game_usage} if include_game_usage else {})}
@@ -524,6 +546,8 @@ def request(handler, method, path, body=None):
                                for code in api.MASCOT_NAMES]}, 200
     if action in ('register', 'login') and method == 'POST':
         api.limit_auth(handler)
+        if body.get('inviteCode') or body.get('referralCode'):
+            raise api.APIError('Chức năng này đã ngừng sử dụng.', 410)
         email = _email(body)
         password = body.get('password')
         if not isinstance(password, str) or not 6 <= len(password) <= 128:
@@ -582,20 +606,10 @@ def request(handler, method, path, body=None):
                 raise api.APIError('Lựa chọn ghi nhớ thiết bị không hợp lệ.')
             existing = _row(handler, db)
             existing = existing if existing and existing['family_id'] == family['id'] else None
-            devices = _devices(db, family['id'])
-            if not existing and len(devices) >= MAX_DEVICES:
-                replace = body.get('replaceDeviceId')
-                if not replace:
-                    return {'error': 'Gia đình đã đăng nhập trên 3 thiết bị. Hãy chọn máy cũ và nhập PIN phụ huynh để thay.',
-                            'code': 'family_device_limit', 'maxDevices': MAX_DEVICES, 'devices': devices}, 409
-                if not isinstance(replace, str) or not any(d['id'] == replace for d in devices):
-                    raise api.APIError('Không tìm thấy thiết bị đang dùng trong gia đình.', 404)
-                _replacement_pin(db, family, body.get('parentPin'))
-                db.execute('UPDATE family_devices SET revoked_at=? WHERE id=? AND family_id=?',
-                           (api.stamp(), replace, family['id']))
             return _state(db, _new_device(handler, db, family, body.get('remember', True), body.get('deviceName'), existing)), 200
     cart_action = action == 'cart' or action.startswith('cart/')
     game_limits_action = action == 'children/game-limits'
+    journey_action = action == 'children/learning-journey'
     with api.connect(handler.server.database_path, True) as db:
         row = _row(handler, db)
         if not row:
@@ -605,9 +619,13 @@ def request(handler, method, path, body=None):
                 handler.api_headers = {'Set-Cookie': api.session_cookie(COOKIE, '', 0)}
                 return {'authenticated': False}, 200
             raise api.APIError('Hãy đăng nhập tài khoản gia đình.', 401)
-        _context(handler, row, required=method == 'POST' or cart_action or game_limits_action or game_usage_action)
+        _context(handler, row, required=method == 'POST' or cart_action or game_limits_action or game_usage_action or journey_action)
         if method == 'POST':
             _csrf(handler, row)
+        name = _browser_device_name(handler) if row['device_name'] == 'Thiết bị gia đình' else row['device_name']
+        if action == 'state' and (name != row['device_name'] or row['last_seen_at'] <= api.stamp(api.now() - timedelta(minutes=1))):
+            db.execute('UPDATE family_devices SET device_name=?,last_seen_at=? WHERE id=?', (name, api.stamp(), row['id']))
+            row = _row(handler, db)
         if game_usage_action:
             if (row['active_profile'] != 'parent' or row['scope'] != 'parent_full'
                     or row['allowed_student_id'] is not None or _parent_expired(row)):
@@ -665,6 +683,26 @@ def request(handler, method, path, body=None):
             return {**_state(db, row), **_overview(db, row, handler, include_game_usage)}, 200
         _require(row, full=True)
         db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
+        if journey_action:
+            if row['active_profile'] != 'parent' or _parent_expired(row):
+                raise _error('Hãy nhập PIN phụ huynh để xem hồ sơ học tập.',403,'family_parent_pin_required')
+            query = parse_qs(urlsplit(handler.path).query)
+            raw = query.get('childId',[''])[0] if method == 'GET' else body.get('childId')
+            identity = int(raw) if isinstance(raw,str) and re.fullmatch(r'[1-9][0-9]{0,18}',raw) else raw
+            child = _child(db,row,identity)
+            from .learning_update import membership
+            if membership(db, _mapped(db, row, child)) not in ('VIP', 'VIP+', 'SVip'):
+                raise _error('Bản đồ kỹ năng, Kế hoạch ôn và Sổ tiến bộ dành cho gói VIP trở lên ở mọi khối lớp.', 403, 'learning_journey_vip_required')
+            from .learning_journey import parent_summary, parent_proof
+            if method=='GET' and query.get('evidence'):
+                return parent_proof(handler,db,child['student_id'],query['evidence'][0],query.get('resource',[None])[0]),200
+            result = parent_summary(handler,db,child['student_id'],child_grade(child))
+            if method == 'POST':
+                if body.get('state') not in ('todo','done') or body.get('taskId') not in {t['id'] for t in result['tasks']}:
+                    raise api.APIError('Nhiệm vụ không thuộc kế hoạch hiện tại.')
+                db.execute('INSERT INTO learning_task_states VALUES(?,?,?,?) ON CONFLICT(student_id,task_key) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at', (child['student_id'],body['taskId'],body['state'],api.stamp()))
+                result = parent_summary(handler,db,child['student_id'],child_grade(child))
+            return result,200
         if game_limits_action:
             from . import game_claims, game_limits
             if method == 'GET':

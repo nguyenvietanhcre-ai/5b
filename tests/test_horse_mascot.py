@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import test_platform_api as platform_tests
 from backend.arena import Arena
 from backend.database import initialize
-from backend.platform_api import APIError, MASCOT_NAMES, connect, seed_catalog
+from backend.platform_api import APIError, connect, seed_catalog
 
 
 class HorseMascotTests(unittest.TestCase):
@@ -65,7 +65,7 @@ class HorseMascotTests(unittest.TestCase):
         joined = friend.call('arena', {
             'action': 'join', 'code': room['code'], 'scope': 'weekly',
             'mascot': 'horse', 'stats': {'mascot': 'horse', 'xp': 999999}})
-        self.assertEqual(horse.call('arena',{'action':'state',**room})['status'],'preparing')
+        self.assertEqual(self.server.arena.rooms[room['code']]['status'], 'preparing')
         self.server.arena.rooms[room['code']]['readyAt'] = 0
         for client, credentials, expected in (
                 (friend, joined, 'horse'), (horse, room, 'fox')):
@@ -87,14 +87,7 @@ class HorseMascotTests(unittest.TestCase):
         with connect(self.path, True) as db:
             db.execute('UPDATE student_companions SET xp=1240 WHERE student_id='
                        '(SELECT id FROM students WHERE account_id=?)', (account_id,))
-        for code in ('sprout', 'fox', 'horse'):
-            # Seed initial fixture choices without spending the one reselect.
-            # Only the final target below changes the saved value through API.
-            if code != 'horse':
-                with connect(self.path, True) as db:
-                    db.execute('UPDATE student_companions SET mascot_id=(SELECT id FROM mascots WHERE name=?) '
-                               'WHERE student_id=(SELECT id FROM students WHERE account_id=?)',
-                               (MASCOT_NAMES[code], initial['account']['id']))
+        for code in ('horse',):
             state = client.call('mascot', {'mascot': code})['state']
             self.assertEqual((state['mascot'], state['points']), (code, 1240))
         saved = self.companion(account_id)

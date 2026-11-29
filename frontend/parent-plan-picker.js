@@ -9,7 +9,7 @@
   function render({state=family()}={}){
     if(!isParent(state))return '';
     const selected=selectedChild(state);
-    return '<section id="parent-plan-picker" class="parent-plan-picker" aria-labelledby="parent-plan-picker-title"><div class="parent-plan-picker-heading"><h2 id="parent-plan-picker-title">Mua gói học cho con nào?</h2><p>Gói học và quyền sử dụng được áp dụng riêng cho con đã chọn.</p></div><form class="parent-plan-picker-form"><label for="parent-plan-child">Hồ sơ con</label><div class="parent-plan-picker-controls"><select id="parent-plan-child" name="childId" required><option value=""'+(!selected?' selected':'')+' disabled>Chọn con để xem gói học</option>'+(state.children||[]).map(child=>'<option value="'+escape(child.id)+'"'+(String(child.id)===String(selected?.id)?' selected':'')+'>'+escape(child.nickname||child.name)+' · Lớp '+escape(child.grade)+'</option>').join('')+'</select><button type="submit" class="btn dark">Xem gói cho con</button></div></form><p class="parent-plan-picker-current" data-parent-plan-current>'+escape(selected?'Đang xem gói học cho '+(selected.nickname||selected.name)+' · Lớp '+selected.grade:'Ba mẹ chọn một con để xem gói hiện tại và tiếp tục mua gói.')+'</p><p class="parent-plan-picker-status" role="status" aria-live="polite" hidden></p><a href="/gia-dinh/?view=parent">Quản lý các con</a></section>';
+    return '<section id="parent-plan-picker" class="parent-plan-picker" aria-labelledby="parent-plan-picker-title"><div class="parent-plan-picker-heading"><h2 id="parent-plan-picker-title">Mua cho ai?</h2></div><form class="parent-plan-picker-form"><div class="parent-plan-picker-controls"><select id="parent-plan-child" name="childId" aria-label="Mua cho ai?" required><option value=""'+(!selected?' selected':'')+' disabled>Chọn con để xem gói học</option>'+(state.children||[]).map(child=>'<option value="'+escape(child.id)+'"'+(String(child.id)===String(selected?.id)?' selected':'')+'>'+escape(child.nickname||child.name)+' · Lớp '+escape(child.grade)+'</option>').join('')+'</select></div></form><p class="parent-plan-picker-status" role="status" aria-live="polite" hidden></p></section>';
   }
   function mount(host=document.getElementById('parent-plan-picker'),{navigate=url=>location.assign(url),onLoading,onSelected,onError}={}){
     if(!host)return;
@@ -18,7 +18,7 @@
     if(!form||!select||!message)return;
     const context={disposed:false,busy:false,attempt:0};mounted.set(host,context);
     const inPlace=Boolean(onLoading);
-    const controls=[select,form.querySelector('[type=submit]')];
+    const controls=[select];
     const choose=async(value=select.value)=>{
       if(context.disposed||(!inPlace&&context.busy))return;
       const profiles=window.FamilyProfiles,childId=Number(value),current=family();
@@ -60,7 +60,7 @@
     const invalidate=()=>unmount(host);
     context.cleanup=()=>{form.removeEventListener('submit',submit);select.removeEventListener('change',change);window.removeEventListener('family-access-invalidated',invalidate);window.removeEventListener('family-guest',invalidate);};
     form.addEventListener('submit',submit);window.addEventListener('family-access-invalidated',invalidate);window.addEventListener('family-guest',invalidate);
-    if(inPlace)select.addEventListener('change',change);
+    select.addEventListener('change',change);
     return choose;
   }
   function unmount(host){for(const [target,context] of mounted){if(host&&target!==host)continue;context.disposed=true;context.cleanup?.();mounted.delete(target);}}

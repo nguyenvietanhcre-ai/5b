@@ -1,7 +1,9 @@
 import json
+from legacy_referral_fixture import historical_referral, release_bot
 import secrets
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 from backend.arena import Arena
@@ -204,6 +206,7 @@ class StaffTests(unittest.TestCase):
                                        'WHERE v.question_id=? AND v.revision=? AND a.asset_id=?',
                                        (row['id'], row['revision']+1, asset)).fetchone())
 
+    @patch.dict('os.environ', {'MAM_TOAN_UNLIMITED_GAMES':'0'})
     def test_settings_affect_backend_limits_and_feature_gates(self):
         settings = self.admin.call('settings')['settings']
         try:
@@ -227,9 +230,10 @@ class StaffTests(unittest.TestCase):
             current = self.admin.call('settings')['settings']
             self.admin.call('settings', {**settings, 'revision': current['revision']})
 
-    def test_confirm_payment_is_idempotent_and_applies_referral_once(self):
+    def test_confirm_payment_is_idempotent_without_retired_referral_reward(self):
         inviter, inviter_state, _ = self.student()
-        student, state, _ = self.student(inviter_state['state']['inviteCode'])
+        student, state, _ = self.student()
+        historical_referral(self.path,inviter_state['account']['id'],state['account']['id'])
         order = student.call('payments', {})['order']
         with self.assertRaises(APIError):
             self.admin.call(f'payments/{order["id"]}/confirm', {'reference': order['reference'], 'amount': 1})
@@ -238,7 +242,8 @@ class StaffTests(unittest.TestCase):
         expiry = student.call('session')['account']['vipExpiresAt']
         self.admin.call(f'payments/{order["id"]}/confirm', body)
         self.assertEqual(student.call('session')['account']['vipExpiresAt'], expiry)
-        self.assertEqual(len(inviter.call('session')['account']['notifications']), 1)
+        self.assertEqual(len(inviter.call('session')['account']['notifications']), 0)
+        self.assertEqual(inviter.call('session')['account']['membership'],'Free')
         with connect(self.path) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM vip_purchases WHERE account_id=?', (state['account']['id'],)).fetchone()[0], 1)
             self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])

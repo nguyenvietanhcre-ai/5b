@@ -243,7 +243,7 @@ class StorageTests(unittest.TestCase):
                 principal.append(dict(api.register(handler,db,{'login':'claims-storage-player','name':'Mầm Xanh','birthYear':api.academic()[0]-10,'password':'claims-storage-only'},credential)))
         self.database.run(setup)
         def admit():
-            with self.database.connect(True) as db:return claims.group_admission(handler,db,principal[0],game,{'mode':'capture_flag','requestKey':'storage-claims-key'},'create',5)
+            with self.database.connect(True) as db:return claims.group_admission(handler,db,principal[0],game,{'mode':'animal_race','requestKey':'storage-claims-key'},'create',5)
         first=self.database.run(admit);again=self.database.run(admit)
         self.assertEqual(first['gameClaim']['claimId'],again['gameClaim']['claimId'])
         def conflict():
@@ -281,6 +281,12 @@ class StorageTests(unittest.TestCase):
             def join():
                 with self.database.connect(True) as db:return game.enter(db,users[index],{'code':room['code'],'requestKey':f'storage-join-{index}'},'join',5)
             room=self.database.run(join)
+        def start_room():
+            with self.database.connect(True) as db:
+                raw=game._load(db,room['id'])
+                composition=','.join(str(p['studentId']) for p in raw['players'])
+                return game.mutate(db,users[0],room['id'],{'composition':composition,'requestKey':'storage-host-start'},'start')
+        room=self.database.run(start_room)
         for turn in range(5):
             for index in range(5 if turn<4 else 1):
                 clock[0]+=100
@@ -302,9 +308,9 @@ class StorageTests(unittest.TestCase):
             room=self.database.run(retry_final)
         def check():
             with self.database.connect() as db:
-                self.assertEqual(db.execute('SELECT SUM(xp) FROM student_companions').fetchone()[0],15)
-                self.assertEqual(db.execute('SELECT COUNT(*) FROM group_game_rewards').fetchone()[0],5)
-                self.assertEqual(leaderboard(db,{'kind':['animal_race']})['total'],5)
+                self.assertEqual(db.execute('SELECT SUM(xp) FROM student_companions').fetchone()[0],6)
+                self.assertEqual(db.execute('SELECT COUNT(*) FROM group_game_rewards').fetchone()[0],3)
+                self.assertEqual(leaderboard(db,{'kind':['animal_race']})['total'],3)
         self.database.run(check)
 
 

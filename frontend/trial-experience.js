@@ -138,11 +138,11 @@
     const signature = JSON.stringify([state.grade,lesson.id,lesson.revision,state.lessonComplete]);
     if (signatures.get('lesson') === signature) return;
     signatures.set('lesson',signature);
-    const sections = lesson.sections || [
+    const sections = (lesson.sections || [
       {title:'Định hướng tư duy',body:lesson.thinking},
       {title:'Điểm mấu chốt',body:lesson.key},
       {title:'Bài giải chi tiết',body:lesson.solution}
-    ].filter(section => section.body);
+    ].filter(section => section.body)).filter(section=>!/^\s*Thử\s+lại(?:\s*[:：]|\s*$)/iu.test(section.title)).map(section=>({...section,body:SolutionView.withoutRetryText(section.body)}));
     const diagram = lesson.diagram;
     $('#trial-lesson').innerHTML = `<span class="trial-demo-label">Mẫu tự biên soạn · Chờ giáo viên duyệt</span><h3>${esc(lesson.title || `Một ý nhỏ trong Toán lớp ${Number(state.grade)||5}`)}</h3>${lesson.prompt ? `<p>${line(lesson.prompt)}</p>` : ''}${sampleFigure(lesson)}${lesson.options?.length ? `<ol type="A">${lesson.options.map(option=>`<li>${esc(option)}</li>`).join('')}</ol>` : ''}${sections.map((section,index) => `<section><h4>${index + 1}. ${esc(section.title)}</h4><p>${line(section.body)}</p></section>`).join('')}${diagram ? `<figure class="trial-diagram"><div class="trial-diagram-parts" role="img" aria-label="${esc(diagram.description)}">${(diagram.labels || []).map((label,index) => `<span${index < diagram.selected ? ' class="is-selected"' : ''}>${esc(label)}</span>`).join('')}</div><figcaption>${esc(diagram.description)}</figcaption></figure>` : ''}<div class="trial-actions" style="margin-top:18px"><button type="button" class="trial-button trial-button-light" data-action="lesson-complete">${state.lessonComplete ? 'Đã đọc bài ✓' : 'Em đã đọc và hiểu ý chính'}</button></div>`;
   }
@@ -409,6 +409,13 @@
     drawMascots();
     try {
       config = await request('/config');
+      if(config.available===false){
+        document.querySelectorAll('button[data-action="start"],button[data-action="reset"]').forEach(button=>button.disabled=true);
+        notice(config.notice || 'Bộ câu hỏi mới đang được chuẩn bị.');
+        const workspace=$('#trial-workspace');
+        if(workspace){workspace.hidden=false;workspace.innerHTML='<section class="card card-pad"><h2>Bộ câu hỏi đang được cập nhật</h2><p>Em có thể tạo tài khoản gia đình để theo dõi học liệu mới.</p><a class="btn dark" href="/gia-dinh/">Mở tài khoản gia đình</a></section>';}
+        return;
+      }
       let expiredMessage = '';
       try { accept(await request('/state'),true); } catch (error) { if (![401,404,410].includes(error.status)) throw error; if (error.status === 410) expiredMessage = error.message; }
         if (!state && expiredMessage) await ended(expiredMessage);

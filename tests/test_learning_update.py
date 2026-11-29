@@ -1,3 +1,4 @@
+from legacy_referral_fixture import release_bot
 import os
 import secrets
 import time
@@ -32,6 +33,7 @@ class LearningUpdateTests(unittest.TestCase):
             fid = db.execute('INSERT INTO class_fees(class_id,student_id,month,amount) VALUES (?,?,\'2026-11\',100000)', (cid, sid)).lastrowid
         return client, cid, sid, a1, a2, fid
 
+    @patch.dict(os.environ, {'MAM_TOAN_UNLIMITED_GAMES':'0'})
     def test_daily_limits_idempotency_vietnam_midnight_and_vip(self):
         c, _, _, _ = self.user()
         day = datetime(2026, 11, 11, 16, 59, tzinfo=timezone.utc)
@@ -44,13 +46,20 @@ class LearningUpdateTests(unittest.TestCase):
             with self.assertRaises(APIError): c.call('exams', {'requestKey':'combined-again','category':'combined'})
             for i in range(5):
                 started=c.call('bot/start', {'requestKey':f'bot-key-{i}'})
-                self.assertEqual(c.call('bot/start', {'requestKey':f'bot-key-{i}'})['gameClaim']['claimId'],started['gameClaim']['claimId'])
-                c.call('game-claim',{'action':'release','claimId':started['gameClaim']['claimId'],'reason':'finish'})
-            with self.assertRaises(APIError): c.call('bot/start', {'requestKey':'bot-key-5'})
+                replay=c.call('bot/start', {'requestKey':f'bot-key-{i}'})
+                self.assertEqual(replay['botBattle']['gameClaimId'],started['botBattle']['gameClaimId'])
+                self.assertEqual(replay['questions'],started['questions'])
+                # Test daily usage after ending the previous match through its API.
+                self.assertIsNone(release_bot(c)['claim'])
+            with self.assertRaises(APIError) as caught: c.call('bot/start', {'requestKey':'bot-key-5'})
+            self.assertEqual(caught.exception.status,429)
+            self.assertEqual(c.call('session')['account']['usage']['bot']['used'],5)
         with patch('backend.learning_update.now', return_value=day.replace(hour=17, minute=0)):
             c.call('exams', {'requestKey':'tomorrow-key','count':3,'topic':'decimal'})
         c.call('dev/upgrade', {'requestKey':secrets.token_hex(12)})
-        for i in range(3): c.call('exams', {'requestKey':f'vip-content-{i}','count':3,'topic':'decimal'})
+        # Use untouched difficulty pools: VIP removes the daily quota, while
+        # allocation still requires questions not issued to this child before.
+        for i in range(3): c.call('exams', {'requestKey':f'vip-content-{i}','count':3,'topic':'fraction','difficulty':i+1})
         self.assertIsNone(c.call('session')['account']['usage']['content']['limit'])
 
     def test_class_permissions_completion_averages_fees_and_roster(self):
@@ -97,17 +106,29 @@ class LearningUpdateTests(unittest.TestCase):
         with self.assertRaises(APIError): internal.call('payments', {})
 
     def test_vip_school_and_document_permissions(self):
-        c, _, _, _ = self.user()
+        c, state, _, _ = self.user()
         with self.assertRaises(APIError): c.call('materials')
-        with self.assertRaises(APIError): c.call('exams', {'requestKey':'school-free-key','category':'school','school':'cau-giay'})
-        c.call('dev/upgrade', {'requestKey':secrets.token_hex(12)})
-        self.assertIn('Phiếu',c.call('materials')['title'])
+        for suffix in ('free','vip'):
+            if suffix=='vip':
+                c.call('dev/upgrade', {'requestKey':secrets.token_hex(12)})
+                self.assertIn('Phiếu',c.call('materials')['title'])
+            with self.assertRaises(APIError) as caught:
+                c.call('exams', {'requestKey':'school-'+suffix+'-key','category':'school','school':'cau-giay'})
+            self.assertEqual(caught.exception.status,403)
+        # VIP+ passes the entitlement gate; the retired sample generator stays closed.
+        with connect(self.path,True) as db:
+            db.execute('UPDATE accounts SET vip_plus_expires_at=? WHERE id=?', ('2099-01-01T00:00:00Z',state['account']['id']))
+            before=db.execute('SELECT count(*) FROM exams').fetchone()[0]
         with self.assertRaises(APIError) as caught:
-            c.call('exams', {'requestKey':'school-vip-key','category':'school','school':'cau-giay'})
-        self.assertEqual(caught.exception.status,403)
-        self.assertEqual(len([l for l in c.call('session')['lessons'] if l['week']==c.call('session')['state']['week']+1]),3)
+            c.call('exams', {'requestKey':'school-plus-key','category':'school','school':'cau-giay'})
+        self.assertEqual(caught.exception.status,503)
+        with connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM exams').fetchone()[0],before)
+        snapshot=c.call('session')
+        self.assertEqual(len([l for l in snapshot['lessons'] if l['week']==snapshot['state']['week']+1]),3)
 
-    def test_public_challenge_acceptance_countdown_cancel_and_limits(self):
+    @patch.dict(os.environ, {'MAM_TOAN_UNLIMITED_GAMES':'0'})
+    def test_public_auto_start_countdown_and_daily_limits(self):
         first, state, _, _ = self.user()
         second, _, _, _ = self.user()
         for i in range(3):
@@ -152,8 +173,9 @@ class LearningUpdateTests(unittest.TestCase):
         runtime=self.server.arena.rooms[room['code']]
         runtime['created']=time.time()-301
         self.assertEqual(a.call('arena',{'action':'state',**room})['status'],'cancelled')
-        room=a.call('arena',{'action':'create','public':False})
+        room=a.call('arena',{'action':'create'})
         join=b.call('arena',{'action':'join','code':room['code']})
+        self.assertEqual(a.call('arena',{'action':'state',**room})['status'],'challenged')
         self.assertEqual(room['code'],join['code'])
         self.server.arena.rooms[room['code']]['challengeUntil']=0
         self.assertEqual(a.call('arena',{'action':'state',**room})['status'],'cancelled')

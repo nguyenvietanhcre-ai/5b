@@ -1,0 +1,159 @@
+"""Private, immutable SQL catalogue for school paper/question revisions."""
+import hashlib,json
+from pathlib import Path
+from . import platform_api as api
+D=Path(__file__).with_name('school-exam-data')
+def initialize(db):
+    if not (D/'catalogue-all.json').exists():return
+    packs=json.loads((D/'catalogue-all.json').read_text(encoding='utf-8'))
+    for p in packs:
+        if type(p.get('source',{}).get('originalQuestionCount')) is int:
+            expected=p['source']['originalQuestionCount']
+            if len(p['questions'])!=expected:raise ValueError('School paper must preserve every source question')
+            positions=p['source'].get('expectedSourcePositions')
+            if positions is not None and [q['source'].get('position') for q in p['questions']]!=positions:raise ValueError('School source question order mismatch')
+        identity=p['id']+'-r'+str(p['catalogueRevision']);digest=hashlib.sha256(api.packed(p).encode()).hexdigest()
+        old=db.execute('SELECT payload_sha256 FROM school_paper_versions WHERE id=?',(identity,)).fetchone()
+        if old:
+            if old[0]!=digest:raise ValueError('School catalogue revision conflict: create a new revision')
+            continue
+        metadata={k:v for k,v in p.items() if k!='questions'}
+        db.execute('INSERT INTO school_paper_versions VALUES (?,?,?,?,?,?,?,?)',(identity,p['id'],p['catalogueRevision'],p['kind'],p['school'],p['year'],api.packed(metadata),digest))
+        for position,q in enumerate(p['questions'],1):
+            mode=q['responseMode'];options=q.get('options',[])
+            if mode=='choice' and (len(set(options))!=4 or q['grading']['mode']!='manual' and q['grading']['expected'] not in options):raise ValueError('Invalid school choices')
+            solution={k:q.get(k) for k in ('answer','method','steps','check','rationales','status','unit')}
+            values=(q['id'],q['revision'],q['label'],api.packed(q['prompt']),mode,api.packed(options),api.packed(q['grading']),api.packed(solution),api.packed(q['source']))
+            previous=db.execute('SELECT * FROM school_question_versions WHERE id=?',(q['id'],)).fetchone()
+            if previous is not None:
+                if tuple(previous)!=values:raise ValueError('School question revision conflict: create a new revision')
+            else:db.execute('INSERT INTO school_question_versions VALUES (?,?,?,?,?,?,?,?,?)',values)
+            db.execute('INSERT INTO school_paper_items VALUES (?,?,?)',(identity,position,q['id']))
+def load(db):
+    result=[]
+    for row in db.execute('SELECT * FROM school_paper_versions p WHERE revision=(SELECT max(revision) FROM school_paper_versions WHERE paper_key=p.paper_key) ORDER BY paper_key'):
+        p=json.loads(row['payload_json']);p['paperVersionId']=row['id'];p['questions']=[]
+        for q in db.execute('SELECT q.* FROM school_paper_items i JOIN school_question_versions q ON q.id=i.question_version_id WHERE i.paper_version_id=? ORDER BY i.position',(row['id'],)):
+            prompt=json.loads(q['prompt_json']);value=json.loads(q['solution_json'])
+            value.update(id=q['id'],revision=q['revision'],label=q['label'],prompt=prompt,problem='\n'.join(b['text'] for b in prompt),responseMode=q['response_mode'],options=json.loads(q['options_json']),grading=json.loads(q['grading_json']),source=json.loads(q['source_json']))
+            p['questions'].append(value)
+        result.append(p)
+    return result
+
+
+def source_completeness(paper):
+    questions=paper.get('questions',[]);source=paper.get('source') or {}
+    expected=source.get('originalQuestionCount',len(questions))
+    if type(expected) is not int or expected<1:expected=len(questions)
+    problems=[]
+    if len(questions)!=expected:problems.append(f'Bản này có {len(questions)}/{expected} vị trí câu nguồn.')
+    missing=[q['label'] for q in questions if q.get('source',{}).get('missingSource') or q.get('source',{}).get('missingEssentialFigure')]
+    if missing:problems.append('Nguồn thiếu nội dung hoặc hình bắt buộc: '+', '.join(missing)+'.')
+    partial=bool(source.get('partial'))
+    # The owner explicitly approved opening this excerpt with its limited scope.
+    approved_excerpt=paper.get('id')=='ngoi-sao-2025' and partial
+    positions=source.get('expectedSourcePositions')
+    ordered=questions
+    if paper.get('presentation'):
+        original=[q.get('originalPosition') for q in questions]
+        if sorted(v for v in original if type(v) is int)!=list(range(1,len(questions)+1)):problems.append('Bản luyện chưa giữ đủ vị trí câu gốc.')
+        else:
+            ordered=sorted(questions,key=lambda q:q['originalPosition'])
+            if [q['id'] for q in ordered]!=paper['presentation'].get('sourceIds'):problems.append('Danh sách câu không khớp bản gốc.')
+    if positions is not None:
+        actual=[q.get('source',{}).get('position') for q in ordered]
+        if actual!=positions:problems.append('Số thứ tự câu chưa khớp danh sách nguồn.')
+    structural_complete=not problems
+    if partial:problems.append('Bản trích, chưa đủ đề: chỉ gồm các câu có trong tài liệu, không phải toàn văn đề gốc.')
+    return {'completeSource':not problems,'exportableSource':structural_complete and (not partial or approved_excerpt),
+            'sourceScope':'excerpt' if partial else 'full-paper','sourceQuestionCount':expected,
+            'availableQuestionCount':len(questions)-len(missing),'sourceCompletenessNote':' '.join(problems)}
+
+
+def learning_manifest():
+    # Materialized and reviewed metadata, separate from immutable source rows.
+    return _learning_manifest()
+
+from functools import lru_cache
+@lru_cache(maxsize=1)
+def _learning_manifest():
+    return json.loads((D/'learning-policy.json').read_text(encoding='utf-8'))
+
+def learning_paper(source):
+    import copy
+    manifest=learning_manifest();p=copy.deepcopy(source);groups={}
+    for position,q in enumerate(p['questions'],1):
+        profile=manifest['questions'][q['id']]
+        signature={k:q.get(k,[] if k=='options' else None) for k in ('id','label','prompt','responseMode','options','grading','answer','method','steps','source')}
+        digest=hashlib.sha256(json.dumps(signature,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+        if digest!=profile['sourceDigest'] or profile['originalPosition']!=position:raise api.APIError('Thông tin phân loại cần được cập nhật đúng bản đề nguồn.',503)
+        q.update(originalLabel=q['label'],originalPosition=position,difficulty=profile['difficulty'],difficultyLabel=profile['difficultyLabel'],requiresExplanation=profile['requiresExplanation'],answerFields=copy.deepcopy(profile['fields']),answerInstruction=profile['instruction'],unorderedAnswers=profile['unorderedAnswers'])
+        q['options']=[];q['responseMode']='essay' if q['requiresExplanation'] else 'typed'
+        q['grading']={'mode':'manual' if q['requiresExplanation'] or any(not f['auto'] for f in q['answerFields']) else 'fields'}
+        groups.setdefault(profile['group'],[]).append(q)
+    ranked=[]
+    for group in groups.values():
+        written=any(q['requiresExplanation'] for q in group);difficulty=max(q['difficulty'] for q in group)
+        for q in group:
+            q['section']='written' if written else 'answers';q['difficulty']=difficulty;q['difficultyLabel']={1:'Nhận biết',2:'Cơ bản',3:'Vận dụng',4:'Nâng cao',5:'Tư duy'}[difficulty]
+        ranked.append((written,difficulty,min(q['originalPosition'] for q in group),group))
+    p['questions']=[q for _,_,_,group in sorted(ranked,key=lambda v:v[:3]) for q in group]
+    for i,q in enumerate(p['questions'],1):q['label']='Câu '+str(i)
+    p['presentation']={'version':manifest['version'],'sourceIds':[q['id'] for q in source['questions']],'sourceOrder':[q['originalPosition'] for q in p['questions']],'review':manifest['review']}
+    p['title']+=' · Bản luyện'
+    p['review']=p['review'].replace('đúng thứ tự và các ý','giữ các ý và nhãn câu gốc')
+    p['review']+=' Bản luyện được sắp xếp dễ đến khó; phần cần lập luận ở cuối. Số câu gốc được giữ để đối chiếu.'
+    if not source_completeness(p)['exportableSource']:raise api.APIError('Bản luyện chưa giữ đủ nguồn.',409)
+    return p
+
+def response_values(question,answer):
+    fields=question.get('answerFields')
+    if fields is None:return None
+    if not isinstance(answer,str):raise api.APIError('Đáp án không hợp lệ.')
+    if not answer:return {f['id']:'' for f in fields}
+    if len(fields)==1 and fields[0]['kind']!='explanation' and not answer.lstrip().startswith('{'):values={fields[0]['id']:answer}
+    else:
+        try:values=json.loads(answer)
+        except (ValueError,TypeError):raise api.APIError('Hãy nhập bài làm đúng các ô trả lời.')
+    if not isinstance(values,dict) or set(values)!={f['id'] for f in fields}:raise api.APIError('Thiếu ô trả lời hoặc có ô không hợp lệ.')
+    for f in fields:
+        value=values[f['id']]
+        if not isinstance(value,str) or len(value)>(20000 if f['kind']=='explanation' else 2000):raise api.APIError('Nội dung ô trả lời quá dài.')
+    return values
+
+def response_limit(question):
+    fields=question.get('answerFields')
+    if fields is None:return 20000 if question.get('responseMode')=='essay' else 2000
+    return sum(20000 if f['kind']=='explanation' else 2000 for f in fields)+80*len(fields)
+
+def answer_key(value):
+    import re
+    from fractions import Fraction
+    value=str(value).strip().casefold().replace('−','-').replace('–','-').replace('×','*').replace('÷','/').replace(':','/').replace('pi','π')
+    # Only parse bounded numeric forms, never execute a student's expression.
+    mixed=re.fullmatch(r'(\d+)\s+(?:và\s+)?(\d+)\s*/\s*(\d+)',value)
+    try:
+        if mixed and int(mixed[3]):return Fraction(mixed[1])+Fraction(int(mixed[2]),int(mixed[3]))
+        compact=value.replace(' ','')
+        if re.fullmatch(r'\d{1,3}(?:\.\d{3}){2,}',compact):compact=compact.replace('.','')
+        numeric=compact.replace(',','.')
+        if re.fullmatch(r'[+-]?(?:\d{1,40}(?:\.\d{1,25})?|\d{1,40}/[+-]?\d{1,40})',numeric):return Fraction(numeric)
+        pi=re.fullmatch(r'([+-]?(?:\d+(?:\.\d+)?)?)\*?π(?:/(\d+))?',numeric)
+        if pi:return Fraction(pi[1] if pi[1] not in ('','+','-') else pi[1]+'1')*Fraction(314,100)/int(pi[2] or 1)
+    except (ValueError,ZeroDivisionError,OverflowError):pass
+    compact=re.sub(r'\s+','',value).rstrip('.')
+    return {'bằngnhau':'=','nhỏhơn':'<','béhơn':'<','lớnhơn':'>'}.get(compact,compact)
+
+def response_result(question,answer):
+    values=response_values(question,answer);fields=question['answerFields'];details=[]
+    short=[f for f in fields if f['kind']!='explanation']
+    if question.get('unorderedAnswers') and all(f['auto'] for f in short):
+        from collections import Counter
+        valid=Counter(answer_key(values[f['id']]) for f in short)==Counter(answer_key(f['expected']) for f in short)
+        details=[{'id':f['id'],'correct':valid} for f in short]
+    else:
+        for f in fields:
+            correct=any(answer_key(values[f['id']])==answer_key(v) for v in [f['expected'],*f.get('aliases',[])]) if f['auto'] else None
+            details.append({'id':f['id'],'correct':correct})
+    overall=None if question['grading']['mode']=='manual' else all(d['correct'] is True for d in details)
+    return overall,details

@@ -98,7 +98,9 @@ class EmptyLearningTests(unittest.TestCase):
                 with self.subTest(endpoint=endpoint, body=body):
                     with self.assertRaises(APIError) as caught:
                         client.call(endpoint, {**body, 'requestKey':secrets.token_hex(10)})
-                    self.assertIn('câu hỏi', str(caught.exception))
+                    self.assertEqual(caught.exception.status,409 if endpoint=='exams' else 503)
+                    if endpoint=='exams':
+                        self.assertIn('Lượt được giữ nguyên',str(caught.exception))
         after = self.snapshot()
         for table in ('daily_usage','exams','exam_attempts','duels','arena_members','xp_events','questions'):
             self.assertEqual(before[table], after[table], table)
@@ -133,6 +135,12 @@ class EmptyLearningTests(unittest.TestCase):
             client.call('exams', {'category':'school','school':'cau-giay','requestKey':secrets.token_hex(10)})
         self.assertEqual(caught.exception.status,403)
         self.assertIn('VIP+', str(caught.exception))
+        with connect(self.path, True) as db:
+            db.execute('UPDATE accounts SET vip_plus_expires_at=? WHERE id=?',
+                       (stamp(now()+timedelta(days=30)),state['account']['id']))
+        with self.assertRaises(APIError) as caught:
+            client.call('exams', {'category':'school','school':'cau-giay','requestKey':secrets.token_hex(10)})
+        self.assertIn('đang được biên tập', str(caught.exception))
         with self.assertRaises(APIError) as caught:
             client.call('materials')
         self.assertEqual(caught.exception.status,404)

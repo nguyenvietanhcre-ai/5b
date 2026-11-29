@@ -13,6 +13,8 @@ from backend.platform_api import APIError
 from sqlite_storage import StorageDatabase
 import crypto_compat
 import transfer
+import clean_release
+import core_import
 import release_audit
 from release_bridge import website_request,bunny_transport,bunny_lifecycle,install_release,require_complete
 
@@ -42,6 +44,7 @@ async def bounded_body(request, limit):
 def configure(env):
     # All bindings below are fixed per deployed Worker, never request data.
     os.environ['MAM_TOAN_PUBLIC_ORIGIN'] = env.PUBLIC_ORIGIN
+    os.environ['MAM_TOAN_CLEAN_LIBRARY'] = getattr(env,'MAM_TOAN_CLEAN_LIBRARY','0')
     os.environ['MAM_TOAN_CURRICULUM_SAMPLES'] = getattr(env,'MAM_TOAN_CURRICULUM_SAMPLES','0')
     os.environ['MAM_TOAN_RESET_BASE_URL'] = env.PUBLIC_ORIGIN
     bunny=getattr(env,'BUNNY_STREAM_CONFIG_JSON',None)
@@ -57,10 +60,13 @@ class SchoolBackend(DurableObject):
         self.ctx, self.env = ctx, env
         self.arena = Arena()
         self.database = StorageDatabase(ctx.storage, self.arena)
+        self.sgk_games = None
         self.ready = False
+        self.clean_sealed = False
         self.learning = None
         self.demo_games = None
         self.trial_alarm_scheduled=False
+        self.boss_alarm_active=False
         if getattr(env,'DEMO_GAMES_ENABLED','false')=='true':
             from native_learning import CloudDemoGames
             self.demo_games = CloudDemoGames()
@@ -81,16 +87,31 @@ class SchoolBackend(DurableObject):
                     with api.connect(self.database,True) as db:
                         if not retired(db,5):activate(db)
                 self.database.run(retire_legacy_grade5)
+            from backend.sgk_free_bank import attach_server
+            sgk=SimpleNamespace(database_path=self.database)
+            self.database.run(lambda:attach_server(sgk))
+            self.sgk_games=getattr(sgk,'group_games',None)
             self.ready = True
 
+    def clean_is_ready(self):
+        if not self.clean_sealed:self.clean_sealed=clean_release.is_ready(self.database)
+        return self.clean_sealed
+
     async def schedule_trial_cleanup(self):
-        if not self.trial_alarm_scheduled and getattr(self.env,'QA_LEGACY_CONTRACT','0')!='1':
+        if getattr(self.env,'QA_LEGACY_CONTRACT','0')=='1':return
+        active=bool(list(self.database.storage.sql.exec('SELECT 1 FROM boss_events WHERE settled=0 LIMIT 1')))
+        if not self.trial_alarm_scheduled or active and not self.boss_alarm_active:
             import time
-            await self.ctx.storage.setAlarm(int(time.time()*1000)+3600000)
+            await self.ctx.storage.setAlarm(int(time.time()*1000)+(10000 if active else 300000))
             self.trial_alarm_scheduled=True
+            self.boss_alarm_active=active
 
     async def alarm(self):
+        if str(self.ctx.id) != str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
+            return
         configure(self.env)
+        if getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready():
+            return
         release_id=getattr(self.env,'RELEASE_ID','')
         if release_id and not release_audit.is_open(self.database,release_id):
             import time
@@ -100,7 +121,11 @@ class SchoolBackend(DurableObject):
         from backend import platform_api as api
         from backend.trial_experience import cleanup
         def expire():
-            with api.connect(self.database,True) as db:cleanup(db)
+            with api.connect(self.database,True) as db:
+                cleanup(db)
+                from backend.boss_events import _settle_due
+                import time
+                _settle_due(db,int(time.time()))
         self.database.run(expire)
         self.trial_alarm_scheduled=False
         await self.schedule_trial_cleanup()
@@ -111,9 +136,29 @@ class SchoolBackend(DurableObject):
         try:
             configure(self.env)
             if path.startswith('/__ops/'):
-                transfer.authorize(self.env, request.headers, importing=path == '/__ops/import')
+                transfer.authorize(self.env, request.headers, importing=method == 'POST')
                 release_id=getattr(self.env,'RELEASE_ID','')
-                if path == '/__ops/release-begin' and method == 'POST':
+                if path == '/__ops/core-progress' and method == 'GET':
+                    payload=core_import.progress(self.database)
+                elif path == '/__ops/core-segment' and method == 'POST':
+                    payload=core_import.apply(self.database,await bounded_body(request,3*1024*1024))
+                elif path == '/__ops/source-chunks' and method == 'POST':
+                    payload=clean_release.chunks(self.database,json.loads(await bounded_body(request,4*1024*1024)))
+                elif path == '/__ops/clean-finalize' and method == 'POST':
+                    payload=clean_release.finalize(self.database,json.loads(await bounded_body(request,4096)))
+                elif path == '/__ops/source-check' and method == 'GET':
+                    from urllib.parse import parse_qs
+                    names=parse_qs(urlsplit(request.url).query).get('name',[])
+                    if not 1<=len(names)<=8:raise APIError('Invalid source check.')
+                    payload={'sources':[]}
+                    for name in names:
+                        file=clean_release.MANIFEST['files'].get(name)
+                        if not file:raise APIError('Unknown source.')
+                        raw=clean_release.source_file(self.database,name,file['sha256'])
+                        payload['sources'].append({'name':name,'bytes':len(raw),'sha256':file['sha256']})
+                elif path == '/__ops/source-progress' and method == 'GET':
+                    payload={'chunks':[dict(r) for r in self.database.storage.sql.exec('SELECT name,part,sha256 FROM school_source_chunks')] if clean_release.exists(self.database) else []}
+                elif path == '/__ops/release-begin' and method == 'POST':
                     raw=await bounded_body(request,4096)
                     if json.loads(raw)!={'releaseId':release_id}:raise APIError('Release identity mismatch.',409)
                     payload=release_audit.begin(self.database,release_id)
@@ -125,14 +170,20 @@ class SchoolBackend(DurableObject):
                     require_complete(self.database)
                     payload=release_audit.finalize(self.database,release_id)
                 elif path == '/__ops/status' and method == 'GET':
-                    payload = transfer.status(self.database)
+                    payload = {**transfer.status(self.database),'cleanRelease':clean_release.state(self.database)}
                 elif path == '/__ops/export' and method == 'GET':
                     payload = transfer.export_data(self.database)
                 elif path == '/__ops/import' and method == 'POST':
                     raw = await bounded_body(request, transfer.MAX_TRANSFER)
                     if not 0 < len(raw) <= transfer.MAX_TRANSFER:
                         raise APIError('Tệp chuyển dữ liệu vượt giới hạn 16 MiB.', 413)
-                    payload = transfer.import_data(self.database, json.loads(raw))
+                    data=json.loads(raw)
+                    expected=getattr(self.env,'CLEAN_TRANSFER_SHA256','')
+                    clean=getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1'
+                    if clean and (not expected or data.get('transferSha256')!=expected):raise APIError('Unexpected clean source.',409)
+                    if clean and clean_release.exists(self.database):raise APIError('Already imported.',409)
+                    payload = transfer.import_data(self.database, data)
+                    if clean:clean_release.begin(self.database,expected)
                     self.ready = False
                     self.learning = None
                 elif path == '/__ops/release-content' and method == 'POST':
@@ -156,7 +207,7 @@ class SchoolBackend(DurableObject):
             release_id=getattr(self.env,'RELEASE_ID','')
             if release_id and path!='/api/health' and not recovery and not release_audit.is_open(self.database,release_id):
                 return Response('Bản cập nhật đang được kiểm tra. Vui lòng quay lại sau ít phút.',status=503,headers={'Cache-Control':'no-store','Retry-After':'30','X-5BMath-Maintenance':'1'})
-            pending_import = getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.table_names(self.database)
+            pending_import = (getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready()) or (getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.table_names(self.database))
             if path == '/api/health' and method == 'GET':
                 return Response.json({'status': 'ok', 'ready': not pending_import and (not release_id or release_audit.is_open(self.database,release_id)),
                                       'backend': 'python-durable-object-sqlite'}, headers={'Cache-Control': 'no-store'})
@@ -179,6 +230,9 @@ class SchoolBackend(DurableObject):
                     raise APIError('Use application/json', 415)
                 limit = 32768 if path.startswith(('/api/family/','/api/trial/')) else 262144 if path.startswith(('/api/staff/','/api/website/admin/')) else 16384
                 if path in ('/api/staff/lessons','/api/staff/native-lessons'):limit=8*1024*1024
+                if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/attachments',path):limit=3*1024*1024
+                if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',path):limit=512*1024
+                if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',path):limit=1048576+2048
                 if re.fullmatch(r'/api/(?:v1|local-pilot)/exams/\d+/scratch',path):limit=1048576+2048
                 if re.fullmatch(r'/api/v1/classes/\d+/assignments/\d+/submissions', path):
                     limit = 4 * ((10 * 1024 * 1024 + 2) // 3) + 2048
@@ -202,12 +256,16 @@ class SchoolBackend(DurableObject):
             handler.server.local_pilot_ports = {handler.server.server_port}
             handler.server.local_pilot = self.learning
             handler.server.cloud_learning_provider = self.learning
-            handler.server.cloud_pdf_enabled = self.learning is not None
+            handler.server.cloud_pdf_enabled = True
             handler.server.local_test_games = self.demo_games
             handler.server.cloud_demo_games = self.demo_games
             handler.server.cloud_paid_credits_enabled = self.learning is not None
             handler.server.bunny_stream_transport = bunny_transport
             handler.server.bunny_upload_lifecycle = bunny_lifecycle
+            handler.server.native_python_backend = True
+            handler.server.clean_library = True
+            handler.server.group_games = self.sgk_games
+            handler.server.school_exam_backend = True
             handler.server.real_accounts = True
             handler.server.family_registration_enabled = getattr(self.env,'QA_LEGACY_CONTRACT','0')!='1'
             handler.server.website_readiness_enabled = getattr(self.env,'QA_LEGACY_CONTRACT','0')!='1'

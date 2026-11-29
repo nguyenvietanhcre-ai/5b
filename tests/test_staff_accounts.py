@@ -1,5 +1,6 @@
 """Account administration behavior, including historical data and access revocation."""
 import json
+from legacy_referral_fixture import historical_referral, release_bot
 import secrets
 import sqlite3
 import tempfile
@@ -341,18 +342,20 @@ class StaffAccountTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError), connect(self.path, True) as db:
             db.execute('UPDATE accounts SET birth_year=birth_year+1 WHERE id=?', (row['id'],))
 
+    @patch.dict('os.environ', {'MAM_TOAN_UNLIMITED_GAMES':'0'})
     def test_admin_manual_plans_change_real_limits_class_access_and_expire_without_rewards(self):
         inviter, inviter_body = self.create()
         _, inviter_state = self.login(inviter['login_identifier'], inviter_body['password'])
         student = StudentClient(self.server)
-        body = self.body(inviteCode=inviter_state['state']['inviteCode'])
+        body = self.body()
         state = student.call('auth/register', body)
+        historical_referral(self.path,inviter['id'],state['account']['id'])
         row = self.admin.call('accounts?q=' + body['login'])['rows'][0]
         self.assertEqual(state['account']['membership'], 'Free')
         self.assertEqual(state['account']['usage']['bot']['limit'], 5)
         for _ in range(5):
-            started=student.call('bot/start', {'requestKey': secrets.token_hex(12)})
-            student.call('game-claim',{'action':'release','claimId':started['gameClaim']['claimId'],'reason':'finish'})
+            student.call('bot/start', {'requestKey': secrets.token_hex(12)})
+            self.assertIsNone(release_bot(student)['claim'])
         self.assert_error(429, student, 'bot/start', {'requestKey': secrets.token_hex(12)})
 
         vip_expiry = now() + timedelta(hours=1)
@@ -361,8 +364,8 @@ class StaffAccountTests(unittest.TestCase):
         self.assertEqual((row['membership'], row['membership_expires_at']), ('VIP', stamp(vip_expiry)))
         self.assertEqual(state['account']['membership'], 'VIP')
         self.assertIsNone(state['account']['usage']['bot']['limit'])
-        started=student.call('bot/start', {'requestKey': secrets.token_hex(12)})
-        student.call('game-claim',{'action':'release','claimId':started['gameClaim']['claimId'],'reason':'finish'})
+        student.call('bot/start', {'requestKey': secrets.token_hex(12)})
+        self.assertIsNone(release_bot(student)['claim'])
         with patch('backend.platform_api.now', return_value=vip_expiry + timedelta(seconds=1)):
             expired = student.call('session')
             self.assertEqual(expired['account']['membership'], 'Free')

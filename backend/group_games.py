@@ -9,6 +9,7 @@ import json
 import re
 import secrets
 import time
+from datetime import datetime, timezone, timedelta
 from copy import deepcopy
 from urllib.parse import parse_qs, urlsplit
 
@@ -107,11 +108,11 @@ class GroupGames:
             enough = sum(q['grade'] == grade and key in q['modes'] for q in self.source.questions) >= TARGET
             modes.append({'key': key, 'title': title, 'mapCount': 10, 'ready': self.enabled() and enough})
         ready = self.enabled() and any(m['ready'] for m in modes)
-        return {'enabled': self.enabled(), 'ready': ready,
+        return {'curriculumWeek':getattr(self.source,'curriculum_week',None),'enabled': self.enabled(), 'ready': ready,
                 'reason': '' if ready else 'Game đang chờ nguồn câu hỏi và chính sách lượt chơi được duyệt.',
                 'modes': modes, 'rules': {'players': PLAYERS, 'target': TARGET, 'roundSeconds': 60, 'intermissionSeconds': 3},
-                'policyStatus': 'qa-only' if self.qa_only else 'approved' if self.policy_approved else 'pending',
-                'sourceStatus': 'qa-only' if self.source.qa_only else 'approved' if source_ready else 'pending'}
+                'policyStatus': getattr(self.source,'policy_status','qa-only' if self.qa_only else 'approved' if self.policy_approved else 'pending'),
+                'sourceStatus': getattr(self.source,'public_status','qa-only' if self.source.qa_only else 'approved' if source_ready else 'pending')}
 
     @staticmethod
     def _save(db, room, now):
@@ -134,7 +135,7 @@ class GroupGames:
 
     @staticmethod
     def _signature(action, body):
-        filtered = {k: v for k, v in body.items() if k in ('mode', 'code', 'round', 'answer')}
+        filtered = {k: v for k, v in body.items() if k in ('mode', 'code', 'round', 'answer', 'composition')}
         canonical = json.dumps([action, filtered], ensure_ascii=False, sort_keys=True, separators=(',', ':'))
         return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -156,8 +157,26 @@ class GroupGames:
         room['deadline'] = start + ROUND_MS
         room['nextAt'] = None
         for player in room['players']:
+            if room.get('hasCompanions') and player.get('isBot'):
+                player['botAt']=start+secrets.randbelow(35000)+5000
+                player['botPlannedCorrect']=secrets.randbelow(100)<65
             player['answered'] = False
             player['answerCorrect'] = None
+
+    def _bot_answer(self,room,player,at):
+        if player['answered']: return
+        player.update(answered=True,answerCorrect=player['botPlannedCorrect'])
+        if player['answerCorrect']:
+            player['correct']+=1;player['steps']=player['correct'];player['lastStepAt']=at
+        player['totalTimeMs']+=at-room['startedAt']
+
+    def _settle_round(self,db,room,at):
+        winners=[p for p in room['players'] if p['steps']>=TARGET]
+        if winners:
+            winner=min(winners,key=lambda p:(p['lastStepAt'],p['seat']))
+            self._finish(db,room,at,'target_reached',winner['studentId'])
+        elif all(p['answered'] or p['forfeited'] for p in room['players']):
+            self._account_time(room,at);room.update(status='intermission',nextAt=at+BREAK_MS)
 
     @staticmethod
     def _account_time(room, end):
@@ -168,6 +187,7 @@ class GroupGames:
                 p['answerCorrect'] = False
 
     def _finish(self, db, room, now, reason, winner=None):
+        if room['status'] in ('finished','cancelled'): return
         if room['status'] == 'playing':
             self._account_time(room, now)
         room.update(status='finished', endReason=reason, winnerId=winner, finishedAt=now, nextAt=None)
@@ -175,7 +195,11 @@ class GroupGames:
                          p['forfeited'], -p['correct'], p['totalTimeMs'], p['lastStepAt'], p['seat']))
         room['rankings'] = []
         for rank, p in enumerate(ranked, 1):
-            points = 6-rank if winner is not None and reason == 'target_reached' and not p['forfeited'] else 0
+            points = max(0,4-rank) if winner is not None and reason == 'target_reached' and not p.get('isBot') else 0
+            if room.get('hasCompanions') and points:
+                day_start = int((datetime.fromtimestamp(now/1000, timezone(timedelta(hours=7))).replace(hour=0,minute=0,second=0,microsecond=0)).timestamp()*1000)
+                used = db.execute("SELECT COALESCE(SUM(r.points),0) FROM group_game_rewards r JOIN group_game_rooms g ON g.id=r.room_id WHERE r.student_id=? AND r.awarded_at>=? AND r.awarded_at<? AND json_extract(g.payload_json,'$.hasCompanions')=1", (p['studentId'],day_start,day_start+86400000)).fetchone()[0]
+                points = min(points,max(0,20-used))
             room['rankings'].append({'studentId': p['studentId'], 'rank': rank, 'points': points,
                                     'correct': p['correct'], 'totalTimeMs': p['totalTimeMs']})
         # Persist result and rewards in this same DB transaction. Duplicate
@@ -191,10 +215,22 @@ class GroupGames:
                            (result['points'], result['studentId']))
 
     def _tick(self, db, room, now):
+        if room['status'] == 'waiting' and room.get('hostId'):
+            if now >= room.get('fillAt', room['createdAt']+30000) or room.get('hostDecision'):
+                while len(room['players']) < PLAYERS:
+                    seat = len(room['players'])
+                    room['players'].append({'studentId': min([p['studentId'] for p in room['players']]+[0])-1,'name':['Thỏ Cà Rốt','Cáo Lá Phong','Cú Mê Sách','Mầm Sách','Mèo Lá Nhỏ'][seat], 'isBot':True,'mascot':['rabbit','fox','owl','sprout','cat'][seat], 'xp':0,'seat':seat,'steps':0,'correct':0,'totalTimeMs':0,'lastStepAt':now,'answered':False,'answerCorrect':None,'forfeited':False})
+                room['hostDecision']=True
+            self._save(db,room,now)
+            return
         if room['status'] == 'waiting' and now >= room['createdAt'] + WAITING_MS:
             room.update(status='cancelled', endReason='waiting_expired', winnerId=None)
         # Advance from server boundaries, never from a poll-dependent new clock.
         while True:
+            if room['status'] == 'playing' and room.get('hasCompanions'):
+                pending=sorted((p for p in room['players'] if p.get('isBot') and not p['answered']),key=lambda p:(p['botAt'],p['seat']))
+                if pending and pending[0]['botAt']<=min(now,room['deadline']-1):
+                    p=pending[0]; self._bot_answer(room,p,p['botAt']); self._settle_round(db,room,p['botAt']); continue
             if room['status'] == 'playing' and now >= room['deadline']:
                 self._account_time(room, room['deadline'])
                 room.update(status='intermission', nextAt=room['deadline'] + BREAK_MS)
@@ -236,7 +272,8 @@ class GroupGames:
             room = {'id': rid, 'code': code, 'mode': mode, 'grade': grade, 'createdAt': now,
                     'status': 'waiting', 'mapIndex': secrets.randbelow(10), 'round': 0, 'target': TARGET,
                     'players': [], 'questions': questions, 'deadline': None, 'nextAt': None,
-                    'rankings': [], 'winnerId': None, 'endReason': None, 'sourceRevision': self.source.revision}
+                    'rankings': [], 'winnerId': None, 'endReason': None, 'sourceRevision': self.source.revision,
+                    'hostId':sid,'fillAt':now+30000,'hostDecision':False}
             db.execute('INSERT INTO group_game_rooms VALUES (?,?,?,?,?,?,?)',
                        (rid, code, mode, grade, 'waiting', api.packed(room), now))
         else:
@@ -248,10 +285,14 @@ class GroupGames:
                 fail('Phòng không tồn tại.', 404)
             room = self._load(db, row['id'])
             self._tick(db, room, now)
-            if room['status'] != 'waiting' or len(room['players']) >= PLAYERS:
+            if room['status'] != 'waiting' or sum(not p.get('isBot') for p in room['players']) >= PLAYERS:
                 fail('Phòng đã bắt đầu hoặc đã đủ người.', 409)
             if grade != room['grade']:
                 fail('Người chơi cần cùng khối lớp.', 403)
+        if len(room['players'])>=PLAYERS:
+            bot=next((p for p in room['players'] if p.get('isBot')),None)
+            if bot: room['players'].remove(bot)
+        for seat,p in enumerate(room['players']): p['seat']=seat
         pet = db.execute('SELECT m.name,c.xp FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE c.student_id=?', (sid,)).fetchone()
         if not pet:
             fail('Hồ sơ linh vật chưa sẵn sàng.', 409)
@@ -260,7 +301,8 @@ class GroupGames:
             'steps': 0, 'correct': 0, 'totalTimeMs': 0, 'lastStepAt': now,
             'answered': False, 'answerCorrect': None, 'forfeited': False})
         if len(room['players']) == PLAYERS:
-            self._start_round(room, now)
+            room['hostDecision']=True
+        if room.get('hostDecision'): self._tick(db,room,now)
         self._save(db, room, now)
         self._remember(db, sid, key, signature, room['id'])
         return self.view(room, sid, now)
@@ -280,8 +322,28 @@ class GroupGames:
         self._tick(db, room, now)
         if repeated:
             return self.view(room, sid, now)
+        if action in ('start','wait'):
+            if room['status']!='waiting' or sid!=room.get('hostId'): fail('Chỉ chủ phòng được chọn bắt đầu hoặc chờ thêm.',403)
+            if action=='wait':
+                room.update(fillAt=now+30000,hostDecision=False)
+            else:
+                if not room.get('hostDecision'): fail('Phòng đang chờ thêm bạn.',409)
+                composition=','.join(str(p['studentId']) for p in room['players'])
+                if body.get('composition')!=composition: fail('Thành phần phòng đã thay đổi. Em hãy xem và xác nhận lại.',400)
+                room['hasCompanions']=any(p.get('isBot') for p in room['players'])
+                self._start_round(room,now)
+            self._save(db,room,now)
+            self._remember(db,sid,key,signature,rid)
+            return self.view(room,sid,now)
         if action == 'leave':
-            if room['status'] == 'waiting':
+            if room['status']=='waiting' and sid==room.get('hostId'):
+                room.update(status='cancelled',endReason='host_disbanded',hostDecision=False)
+                for member in room['players']:
+                    if member.get('isBot') or member['studentId']==sid: continue
+                    account=db.execute('SELECT account_id FROM students WHERE id=?',(member['studentId'],)).fetchone()
+                    if account:
+                        db.execute("INSERT INTO notifications(account_id,kind,title,body,sender_name,sender_role,created_at) VALUES (?,'staff_message','Chủ phòng đã giải tán phòng',?,'5BMath','system',?)",(account[0],MODES[room['mode']]+' · Phòng '+room['code']+' đã đóng. Em có thể về sảnh để tìm trận khác.',api.stamp()))
+            elif room['status'] == 'waiting':
                 room['players'] = [p for p in room['players'] if p['studentId'] != sid]
                 for seat, p in enumerate(room['players']):
                     p['seat'] = seat
@@ -322,7 +384,8 @@ class GroupGames:
     def view(room, sid, now):
         public = {k: deepcopy(room.get(k)) for k in ('id', 'code', 'mode', 'grade', 'status', 'createdAt', 'mapIndex', 'round', 'deadline', 'nextAt', 'target', 'winnerId', 'endReason', 'rankings')}
         public['serverTime'] = now
-        public['waitingExpiresAt'] = room['createdAt'] + WAITING_MS
+        public.update(hostId=room.get('hostId'),hostDecision=room.get('hostDecision',False),fillAt=room.get('fillAt'),hasCompanions=room.get('hasCompanions',False))
+        public['waitingExpiresAt'] = None if room.get('hostId') else room['createdAt'] + WAITING_MS
         public['public'] = room.get('public', True) is True and room.get('playMode', 'human') == 'human'
         public['meStudentId'] = sid
         # Project rank without changing seat order, engine state or rewards.
@@ -337,6 +400,7 @@ class GroupGames:
             value = {k: p[k] for k in ('studentId', 'name', 'mascot', 'xp', 'seat', 'steps', 'correct', 'totalTimeMs', 'answered', 'forfeited')}
             if p['studentId'] == sid:
                 value['answerCorrect'] = p['answerCorrect']
+            value['isBot'] = p.get('isBot',False)
             value['mine'] = p['studentId'] == sid
             value['liveRank'] = live_ranks[p['studentId']]
             value['mascotXp'] = min(1000000000,p['xp'] + next((r['points'] for r in room['rankings'] if r['studentId'] == p['studentId']), 0))
@@ -349,13 +413,13 @@ class GroupGames:
         public['question'] = None
         if room['status'] == 'playing':
             q = room['questions'][room['round']-1]
-            public['question'] = {k: deepcopy(q[k]) for k in ('id', 'revision', 'text', 'responseMode', 'options', 'inputGuide') if k in q}
+            public['question'] = {k: deepcopy(q[k]) for k in ('id', 'revision', 'text', 'responseMode', 'options', 'inputGuide', 'sampleDiagram','promptLines','optionDisplay','dataTable','curriculum') if k in q}
         return public
 
 
 def leaderboard(db, query):
     kind = query.get('kind', ['mascot'])[0]
-    if kind not in ('mascot', 'duel', *MODES):
+    if kind not in ('mascot', 'duel', 'boss', *MODES):
         fail('Loại bảng xếp hạng không hợp lệ.')
     try:
         offset = int(query.get('offset', ['0'])[0])
@@ -368,12 +432,14 @@ def leaderboard(db, query):
         metric, params = 'SELECT student_id,xp points FROM student_companions', ()
     elif kind == 'duel':
         metric, params = 'SELECT student_id,SUM(delta) points FROM xp_events WHERE duel_player_id IS NOT NULL GROUP BY student_id', ()
+    elif kind == 'boss':
+        metric, params = 'SELECT student_id,SUM(correct) points,SUM(answer_seconds) seconds FROM boss_members WHERE submitted>0 GROUP BY student_id', ()
     else:
-        metric, params = 'SELECT student_id,SUM(points) points FROM group_game_rewards WHERE mode=? GROUP BY student_id', (kind,)
+        metric, params = "SELECT r.student_id,SUM(r.points) points FROM group_game_rewards r JOIN group_game_rooms g ON g.id=r.room_id WHERE r.mode=? AND COALESCE(json_extract(g.payload_json,'$.hasCompanions'),0)=0 GROUP BY r.student_id", (kind,)
     rows = db.execute('WITH metric AS (' + metric + ') SELECT s.id,s.full_name,m.name mascot,c.xp,metric.points '
         'FROM metric JOIN students s ON s.id=metric.student_id '
-        'JOIN student_companions c ON c.student_id=s.id JOIN mascots m ON m.id=c.mascot_id '
-        'ORDER BY metric.points DESC,s.id ASC', params).fetchall()
+        'JOIN student_companions c ON c.student_id=s.id JOIN mascots m ON m.id=c.mascot_id ' +
+        ('ORDER BY metric.points DESC,metric.seconds ASC,s.id ASC' if kind == 'boss' else 'ORDER BY metric.points DESC,s.id ASC'), params).fetchall()
     results = [{'rank': n, 'studentId': row['id'], 'name': safe_nickname(row['full_name']),
                 'mascot': api.mascot_code(row['mascot']), 'xp': row['xp'], 'points': row['points']} for n, row in enumerate(rows, 1)]
     return {'kind': kind, 'top3': results[:3], 'items': results[3+offset:3+offset+limit],
@@ -392,12 +458,12 @@ def dispatch(handler, method, path, body):
             fail('Phiên đăng nhập cần được tải lại.', 403)
         from .system_settings import require_feature
         require_feature(db, 'leaderboard_open' if path == BASE + '/leaderboard' else 'arena_open')
-        service = getattr(handler.server, 'group_games', None) or GroupGames()
+        service = claims._group_service(handler)
         grade = api.grade_for_student(db, session['student_id'], session['birth_year'])
         query = parse_qs(urlsplit(handler.path).query)
         local_runtime=getattr(handler.server,'local_test_games',None)
         if local_runtime is not None and path!=BASE+'/leaderboard':
-            if local_runtime.allowed(handler):
+            if local_runtime.allowed(handler,group_games=True):
                 service=local_runtime.group_games
             elif method=='GET' and path==BASE+'/catalogue':
                 return {**GroupGames().catalogue(grade),'localTest':True,'sourceStatus':'localhost-required',
@@ -417,24 +483,24 @@ def dispatch(handler, method, path, body):
             for row in db.execute("SELECT payload_json FROM group_game_rooms WHERE mode=? AND grade=? AND status='waiting'", (mode, grade)).fetchall():
                 room = json.loads(row[0]); service._tick(db, room, service.clock()); claims.sync_group(db, room)
                 if (room['status'] == 'waiting' and room.get('public',True) and room.get('playMode','human')=='human'
-                        and room.get('sourcePool',claims.pool(handler,db))==claims.pool(handler,db) and room['sourceRevision'] in getattr(service,'accepted_source_revisions',{service.source.revision})
+                        and room.get('sourcePool',claims.pool(handler,db,mode))==claims.pool(handler,db,mode) and room['sourceRevision'] in getattr(service,'accepted_source_revisions',{service.source.revision})
                         and not any(p['studentId'] == session['student_id'] and not p.get('forfeited',False) for p in room['players'])):
-                    rooms.append({k: room[k] for k in ('id', 'code', 'mode', 'status', 'grade')} | {'playerCount': len(room['players'])})
+                    rooms.append({k: room[k] for k in ('id', 'code', 'mode', 'status', 'grade')} | {'playerCount': sum(not p.get('isBot') for p in room['players'])})
             return {'rooms': rooms}, 200
         if method == 'POST' and path in (BASE + '/rooms', BASE + '/join',BASE+'/quick'):
             return claims.group_admission(handler,db,session,service,body,'quick' if path.endswith('/quick') else 'create' if path.endswith('/rooms') else 'join',grade),200
-        match = re.fullmatch(re.escape(BASE) + r'/rooms/([a-f0-9]{32})(?:/(answer|leave))?', path)
+        match = re.fullmatch(re.escape(BASE) + r'/rooms/([a-f0-9]{32})(?:/(answer|leave|start|wait))?', path)
         if match:
             rid, action = match.groups()
             if method == 'GET' and not action:
                 room = service._load(db, rid); service._member(room, session['student_id'])
-                if room['status'] in ACTIVE and room.get('sourcePool',claims.pool(handler,db))!=claims.pool(handler,db):fail('Nguồn câu của phòng không mở ở địa chỉ truy cập này.',403)
+                if room['status'] in ACTIVE and room.get('sourcePool',claims.pool(handler,db,room['mode']))!=claims.pool(handler,db,room['mode']):fail('Nguồn câu của phòng không mở ở địa chỉ truy cập này.',403)
                 service._tick(db, room, service.clock())
                 claims.sync_group(db,room)
                 return {'room': service.view(room, session['student_id'], service.clock()),'gameClaim':claims.public(handler,db,claims._row(db,session['student_id']))}, 200
             if method == 'POST' and action:
                 room=service._load(db,rid);service._member(room,session['student_id'])
-                if room['status'] in ACTIVE and room.get('sourcePool',claims.pool(handler,db))!=claims.pool(handler,db):fail('Nguồn câu của phòng không mở ở địa chỉ truy cập này.',403)
+                if room['status'] in ACTIVE and room.get('sourcePool',claims.pool(handler,db,room['mode']))!=claims.pool(handler,db,room['mode']):fail('Nguồn câu của phòng không mở ở địa chỉ truy cập này.',403)
                 claims.guard_generation(handler,db,session,body,rid)
                 view=service.mutate(db,session,rid,body,action);room=service._load(db,rid);claims.sync_group(db,room)
                 return {'room':view,'gameClaim':claims.public(handler,db,claims._row(db,session['student_id']))},200

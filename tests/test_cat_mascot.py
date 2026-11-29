@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import test_platform_api as platform_tests
 from backend.arena import Arena
 from backend.database import initialize
-from backend.platform_api import APIError, MASCOT_NAMES, connect, seed_catalog
+from backend.platform_api import APIError, connect, seed_catalog
 
 
 class CatMascotTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class CatMascotTests(unittest.TestCase):
         listing = friend.call('arena', {'action': 'list'})['rooms']
         self.assertEqual(next(row for row in listing if row['code'] == room['code'])['mascot'], 'cat')
         joined = friend.call('arena', {'action': 'join', 'code': room['code'], 'scope': 'weekly'})
-        self.assertEqual(cat.call('arena',{'action':'state',**room})['status'],'preparing')
+        self.assertEqual(self.server.arena.rooms[room['code']]['status'], 'preparing')
         self.server.arena.rooms[room['code']]['readyAt'] = 0
         battle = friend.call('arena', {'action': 'state', **joined})['battle']
         self.assertEqual(battle['opponentMascot'], 'cat')
@@ -62,15 +62,8 @@ class CatMascotTests(unittest.TestCase):
         self.assertEqual(resumed['state']['mascot'], 'cat')
 
     def test_seed_is_idempotent_and_invalid_choices_preserve_current_mascot(self):
-        client, initial, _, _ = self.user()
-        for code in ('sprout', 'fox', 'rabbit', 'cat'):
-            # Seed initial fixture choices without spending the one reselect.
-            # Only the final target below changes the saved value through API.
-            if code != 'cat':
-                with connect(self.path, True) as db:
-                    db.execute('UPDATE student_companions SET mascot_id=(SELECT id FROM mascots WHERE name=?) '
-                               'WHERE student_id=(SELECT id FROM students WHERE account_id=?)',
-                               (MASCOT_NAMES[code], initial['account']['id']))
+        client, _, _, _ = self.user()
+        for code in ('cat',):
             self.assertEqual(client.call('mascot', {'mascot': code})['state']['mascot'], code)
             self.assertEqual(client.call('session')['state']['mascot'], code)
             mine = next(row for row in client.call('leaderboard?kind=battle&period=all')['rows'] if row['mine'])

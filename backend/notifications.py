@@ -4,6 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 from .nickname_policy import safe_nickname
 from .platform_api import APIError, stamp
 
+PROGRAM_NOTICE_FILTER = "kind NOT IN ('referral_vip_reward','referral_contact_support') AND NOT (sender_role='system' AND title='Nhận thưởng giới thiệu')"
+
 INBOX_SIZE = 5
 OUTBOX_SIZE = 25
 GROUPS = [('all', 'Tất cả tài khoản'), ('Free', 'Tài khoản Free'),
@@ -24,34 +26,22 @@ def page_number(path):
 
 def inbox(db, account_id, page=1):
     counts = db.execute('SELECT count(*) total,count(CASE WHEN read_at IS NULL THEN 1 END) unread '
-                        'FROM notifications WHERE account_id=?', (account_id,)).fetchone()
-    rows = db.execute(f'SELECT {INBOX_FIELDS} FROM notifications WHERE account_id=? '
+                        'FROM notifications WHERE account_id=? AND '+PROGRAM_NOTICE_FILTER, (account_id,)).fetchone()
+    rows = db.execute(f'SELECT {INBOX_FIELDS} FROM notifications WHERE account_id=? AND {PROGRAM_NOTICE_FILTER} '
                       'ORDER BY (read_at IS NOT NULL),created_at DESC,id DESC LIMIT ? OFFSET ?',
                       (account_id, INBOX_SIZE, (page-1)*INBOX_SIZE)).fetchall()
     return {'rows': [dict(row) for row in rows], 'total': counts['total'], 'unreadCount': counts['unread'],
             'page': page, 'pageSize': INBOX_SIZE}
 
 
-def referrals(db, account_id, page=1):
-    total = db.execute('SELECT count(*) FROM account_referrals WHERE inviter_account_id=?', (account_id,)).fetchone()[0]
-    rows = db.execute('SELECT r.id,s.full_name,r.registered_at,r.first_vip_upgraded_at,r.reward_status,'
-                      'r.reward_granted_at,r.reward_vip_expires_at,rc.confirmed_at support_confirmed_at '
-                      'FROM account_referrals r JOIN students s ON s.account_id=r.invitee_account_id '
-                      'LEFT JOIN referral_reward_confirmations rc ON rc.referral_id=r.id WHERE r.inviter_account_id=? '
-                      'ORDER BY r.registered_at DESC,r.id DESC LIMIT ? OFFSET ?',
-                      (account_id, INBOX_SIZE, (page-1)*INBOX_SIZE)).fetchall()
-    return {'rows': [{**dict(row), 'full_name': safe_nickname(row['full_name'])} for row in rows],
-            'total': total, 'page': page, 'pageSize': INBOX_SIZE}
-
-
 def read_notice(db, account_id, identity):
-    row = db.execute(f'SELECT {INBOX_FIELDS} FROM notifications WHERE id=? AND account_id=?',
+    row = db.execute(f'SELECT {INBOX_FIELDS} FROM notifications WHERE id=? AND account_id=? AND {PROGRAM_NOTICE_FILTER}',
                      (identity, account_id)).fetchone()
     if not row:
         raise APIError('Không tìm thấy thông báo của tài khoản này.', 404)
     if row['read_at'] is None:
-        db.execute('UPDATE notifications SET read_at=? WHERE id=? AND account_id=?', (stamp(), identity, account_id))
-    return dict(db.execute(f'SELECT {INBOX_FIELDS} FROM notifications WHERE id=? AND account_id=?',
+        db.execute(f'UPDATE notifications SET read_at=? WHERE id=? AND account_id=? AND {PROGRAM_NOTICE_FILTER}', (stamp(), identity, account_id))
+    return dict(db.execute(f'SELECT {INBOX_FIELDS} FROM notifications WHERE id=? AND account_id=? AND {PROGRAM_NOTICE_FILTER}',
                            (identity, account_id)).fetchone())
 
 

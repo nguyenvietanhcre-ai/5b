@@ -109,9 +109,9 @@ class NotificationTests(unittest.TestCase):
         own = self.teacher.call('notifications')
         self.assertEqual(own['groups'], [])
         self.assertEqual([row['id'] for row in own['classes']], self.classes[:1])
-        for group, count in [('all', 6), ('Free', 2), ('VIP', 1), ('SVip', 3)]:
+        for group, count in [('all', 6), ('Free', 2), ('VIP', 1), ('VIP+', 0), ('SVip', 3)]:
             self.assertEqual(self.admin.call('notifications/preview', {'audience': group})['recipientCount'], count)
-        for group in ('all', 'Free', 'VIP', 'SVip'):
+        for group in ('all', 'Free', 'VIP', 'VIP+', 'SVip'):
             self.error(403, self.teacher, 'notifications/preview', {'audience': group})
             self.error(403, self.teacher, 'notifications', self.announcement(audience=group))
         for cid in self.classes[1:]:
@@ -175,10 +175,17 @@ class NotificationTests(unittest.TestCase):
         with connect(self.path, True) as db:
             for index in range(12):
                 ids.append(db.execute("INSERT INTO notifications(account_id,kind,title,body,created_at,read_at) "
-                    "VALUES (?,'referral_contact_support',?,?,?,?)", (self.accounts[0], f'Thông báo {index}',
+                    "VALUES (?,'staff_message',?,?,?,?)", (self.accounts[0], f'Thông báo {index}',
                     'Dòng một\nDòng hai <b>chữ nguyên văn</b>', stamp(base+timedelta(minutes=max(index,11) if index>=10 else index)),
                     stamp(base) if index < 3 else None)).lastrowid)
         student = self.student()
+        # Hidden program notices remain in history, without badges or readable
+        # details through the retired program's inbox surface.
+        hidden=[]
+        with connect(self.path,True) as db:
+            for kind,title in (('referral_vip_reward','Thưởng cũ'),('referral_contact_support','Liên hệ cũ'),('staff_message','Nhận thưởng giới thiệu')):
+                hidden.append(db.execute('INSERT INTO notifications(account_id,kind,title,body,created_at) VALUES (?,?,?,?,?)',
+                    (self.accounts[0],kind,title,'Lịch sử giữ nguyên',stamp())).lastrowid)
         page = student.call('notifications')
         self.assertEqual((page['pageSize'], page['total'], page['unreadCount']), (5, 12, 9))
         self.assertEqual([r['id'] for r in page['rows']], ids[-1:-6:-1])
@@ -186,7 +193,7 @@ class NotificationTests(unittest.TestCase):
         # the database write reservation, without requesting a second one.
         with connect(self.path, True):
             self.assertEqual(student.call('notifications')['total'], 12)
-            self.assertEqual(student.call('referrals')['total'], 0)
+            self.error(410,student,'referrals')
         second = student.call('notifications?page=2')
         self.assertEqual([r['id'] for r in second['rows']], [ids[i] for i in (6, 5, 4, 3, 2)])
         snapshot = student.call('session')['account']
@@ -204,10 +211,15 @@ class NotificationTests(unittest.TestCase):
         for invalid in ('0', '-1', 'bad'):
             self.error(400, student, 'notifications?page=' + invalid)
         self.assertEqual(student.call('notifications?page=99')['rows'], [])
+        for identity in hidden:
+            self.error(404,student,f'notifications/{identity}/read',{})
+        with connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM notifications WHERE account_id=?',(self.accounts[0],)).fetchone()[0],15)
+            self.assertTrue(all(db.execute('SELECT read_at FROM notifications WHERE id=?',(identity,)).fetchone()[0] is None for identity in hidden))
         student.csrf = 'invalid'
         self.error(403, student, f'notifications/{ids[-2]}/read', {})
 
-    def test_referrals_five_latest_registration_order_and_snapshot_total(self):
+    def test_retired_referrals_are_hidden_and_historical_rows_preserved(self):
         ids = []
         with connect(self.path, True) as db:
             invite = db.execute('SELECT invite_code FROM accounts WHERE id=?', (self.accounts[0],)).fetchone()[0]
@@ -219,14 +231,21 @@ class NotificationTests(unittest.TestCase):
                 ids.append(db.execute('INSERT INTO account_referrals(inviter_account_id,invitee_account_id,invite_code,registered_at) VALUES (?,?,?,?)',
                     (self.accounts[0], aid, invite, stamp(now()-timedelta(days=index)))).lastrowid)
         student = self.student()
-        first, second = student.call('referrals'), student.call('referrals?page=2')
-        self.assertEqual((first['total'], first['pageSize']), (8, 5))
-        self.assertEqual([r['id'] for r in first['rows']], ids[:5])
-        self.assertEqual([r['id'] for r in second['rows']], ids[5:])
-        self.assertEqual(student.call('session')['account']['referrals'], first['rows'])
-        self.assertEqual(student.call('session')['account']['referralTotal'], 8)
+        with connect(self.path) as db:
+            before=[tuple(r) for r in db.execute('SELECT * FROM account_referrals ORDER BY id')]
+        for path in ('referrals','referrals?page=2'):
+            self.error(410,student,path)
+        snapshot=student.call('session')
+        self.assertNotIn('referrals',snapshot['account'])
+        self.assertNotIn('referralTotal',snapshot['account'])
+        self.assertNotIn('inviteCode',snapshot['state'])
+        initialize(self.path)
+        initialize(self.path)
+        with connect(self.path) as db:
+            self.assertEqual([tuple(r) for r in db.execute('SELECT * FROM account_referrals ORDER BY id')],before)
+            self.assertEqual(len(before),8)
 
-    def test_vip_first_renewal_actual_expiry_referral_once_and_no_manual_receipt(self):
+    def test_vip_receipt_expiry_idempotency_and_no_retired_referral_reward(self):
         with connect(self.path, True) as db:
             invite = db.execute('SELECT invite_code FROM accounts WHERE id=?', (self.accounts[0],)).fetchone()[0]
             db.execute('INSERT INTO account_referrals(inviter_account_id,invitee_account_id,invite_code,registered_at) VALUES (?,?,?,?)',
@@ -250,15 +269,15 @@ class NotificationTests(unittest.TestCase):
             inviter_expiry = db.execute("SELECT strftime('%d/%m/%Y %H:%M',vip_expires_at,'+7 hours') FROM accounts WHERE id=?", (self.accounts[0],)).fetchone()[0]
         self.assertIn(expiry, notices['rows'][0]['body'])
         rewards = self.student().call('notifications')
-        self.assertEqual(rewards['total'], 1)
-        self.assertIn(inviter_expiry, rewards['rows'][0]['body'])
+        self.assertEqual(rewards['total'], 0)
+        self.assertIsNone(inviter_expiry)
         row = self.admin.call('accounts?q=notice-0')['rows'][0]
         self.admin.call(f'accounts/{row["id"]}', {'revision': row['revision'], 'membership': 'VIP',
             'membershipExpiresAt': stamp(now()+timedelta(days=90))})
-        self.assertEqual(self.student().call('notifications')['total'], 1)
+        self.assertEqual(self.student().call('notifications')['total'], 0)
         with connect(self.path) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM vip_purchases').fetchone()[0], 2)
-            self.assertEqual(db.execute('SELECT count(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 1)
+            self.assertEqual(db.execute('SELECT count(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 0)
 
     def test_staff_auth_csrf_input_validation_and_page_bounds(self):
         self.error(401, StaffClient(self.server), 'notifications')

@@ -72,12 +72,12 @@ def pack_rows(db,sid):
     return [dict(r) for r in db.execute("SELECT p.*,p.credits-(SELECT count(*) FROM wallet_debits d WHERE d.pack_id=p.pack_id)-coalesce(s.spent,0) remaining FROM wallet_packs p LEFT JOIN wallet_pack_seeds s ON s.pack_id=p.pack_id WHERE p.student_id=? ORDER BY p.expires_at,p.pack_id",(sid,))]
 
 
-def balance(db,session,config):
-    require_wallet(db);now=api.stamp();packs=pack_rows(db,session['student_id']);scope=scope_keys(db)
+def balance(db,session,config,*,include_scope=True):
+    require_wallet(db);now=api.stamp();packs=pack_rows(db,session['student_id']);scope=scope_keys(db) if include_scope else []
     for pack in packs:pack['usable']=pack['expires_at']>now and pack['remaining']>0 and pack['scope_id']=='qa.g5.vip10'
-    return {'policyVersion':POLICY,'catalog':catalog_view(db,_scope=scope),'membership':membership(db,session),'vip':vip_budget(db,session,config),
+    return {**({'catalog':catalog_view(db,_scope=scope),'scopeKeys':scope} if include_scope else {}),'policyVersion':POLICY,'membership':membership(db,session),'vip':vip_budget(db,session,config),
             'privateRemaining':sum(p['remaining'] for p in packs if p['usable']),'packs':packs,
-            'orders':[order_view(db,session,r[0]) for r in db.execute('SELECT order_id FROM wallet_orders WHERE student_id=? ORDER BY created_at DESC,order_id LIMIT 20',(session['student_id'],))],'scopeKeys':scope,'timezone':'Asia/Saigon',
+            'orders':[order_view(db,session,r[0]) for r in db.execute('SELECT order_id FROM wallet_orders WHERE student_id=? ORDER BY created_at DESC,order_id LIMIT 20',(session['student_id'],))],'timezone':'Asia/Saigon',
             'seededCountersNotice':('Các bộ đếm biên QA có nhãn giả; kho 60 câu tự biên soạn, không tạo thêm câu để lấp hạn mức.' if config.batch_set_key else 'Các bộ đếm biên QA có nhãn giả; kho vẫn chỉ 10 câu.')}
 
 

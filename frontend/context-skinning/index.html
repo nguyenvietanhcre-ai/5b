@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi" data-backend="database">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1F6248">
+  <title>Luyện trừ có nhớ | 5BMath</title>
+  <meta name="description" content="Luyện phép trừ có nhớ lớp 2 qua những câu chuyện gần gũi. Bộ luyện thử nghiệm của 5BMath.">
+  <link rel="icon" href="/5bmath-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/context-skinning.css">
+  <script src="/platform-api.js" defer></script>
+  <script src="/context-skinning.js" defer></script>
+    <!-- 5BMath installed app identity -->
+    <meta name="application-name" content="5BMath">
+    <meta name="apple-mobile-web-app-title" content="5BMath">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <!-- /5BMath installed app identity -->
+</head>
+<body class="context-page">
+  <header class="context-header"><a href="/" aria-label="Trang chủ 5BMath"><img src="/5bmath-logo.svg" width="144" height="58" alt="5BMath — Gieo Mầm Toán"></a><a href="/chuyen-de/">Về chuyên đề</a></header>
+  <main class="context-main" id="context-app">
+    <p class="context-eyebrow">VƯỜN TOÁN · LỚP 2</p>
+    <h1>Luyện trừ có nhớ</h1>
+    <p class="context-lead">Một phép trừ, nhiều câu chuyện. Đọc kỹ để tìm số còn lại nhé!</p>
+    <p class="context-notice">Bộ luyện thử nghiệm miễn phí · Tự biên soạn · Chờ giáo viên duyệt.</p>
+    <p id="context-status" role="status" aria-live="polite">Đang chuẩn bị bài luyện…</p>
+    <section class="context-card" id="context-welcome" hidden>
+      <h2>Em sẵn sàng chưa?</h2>
+      <p>Số bị trừ từ 21 đến 98, số trừ có hai chữ số. Em đọc câu chuyện, nhập đáp số rồi xem cách giải.</p>
+      <p>Bộ luyện có 10 bối cảnh. Kết quả được giữ riêng theo hồ sơ của em; phần thử nghiệm không cộng điểm, kinh nghiệm hoặc trừ lượt đã mua.</p>
+      <button class="btn dark" id="context-start" type="button">Bắt đầu luyện</button>
+    </section>
+    <section class="context-card" id="context-question" hidden aria-labelledby="context-theme">
+      <p class="context-eyebrow" id="context-theme"></p>
+      <h2 class="context-prompt" id="context-prompt"></h2>
+      <form id="context-form">
+        <label for="context-answer">Đáp số của em</label>
+        <div class="context-answer-row"><input id="context-answer" name="answer" type="text" inputmode="numeric" maxlength="100" autocomplete="off" required aria-describedby="context-unit"><span id="context-unit"></span></div>
+        <button class="btn dark" id="context-submit" type="submit">Gửi đáp án</button>
+        <p class="context-hint">Em chỉ nộp một lần cho mỗi câu.</p>
+      </form>
+      <p id="context-result" role="status" aria-live="polite"></p>
+    </section>
+    <div id="context-solution" hidden></div>
+    <div class="context-next" id="context-next-wrap" hidden><button class="btn dark" id="context-next" type="button">Câu tiếp theo</button></div>
+    <details class="context-card" id="context-history-wrap" hidden><summary>Câu em đã luyện gần đây</summary><ul id="context-history"></ul></details>
+    <nav class="context-links" aria-label="Điều hướng học tập"><a href="/gia-dinh/">Chọn hồ sơ con</a><a href="/tai-khoan/">Tài khoản</a></nav>
+    <noscript><p>Em cần bật JavaScript để nhận câu hỏi và gửi đáp án. Phần giới thiệu bộ luyện vẫn có thể đọc tại đây.</p></noscript>
+  </main>
+</body>
+</html>

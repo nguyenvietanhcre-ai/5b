@@ -53,11 +53,8 @@ class OwlMascotTests(unittest.TestCase):
 
     def test_old_catalog_adds_owl_without_changing_existing_companion(self):
         client, _, _ = self.user()
-        account_id = client.call('session')['account']['id']
+        client.call('mascot', {'mascot': 'fox'})
         with connect(self.path, True) as db:
-            # Existing initial choice, not a user reselect.
-            db.execute('UPDATE student_companions SET mascot_id=(SELECT id FROM mascots WHERE name=?) '
-                       'WHERE student_id=(SELECT id FROM students WHERE account_id=?)', ('Cáo Nâu', account_id))
             before = tuple(db.execute('SELECT student_id,mascot_id,xp FROM student_companions').fetchone())
             db.execute('DELETE FROM mascots WHERE name=?', ('Cú mèo',))
         seed_catalog(self.path)
@@ -65,7 +62,8 @@ class OwlMascotTests(unittest.TestCase):
         with connect(self.path) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM mascots WHERE name=?', ('Cú mèo',)).fetchone()[0], 1)
             self.assertEqual(tuple(db.execute('SELECT student_id,mascot_id,xp FROM student_companions').fetchone()), before)
-        self.assertEqual(client.call('mascot', {'mascot': 'cu-meo'})['state']['mascot'], 'cu-meo')
+        fresh, _, _ = self.user()
+        self.assertEqual(fresh.call('mascot', {'mascot': 'cu-meo'})['state']['mascot'], 'cu-meo')
         self.assertEqual(mascot_code('Cú mèo'), 'cu-meo')
 
     def test_owl_persists_and_is_shown_to_both_arena_participants(self):
@@ -81,7 +79,7 @@ class OwlMascotTests(unittest.TestCase):
         self.assertEqual(listed['mascot'], 'cu-meo')
         friend.call('mascot', {'mascot': 'cu-meo'})
         joined = friend.call('arena', {'action': 'join', 'code': room['code']})
-        self.assertEqual(owner.call('arena',{'action':'state',**room})['status'],'preparing')
+        self.assertEqual(self.server.arena.rooms[room['code']]['status'], 'preparing')
         self.server.arena.rooms[room['code']]['readyAt'] = 0
         for client, access in ((owner, room), (friend, joined)):
             state = client.call('arena', {'action': 'state', **access})

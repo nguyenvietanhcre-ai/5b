@@ -124,7 +124,8 @@ class Arena:
         name, grade = payload.get("name"), payload.get("grade")
         difficulty, scope = payload.get("difficulty", 0), payload.get("scope", "weekly")
         source_pool=payload.get('sourcePool','legacy')
-        if source_pool not in ('legacy','local-test','qa-separate'):
+        sgk_pool=isinstance(source_pool,str) and source_pool.startswith('sgk-free:') and len(source_pool)==29 and all(c in '0123456789abcdef' for c in source_pool[9:])
+        if source_pool not in ('legacy','local-test','qa-separate') and not (sgk_pool and question_provider is not None):
             raise ArenaError('Nguồn câu phòng không hợp lệ.')
         try:
             name = validate_nickname(name)
@@ -316,11 +317,11 @@ class Arena:
         if room["status"] == "finished":
             reason = room.get('endReason', 'disconnect' if room['interrupted'] else 'completed')
             if reason == 'forfeit':
-                outcome, points = ('lose', -1) if token in room['abandonedTokens'] else ('win', 0)
+                outcome, points = ('lose', 0) if token in room['abandonedTokens'] else ('win', 0)
             elif room["interrupted"]:
                 outcome, points = "left", 0
             elif player["hp"] == 0:
-                outcome, points = "lose", -1
+                outcome, points = "lose", 0
             elif opponent and opponent["hp"] == 0:
                 outcome, points = "win", 2
             else:

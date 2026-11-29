@@ -88,6 +88,9 @@ def allowed(db, identity, *, session=None, purpose='practice', public_game=False
     row = version(db, identity)
     if not row or row['status'] != 'published':
         return False
+    from .sgk_free_bank import allowed as sgk_allowed
+    sgk=sgk_allowed(db,identity,session=session,purpose=purpose,public_game=public_game)
+    if sgk is not None:return sgk
     from .curriculum_samples import main_allowed
     sample=main_allowed(db,identity,session=session,purpose=purpose,public_game=public_game)
     if sample is not None:return sample

@@ -118,7 +118,7 @@ class BotGroupGames(GroupGames):
     def view(room,sid,now):
         public=GroupGames.view(room,sid,now)
         bot_room=room.get('playMode')=='bot'
-        public.update(playMode='bot' if bot_room else 'human',ranked=not bot_room,
+        public.update(playMode='bot' if bot_room else 'human',ranked=not bot_room and not room.get('hasCompanions',False),
             rewardNotice='Luyện với BOT · Không tính kinh nghiệm hoặc bảng xếp hạng.' if bot_room else '',
             botTimingMode='accelerated-planned' if bot_room else None,
             botSimulationNotice='BOT được chốt theo kết quả đã lập lịch; thời gian BOT là thời gian mô phỏng trong 18 giây cuối câu, không phải thời gian chờ thực tế.' if bot_room else '',

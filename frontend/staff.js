@@ -356,14 +356,6 @@ const StaffApp = (() => {
         previewNotifications();
     }
 
-    function paymentReferrerMarkup(referrer,expanded=false) {
-        if(!referrer) return '<span class="staff-note">Không có người giới thiệu</span>';
-        const membership=referrer.membership==='VIP'?'Vip':referrer.membership;
-        const status=referrer.supportConfirmedAt?'Đã được hỗ trợ nhận thưởng':{pending:'Chờ đủ điều kiện nhận thưởng',granted:'Đã thưởng VIP',customer_service:'Cần đối chiếu phần thưởng'}[referrer.rewardStatus]||'Chưa có trạng thái thưởng';
-        const confirm=!expanded&&referrer.canConfirmSupport&&!referrer.supportConfirmedAt?button('confirm','confirm-referral-support','data-id="'+Number(referrer.referralId)+'" aria-label="Xác nhận hỗ trợ nhận thưởng cho '+esc(referrer.login)+'"','outline staff-referral-confirm'):'';
-        return `<div class="staff-referrer-info"><div class="staff-referrer-heading"><b class="staff-referrer-login">${esc(referrer.login)}</b>${confirm}${badge(membership)}</div>${referrer.name?'<small>'+esc(referrer.name)+'</small>':''}<small class="staff-referral-state">${status}</small>${expanded&&referrer.supportConfirmedAt?'<small>Ngày xác nhận hỗ trợ: '+date(referrer.supportConfirmedAt)+'</small>':''}${expanded&&referrer.rewardGrantedAt?'<small>Ngày nhận thưởng: '+date(referrer.rewardGrantedAt)+'</small>':''}${expanded&&referrer.rewardVipExpiresAt?'<small>VIP sau nhận thưởng đến: '+date(referrer.rewardVipExpiresAt)+'</small>':''}</div>`;
-    }
-
     function paymentContent(row) {
         if(row.isFamilyOrder) {
             const states={granted:'Đã xử lý',pending:'Chờ xử lý',review:'Đang đối soát',cancelled:'Đã hủy'};
@@ -385,15 +377,15 @@ const StaffApp = (() => {
             :'Đã xử lý';
         const status=row.fee_id&&row.status==='paid'?'<span class="staff-badge">Đã hoàn thành</span>':badge(row.status);
         return `<tr><td data-label="Mã đơn / người mua"><b>${esc(row.reference)}</b><small><span class="staff-payer-login">${esc(row.login_identifier)}</span> · ${esc(row.full_name)}</small><small>${date(row.created_at)}</small></td>
-            <td data-label="Người giới thiệu">${row.isFamilyOrder?'Theo từng hồ sơ con':paymentReferrerMarkup(row.referrer)}</td>
+
             <td data-label="Nội dung">${paymentContent(row)}</td><td data-label="Số tiền"><b>${money(row.amount)}</b></td>
             <td data-label="Trạng thái">${status}${row.paid_at?'<small>'+date(row.paid_at)+'</small>':''}${row.reviewReason?'<small>'+esc(row.reviewReason)+'</small>':''}</td>
             <td data-label="Thao tác">${action}</td></tr>`;
     }
     function paymentsView() {
-        const search=`<form class="staff-toolbar" id="staff-filter-form">${input('Mã đơn / học sinh','q',filter.q,'search','placeholder="Mã đơn, tên đăng nhập hoặc biệt danh…" maxlength="100"')}${input('Người giới thiệu','referrer',filter.referrer||'','search','placeholder="Tên đăng nhập hoặc biệt danh người giới thiệu…" maxlength="100"')}${submit('Tìm kiếm')}</form>`;
+        const search=`<form class="staff-toolbar" id="staff-filter-form">${input('Mã đơn / học sinh','q',filter.q,'search','placeholder="Mã đơn, tên đăng nhập hoặc biệt danh…" maxlength="100"')}</form>`;
         return header('Đối soát thanh toán','Theo dõi thanh toán tự động và kiểm tra các khoản tiền cần đối soát.')+
-            panel('Đơn thanh toán',search+'<p class="staff-note staff-payment-note">Loại tài khoản người giới thiệu là gói đang hiệu lực. Trạng thái thưởng được lấy từ hồ sơ giới thiệu.</p>'+(payload.rows?.length?table(['Mã đơn / người mua','Người giới thiệu','Nội dung','Số tiền','Trạng thái','Thao tác'],payload.rows.map(paymentRow)):empty('Không có đơn thanh toán phù hợp','Thử đổi mã đơn, tên người mua, học sinh hoặc người giới thiệu.'))+pagination(),'staff-payment-list')+panel('Giao dịch ngân hàng','<div id="staff-bank-receipts">'+receiptsMarkup()+'</div>','staff-receipt-list');
+            panel('Đơn thanh toán',search+(payload.rows?.length?table(['Mã đơn / người mua','Nội dung','Số tiền','Trạng thái','Thao tác'],payload.rows.map(paymentRow)):empty('Không có đơn thanh toán phù hợp','Thử đổi mã đơn, tên người mua hoặc học sinh.'))+pagination(),'staff-payment-list')+panel('Giao dịch ngân hàng','<div id="staff-bank-receipts">'+receiptsMarkup()+'</div>','staff-receipt-list');
     }
     function receiptReason(row){
         const reasons={paid:'Đã xác nhận thanh toán',settled:'Đã xác nhận thanh toán',processed:'Đã xác nhận thanh toán',amount_mismatch:'Số tiền chưa khớp đơn',unknown_reference:'Chưa tìm thấy đơn theo mã',missing_reference:'Chưa nhận diện được mã thanh toán',ambiguous_reference:'Nội dung có nhiều mã thanh toán',order_cancelled:'Đơn đã hủy',cancelled_order:'Đơn đã hủy',order_paid:'Đơn đã được thanh toán trước đó',already_paid:'Đơn đã được thanh toán trước đó',duplicate_payment:'Có khoản chuyển khác cho đơn đã hoàn tất',wrong_account:'Tài khoản nhận chưa khớp',account_mismatch:'Tài khoản nhận chưa khớp',bank_mismatch:'Ngân hàng nhận chưa khớp',outgoing:'Giao dịch tiền ra',not_incoming:'Giao dịch tiền ra',fee_changed:'Học phí đã thay đổi',fee_paid:'Học phí đã được thanh toán',account_inactive:'Tài khoản học sinh không hoạt động',invalid_owner:'Chủ tài khoản và học phí chưa khớp',legacy_unconfigured:'Đơn cũ chưa đủ thông tin ngân hàng để tự xác nhận'};
@@ -451,7 +443,7 @@ const StaffApp = (() => {
     }
 
     function auditView() {
-        const entities={admission:'Đăng ký đầu vào',class:'Lớp học',enrollment:'Ghi danh',session:'Buổi học',assignment:'Bài tập',class_records:'Điểm danh / nhận xét / điểm',class_fee:'Học phí',class_tuition:'Tính học phí',notification_broadcast:'Thông báo',account:'Học sinh',staff:'Nhân sự',topic:'Chuyên đề',lesson:'Bài học',question:'Câu hỏi',payment:'Thanh toán',referral_reward:'Thưởng giới thiệu',settings:'Cấu hình',catalogue_series:'Series video',catalogue_videos:'Video',catalogue_products:'Đề bán riêng',catalogue_sets:'Nội dung VIP+'};
+        const entities={admission:'Đăng ký đầu vào',class:'Lớp học',enrollment:'Ghi danh',session:'Buổi học',assignment:'Bài tập',class_records:'Điểm danh / nhận xét / điểm',class_fee:'Học phí',class_tuition:'Tính học phí',notification_broadcast:'Thông báo',account:'Học sinh',staff:'Nhân sự',topic:'Chuyên đề',lesson:'Bài học',question:'Câu hỏi',payment:'Thanh toán',settings:'Cấu hình',catalogue_series:'Series video',catalogue_videos:'Video',catalogue_products:'Đề bán riêng',catalogue_sets:'Nội dung VIP+'};
         return header('Nhật ký thay đổi','Theo dõi ai đã cập nhật dữ liệu và thời điểm thực hiện.')+
             panel('Hoạt động quản trị',(payload.rows?.length?table(['Thời điểm','Người thực hiện','Đối tượng','Nội dung'],payload.rows.map(row=>`<tr><td>${date(row.created_at)}</td><td>${esc(row.full_name)}</td><td>${esc(entities[row.entity]||row.entity)} #${esc(row.entity_id)}</td><td>${esc(row.summary)}</td></tr>`)):empty('Chưa có thay đổi'))+pagination());
     }
@@ -756,13 +748,13 @@ const StaffApp = (() => {
             ${select('Loại tài khoản','membership',[['Free','Free'],['VIP','VIP'],['VIP+','VIP+'],['SVip','SVip']],membership)}
             ${input('Hạn quyền học · giờ Việt Nam','membershipExpiresAt',initialExpiry,'datetime-local','aria-describedby="staff-membership-help"')}</div>
             <p id="staff-membership-help" class="staff-note" aria-live="polite"></p>
-            <p class="staff-note">Đây là cấp quyền thủ công, không ghi nhận thanh toán hoặc thưởng giới thiệu. SVip cho quyền học nội bộ; ghi danh vào lớp được quản lý riêng tại Lớp Zoom.</p></section>
+            <p class="staff-note">Đây là cấp quyền thủ công, không ghi nhận thanh toán. SVip cho quyền học nội bộ; ghi danh vào lớp được quản lý riêng tại Lớp Zoom.</p></section>
             <section class="staff-account-section"><h3>Linh vật & kinh nghiệm</h3><div class="staff-form-grid">
             ${select('Linh vật','mascot',mascots,row?.mascot||'sprout')}
             ${input('Điểm kinh nghiệm','points',row?.points??0,'number','required min="0" max="1000000000" step="1"')}</div></section>
             <section class="staff-account-section"><h3>Thông tin đăng nhập</h3>
             ${input(row?'Mật khẩu mới · để trống để giữ mật khẩu hiện tại':'Mật khẩu ban đầu','password','','password',(row?'':'required ')+'minlength="6" maxlength="128" autocomplete="new-password"')}
-            <p class="staff-note">Một tài khoản dành cho một học sinh. Tên đăng nhập gồm ít nhất 3 chữ cái không dấu, số hoặc . _ @ + -. Đổi tên đăng nhập, đổi mật khẩu hoặc tạm khóa sẽ kết thúc các phiên đăng nhập của học sinh. Mã tài khoản, mã giới thiệu và lịch sử được hệ thống quản lý.</p></section>`,
+            <p class="staff-note">Một tài khoản dành cho một học sinh. Tên đăng nhập gồm ít nhất 3 chữ cái không dấu, số hoặc . _ @ + -. Đổi tên đăng nhập, đổi mật khẩu hoặc tạm khóa sẽ kết thúc các phiên đăng nhập của học sinh. Mã tài khoản và lịch sử được hệ thống quản lý.</p></section>`,
             async values=>{
                 const login=String(values.get('login')||'').trim().toLowerCase();
                 const plan=values.get('membership'),expiry=String(values.get('membershipExpiresAt')||'');
@@ -871,53 +863,10 @@ const StaffApp = (() => {
         gradeInput.onchange=()=>{if(form.elements.topicId)form.elements.topicId.innerHTML=topicOptions(gradeInput.value).map(([key,title])=>'<option value="'+key+'">'+esc(title)+'</option>').join('');};
     }
 
-    function referralSupportForm(row) {
-        const referrer=row?.referrer,owner=user?.id;
-        if(!referrer?.canConfirmSupport||referrer.supportConfirmedAt)return;
-        const dialog=document.querySelector('#modal');
-        let pending=false;
-        const blockCancel=event=>{if(pending)event.preventDefault();};
-        const blockBackdrop=event=>{if(pending&&event.target===dialog){event.preventDefault();event.stopImmediatePropagation();}};
-        const trap=event=>{
-            if(event.key!=='Tab')return;
-            const controls=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')].filter(control=>control.getClientRects().length),index=controls.indexOf(document.activeElement);
-            if(!controls.length){event.preventDefault();return;}
-            if(event.shiftKey&&index<=0){event.preventDefault();controls.at(-1).focus();}
-            else if(!event.shiftKey&&index===controls.length-1){event.preventDefault();controls[0].focus();}
-        };
-        openForm('Xác nhận hỗ trợ nhận thưởng',`<div class="staff-referral-support-summary"><p>Xác nhận đã hỗ trợ nhận thưởng cho <b>${esc(referrer.login)}</b> (${esc(referrer.name)})?</p><p>Lượt giới thiệu học sinh: <b>${esc(row.login_identifier)} · ${esc(row.full_name)}</b>.</p></div>`,async()=>{
-            if(user?.id!==owner)throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng tải lại.');
-            if(pending)return;
-            pending=true;
-            const controls=[...dialog.querySelectorAll('button')];
-            controls.forEach(control=>control.disabled=true);
-            try{
-                const result=await request('referrals/'+referrer.referralId+'/confirm-support',{referrerAccountId:referrer.accountId});
-                if(user?.id!==owner)return;
-                for(const payment of payload.rows||[]){
-                    if(payment.referrer?.referralId===referrer.referralId)Object.assign(payment.referrer,{canConfirmSupport:false,supportConfirmedAt:result.supportConfirmedAt,supportConfirmedBy:result.supportConfirmedBy});
-                }
-            }finally{pending=false;controls.forEach(control=>{if(control.isConnected)control.disabled=false;});}
-        },'OK');
-        dialog.addEventListener('cancel',blockCancel);
-        dialog.addEventListener('click',blockBackdrop,true);
-        dialog.addEventListener('keydown',trap);
-        dialog.querySelector('#staff-modal-form').addEventListener('submit',event=>{if(pending){event.preventDefault();event.stopImmediatePropagation();}},true);
-        dialog.addEventListener('close',()=>{
-            dialog.removeEventListener('cancel',blockCancel);
-            dialog.removeEventListener('click',blockBackdrop,true);
-            dialog.removeEventListener('keydown',trap);
-            const target=document.querySelector('[data-staff="confirm-referral-support"][data-id="'+referrer.referralId+'"]')||document.querySelector('.staff-payment-list h2');
-            if(target){if(target.tagName==='H2')target.tabIndex=-1;target.focus({preventScroll:true});}
-        },{once:true});
-        dialog.querySelector('[data-staff="close-modal"]').textContent='Hủy';
-        dialog.querySelector('button[type="submit"]').focus();
-    }
-
     function paymentForm(row) {
         const details=row.isFamilyOrder
             ?(row.reviewReason?`<p>${esc(row.reviewReason)}${Number.isFinite(row.receivedAmount)?' · '+money(row.receivedAmount):''}</p>`:'')
-            :`<div class="staff-payment-referrer"><h3>Người giới thiệu</h3>${paymentReferrerMarkup(row.referrer,true)}</div>`;
+            :'';
         const endpoint=row.isFamilyOrder?'family-payments':'payments';
         openForm('Đối soát đơn '+esc(row.reference),`<div class="staff-payment-summary"><b><span class="staff-payer-login">${esc(row.login_identifier)}</span> · ${esc(row.full_name)}</b><strong>${money(row.amount)}</strong><div>${paymentContent(row)}</div>${details}</div>
             <p>Chỉ xác nhận sau khi đã đối chiếu khoản tiền thực nhận.</p>${input('Nhập lại mã đơn','reference','','text','required autocomplete="off"')}${input('Số tiền đã nhận · đồng','amount','','number','required min="1" step="1"')}`,
@@ -988,7 +937,6 @@ const StaffApp = (() => {
             else if(value==='new-content') contentForm();
             else if(value==='edit-content') contentForm(payload.rows.find(item=>item.id===id));
             else if(value==='confirm-payment') paymentForm(payload.rows.find(item=>item.id===id&&Boolean(item.isFamilyOrder)===(action.dataset.familyOrder==='true')));
-            else if(value==='confirm-referral-support') referralSupportForm(payload.rows.find(item=>item.referrer?.referralId===id));
             else if(value==='account-status') {
                 const row=payload.rows.find(item=>item.id===id),status=row.status==='active'?'suspended':'active';
                 openForm(status==='active'?'Mở lại tài khoản':'Tạm khóa tài khoản',`<p>${esc(row.full_name)} · ${esc(row.login_identifier)}</p><p>${status==='suspended'?'Các phiên đăng nhập học sinh sẽ kết thúc khi tạm khóa.':'Học sinh có thể đăng nhập lại sau khi mở tài khoản.'}</p>`,

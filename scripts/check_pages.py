@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
 
-from backend.server import PAGES, PRIVATE_PAGES
+from backend.server import PAGES, PRIVATE_PAGES, WEBSITE_PAGES
 
 SITE = "https://5bmath.vn/"
 
@@ -71,7 +71,7 @@ def check(output, target):
                 assert link.path.startswith(mount + "/"), (route, href)
                 destination = link.path.removeprefix(mount)
                 supplementary = ('/gia-dinh/','/trai-nghiem/','/quan-tri/phan-loai-cau/','/phap-ly/','/lien-he/','/dieu-khoan/','/bao-ve-du-lieu/','/thanh-toan-va-cung-cap/','/huy-va-hoan-tien/','/khieu-nai/','/ho-tro/','/quan-tri/website/')
-                assert destination in routes or destination in supplementary, (route, href)
+                assert destination in routes or destination in supplementary or destination in WEBSITE_PAGES, (route, href)
                 if destination in supplementary and target!='python':assert (output/destination.strip('/')/'index.html').is_file(), (route,href,'missing supplement')
                 if destination in public:
                     graph[route].add(destination)

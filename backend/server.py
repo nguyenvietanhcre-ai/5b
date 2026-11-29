@@ -51,7 +51,15 @@ WEBSITE_PAGES = {**{'/'+slug+'/':'legal/'+slug+'/index.html' for slug in
     ('phap-ly','lien-he','dieu-khoan','bao-ve-du-lieu','thanh-toan-va-cung-cap','huy-va-hoan-tien','khieu-nai')},
     '/ho-tro/':'support-center/index.html', '/quan-tri/website/':'support-center/index.html',
     '/gia-dinh/':'family/index.html', '/trai-nghiem/':'trial-experience/index.html',
-    '/quan-tri/phan-loai-cau/':'question-access-admin/index.html'}
+    '/quan-tri/phan-loai-cau/':'question-access-admin/index.html',
+    '/luyen-tru-co-nho/':'context-skinning/index.html',
+    '/luyen-hinh-do-luong/':'geometry-pilot/index.html',
+    '/cham-chua-ai/':'ai-feedback/index.html',
+    '/de-theo-truong/':'school-exams/index.html',
+    '/kiem-tra-ca-nhan/':'learning-journey/student.html',
+    '/quan-tri/hanh-trinh/':'learning-journey/staff.html'}
+WEBSITE_PAGES['/demo-cau-hoi-free/'] = 'free-sgk-demo/index.html'
+WEBSITE_PAGES['/ngan-hang-toan-sgk/'] = 'free-sgk-bank/index.html'
 WEBSITE_CUTOVER_STATE = Path(__file__).resolve().parent/'website-cutover-state.json'
 
 def website_cutover_frozen():
@@ -65,6 +73,8 @@ def website_html(body):
         body=body.replace(b'<head>',b'<head><link rel="stylesheet" href="/family-profiles.css"><script src="/family-profiles.js" defer></script>',1)
     if b'website-shell.css' not in body:
         body=body.replace(b'</head>',b'<link rel="stylesheet" href="/website-shell.css"></head>',1)
+    if b'learning-journey.js' not in body:
+        body=body.replace(b'</head>',b'<link rel="stylesheet" href="/learning-journey.css"><script src="/visual-manipulatives.js" defer></script><script src="/learning-journey.js" defer></script></head>',1)
     if b'app-shell.js' not in body:
         body=body.replace(b'</head>',b'<link rel="stylesheet" href="/app-shell.css"><script src="/app-shell.js" defer></script></head>',1)
     if b'legal-footer' not in body and b'data-website-footer' not in body:
@@ -198,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
             prerendered = file.is_relative_to(FRONTEND / 'public-pages')
             try:
                 mime = {".js":"text/javascript", ".css":"text/css", ".html":"text/html",
-                        ".svg":"image/svg+xml", ".webp":"image/webp", ".png":"image/png", ".json":"application/json",
+                        ".svg":"image/svg+xml", ".webp":"image/webp", ".png":"image/png", ".json":"application/json", ".webmanifest":"application/manifest+json",
                         ".txt":"text/plain", ".xml":"application/xml"}[file.suffix]
                 body = file.read_bytes()
                 if file.suffix == '.html' and page != 'entrance' and not prerendered:
@@ -362,14 +372,21 @@ class Handler(BaseHTTPRequestHandler):
                     length = int(self.headers.get('Content-Length', '0'))
                 except ValueError:
                     raise APIError('Invalid content length')
+                school_image_upload = bool(re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/attachments',endpoint))
                 lesson_upload = endpoint in ('/api/staff/lessons', '/api/staff/native-lessons')
-                if lesson_upload or endpoint.startswith(('/api/trial/','/api/family/')):
+                if lesson_upload or school_image_upload or endpoint.startswith(('/api/trial/','/api/family/')):
                     lengths=self.headers.get_all('Content-Length',[])
                     if self.headers.get('Transfer-Encoding') or len(lengths)!=1 or not re.fullmatch(r'[0-9]+',lengths[0]):
                         raise APIError('Invalid content length')
                 limit = 32768 if endpoint.startswith(('/api/trial/','/api/family/')) else 262144 if endpoint.startswith(('/api/staff/', '/api/website/admin/')) else MAX_BODY
+                if endpoint.startswith('/api/v1/learning-journey/'):limit=1024*1024
+                if re.fullmatch(r'/api/v1/learning-journey/attempts/[a-f0-9]{32}/files',endpoint):limit=3*1024*1024
                 if lesson_upload:limit = 8 * 1024 * 1024
+                if school_image_upload:limit=3*1024*1024
+                if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',endpoint):limit=512*1024
+                if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',endpoint):limit=1048576+2048
                 if re.fullmatch(r'/api/v1/exams/\d+/scratch',endpoint):limit=1048576+2048
+                if endpoint=='/api/v1/ai-feedback/attempts':limit=3*1024*1024
                 if re.fullmatch(r'/api/v1/classes/\d+/assignments/\d+/submissions', endpoint):
                     limit = 4 * ((10 * 1024 * 1024 + 2) // 3) + 2048
                 if not 0 < length <= limit:
@@ -428,6 +445,10 @@ def main():
     args = parser.parse_args()
     initialize(args.database)
     initialize_catalog(args.database)
+    from .platform_api import connect as school_connect
+    from .school_catalogue import initialize as initialize_school_catalogue
+    with school_connect(args.database, True) as school_db:
+        initialize_school_catalogue(school_db)
     # A cold arena page can request many CSS/JS files at once.
     # Keep local browser bursts queued instead of refusing core scripts.
     ThreadingHTTPServer.request_queue_size = 128
@@ -439,14 +460,16 @@ def main():
     server.family_registration_enabled = True
     server.website_readiness_enabled = True
     server.native_python_backend = True
+    from .clean_library import enabled as clean_library_enabled
+    server.clean_library = clean_library_enabled()
     server.practice_export_enabled=os.environ.get('MAM_TOAN_PRACTICE_EXPORT')=='1'
     server.practice_export_ports=frozenset(int(p) for p in os.environ.get('MAM_TOAN_PRACTICE_EXPORT_PORTS','8765').split(','))
     if any(not 1024<=p<=65535 for p in server.practice_export_ports):raise ValueError('Trusted native export external port required')
-    if os.environ.get('MAM_TOAN_LOCAL_TEST_GAMES')=='1':
+    if not server.clean_library and os.environ.get('MAM_TOAN_LOCAL_TEST_GAMES')=='1':
         from .local_test_games import NativeLocalTestGames
         ports={int(value) for value in os.environ.get('MAM_TOAN_LOCAL_TEST_GAMES_PORTS','8765').split(',')}
         server.local_test_games=NativeLocalTestGames(ports)
-    if os.environ.get('MAM_TOAN_LOCAL_PILOT')=='1':
+    if not server.clean_library and os.environ.get('MAM_TOAN_LOCAL_PILOT')=='1':
         from .local_pilot import LocalPilot
         server.local_pilot_ports={int(v) for v in os.environ.get('MAM_TOAN_LOCAL_PILOT_PORTS',str(args.port)).split(',')}
         if not server.local_pilot_ports or any(not 1024<=v<=65535 for v in server.local_pilot_ports):raise ValueError('Trusted local pilot external port required')
@@ -454,9 +477,13 @@ def main():
         if hasattr(server.local_pilot.practice,'supports_grade') and getattr(server,'local_test_games',None):
             from .curriculum_samples import install_game_sources
             install_game_sources(server.local_test_games,server.local_pilot.practice.package)
+    from .sgk_free_bank import attach_server
+    attach_server(server)
     server.daemon_threads = True
     from .trial_experience import start_cleanup_worker
     trial_worker,trial_stop=start_cleanup_worker(args.database,interval_seconds=60,frozen=website_cutover_frozen)
+    from .boss_events import start_cleanup_worker as start_boss_cleanup
+    boss_worker,boss_stop=start_boss_cleanup(args.database,frozen=website_cutover_frozen)
     print(f"Mam Toan (Python): http://{args.host}:{server.server_port}", flush=True)
     try:
         server.serve_forever()
@@ -465,6 +492,8 @@ def main():
     finally:
         trial_stop.set()
         trial_worker.join(timeout=2)
+        boss_stop.set()
+        boss_worker.join(timeout=2)
         server.server_close()
 
 if __name__ == "__main__":

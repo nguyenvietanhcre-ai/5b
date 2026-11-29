@@ -90,6 +90,15 @@ class SePayPaymentTests(unittest.TestCase):
                              (state['account']['id'],)).fetchone()[0]
         return client, state, sid
 
+    def legacy_referral(self, inviter, invitee):
+        # Attribution predating migration 0052 remains historical, without
+        # re-enabling registration by referral or new rewards.
+        with connect(self.path, True) as db:
+            historical_code = db.execute('SELECT invite_code FROM accounts WHERE id=?',
+                                         (inviter['account']['id'],)).fetchone()[0]
+            db.execute("INSERT INTO account_referrals(inviter_account_id,invitee_account_id,invite_code,registered_at) VALUES (?,?,?,?)",
+                       (inviter['account']['id'], invitee['account']['id'], historical_code, stamp()))
+
     def classroom(self, client, state, sid, amount=350000):
         with connect(self.path, True) as db:
             year = db.execute('SELECT academic_year_id FROM student_grades WHERE student_id=?',
@@ -265,20 +274,24 @@ class SePayPaymentTests(unittest.TestCase):
         self.assertEqual(self.snapshot(state['account']['id']), before)
         self.assertEqual(self.order_status(order), 'pending')
 
-    def test_first_purchase_rewards_saved_referrer_once_renewal_only_extends_buyer(self):
+    def test_first_purchase_preserves_legacy_referral_without_new_reward(self):
         inviter, invited_state, _ = self.student()
-        buyer, state, _ = self.student(invited_state['state']['inviteCode'])
+        buyer, state, _ = self.student()
+        self.legacy_referral(invited_state, state)
+        before_inviter = self.snapshot(invited_state['account']['id'])
         order = buyer.call('payments', {})['order']
         event = self.event(order)
         self.assertEqual(self.receive(event)[1], 201)
         after_buyer = self.snapshot(state['account']['id'])
         after_inviter = self.snapshot(invited_state['account']['id'])
-        self.assertEqual(inviter.call('session')['account']['membership'], 'VIP')
+        self.assertEqual(inviter.call('session')['account']['membership'], 'Free')
+        self.assertEqual(after_inviter, before_inviter)
         with connect(self.path) as db:
             relation = db.execute('SELECT * FROM account_referrals WHERE invitee_account_id=?',
                                   (state['account']['id'],)).fetchone()
             self.assertEqual(relation['inviter_account_id'], invited_state['account']['id'])
-            self.assertEqual(relation['reward_status'], 'granted')
+            self.assertEqual(relation['reward_status'], 'pending')
+            self.assertIsNone(relation['qualifying_purchase_id'])
         self.receive(event)
         self.assertEqual(self.snapshot(state['account']['id']), after_buyer)
         self.assertEqual(self.snapshot(invited_state['account']['id']), after_inviter)
@@ -289,10 +302,11 @@ class SePayPaymentTests(unittest.TestCase):
         self.assertEqual(self.snapshot(state['account']['id'])['purchases'], 2)
         self.assertEqual(self.snapshot(invited_state['account']['id']), after_inviter)
 
-    def test_svip_referrer_keeps_assisted_reward_policy(self):
+    def test_legacy_svip_referrer_receives_no_new_reward(self):
         inviter, invited_state, sid = self.student()
         self.classroom(inviter, invited_state, sid)
-        buyer, state, _ = self.student(invited_state['state']['inviteCode'])
+        buyer, state, _ = self.student()
+        self.legacy_referral(invited_state, state)
         before = self.snapshot(invited_state['account']['id'])
         order = buyer.call('payments', {})['order']
         self.receive(self.event(order))
@@ -302,12 +316,13 @@ class SePayPaymentTests(unittest.TestCase):
         with connect(self.path) as db:
             referral = db.execute('SELECT reward_status,reward_granted_at FROM account_referrals WHERE invitee_account_id=?',
                                  (state['account']['id'],)).fetchone()
-            self.assertEqual(referral['reward_status'], 'customer_service')
+            self.assertEqual(referral['reward_status'], 'pending')
             self.assertIsNone(referral['reward_granted_at'])
 
     def test_tuition_settles_only_right_student_class_month_without_vip_or_referral_reward(self):
         inviter, invited_state, _ = self.student()
-        buyer, state, sid = self.student(invited_state['state']['inviteCode'])
+        buyer, state, sid = self.student()
+        self.legacy_referral(invited_state, state)
         cid, fee_id, other_fee = self.classroom(buyer, state, sid)
         other, other_state, other_sid = self.student()
         _, unrelated_fee, _ = self.classroom(other, other_state, other_sid)
@@ -395,9 +410,10 @@ class SePayPaymentTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, 409)
         self.assertEqual(self.snapshot(state['account']['id']), after)
 
-    def test_simultaneous_webhooks_and_manual_confirmation_apply_purchase_and_reward_once(self):
+    def test_simultaneous_webhooks_and_manual_confirmation_apply_purchase_once(self):
         inviter, invited_state, _ = self.student()
-        buyer, state, _ = self.student(invited_state['state']['inviteCode'])
+        buyer, state, _ = self.student()
+        self.legacy_referral(invited_state, state)
         order = buyer.call('payments', {})['order']
         event = self.event(order)
         barrier = threading.Barrier(3)
@@ -420,15 +436,17 @@ class SePayPaymentTests(unittest.TestCase):
         with connect(self.path) as db:
             referral = db.execute('SELECT reward_status,qualifying_purchase_id FROM account_referrals WHERE invitee_account_id=?',
                                   (state['account']['id'],)).fetchone()
-            self.assertEqual(referral['reward_status'], 'granted')
+            self.assertEqual(referral['reward_status'], 'pending')
+            self.assertIsNone(referral['qualifying_purchase_id'])
             count = db.execute("SELECT count(*) FROM notifications WHERE account_id=? AND kind='referral_vip_reward'",
                                (invited_state['account']['id'],)).fetchone()[0]
-            self.assertEqual(count, 1)
+            self.assertEqual(count, 0)
             self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
 
     def test_failed_purchase_rolls_back_receipt_order_and_reward_then_retry_works(self):
         inviter, invited_state, _ = self.student()
-        buyer, state, _ = self.student(invited_state['state']['inviteCode'])
+        buyer, state, _ = self.student()
+        self.legacy_referral(invited_state, state)
         order = buyer.call('payments', {})['order']
         event = self.event(order)
         before_buyer = self.snapshot(state['account']['id'])
@@ -598,8 +616,13 @@ class SePayPaymentTests(unittest.TestCase):
             for table in tables:
                 with self.subTest(table=table):
                     selected = ','.join('"' + column + '"' for column in old_columns[table])
-                    self.assertEqual(old_rows[table], [tuple(row) for row in db.execute('SELECT ' + selected + ' FROM "' + table + '"' + (" WHERE name!='premium'" if table=='system_settings' else ''))])
-                    if table=='system_settings':self.assertEqual(db.execute("SELECT count(*) FROM system_settings WHERE name='premium'").fetchone()[0],1)
+                    actual = [tuple(row) for row in db.execute('SELECT ' + selected + ' FROM "' + table + '"')]
+                    if table == 'system_settings':
+                        # Migration 0027 adds premium settings; existing rows remain unchanged.
+                        self.assertTrue(set(old_rows[table]).issubset(actual))
+                        self.assertEqual({row[0] for row in actual} - {row[0] for row in old_rows[table]}, {'premium'})
+                    else:
+                        self.assertEqual(old_rows[table], actual)
             self.assertEqual(db.execute('SELECT count(*) FROM payment_receipts').fetchone()[0], 0)
             paid = db.execute('SELECT * FROM payment_orders WHERE id=?', (old_paid,)).fetchone()
             self.assertEqual((paid['kind'], paid['vip_months'], paid['amount'], paid['status']), ('vip', 1, 100000, 'paid'))

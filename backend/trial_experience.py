@@ -83,6 +83,8 @@ def load_content(grade=5):
 
 
 def config():
+    from .clean_library import enabled, trial_config
+    if enabled():return trial_config()
     content = load_content()
     return {'demo': True, 'pilotGrade': 5, 'grades': [
         {'grade': n, 'ready': n == 5 or bool(content.get('curriculumSamples')), 'reason': '' if n == 5 or content.get('curriculumSamples') else 'Đang chuẩn bị bộ mẫu phù hợp.'}
@@ -504,6 +506,8 @@ def route(handler, method, path, body=None, database_path=None):
     handler.api_headers['Cache-Control'] = 'no-store'
     if method == 'GET' and path == BASE + 'config':
         return config(), 200
+    from .clean_library import enabled, NOTICE
+    if enabled():fail(NOTICE,503)
     if method not in ('GET', 'POST'):
         fail('Phương thức không hỗ trợ.', 405)
     if path[len(BASE):].split('/', 1)[0] in ('keep', 'claim', 'history', 'trial-history'):
@@ -516,8 +520,6 @@ def route(handler, method, path, body=None, database_path=None):
     at = clock()
     error = None
     with api.connect(database_path or handler.server.database_path, True) as db:
-        if hasattr(db,'atomic'):
-            return _route_db(handler,method,path,body,db,at)
         db.execute('SAVEPOINT trial_request')
         try:
             result = _route_db(handler, method, path, body, db, at)
@@ -543,17 +545,8 @@ def _route_db(handler, method, path, body, db, at):
     limited = limit(db, handler, b, at, creating, body)
     if limited:
         return limited
-    # Native DO storage uses a nested synchronous transaction. Return expected
-    # rejection as a response after rollback so outer resource counters commit.
-    if callable(getattr(db,'atomic',None)):
-        try:return db.atomic(lambda:_mutate_trial(handler,method,path,body,db,at,b))
-        except (api.APIError,ArenaError) as error:return {'error':str(error)},error.status
-        except (ValueError,TypeError):return {'error':'Dữ liệu trải nghiệm không hợp lệ.'},400
+    # On a rejected mutation, roll back state only; retain resource counters.
     db.execute('SAVEPOINT trial_request')
-    return _mutate_trial(handler,method,path,body,db,at,b)
-
-
-def _mutate_trial(handler,method,path,body,db,at,b):
     if method == 'POST' and path == BASE + 'session':
         # Resume does not consume creation quota or extend meaningful activity.
         try:

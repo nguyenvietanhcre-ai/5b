@@ -56,7 +56,7 @@
         return typeof options.renderBlocks === 'function' ? options.renderBlocks(nodes) : rich(nodes, options);
     }
     function body(value, options) {
-        const nodes = Array.isArray(value) ? value : [value];
+        const nodes = view.withoutExtension(value);
         // Portable exam blocks have one explanatory text per step. A following formula or
         // figure belongs with that text; it is not numbered as an extra reasoning step.
         const portable = nodes.every(node => isText(node) || ['math', 'media', 'image'].includes(node?.type));
@@ -75,14 +75,13 @@
         const solution = Array.isArray(item.solution) && item.solution.length ? item.solution :
             (typeof item.solution === 'string' && item.solution ? [item.solution] :
                 (Array.isArray(item.steps) ? item.steps : []));
+        if(item.solutionMode==='summary')return `<section class="study-solution card card-pad" aria-label="Giải tóm tắt"><h3>Giải tóm tắt</h3><div>${solution.length?renderBlocks(solution,options):paragraphs(item.summary||'')}</div>${options.includeAnswer!==false&&own(item,'answer')?view.answer(item.answer,'Đáp án'):''}</section>`;
         const content = solution.length ? `<p class="study-solution-label">Các bước giải</p>${body(solution, options)}` : '';
         const answer = options.includeAnswer !== false && own(item, 'answer') && item.answer !== undefined && item.answer !== null ?
             `<div class="study-solution-final">${view.answer(item.answer, 'Đáp án')}</div>` : '';
         if(item.sampleBand&&item.thinking&&item.keyPoint){
-            const check=item.check?paragraphs('Thử lại: '+item.check):'';
-            const extension=item.extension?paragraphs('Vận dụng: '+item.extension.prompt)+paragraphs('Đối chiếu: '+item.extension.answer):'';
             const rationales=item.choiceRationales?`<details><summary>Vì sao các phương án khác chưa đúng?</summary><ul>${Object.entries(item.choiceRationales).map(([label,reason])=>`<li><strong>${escape(label)}</strong>: ${escape(reason)}</li>`).join('')}</ul></details>`:'';
-            return `<div class="study-solution" aria-label="Lời giải"><section class="pilot-lesson-section card card-pad"><h3>1. Định hướng tư duy</h3>${paragraphs(item.thinking)}</section><section class="pilot-lesson-section card card-pad"><h3>2. Điểm mấu chốt</h3>${paragraphs(item.keyPoint)}</section><section class="pilot-lesson-section card card-pad"><h3>3. Bài giải chi tiết</h3>${content}${answer}${check}${extension}${rationales}</section></div>`;
+            return `<div class="study-solution" aria-label="Lời giải"><section class="pilot-lesson-section card card-pad"><h3>1. Định hướng tư duy</h3>${paragraphs(item.thinking)}</section><section class="pilot-lesson-section card card-pad"><h3>2. Điểm mấu chốt</h3>${paragraphs(item.keyPoint)}</section><section class="pilot-lesson-section card card-pad"><h3>3. Bài giải chi tiết</h3>${content}${answer}${rationales}</section></div>`;
         }
         return `<div class="study-solution" aria-label="Lời giải">${content}${answer}</div>`;
     }

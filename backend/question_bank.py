@@ -388,12 +388,15 @@ def published_version_ids(db, grade, difficulty, max_week=35, topic='', exact_we
     from .question_access import filter_ids
     if retired_grade:
         from .curriculum_samples import registered
-        candidates=[identity for identity in candidates if registered(db,identity)]
+        from .sgk_free_bank import info as sgk_info
+        candidates=[identity for identity in candidates if registered(db,identity) or sgk_info(db,identity)]
     return filter_ids(db,candidates,session=session,purpose=purpose,public_game=public_game)
 
 
 def arena_questions(db, grade, difficulty, scope='weekly', max_week=35):
     from .arena import ArenaError
+    from .sgk_free_bank import active,game_questions
+    if active(db):return game_questions(db,grade,difficulty,scope)
     levels = (1, 2) if difficulty == 0 else (min(4, difficulty + 1),)
     ids = []
     for level in levels:

@@ -6,6 +6,7 @@
 .lesson-study-video-heading h2{font-size:22px;line-height:1.35;margin:0;overflow-wrap:anywhere}
 .lesson-study-video-empty{background:var(--cream,#fff9ed);border:1px dashed var(--line,#dce3d7);border-radius:14px;padding:20px;line-height:1.75;margin:0}
 .lesson-study-video :is(video,iframe){display:block;width:100%;max-width:100%;aspect-ratio:16/9;border-radius:14px;border:0;background:#203a32}
+.lesson-study-video iframe.lesson-study-youtube{height:auto;min-height:200px}
 .lesson-study-video-preview{display:grid;gap:14px;min-width:0}
 .lesson-study-video-preview>.btn{justify-self:start;min-height:48px;white-space:normal;text-align:center;overflow-wrap:anywhere}
 .lesson-study-video-link-note{margin:0;padding:18px;border:1px solid var(--line,#dce3d7);border-radius:14px;background:var(--cream,#fff9ed);line-height:1.7}

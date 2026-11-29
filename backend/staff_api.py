@@ -884,24 +884,16 @@ def save_question(db, user, body):
 
 
 def payment_list(db, handler):
-    from .learning_update import membership
     from .family_cart import order_view as family_order_view
     search, _, page = page_query(handler)
-    referrer_search = parse_qs(urlsplit(handler.path).query).get('referrer', [''])[0][:100].strip()
+    if parse_qs(urlsplit(handler.path).query).get('referrer', [''])[0].strip():
+        raise APIError('Chức năng này đã ngừng sử dụng.', 410)
     clause = ('WHERE (instr(lower(o.reference),lower(?))>0 OR instr(lower(a.login_identifier),lower(?))>0 '
-              'OR instr(lower(s.full_name),lower(?))>0 OR instr(lower(ra.login_identifier),lower(?))>0 '
-              'OR instr(lower(rs.full_name),lower(?))>0) AND o.family_cart_order_id IS NULL '
+              'OR instr(lower(s.full_name),lower(?))>0) AND o.family_cart_order_id IS NULL '
               'AND o.family_cart_product_line_id IS NULL')
-    values = (search,) * 5
-    if referrer_search:
-        clause += ' AND (instr(lower(ra.login_identifier),lower(?))>0 OR instr(lower(rs.full_name),lower(?))>0)'
-        values += (referrer_search,) * 2
+    values = (search,) * 3
     source = ('FROM payment_orders o JOIN accounts a ON a.id=o.account_id '
-              'JOIN students s ON s.account_id=a.id '
-              'LEFT JOIN account_referrals r ON r.invitee_account_id=a.id '
-              'LEFT JOIN referral_reward_confirmations rc ON rc.referral_id=r.id '
-              'LEFT JOIN accounts ra ON ra.id=r.inviter_account_id '
-              'LEFT JOIN students rs ON rs.account_id=ra.id ')
+              'JOIN students s ON s.account_id=a.id ')
     family_source = ('FROM family_cart_orders o JOIN family_accounts f ON f.id=o.family_id '
                      'WHERE (instr(lower(o.reference),lower(?))>0 OR instr(lower(f.email),lower(?))>0 '
                      "OR instr(lower(json_extract(o.purchaser_json,'$.name')),lower(?))>0 "
@@ -910,11 +902,6 @@ def payment_list(db, handler):
                      'OR EXISTS(SELECT 1 FROM family_cart_product_order_items i WHERE i.order_id=o.id '
                      "AND instr(lower(json_extract(i.item_json,'$.studentName')),lower(?))>0))")
     family_values = (search,) * 5
-    if referrer_search:
-        family_source += (' AND EXISTS(SELECT 1 FROM family_cart_order_items i JOIN students s ON s.id=i.referrer_student_id '
-                          'JOIN accounts a ON a.id=s.account_id WHERE i.order_id=o.id '
-                          'AND (instr(lower(a.login_identifier),lower(?))>0 OR instr(lower(s.full_name),lower(?))>0))')
-        family_values += (referrer_search,) * 2
     # Keep one chronological and searchable payment list. Child grant records
     # are entitlement evidence and would double-count the transfer here.
     matches = ('SELECT o.id AS id,o.created_at AS created_at,0 AS family_order ' + source + clause +
@@ -924,35 +911,11 @@ def payment_list(db, handler):
                       (*values, *family_values, (page - 1) * 25)).fetchall()
     legacy = [key['id'] for key in keys if not key['family_order']]
     legacy_placeholders = ','.join('?' for _ in legacy) or 'NULL'
-    rows = [dict(row) for row in db.execute('SELECT o.*,a.login_identifier,s.full_name,f.month,c.name class_name,'
-            'ra.id referrer_account_id,ra.login_identifier referrer_login,rs.full_name referrer_name,'
-            'r.id referrer_referral_id,ra.deleted_at referrer_deleted_at,'
-            '(r.first_vip_upgraded_at IS NOT NULL AND EXISTS (SELECT 1 FROM vip_purchases qp '
-            'WHERE qp.id=r.qualifying_purchase_id AND qp.account_id=r.invitee_account_id)) referrer_qualifies,'
-            'rc.confirmed_at referrer_support_confirmed_at,rc.confirmed_by referrer_support_confirmed_by,'
-            'r.reward_status referrer_reward_status,r.reward_granted_at referrer_reward_granted_at,'
-            'r.reward_vip_expires_at referrer_reward_vip_expires_at ' + source +
+    rows = [dict(row) for row in db.execute('SELECT o.*,a.login_identifier,s.full_name,f.month,c.name class_name ' + source +
             'LEFT JOIN class_fees f ON f.id=o.fee_id LEFT JOIN online_classes c ON c.id=f.class_id '
             f'WHERE o.id IN ({legacy_placeholders})', legacy)]
     for row in rows:
         row['full_name'] = safe_nickname(row['full_name'])
-        referrer = {'accountId': row.pop('referrer_account_id'), 'login': row.pop('referrer_login'),
-                    'name': safe_nickname(row.pop('referrer_name')), 'rewardStatus': row.pop('referrer_reward_status'),
-                    'rewardGrantedAt': row.pop('referrer_reward_granted_at'),
-                    'rewardVipExpiresAt': row.pop('referrer_reward_vip_expires_at'),
-                    'referralId': row.pop('referrer_referral_id'),
-                    'supportConfirmedAt': row.pop('referrer_support_confirmed_at'),
-                    'supportConfirmedBy': row.pop('referrer_support_confirmed_by')}
-        deleted_at = row.pop('referrer_deleted_at')
-        qualifies = bool(row.pop('referrer_qualifies'))
-        if referrer['accountId'] is not None:
-            referrer['membership'] = membership(db, {'account_id': referrer['accountId']})
-            referrer['canConfirmSupport'] = (referrer['membership'] == 'SVip' and
-                referrer['rewardStatus'] == 'customer_service' and qualifies and
-                not referrer['supportConfirmedAt'] and deleted_at is None)
-            row['referrer'] = referrer
-        else:
-            row['referrer'] = None
     by_id = {row['id']: row for row in rows}
     result = []
     for key in keys:
@@ -1047,7 +1010,7 @@ def dispatch(handler, method, path, body=None):
             login_proof = prepare_login(handler.server.database_path, body, staff_only=True)
         else:
             credential, password_proof = prepare_credentials(handler, path, body)
-    with connect(handler.server.database_path, method == 'POST') as db:
+    with connect(handler.server.database_path, method == 'POST' or path.startswith('/api/staff/learning-journey')) as db:
         user = read_session(handler, db)
         if method == 'POST' and login_path:
             account = verified_login(db, login_proof)
@@ -1062,6 +1025,9 @@ def dispatch(handler, method, path, body=None):
         if method == 'POST' and not hmac.compare_digest(handler.headers.get('X-CSRF-Token', ''), user['csrf_token']):
             raise APIError('Phiên đăng nhập cần được tải lại.', 403)
         if recovery:require_admin(user)
+        if path == '/api/staff/learning-journey' or path.startswith('/api/staff/learning-journey/'):
+            from .learning_journey import staff
+            return staff(db, user, method, path, body), 200
         if path == ENDPOINT:
             if method=='GET':return {'visibility':visibility_state(db)},200
             if method=='POST':return visibility_save(db,user,body),200

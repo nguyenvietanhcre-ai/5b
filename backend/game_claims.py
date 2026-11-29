@@ -17,10 +17,13 @@ def arena_for(handler):
         from .arena import Arena
         handler.server.arena=Arena()
     return handler.server.arena
-def pool(handler,db):
+def pool(handler,db,game='duel'):
+    runtime=getattr(handler.server,'local_test_games',None)
+    if game in ('capture_flag','animal_race','group-join') and runtime is not None and runtime.allowed(handler,group_games=True):return 'local-test'
     if api.native_test_games(handler) is not None:return 'local-test'
     if api.qa_arena_source(handler,db) is not None:return 'qa-separate'
-    return 'legacy'
+    from .sgk_free_bank import namespace
+    return namespace(db) or 'legacy'
 def key(body):
     value=body.get('requestKey')
     if value is None:return 'legacy:'+secrets.token_hex(16)
@@ -37,18 +40,21 @@ def _close(db,row,status='finished'):
 
 def public(handler,db,row):
     if row is None:return None
-    value=json.loads(row['payload_json']);accessible=row['source_pool']==pool(handler,db)
+    value=json.loads(row['payload_json']);accessible=row['source_pool']==pool(handler,db,row['game'])
     result={'claimId':row['claim_id'],'game':row['game'],'playMode':row['play_mode'],'roomId':row['room_id'],
         'sourcePool':row['source_pool'],'sourceAvailable':accessible,'expiresAt':row['expires_at'],
         'resumeUrl':value['resumeUrl'],'checkpointRevision':value.get('checkpointRevision',0)}
     if value.get('code'):result['code']=value['code']
     result['serverTime']=now(handler)
-    if row['game']!='duel':
+    if row['game']=='boss':
+        event=db.execute('SELECT status,closes_at FROM boss_events WHERE id=?',(row['room_id'],)).fetchone()
+        result['roomStatus']='playing' if event and event['status']=='open' and now(handler)<event['closes_at']*1000 else 'finished'
+    elif row['game']!='duel':
         from .group_games import WAITING_MS
         record=db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
         if record:
             room=json.loads(record[0]);result['roomStatus']=room['status']
-            result['waitingExpiresAt']=room['createdAt']+WAITING_MS
+            result['waitingExpiresAt']=None if room.get('hostId') else room['createdAt']+WAITING_MS
             result['serverTime']=_group_service(handler).clock()
     if accessible and row['game']=='duel' and row['play_mode']=='human':
         with handler.server.arena.lock:
@@ -116,9 +122,16 @@ def current(handler,db,session):
         room=json.loads(record[0]);service._tick(db,room,service.clock());sync_group(db,room)
         player=next((p for p in room['players'] if p['studentId']==sid),None)
         if room['status'] in ACTIVE and player and not player['forfeited']:
-            legacy.append((room['mode'],room.get('playMode','human'),room['id'],room.get('sourcePool',source),
+            legacy.append((room['mode'],room.get('playMode','human'),room['id'],room.get('sourcePool',pool(handler,db,room['mode'])),
                 {'code':room['code'],'resumeUrl':'/dau-tri/?game='+room['mode']+'&room='+room['id']},room['createdAt']+300000+len(room['questions'])*63000))
     row=_row(db,sid)
+    if row and row['game']=='boss':
+        event=db.execute('SELECT status,closes_at FROM boss_events WHERE id=?',(row['room_id'],)).fetchone()
+        member=db.execute('SELECT 1 FROM boss_members WHERE event_id=? AND student_id=?',(row['room_id'],sid)).fetchone()
+        if event and member and event['status']=='open' and now(handler)<event['closes_at']*1000:
+            legacy.append(('boss','human',row['room_id'],row['source_pool'],json.loads(row['payload_json']),row['expires_at']))
+        else:
+            _close(db,row,'finished');row=None
     if row and row['game']=='duel' and row['play_mode']=='bot':
         if now(handler)>=row['expires_at']:_close(db,row,'expired');row=None
         else:legacy.append(('duel','bot',row['room_id'],row['source_pool'],json.loads(row['payload_json']),row['expires_at']))
@@ -131,7 +144,7 @@ def current(handler,db,session):
     return row
 
 def begin(handler,db,session,game,action,body):
-    row=current(handler,db,session);nonce=key(body);sig=signature(game,action,body,pool(handler,db))
+    row=current(handler,db,session);nonce=key(body);sig=signature(game,action,body,pool(handler,db,game))
     old=db.execute('SELECT * FROM game_claim_requests WHERE student_id=? AND request_key=?',(session['student_id'],nonce)).fetchone()
     if old:
         if old['signature']!=sig:conflict(handler,db,session,'Mã yêu cầu đã được dùng cho lựa chọn trò chơi khác.',row)
@@ -165,7 +178,10 @@ def occupants_available(handler,db,game,room_id,student_ids):
         if row and row['game']=='duel' and row['play_mode']=='human':
             duel=db.execute('SELECT d.status FROM duels d JOIN arena_members m ON m.duel_id=d.id WHERE m.room_id=? AND m.student_id=?',(row['room_id'],sid)).fetchone()
             if not duel or duel[0] not in ('waiting','active'):_close(db,row);row=None
-        if row and row['game']!='duel':
+        if row and row['game']=='boss':
+            event=db.execute('SELECT status,closes_at FROM boss_events WHERE id=?',(row['room_id'],)).fetchone()
+            if not event or event['status']!='open' or now(handler)>=event['closes_at']*1000:_close(db,row,'finished');row=None
+        if row and row['game'] not in ('duel','boss'):
             record=db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
             room=json.loads(record[0]) if record else None
             player=next((p for p in room['players'] if p['studentId']==sid),None) if room else None
@@ -176,7 +192,7 @@ def occupants_available(handler,db,game,room_id,student_ids):
 def group_admission(handler,db,session,service,body,action,grade):
     mode=body.get('mode')
     if action!='join' and mode not in ('capture_flag','animal_race'):raise api.APIError('Game không hợp lệ.')
-    source=pool(handler,db)
+    source=pool(handler,db,mode if action!='join' else 'group-join')
     if 'public' in body and type(body['public']) is not bool:raise api.APIError('Lựa chọn phòng công khai không hợp lệ.')
     if action=='quick' and body.get('playMode','human')!='human':raise api.APIError('Tìm nhanh chỉ ghép người chơi thật.')
     nonce,sig,replay=begin(handler,db,session,mode if action!='join' else 'group-join',action,body)
@@ -188,13 +204,15 @@ def group_admission(handler,db,session,service,body,action,grade):
         choices=[]
         for record in db.execute("SELECT payload_json FROM group_game_rooms WHERE mode=? AND grade=? AND status='waiting'",(mode,grade)).fetchall():
             room=json.loads(record[0]);service._tick(db,room,service.clock());sync_group(db,room)
-            if (room['status']=='waiting' and room.get('public',True) and room.get('playMode','human')=='human' and len(room['players'])<5
+            if (room['status']=='waiting' and room.get('public',True) and room.get('playMode','human')=='human' and sum(not p.get('isBot') for p in room['players'])<5
                     and room.get('sourcePool',source)==source and room['sourceRevision'] in getattr(service,'accepted_source_revisions',{service.source.revision})
                     and occupants_available(handler,db,mode,room['id'],[p['studentId'] for p in room['players']])):choices.append(room)
-        candidate=min(choices,key=lambda room:(-len(room['players']),room['createdAt'],room['id'])) if choices else None
+        candidate=min(choices,key=lambda room:(room['createdAt'],room['id'])) if choices else None
     elif action=='join':
         code=body.get('code');record=db.execute('SELECT payload_json FROM group_game_rooms WHERE code=?',((code.upper() if isinstance(code,str) else ''),)).fetchone()
         if record:candidate=json.loads(record[0]);service._tick(db,candidate,service.clock());sync_group(db,candidate)
+    if mode=='capture_flag' or candidate and candidate.get('mode')=='capture_flag':
+        raise api.APIError('Cướp Cờ đã nhường chỗ cho Boss chung. Em có thể chọn Đua Thú hoặc Boss chung.',410)
     if candidate:
         if candidate.get('sourcePool',source)!=source:raise api.APIError('Nguồn phòng không mở ở địa chỉ truy cập này.',403)
         if not occupants_available(handler,db,candidate['mode'],candidate['id'],[p['studentId'] for p in candidate['players']]):raise api.APIError('Phòng đang có phiên người chơi cần được khép lại trước.',409)
@@ -306,6 +324,8 @@ def dispatch(handler,method,path,body):
                     token=next((t for t,p in room['players'].items() if p['accountId']==session['account_id']),None) if room else None
                 if token:api.arena_request(handler,db,session,{'action':'leave','code':room['code'],'token':token,'claimId':row['claim_id']})
                 else:_close(db,row)
+            elif row['game']=='boss':
+                _close(db,row,'left')
             elif row['game']!='duel':
                 service=_group_service(handler);service.mutate(db,session,row['room_id'],{'requestKey':'claim-leave:'+row['claim_id']},'leave');sync_group(db,service._load(db,row['room_id']))
             else:_close(db,row,'left')

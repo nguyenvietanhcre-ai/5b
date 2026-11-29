@@ -66,3 +66,12 @@
 .family-management-fields .family-field .family-management-usage{grid-column:1;font-size:12px;font-weight:400}
 .family-page .family-management-actions{justify-content:flex-end;margin:0}
 @media(max-width:359px){.family-page .family-management-actions button{width:auto;flex:1;padding-inline:9px}}
+
+/* Compact device rows keep the action beside the information on narrow screens. */
+.family-account-devices .family-device{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;margin:10px 0;background:var(--paper)}
+.family-account-devices .family-device.is-current{background:var(--mint);border-color:var(--green)}
+.family-device-info{min-width:0;grid-column:1;line-height:1.5}.family-device-info strong{display:block;font-size:15px}.family-device-info p{font-size:12px;margin:4px 0 0}.family-device-current{display:inline-block;font-size:11px;font-weight:700;color:var(--green)}
+.family-account-devices .family-device>button{grid-column:2;grid-row:1;min-height:44px;padding:8px 10px;font-size:12px;align-self:center;white-space:nowrap}
+
+.family-page .family-overview-actions{justify-content:center}
+.family-page .family-overview-actions>button{width:min(100%,420px);min-height:48px;padding:13px 32px;flex:none;font-size:16px}

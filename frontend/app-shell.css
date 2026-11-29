@@ -45,3 +45,7 @@ html[data-theme=crayon-workshop] body.learning-mode{--learning-frame-inset:14px}
 @media(max-width:359px){.app-bottom-nav[data-role=parent] .app-bottom-tab,.app-bottom-nav[data-role=parent] .app-bottom-profile .family-profile-trigger{font-size:11px}}
 @media(min-width:760px){:root{--app-nav-height:60px}.app-bottom-tab,.app-bottom-profile .family-profile-trigger{font-size:14px}.app-bottom-tab>.app-bottom-label{min-height:18px;line-height:18px}.app-bottom-profile .family-profile-trigger>span:not(.family-profile-portrait){min-height:18px;line-height:18px}}
 @media(max-height:480px){:root{--app-nav-height:54px}.app-bottom-tab,.app-bottom-profile .family-profile-trigger{padding-top:4px;padding-bottom:4px;gap:2px}.app-bottom-tab svg{width:20px;height:20px}.app-bottom-profile .family-profile-trigger .family-profile-avatar{width:22px;height:22px}.app-bottom-tab>.app-bottom-label{min-height:18px;line-height:18px}.app-bottom-profile .family-profile-trigger>span:not(.family-profile-portrait){min-height:18px;line-height:18px}}
+
+
+.family-beneficiary a.btn{justify-content:center;border:1px solid var(--green,#1F6248);border-radius:12px;background:var(--paper,#fffdf7);padding:10px 18px;text-decoration:none;font-weight:700}
+.family-page .family-form input:not([type=checkbox]),.family-page .family-form select,.family-page .family-cart input:not([type=checkbox]),.family-page .family-cart select{font-size:16px;min-width:0;max-width:100%}

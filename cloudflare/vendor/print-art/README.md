@@ -1,0 +1,1 @@
+Derived from the licensed project DejaVu fonts. Subsets preserve Latin, Vietnamese, combining marks, punctuation, mathematical symbols and arrows. Original fonts and mascot PNG remain in frontend/print-art. The Worker uses a 256 px print watermark. See LICENSE.txt.

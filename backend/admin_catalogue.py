@@ -172,7 +172,7 @@ def management(handler,db):
                     {'title':'Lớp Zoom và học phí','tab':'classes','copy':'Lịch/buổi học, ghi danh, bài tập/tệp nộp, điểm danh, chấm điểm, tính phí.'},
                     {'title':'Đăng ký đầu vào','tab':'admissions','copy':'Phụ huynh, nhu cầu học, trạng thái tư vấn và ghi chú.'}]},
                 {'title':'Kinh doanh và vận hành','items':[
-                    {'title':'Đối soát và giao dịch','tab':'payments','copy':'VIP/VIP+, mua đề, học phí, giao dịch ngân hàng và hỗ trợ thưởng giới thiệu.'},
+                    {'title':'Đối soát và giao dịch','tab':'payments','copy':'VIP/VIP+, mua đề, học phí, giao dịch ngân hàng và lịch sử thanh toán.'},
                     {'title':'Gửi thông báo','tab':'notifications','copy':'Theo nhóm gói, gồm VIP+, hoặc theo lớp; xem số người nhận trước khi gửi.'},
                     {'title':'Cấu hình chức năng và hạn mức','tab':'settings','copy':'Bật/tạm dừng đăng ký, học, luyện, game, bảng hạng và hạn mức Free.'},
                     {'title':'Công khai, ẩn và vận hành website','tab':'operations','copy':'Ẩn website để bảo trì, mở lại công khai; bật/tạm dừng video, bán đề và VIP+.'},

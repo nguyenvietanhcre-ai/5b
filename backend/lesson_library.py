@@ -76,8 +76,10 @@ def validate_document(doc, media):
     if not isinstance(doc.get('source'), dict) or not doc['source'].get('kind'):
         raise ValueError('Source provenance required')
     sections = doc.get('sections', [])
-    if [(s.get('key'), s.get('title')) for s in sections] != SECTIONS:
-        raise ValueError('Exactly three canonical sections required')
+    mode = doc.get('solutionMode', 'detailed')
+    expected = [('summary', 'Giải tóm tắt')] if mode == 'summary' else SECTIONS
+    if mode not in ('summary', 'detailed') or [(s.get('key'), s.get('title')) for s in sections] != expected:
+        raise ValueError('Invalid solution mode or canonical sections')
     if any(not s.get('blocks') for s in sections) or not doc.get('prompt'):
         raise ValueError('Prompt and section content required')
     count, refs, ids = 0, set(), set()
@@ -184,6 +186,7 @@ def load_bundle(database):
 
 
 def render_articles(bundle):
+    from .solution_presentation import without_retry
     media = {a['sha256']: validate_svg(base64.b64decode(a['base64'], validate=True)).decode('utf8') for a in bundle['assets']}
 
     def render(node):
@@ -203,10 +206,10 @@ def render_articles(bundle):
         validate_document(doc, media)
         ident = doc['id']
         content = '<article class="lesson" id="'+ident+'"><div class="lesson-head"><span class="eyebrow">'+html.escape(doc['eyebrow'])+'</span><h2>'+html.escape(doc['title'])+'</h2><p class="source">'+html.escape(doc['sourceLabel'])+'</p></div>'
-        content += '<nav class="section-nav" aria-label="Các phần bài '+ident+'">'+''.join('<a href="#'+ident+'-phan-'+str(i)+'">'+str(i)+'. '+title+'</a>' for i, (_, title) in enumerate(SECTIONS, 1))+'</nav>'
+        content += '<nav class="section-nav" aria-label="Các phần bài '+ident+'">'+''.join('<a href="#'+ident+'-phan-'+str(i)+'">'+str(i)+'. '+title+'</a>' for i, (_, title) in enumerate([(s['key'], s['title']) for s in doc['sections']], 1))+'</nav>'
         content += '<section class="prompt">'+''.join(map(render, doc['prompt']))+'</section>'+''.join(map(render, doc.get('overview', [])))
         for i, section in enumerate(doc['sections'], 1):
-            content += '<section class="'+section['key']+' block"><h3 id="'+ident+'-phan-'+str(i)+'"><span class="section-number">'+str(i)+'</span> '+section['title']+'</h3>'+''.join(map(render, section['blocks']))+'</section>'
+            content += '<section class="'+section['key']+' block"><h3 id="'+ident+'-phan-'+str(i)+'"><span class="section-number">'+str(i)+'</span> '+section['title']+'</h3>'+''.join(map(render, without_retry(section['blocks'])))+'</section>'
         result.append(content+'</article>')
     return '\n'.join(result)
 

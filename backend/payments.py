@@ -18,7 +18,7 @@ from .platform_api import APIError, VN, connect, now, stamp
 
 VIP_UNIT_PRICE = 100000
 MAX_AMOUNT = 10**12
-CHECKOUT_POLICY_VERSION = '2026-11-17-draft1'
+CHECKOUT_POLICY_VERSION = '2026-11-28-membership-v1'
 REASONS = {
     'settled': 'Đã xác nhận và cập nhật tài khoản',
     'outgoing': 'Giao dịch tiền ra, không cấp quyền',
@@ -118,6 +118,8 @@ def checkout_preview(db, session, body):
     """Read server prices and eligibility without creating or cancelling any order."""
     from .learning_update import enrolled, membership
     from .subscriptions import product
+    from .family_personal import referral
+    referral(db,session,body)
     fee_id = body.get('feeId')
     if body.get('examProduct') is not None:
         from .exam_commerce import sale_terms
@@ -150,21 +152,21 @@ def checkout_preview(db, session, body):
             raise APIError('Học sinh nội bộ đã có đầy đủ quyền học.', 403)
         if membership(db, session) == 'VIP+' and plan == 'VIP':
             raise APIError('Em đang dùng VIP+. Chọn gia hạn VIP+ để giữ quyền học nâng cao.', 409)
-        rights = ['Xem trọn series video đã phát hành.', 'Quyền học được cấp sau khi xác nhận thanh toán.']
+        rights = ['100 câu Nâng cao và 4 đề chung mỗi chu kỳ tháng.',
+                  'Xem trọn series video đã phát hành.', 'Quyền học được cấp sau khi xác nhận thanh toán.']
         if plan == 'VIP+':
-            rights.append('Truy cập nội dung nâng cao đã phát hành; bộ đề bán riêng không nằm trong giá gói.')
-        if selected['period'] == 'year':
-            rights.append('30 câu mới/ngày; 3.600 câu cho toàn chu kỳ 12 tháng, không đặt lại mỗi tháng.')
+            rights.extend(['Thêm 10 câu Tư duy và 4 đề theo trường mỗi chu kỳ tháng (đề theo trường dành cho lớp 5).',
+                           '3 lượt đổi linh vật mỗi kỳ; cộng dồn, không hết hạn.'])
         else:
-            rights.append('30 câu mới/ngày; 300 câu cho chu kỳ 30 ngày theo hạn mức hiện hành.')
+            rights.append('1 lượt đổi linh vật mỗi kỳ; cộng dồn, không hết hạn.')
+        rights.extend(['Lượt câu/đề của gói không cộng dồn; lượt mua riêng không hết hạn. Câu và đề dùng số dư riêng.',
+                       'Gói năm có 12 chu kỳ tháng, cấp lượt từng kỳ theo ngày bắt đầu gói.',
+                       'Nội dung cần có nguồn đã phát hành. Không bao gồm gia sư 1–1 hoặc học Zoom.'])
         summary = {'type': 'subscription', 'title': plan, 'plan': plan, 'period': selected['period'],
                    'months': selected['months'], 'amount': selected['amount'], 'rights': rights}
     summary.update(currency='VND', total=summary['amount'], accountId=session['account_id'],
                    studentId=session['student_id'], policyVersion=CHECKOUT_POLICY_VERSION,
                    fulfillment='Sau khi xác nhận khoản thanh toán; không tự động gia hạn hoặc trừ tiền.')
-    if summary['type']=='subscription':
-        from .family_personal import referral
-        summary.update({k:v for k,v in referral(db,session,body).items() if k!='referrer'})
     canonical = json.dumps(summary, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     return {'preview': summary, 'quoteHash': hashlib.sha256(canonical.encode()).hexdigest()}
 
@@ -433,9 +435,10 @@ def settle_order(db, order, source, receipt_id=None):
     db.execute("UPDATE payment_orders SET status='paid',paid_at=?,confirmed_source=?,receipt_id=? WHERE id=? AND status='pending'",
                (confirmed, source, receipt_id, order['id']))
     if order['kind']=='vip' and order['purchase_type']=='subscription':
-        from .family_personal import settle_referral, preserve_after_purchase
+        from .family_personal import preserve_after_purchase
         preserve_after_purchase(db,order['account_id'],order['subscription_plan'])
-        settle_referral(db,order)
+        from .member_entitlements import after_payment
+        after_payment(db, order['account_id'])
     return True
 
 

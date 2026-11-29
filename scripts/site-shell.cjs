@@ -2,7 +2,11 @@
 const fs=require('node:fs'),path=require('node:path');
 const routes=Object.fromEntries(['phap-ly','lien-he','dieu-khoan','bao-ve-du-lieu','thanh-toan-va-cung-cap','huy-va-hoan-tien','khieu-nai'].map(slug=>['/'+slug+'/','legal/'+slug+'/index.html']));
 Object.assign(routes,{'/ho-tro/':'support-center/index.html','/quan-tri/website/':'support-center/index.html','/gia-dinh/':'family/index.html','/trai-nghiem/':'trial-experience/index.html','/quan-tri/phan-loai-cau/':'question-access-admin/index.html'});
+Object.assign(routes,{'/luyen-tru-co-nho/':'context-skinning/index.html','/luyen-hinh-do-luong/':'geometry-pilot/index.html','/cham-chua-ai/':'ai-feedback/index.html','/de-theo-truong/':'school-exams/index.html'});
+Object.assign(routes,{'/demo-cau-hoi-free/':'free-sgk-demo/index.html','/ngan-hang-toan-sgk/':'free-sgk-bank/index.html','/kiem-tra-ca-nhan/':'learning-journey/student.html','/quan-tri/hanh-trinh/':'learning-journey/staff.html'});
 const assets=['legal.css','legal.js','website-shell.css','support-center.js','support-center.css','checkout-readiness.css','family-app.js','family-app.css','trial-experience.js','trial-experience.css','question-access-admin.js','question-access-admin.css','question-access-page.js','family-profiles.js','family-profiles.css','family-parent.svg','app-shell.js','app-shell.css'];
+assets.push('manifest.webmanifest','5bmath-app-192.png','5bmath-app-512.png','5bmath-app-maskable-512.png','apple-touch-icon.png','context-skinning.js','context-skinning.css','geometry-pilot.js','school-exams.js','school-exams.css','ai-feedback.js','ai-feedback.css');
+assets.push('free-sgk-demo.js','free-sgk-demo.css','free-sgk-bank.js','free-sgk-bank.css','learning-journey.js','learning-journey.css','visual-manipulatives.js');
 function shell(html){
  if(!html.includes('family-profiles.js'))html=html.replace('<head>','<head><link rel="stylesheet" href="/family-profiles.css"><script src="/family-profiles.js" defer></script>');
  if(!html.includes('website-shell.css'))html=html.replace('</head>','<link rel="stylesheet" href="/website-shell.css"></head>');

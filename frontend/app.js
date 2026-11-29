@@ -100,8 +100,7 @@ function realAccount(next, kind='login') {
         location.assign(target.href);return;
     }
     const register = kind === 'register';
-    const invite = new URLSearchParams(location.search).get('invite') || '';
-    showModal(`<div class="modal-mark" aria-hidden="true">🌱</div><h2 class="modal-title">${register?'Tạo tài khoản 5BMath':'Đăng nhập 5BMath'}</h2><p>Tiến độ và bài làm được lưu trong database của máy chủ.</p><form id="auth-form"><label class="field"><span>Tên đăng nhập</span><input class="name-input" name="login" autocomplete="username" minlength="3" maxlength="100" required></label><label class="field"><span>Mật khẩu${register?' (ít nhất 6 ký tự)':''}</span><input class="name-input" name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="${register?6:1}" maxlength="128" required></label>${register?`<label class="field"><span>Biệt danh của học sinh</span><input class="name-input" name="name" minlength="2" maxlength="40" autocomplete="nickname" aria-describedby="nickname-help auth-error" required></label><p class="modal-copy" id="nickname-help">${esc(nicknamePolicy.help)}</p><label class="field"><span>Năm sinh (cố định sau đăng ký)</span><input class="name-input" name="birthYear" type="number" required></label><label class="field"><span>Mã giới thiệu (nếu có)</span><input class="name-input" name="inviteCode" maxlength="30" value="${esc(invite)}"></label><fieldset class="website-representative"><legend>Người đại diện của học sinh</legend><p class="website-draft-note">Phụ huynh/người đại diện điền phần này. Đây là thông tin tự khai, chưa xác minh danh tính hoặc quan hệ giám hộ.</p><label class="field"><span>Họ tên người đại diện</span><input class="name-input" name="representativeName" maxlength="120" minlength="2" autocomplete="name" required></label><label class="field"><span>Email hoặc số điện thoại người đại diện</span><input class="name-input" name="representativeContact" maxlength="180" minlength="2" required></label><label class="field"><span>Vai trò</span><select name="representativeRole" required><option value="parent">Phụ huynh</option><option value="guardian">Người đại diện theo pháp luật</option></select></label><label class="website-consent"><input name="legalAccepted" type="checkbox" required><span>Tôi xác nhận vai trò đã khai, đã đọc và đồng ý <a href="/dieu-khoan/" target="_blank" rel="noopener">Điều khoản</a> và <a href="/bao-ve-du-lieu/" target="_blank" rel="noopener">Thông báo bảo vệ dữ liệu</a> cho việc tạo hồ sơ học sinh trong bản thử nghiệm.</span></label><p class="website-draft-note">Phiên bản 2026-11-17-draft1 · Chờ chủ quản duyệt. Không đăng ký nhận quảng cáo.</p></fieldset><p class="learning-notice">Một tài khoản dành cho một học sinh. Khối học được tính từ năm sinh.</p>`:''}<p id="auth-error" role="alert"></p><button class="btn dark" type="submit">${register?'Tạo tài khoản':'Đăng nhập'}</button></form><button class="btn outline" id="auth-switch" type="button">${register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>`);
+    showModal(`<div class="modal-mark" aria-hidden="true">🌱</div><h2 class="modal-title">${register?'Tạo tài khoản 5BMath':'Đăng nhập 5BMath'}</h2><p>Tiến độ và bài làm được lưu trong database của máy chủ.</p><form id="auth-form"><label class="field"><span>Tên đăng nhập</span><input class="name-input" name="login" autocomplete="username" minlength="3" maxlength="100" required></label><label class="field"><span>Mật khẩu${register?' (ít nhất 6 ký tự)':''}</span><input class="name-input" name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="${register?6:1}" maxlength="128" required></label>${register?`<label class="field"><span>Biệt danh của học sinh</span><input class="name-input" name="name" minlength="2" maxlength="40" autocomplete="nickname" aria-describedby="nickname-help auth-error" required></label><p class="modal-copy" id="nickname-help">${esc(nicknamePolicy.help)}</p><label class="field"><span>Năm sinh (cố định sau đăng ký)</span><input class="name-input" name="birthYear" type="number" required></label><fieldset class="website-representative"><legend>Người đại diện của học sinh</legend><p class="website-draft-note">Phụ huynh/người đại diện điền phần này. Đây là thông tin tự khai, chưa xác minh danh tính hoặc quan hệ giám hộ.</p><label class="field"><span>Họ tên người đại diện</span><input class="name-input" name="representativeName" maxlength="120" minlength="2" autocomplete="name" required></label><label class="field"><span>Email hoặc số điện thoại người đại diện</span><input class="name-input" name="representativeContact" maxlength="180" minlength="2" required></label><label class="field"><span>Vai trò</span><select name="representativeRole" required><option value="parent">Phụ huynh</option><option value="guardian">Người đại diện theo pháp luật</option></select></label><label class="website-consent"><input name="legalAccepted" type="checkbox" required><span>Tôi xác nhận vai trò đã khai, đã đọc và đồng ý <a href="/dieu-khoan/" target="_blank" rel="noopener">Điều khoản</a> và <a href="/bao-ve-du-lieu/" target="_blank" rel="noopener">Thông báo bảo vệ dữ liệu</a> cho việc tạo hồ sơ học sinh trong bản thử nghiệm.</span></label><p class="website-draft-note">Phiên bản 2026-11-17-draft1 · Chờ chủ quản duyệt. Không đăng ký nhận quảng cáo.</p></fieldset><p class="learning-notice">Một tài khoản dành cho một học sinh. Khối học được tính từ năm sinh.</p>`:''}<p id="auth-error" role="alert"></p><button class="btn dark" type="submit">${register?'Tạo tài khoản':'Đăng nhập'}</button></form><button class="btn outline" id="auth-switch" type="button">${register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>`);
     $('#auth-form [name=name]')?.addEventListener('input',event=>{event.target.removeAttribute('aria-invalid');$('#auth-error').textContent='';});
     $('#auth-switch').onclick=()=>realAccount(next,register?'login':'register');
     $('#auth-form').onsubmit=async event=>{
@@ -401,14 +400,14 @@ async function render(route = renderedRoute) {
     learning?.unmount();
     clearInterval(clock);
     document.body.classList.toggle('learning-mode', route === 'dashboard' || route.startsWith('learn-'));
-    if(!(route==='dashboard'||route.startsWith('learn-'))||(liveBackend&&PlatformAPI.familyState?.activeProfile?.type==='parent'))window.GameSession?.unmountGlobal();
+    if(liveBackend&&PlatformAPI.familyState?.activeProfile?.type==='parent')window.GameSession?.unmountGlobal();
     document.body.classList.toggle('staff-mode',route.startsWith('staff-'));
     $('#app').innerHTML = pages[route].render();
     if(liveBackend&&route==='learn-payment'&&PlatformAPI.familyState?.activeProfile?.type==='parent'){
         const family=PlatformAPI.familyState,child=family.children?.find(c=>String(c.id)===String(family.selectedChildId));
         if(child){const banner=document.createElement('section');banner.className='family-beneficiary';
             const label=document.createElement('strong');label.textContent='Gói học cho '+(child.nickname||child.name)+' · Lớp '+child.grade;
-            const back=document.createElement('a');back.href='/gia-dinh/?view=parent';back.textContent='Về Góc Phụ Huynh';banner.append(label,back);
+            const back=document.createElement('a');back.href='/nang-cap/?childId='+encodeURIComponent(child.id);back.className='btn outline';back.textContent='Quay lại';banner.append(label,back);
             ($('#app .content')||$('#app')).prepend(banner);
         }
     }
@@ -458,7 +457,9 @@ async function navigate(focusAnchor = false) {
 async function start() {
     const entry=document.documentElement.dataset.page||'home';
     const privateRoute=entry==='dashboard'||entry.startsWith('learn-')||entry.startsWith('staff-');
-    if(liveBackend)initialSession=Promise.resolve(window.FamilyProfiles?.init?.()).then(()=>PlatformAPI.refresh({compact:!privateRoute})).then(snapshot=>{applyAccount(snapshot);}).catch(error=>{if(error.name!=='AbortError')toast('Chưa thể kiểm tra phiên. Em có thể thử đăng nhập lại.');});
+    // Download route code while the server checks identity; render only after auth.
+    const routeReady=privateRoute?RuntimeAssets.ensureRoute(entry).then(()=>null,error=>error):Promise.resolve(null);
+    if(liveBackend)initialSession=Promise.resolve(window.FamilyProfiles?.init?.()).then(initialFamily=>PlatformAPI.refresh({compact:!privateRoute,view:entry==='learn-exams'?'practice':'',initialFamily})).then(snapshot=>{applyAccount(snapshot);}).catch(error=>{if(error.name!=='AbortError')toast('Chưa thể kiểm tra phiên. Em có thể thử đăng nhập lại.');});
     loadProgress();
     configureLearning();
     modal = $('#modal');
@@ -511,6 +512,9 @@ async function start() {
     // Public controls/rendering never wait for the session network request.
     if(!privateRoute){await navigate();window.PageLoading?.finish();}
     await initialSession;
+    if(!privateRoute&&liveBackend&&PlatformAPI.snapshot.authenticated&&PlatformAPI.familyState?.activeProfile?.type==='child'){
+        try{await RuntimeAssets.ensureLearningCore();window.GameSession?.mountGlobal();}catch(error){console.warn('Không thể tải trạng thái trận:',error);}
+    }
     if(liveBackend&&PlatformAPI.familyState&&entry==='home'&&location.pathname==='/'&&!location.hash&&!new URLSearchParams(location.search).has('home')){
         location.replace(window.FamilyProfiles.destination(PlatformAPI.familyState));return;
     }
@@ -522,6 +526,7 @@ async function start() {
         if(family.onboarding?.needsChild){location.replace('/gia-dinh/?view=create-child');return;}
     }
     if(new URLSearchParams(location.search).has('legacy_login'))realAccount(undefined,'login');
+    const routeError=await routeReady;if(routeError){toast(routeError.message);return;}
     if(data.name)await ensureLearning();
     configureLearning();updateAccount();
     if(privateRoute)await navigate();

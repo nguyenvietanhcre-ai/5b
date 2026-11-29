@@ -58,7 +58,7 @@ class PlatformDatabaseTests(unittest.TestCase):
                     actual = connection.execute('SELECT vip_expires_at FROM accounts WHERE id = ?', (identifier,)).fetchone()[0]
                 self.assertEqual(actual, expected)
 
-    def test_referral_only_first_purchase_and_duplicate_delivery(self):
+    def test_retired_referral_keeps_expiry_and_purchase_idempotency(self):
         self.account(1, '2027-01-31T02:00:00Z')
         self.account(2)
         self.refer(1, 2)
@@ -68,11 +68,11 @@ class PlatformDatabaseTests(unittest.TestCase):
         self.assertTrue(first['created'])
         self.assertFalse(duplicate['created'])
         with closing(self.connect()) as connection:
-            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 1)
-            self.assertEqual(connection.execute('SELECT vip_expires_at FROM accounts WHERE id=1').fetchone()[0], '2027-02-28T02:00:00Z')
+            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 0)
+            self.assertEqual(connection.execute('SELECT vip_expires_at FROM accounts WHERE id=1').fetchone()[0], '2027-01-31T02:00:00Z')
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM vip_purchases WHERE account_id=2').fetchone()[0], 2)
 
-    def test_concurrent_deliveries_apply_one_reward(self):
+    def test_concurrent_deliveries_apply_one_purchase_without_referral_reward(self):
         self.account(1)
         self.account(2)
         self.refer(1, 2)
@@ -83,20 +83,21 @@ class PlatformDatabaseTests(unittest.TestCase):
             ))
         self.assertEqual(sum(result['created'] for result in results), 1)
         with closing(self.connect()) as connection:
-            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 1)
+            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 0)
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM vip_purchases').fetchone()[0], 1)
 
-    def test_multiple_referrals_each_notify_and_accumulate(self):
+    def test_multiple_legacy_referrals_do_not_grant_rewards(self):
         self.account(1)
         for invitee in (2, 3):
             self.account(invitee)
             self.refer(1, invitee)
             record_vip_purchase(self.path, invitee, f'PAID-{invitee}', 1, '2026-11-11T02:00:00Z')
         with closing(self.connect()) as connection:
-            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE account_id=1').fetchone()[0], 2)
-            self.assertEqual(connection.execute('SELECT vip_expires_at FROM accounts WHERE id=1').fetchone()[0], '2027-01-11T02:00:00Z')
+            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE account_id=1').fetchone()[0], 0)
+            self.assertIsNone(connection.execute('SELECT vip_expires_at FROM accounts WHERE id=1').fetchone()[0])
+            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE account_id IN (2,3)').fetchone()[0],2)
 
-    def test_notification_failure_rolls_back_purchase_and_reward(self):
+    def test_notification_failure_rolls_back_purchase_and_expiry(self):
         self.account(1)
         self.account(2)
         self.refer(1, 2)
@@ -112,21 +113,21 @@ class PlatformDatabaseTests(unittest.TestCase):
             self.assertEqual(connection.execute('SELECT reward_status FROM account_referrals').fetchone()[0], 'pending')
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM accounts WHERE vip_expires_at IS NOT NULL').fetchone()[0], 0)
 
-    def test_five_demo_cases_idempotent_and_internal_notification(self):
+    def test_five_demo_cases_idempotent_without_retired_notifications(self):
         seed(self.path)
         seed(self.path)
         report = demo_samples(self.path)
         self.assertEqual(len(report['cases']), 5)
         self.assertEqual(len(report['questions']), 5)
-        self.assertEqual(report['cases'][0]['reward_vip_expires_at'], '2027-02-28T02:00:00Z')
-        self.assertEqual(report['cases'][3]['reward_vip_expires_at'], '2026-12-11T02:00:00Z')
+        self.assertIsNone(report['cases'][0]['reward_vip_expires_at'])
+        self.assertIsNone(report['cases'][3]['reward_vip_expires_at'])
         internal = report['cases'][4]
         self.assertIsNone(internal['vip_expires_at'])
         self.assertEqual(internal['reward_count'], 0)
-        self.assertEqual(internal['notifications'][0]['kind'], 'referral_contact_support')
+        self.assertEqual(internal['notifications'], [])
         with closing(self.connect()) as connection:
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM accounts').fetchone()[0], 5)
-            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 3)
+            self.assertEqual(connection.execute('SELECT COUNT(*) FROM notifications WHERE referral_id IS NOT NULL').fetchone()[0], 0)
             self.assertEqual(connection.execute('PRAGMA foreign_key_check').fetchall(), [])
 
     def test_birth_year_and_referrer_are_fixed(self):

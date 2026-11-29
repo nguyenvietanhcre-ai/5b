@@ -46,7 +46,7 @@ class LearningThemeTests(unittest.TestCase):
 
     def test_all_themes_persist_through_logout_new_session_and_preserve_learning(self):
         client, initial, login, password = self.user()
-        self.assertEqual(initial['state']['theme'], 'clay-sprout')
+        self.assertEqual(initial['state']['theme'], DEFAULT_THEME)
         lesson = initial['lessons'][0]['id']
         completed = client.call(f'lessons/{lesson}/complete', {})['state']['completed']
         for theme in sorted(LEARNING_THEMES):
@@ -134,13 +134,16 @@ class LearningThemeTests(unittest.TestCase):
             for table in tables:
                 with self.subTest(table=table):
                     selected = ','.join('"' + name + '"' for name in columns[table])
-                    where = " WHERE name<>'premium'" if table == 'system_settings' else ''
-                    self.assertEqual(rows[table], [tuple(row) for row in db.execute('SELECT ' + selected + ' FROM "' + table + '"' + where)])
+                    actual = [tuple(row) for row in db.execute('SELECT ' + selected + ' FROM "' + table + '"')]
                     if table == 'system_settings':
-                        self.assertEqual(db.execute("SELECT count(*) FROM system_settings WHERE name='premium'").fetchone()[0], 1)
+                        self.assertTrue(set(rows[table]).issubset(actual))
+                        self.assertEqual({row[0] for row in actual} - {row[0] for row in rows[table]}, {'premium'})
+                    else:
+                        self.assertEqual(rows[table], actual)
             preference = db.execute('SELECT * FROM learning_preferences WHERE student_id=?', (sid,)).fetchone()
             self.assertEqual(preference['last_lesson'], 'legacy-lesson')
-            # Historical0017 schema is immutable; its old stored values survive.
+            # Existing accounts retain the 0017 migration default; the newer
+            # default applies to new registrations.
             self.assertEqual(preference['theme'], 'garden-adventure')
             self.assertEqual(db.execute("SELECT count(*) FROM schema_migrations WHERE name='0017_learning_themes.sql'").fetchone()[0], 1)
             self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')

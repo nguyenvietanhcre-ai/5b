@@ -21,6 +21,21 @@ PACKS = {
             'currency': 'VND', 'title': '10 lượt tạo đề tự chọn', 'expiresAt': None},
 }
 
+# Versioned products use the separate entitlement ledger. Legacy products stay
+# readable so settled orders and existing balances retain their original terms.
+NEW_KINDS = {
+    'advanced-100': 'question_advanced', 'thinking-10': 'question_thinking',
+    'general-exams-10': 'exam_general', 'school-exams-5': 'exam_school',
+}
+for _sku, _unit, _quantity, _title in (
+    ('advanced-100','questions',100,'100 câu Nâng cao'),
+    ('thinking-10','questions',10,'10 câu Tư duy'),
+    ('general-exams-10','exams',10,'10 đề chung'),
+    ('school-exams-5','exams',5,'5 đề theo trường'),
+):
+    PACKS[_sku]={'sku':_sku,'unit':_unit,'quantity':_quantity,'amount':50000,
+                 'currency':'VND','title':_title,'expiresAt':None}
+
 
 def digest(value):
     normalized = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
@@ -39,6 +54,8 @@ def funding(body):
     sku = body['funding']
     if not isinstance(sku, str) or sku not in PACKS:
         raise api.APIError('Nguồn lượt đã mua không hợp lệ.')
+    if sku in NEW_KINDS:
+        raise api.APIError('Loại lượt này dùng cho bộ xuất theo năm mức, không dùng bộ xuất cũ.',409)
     return sku
 
 
@@ -57,6 +74,19 @@ def grant(db, account_id, student_id, sku, source_line_id):
             or not 1 <= line['quantity'] <= 10):
         raise api.APIError('Số lượt đã chốt trong đơn cần được rà lại.', 409)
     quantity = units * line['quantity']
+    if sku in NEW_KINDS:
+        from .entitlement_ledger import grant as ledger_grant
+        source='cart-line:'+str(source_line_id)
+        old=db.execute('SELECT id,quantity FROM entitlement_grants_v1 WHERE student_id=? AND kind=? AND source_key=?',
+                       (student_id,NEW_KINDS[sku],source)).fetchone()
+        if old:
+            if old['quantity']!=quantity:raise api.APIError('Quyền đã cấp không khớp dòng đơn.',409)
+            return old['id']
+        if line['order_status']!='pending' or not db.execute('SELECT 1 FROM students WHERE id=? AND account_id=?',(student_id,account_id)).fetchone():
+            raise api.APIError('Dòng đơn không còn chờ cấp lượt cho hồ sơ này.',409)
+        ledger_grant(db,student_id,NEW_KINDS[sku],source,quantity,api.stamp())
+        return db.execute('SELECT id FROM entitlement_grants_v1 WHERE student_id=? AND kind=? AND source_key=?',
+                          (student_id,NEW_KINDS[sku],source)).fetchone()[0]
     old = db.execute('SELECT id,account_id,student_id,sku,quantity FROM purchased_credit_grants WHERE source_line_id=?',
                      (source_line_id,)).fetchone()
     if old:
@@ -219,6 +249,20 @@ def catalogue(db, session, local_pilot=None, *, native_db=None):
     options = [1, 2, 3, 5, 10] if pilot else [3, 10]
     products = []
     for sku, pack in PACKS.items():
+        if sku in NEW_KINDS:
+            from .learning_update import membership
+            from .member_exports import pool
+            tier=membership(db,session);kind=NEW_KINDS[sku]
+            permitted=tier in ('VIP','VIP+','SVip') and (kind not in ('question_thinking','exam_school') or tier in ('VIP+','SVip')) and (kind!='exam_school' or grade==5)
+            size=len(pool(db,grade,kind)) if kind!='exam_school' else 0
+            if kind=='exam_school' and grade==5:
+                from .school_catalogue import load,source_completeness
+                size=sum(1 for p in load(db) if source_completeness(p)['exportableSource'])
+            ready=size>=(1 if kind=='exam_school' else 10)
+            products.append({**pack,'grade':grade,'provider':'membership-v1','eligible':bool(available and permitted and ready),
+                             'eligibleCounts':[10] if ready else [],'scopeLabel':'Theo quy ước Nhận biết · Cơ bản · Vận dụng · Nâng cao · Tư duy',
+                             'sourceQuestionCount':size,'reason':'' if permitted and ready else 'Cần gói phù hợp và đủ nội dung đã phát hành. Chưa mở bán khi kho chưa đủ.'})
+            continue
         counts = [n for n in options if n <= largest_pool and (sku == QUESTIONS or n == COMPLETE_COUNT)]
         eligible = bool(available and counts and (question_count > 0 or sku == EXAMS))
         products.append({**pack, 'grade': grade, 'provider': viewer, 'eligible': eligible,
@@ -232,6 +276,6 @@ def native_connection(local_pilot):
     from contextlib import nullcontext
     if local_pilot is None:
         return nullcontext(None)
-    if not hasattr(local_pilot.path,'connect') and not local_pilot.path.is_file():
+    if not local_pilot.path.is_file():
         unavailable()
     return api.connect(local_pilot.path)

@@ -12,11 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / 'cloudflare' / 'runtime'
-MODULES = ('backend_worker.py', 'sqlite_storage.py', 'crypto_compat.py', 'pbkdf2_fallback.py', 'transfer.py', 'learning_storage.py', 'native_learning.py', 'release_bridge.py', 'release_audit.py')
-BACKEND_MODULES = ('__init__.py', 'site_visibility.py', 'admissions.py', 'answers.py', 'arena.py', 'content.py', 'database.py', 'group_games.py', 'group_game_bots.py', 'game_claims.py', 'content_retirement.py', 'learning_update.py', 'nickname_policy.py', 'notifications.py', 'payments.py', 'platform_api.py', 'scratchpads.py', 'premium_content.py', 'exam_commerce.py', 'question_bank.py', 'referral_support.py', 'rich_content.py', 'staff_api.py', 'local_pilot.py', 'wallet_qa.py', 'free_vip_pilot.py', 'content_batch_qa.py', 'mcq_import.py', 'practice_catalogue.py', 'knowledge_catalogue.py', 'practice_export.py', 'practice_export_api.py', 'practice_pdf.py', 'svg_pdf.py', 'assets.py', 'arena_qa_source.py', 'group_games_qa.py', 'local_test_games.py', 'admin_catalogue.py', 'admin_native.py', 'system_settings.py', 'tuition.py', 'zoom_classroom.py', 'bunny_stream.py', 'curriculum_samples.py', 'family_accounts.py', 'family_cart.py', 'family_features.py', 'family_personal.py', 'game_limits.py', 'lesson_library.py', 'lesson_resources.py', 'membership.py', 'purchased_credits.py', 'question_access.py', 'study_retake.py', 'trial_experience.py', 'website_legal.py', 'website_support.py')
+MODULES = ('backend_worker.py', 'sqlite_storage.py', 'crypto_compat.py', 'pbkdf2_fallback.py', 'transfer.py', 'learning_storage.py', 'native_learning.py', 'release_bridge.py', 'release_audit.py', 'clean_release.py', 'core_import.py')
+BACKEND_MODULES = ("__init__.py","admin_catalogue.py","admin_native.py","admissions.py","ai_feedback.py","ai_provider.py","ai_runtime.py","answers.py","arena.py","arena_qa_source.py","arena_questions.py","assets.py","backups.py","boss_bank.py","boss_core.py","boss_events.py","boss_import.py","bunny_stream.py","clean_library.py","content.py","content_batch_qa.py","content_batch_study.py","content_retirement.py","context_skinning.py","curriculum_samples.py","database.py","demo_seed.py","entitlement_issue.py","entitlement_ledger.py","exam_commerce.py","family_accounts.py","family_cart.py","family_features.py","family_personal.py","free_vip_pilot.py","game_claims.py","game_limits.py","geometry_pilot.py","group_game_bots.py","group_games.py","group_games_qa.py","knowledge_catalogue.py","learning_catalogue.py","learning_identity.py","learning_insights.py","learning_journey.py","learning_update.py","lesson_library.py","lesson_resources.py","local_pilot.py","local_test_games.py","mascot_ranks.py","mcq_import.py","mcq_preview.py","member_bank_import.py","member_entitlements.py","member_exports.py","membership.py","membership_policy.py","nickname_policy.py","notifications.py","payments.py","platform_api.py","practice_catalogue.py","practice_export.py","practice_export_api.py","practice_pdf.py","premium_content.py","purchased_credits.py","qa_study.py","question_access.py","question_bank.py","referral_support.py","rich_content.py","school_catalogue.py","school_essay_uploads.py","school_exams.py","school_scratchpads.py","school_solution_pdf.py","scratchpads.py","sgk_editorial.py","sgk_free_bank.py","sgk_reading.py","sgk_source_corrections.py","site_visibility.py","solution_presentation.py","staff_admin.py","staff_api.py","study_retake.py","subscriptions.py","system_settings.py","trial_experience.py","tuition.py","typed_wallet_study.py","wallet_qa.py","wallet_study.py","website_legal.py","website_support.py","zoom_classroom.py",)
 
 
-BACKEND_MODULES += ('subscriptions.py',)
+BACKEND_MODULES += ('subscriptions.py','svg_pdf.py',)
 
 def vendor_sdk():
     distribution = importlib.metadata.distribution('workers-runtime-sdk')
@@ -107,7 +107,7 @@ def trim_vendor():
         path=(target/name).resolve()
         if not path.is_relative_to(target):raise ValueError('Invalid prune path')
         if path.exists():shutil.rmtree(path)
-    patterns={'PIL':('_imagingft*','_webp*','_imagingmath*','_imagingmorph*','_imagingtk*'),
+    patterns={'PIL':('_imagingft*','_imagingmath*','_imagingmorph*','_imagingtk*'),
               'lxml':('objectify*.so','builder*.so','sax*.so')}
     for package,globs in patterns.items():
         for glob in globs:
@@ -133,7 +133,7 @@ def build(include_sdk=False):
     backend.mkdir(exist_ok=True)
     for name in BACKEND_MODULES:
         shutil.copy2(ROOT / 'backend' / name, backend / name)
-    for name in ('learning-catalog.json', 'nickname-policy.json', 'trial-content.json'):
+    for name in ('learning-catalog.json', 'nickname-policy.json', 'trial-content.json','learning-skill-catalogue.json'):
         shutil.copy2(ROOT / 'backend' / name, backend / name)
     private = ROOT/'backend/curriculum-samples.json'
     if private.exists():
@@ -158,9 +158,17 @@ def build(include_sdk=False):
             shutil.copytree(ROOT/name,TARGET/name)
     else:
         print('Private learning inputs absent: base-runtime CI only; native release requires private-data QA.')
+    for name in ('clean-source-manifest.json','core-manifest.json'):
+        source=ROOT/'cloudflare'/name
+        if source.exists():shutil.copy2(source,TARGET/name)
+    school=backend/'school-exam-data';school.mkdir(exist_ok=True)
+    for source in (ROOT/'backend/school-exam-data').glob('*.json'):
+        if source.name not in ('catalogue-all.json','papers.json'):shutil.copy2(source,school/source.name)
     (TARGET / 'frontend').mkdir(exist_ok=True)
     shutil.copytree(ROOT/'frontend/legal',TARGET/'frontend/legal')
     shutil.copytree(ROOT / 'frontend/print-art',TARGET / 'frontend/print-art')
+    for source in (ROOT/'cloudflare/vendor/print-art').glob('*'):
+        if source.suffix in ('.ttf','.png'):shutil.copy2(source,TARGET/'frontend/print-art'/source.name)
     shutil.copy2(ROOT / 'frontend/5bmath-logo.svg',TARGET / 'frontend/5bmath-logo.svg')
     shutil.copy2(ROOT / 'frontend' / 'demo-rectangle.svg', TARGET / 'frontend' / 'demo-rectangle.svg')
     print(f'Worker runtime staged: {TARGET}')

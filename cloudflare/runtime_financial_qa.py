@@ -41,7 +41,7 @@ class Client:
 
 def account_snapshot(state):
     account = state['account']
-    return {key:account[key] for key in ('id','membership','vipExpiresAt','notificationTotal','referralTotal','referrals')}
+    return {key:account.get(key) for key in ('id','membership','vipExpiresAt','notificationTotal','referralTotal','referrals')}
 
 
 def run_financial_qa(origin, fixture, webhook_secret):
@@ -88,9 +88,9 @@ def run_financial_qa(origin, fixture, webhook_secret):
             assert webhook_client.last_headers.get('cache-control') == 'no-store', 'Webhook cache policy mismatch'
 
     inviter,inviter_state = register()
-    buyer,buyer_state = register(inviter_state['state']['inviteCode'])
+    buyer,buyer_state = register()
     stranger,stranger_state = register()
-    assert buyer_state['state']['invitedBy'] == inviter_state['state']['inviteCode'], 'Saved referral mismatch'
+    assert not buyer_state['state'].get('invitedBy'), 'Retired referral must not be added to a new account'
     before_inviter = account_snapshot(inviter.call('/api/v1/session'))
     before_buyer = account_snapshot(buyer_state)
     before_stranger = account_snapshot(stranger_state)
@@ -106,10 +106,7 @@ def run_financial_qa(origin, fixture, webhook_secret):
     after_buyer = account_snapshot(session(buyer))
     after_inviter = account_snapshot(session(inviter))
     assert after_buyer['id'] == before_buyer['id'] and after_buyer['membership'] == 'VIP' and after_buyer['vipExpiresAt'], 'Buyer VIP did not settle'
-    assert after_inviter['id'] == before_inviter['id'] and after_inviter['membership'] == 'VIP' and after_inviter['vipExpiresAt'], 'Saved referrer was not rewarded'
-    assert after_inviter['referralTotal'] == 1 and len(after_inviter['referrals']) == 1, 'Unexpected referral attribution'
-    relation = after_inviter['referrals'][0]
-    assert relation['reward_status'] == 'granted' and relation['first_vip_upgraded_at'] and relation['reward_granted_at'], 'First-purchase referral qualification missing'
+    assert after_inviter == before_inviter, 'Retired referral policy must not create a new reward'
     assert account_snapshot(session(stranger)) == before_stranger, 'Unrelated account changed'
     assert buyer.call('/api/v1/payments/'+str(order['id']))['order']['status'] == 'paid', 'VIP order not paid'
     send(receipt)
@@ -148,6 +145,6 @@ def run_financial_qa(origin, fixture, webhook_secret):
     send(tuition_receipt)
     assert account_snapshot(session(owner)) == after_owner, 'Tuition replay changed account or notifications'
     assert account_snapshot(session(other)) == after_other, 'Tuition replay changed referrer'
-    return {'initialVipCorrectAccount':True,'referralCorrectAccount':True,'unsignedAndTamperedRejected':True,
+    return {'initialVipCorrectAccount':True,'retiredReferralUnchanged':True,'unsignedAndTamperedRejected':True,
             'receiptReplayIdempotent':True,'conflictingReplayRejected':True,'renewalRewardsOnlyOnce':True,
             'tuitionCorrectStudentAndMonth':True,'tuitionGrantsNoVipOrReferral':True,'tuitionReplayIdempotent':True}

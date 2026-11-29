@@ -65,9 +65,6 @@ def validate_batch(package,manifest,sources,*,allow_batch_qa=False,allow_draft_q
     return normalized,{'mode':mode,'draft':draft,'start':start.date().isoformat(),'end':end.date().isoformat(),'sets':sets}
 
 def require_database(path):
-    if type(path).__module__ == 'learning_storage' and type(path).__name__ == 'LearningDatabase':
-        with api.connect(path) as db:require_qa(db)
-        return path
     target=Path(path).resolve()
     if not target.is_file():fail('database','existing marked QA DB required')
     with closing(sqlite3.connect(target.as_uri()+'?mode=ro',uri=True)) as db:require_qa(db)

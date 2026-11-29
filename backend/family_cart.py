@@ -66,7 +66,7 @@ def _item(identity, kind, product_key, title, unit_amount, quantity=1, child=Non
 def _line(db, row, child):
     terms = product(row['plan'], row['period'])
     item = _item(row['student_id'], 'subscription', 'subscription', terms['plan'], terms['amount'], child=child)
-    item.update(plan=terms['plan'], period=terms['period'], months=terms['months'], referralCode=row['referral_code'],
+    item.update(plan=terms['plan'], period=terms['period'], months=terms['months'], referralCode='',
                 estimatedStartsAt=None, estimatedEndsAt=None, subscriptionAction=None)
     if not child:
         return item
@@ -105,7 +105,9 @@ def _pack_line(child, pack, quantity=1):
                 expiresAt=None, scopeLabel=pack['scopeLabel'], eligibleCounts=pack['eligibleCounts'],
                 sourceQuestionCount=pack['sourceQuestionCount'],
                 rights=[f'Thêm {units} {name} cho hồ sơ con. Lượt mua không hết hạn.'])
-    if pack['unit'] == 'exams':
+    if not pack['eligible']:
+        item.update(available=False,unavailableReason=pack.get('reason','Chưa khả dụng'))
+    if pack['unit'] == 'exams' and pack['sku'] not in ('school-exams-5',):
         item['rights'].append('Mỗi đề gồm 10 câu từ kho đang khả dụng, theo điều kiện đã chọn.')
     return item
 
@@ -160,7 +162,8 @@ def _catalogue(db, row, local_pilot):
         session = family._mapped(db, row, child)
         info = catalogue(db, session, local_pilot)
         balances[str(identity)] = {key: info[key] for key in ('questionsRemaining', 'examsRemaining', 'expiresAt')}
-        credit_packs.extend(_pack_line(child, pack) for pack in info['products'] if pack['eligible'])
+        from .purchased_credits import NEW_KINDS
+        credit_packs.extend(_pack_line(child, pack) for pack in info['products'] if pack['eligible'] or pack['sku'] in NEW_KINDS)
         if membership(db, session) == 'SVip':
             fees = db.execute("SELECT f.*,c.name FROM class_fees f JOIN online_classes c ON c.id=f.class_id "
                               'JOIN class_enrollments e ON e.class_id=c.id AND e.student_id=f.student_id '
@@ -210,7 +213,7 @@ def _upsert(db, row, body, local_pilot):
         return _upsert_product(db, row, child, kind, body, local_pilot)
     selection = {'plan': body.get('plan'), 'period': body.get('period'), 'referralCode': body.get('referralCode', '')}
     checked = payments.checkout_preview(db, family._mapped(db, row, child), selection)['preview']
-    values = (checked['plan'], checked['period'], checked['referralCode'])
+    values = (checked['plan'], checked['period'], '')
     stored = db.execute('SELECT plan,period,referral_code FROM family_cart_items WHERE family_id=? AND student_id=?',
                         (family_id, student_id)).fetchone()
     if stored is None or tuple(stored) != values:
@@ -357,11 +360,11 @@ def _preview(db, row, body, local_pilot):
         if _legacy_pending(db, child['account_id']):
             raise _conflict(f"{api.safe_nickname(child['full_name'])} còn đơn gói học riêng đang chờ.",
                             'cart_subscription_pending')
-        choice = {'plan': line['plan'], 'period': line['period'], 'referralCode': line['referral_code']}
+        choice = {'plan': line['plan'], 'period': line['period'], 'referralCode': ''}
         checked = payments.checkout_preview(db, session, choice)['preview']
         pin = referral(db, session, choice)
         item = _line(db, line, child)
-        item.update(rights=checked['rights'], referralEligible=checked['referralEligible'],
+        item.update(rights=checked['rights'], referralEligible=False,
                     referralApplied=bool(pin['referrer']))
         entries.append((line, child, item, pin['referrer']))
         # Draft estimate advances with the clock. Hash the quote's actual terms
@@ -585,8 +588,6 @@ def settle_order(db, order, source, receipt_id=None):
                               (line['account_id'], f"GRANT-{order['reference']}-{line['student_id']}", item['amount'],
                                order['created_at'], item['months'], item['monthlyPrice'], item['plan'], item['period'],
                                order_id)).lastrowid
-        db.execute('INSERT INTO child_referral_order_pins VALUES(?,?,?,?,?)',
-                   (grant_id, POLICY, line['student_id'], line['referrer_student_id'], item['referralCode']))
         grant = db.execute('SELECT * FROM payment_orders WHERE id=?', (grant_id,)).fetchone()
         payments.settle_order(db, grant, source)
         db.execute('UPDATE family_cart_order_items SET grant_order_id=? WHERE order_id=? AND student_id=?',

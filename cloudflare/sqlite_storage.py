@@ -171,6 +171,10 @@ class Connection:
             kind = sqlite3.IntegrityError if 'constraint failed' in message.lower() else sqlite3.OperationalError
             raise kind(message) from error
 
+    def school_source_file(self,name,sha256):
+        from clean_release import source_file
+        return source_file(self.database,name,sha256)
+
     def executemany(self, statement, parameters):
         result = Cursor(rowcount=0)
         total = 0

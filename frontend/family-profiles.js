@@ -204,7 +204,7 @@
   channel && (channel.onmessage = event => { if (event.data?.type === 'changed' && event.data.source !== source && state.authenticated) { invalidate('other-tab'); refresh().catch(() => {}); } });
   const resume = () => { if (state.authenticated && document.visibilityState !== 'hidden') refresh().catch(() => {}); };
   window.addEventListener('focus',resume); document.addEventListener('visibilitychange',resume); window.addEventListener('pageshow',event => { if (event.persisted) resume(); });
-  // GET state does not renew parent privilege; detect expiry while an idle form stays open.
+  // Refresh device revocation and profile changes while the parent page stays open.
   setInterval(() => { if (state.scope === 'parent_full') resume(); },15000);
   window.FamilyProfiles = {source,init,mount,open,close,request,accept,refresh,destination,avatar,companionAvatar,profileOf,get state(){return state;},get config(){return config;},get ready(){return pendingInit || pendingRefresh || Promise.resolve(state);}};
 })();

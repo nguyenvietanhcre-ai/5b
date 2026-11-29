@@ -3,7 +3,7 @@
   if (window.AppShell) return;
   let nav, viewOverride, cartContext, cartRead, cartCount = 0, cartBlocked = false;
   const cartPath = '/gia-dinh/?view=cart';
-  const privatePaths = new Set(['gia-dinh','goc-hoc-tap','hoc-theo-tuan','chuyen-de','bai-giang','bai-chuyen-de','thi-thu','lam-de','tra-cuu-cau-hoi','ket-qua-thi','dau-tri','phong-dau','tran-dau','ket-qua-tran','linh-vat','xep-hang','tai-khoan','lop-zoom','dang-ky-hoc-zoom','nang-cap','thanh-toan']);
+  const privatePaths = new Set(['kiem-tra-ca-nhan','gia-dinh','goc-hoc-tap','hoc-theo-tuan','chuyen-de','bai-giang','bai-chuyen-de','thi-thu','lam-de','tra-cuu-cau-hoi','ket-qua-thi','dau-tri','phong-dau','tran-dau','ket-qua-tran','linh-vat','xep-hang','tai-khoan','lop-zoom','dang-ky-hoc-zoom','nang-cap','thanh-toan']);
   const paths = {
     book:'M3 4h6a3 3 0 0 1 3 2 3 3 0 0 1 3-2h6v15h-6a3 3 0 0 0-3 2 3 3 0 0 0-3-2H3V4Zm9 2v15',
     game:'M8 8h8a5 5 0 0 1 4.8 3.6l1 4a3 3 0 0 1-5 2.9L15 17H9l-1.8 1.5a3 3 0 0 1-5-2.9l1-4A5 5 0 0 1 8 8Zm-1 3v5m-2.5-2.5h5M16 12h.01M19 15h.01',
@@ -25,7 +25,7 @@
     if (path==='gia-dinh') return new URLSearchParams(location.search).get('view')||'overview';
     if (['nang-cap','thanh-toan'].includes(path)) return 'package';
     if (['dau-tri','phong-dau','tran-dau','ket-qua-tran','xep-hang'].includes(path)) return 'games';
-    if (['tai-khoan','linh-vat','lop-zoom','dang-ky-hoc-zoom'].includes(path)) return 'personal';
+    if (['kiem-tra-ca-nhan','tai-khoan','linh-vat','lop-zoom','dang-ky-hoc-zoom'].includes(path)) return 'personal';
     return 'learn';
   }
   function validCartContext() {

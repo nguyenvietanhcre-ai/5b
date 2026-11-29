@@ -68,7 +68,6 @@
             ${shelf('03', 'Tài khoản của em', 'Thông tin và quyền lợi ở cùng chỗ.',
               row('Hồ sơ cá nhân', 'Thông tin · Gói học · Tài khoản', 'account') +
               row('Thông báo', 'Xem nội dung và đánh dấu đã đọc', 'notifications') +
-              row('Mời bạn học cùng', 'Mã giới thiệu và lịch sử', 'referral') +
               row('Nâng cấp gói', 'Xem quyền lợi các gói học', 'upgrade'))}
             ${shelf('04', 'Học cùng gia đình', 'Phụ huynh dễ tìm việc cần làm.',
               row('Lớp Zoom', 'Đăng ký hoặc xem lớp của em', 'zoom') +

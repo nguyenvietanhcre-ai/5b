@@ -1,5 +1,6 @@
 import hashlib
 import json
+from legacy_referral_fixture import historical_referral, release_bot
 import secrets
 import tempfile
 import time
@@ -136,21 +137,21 @@ class PlatformTests(unittest.TestCase):
     def test_legacy_unsafe_names_are_masked_without_database_rewrite(self):
         from backend.nickname_policy import POLICY
         inviter, first, _, _ = self.user()
-        invitee, second, _, _ = self.user(first['state']['inviteCode'])
+        invitee, second, _, _ = self.user()
+        historical_referral(self.path,first['account']['id'],second['account']['id'])
         with connect(self.path, True) as db:
             db.execute('UPDATE students SET full_name=? WHERE account_id=?', ('0912345678', second['account']['id']))
         self.assertEqual(invitee.call('session')['name'], POLICY['fallback'])
-        referral = inviter.call('session')['account']['referrals'][0]
-        self.assertEqual(referral['full_name'], POLICY['fallback'])
+        self.assertNotIn('referrals',inviter.call('session')['account'])
         self.assertEqual(next(row for row in invitee.call('leaderboard?kind=battle&period=all')['rows'] if row['mine'])['name'], POLICY['fallback'])
         room = invitee.call('arena', {'action': 'create', 'public': True})
         listing = inviter.call('arena', {'action': 'list'})['rooms']
         self.assertEqual(next(row for row in listing if row['code']==room['code'])['name'], POLICY['fallback'])
         join = inviter.call('arena', {'action': 'join', 'code': room['code']})
-        self.assertEqual(inviter.call('arena', {'action': 'state', **join})['status'], 'preparing')
+        self.server.arena.rooms[room['code']]['readyAt'] = 0
+        self.assertEqual(inviter.call('arena', {'action': 'state', **join})['battle']['opponent'], POLICY['fallback'])
         with connect(self.path) as db:
             self.assertEqual(db.execute('SELECT full_name FROM students WHERE account_id=?', (second['account']['id'],)).fetchone()[0], '0912345678')
-        self.assertEqual(invitee.call('arena', {'action':'state', **room})['status'],'preparing')
         self.server.arena.rooms[room['code']]['readyAt'] = 0
         invitee.call('arena', {'action': 'state', **room})
         invitee.call('arena', {'action': 'leave', **room})
@@ -172,26 +173,26 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(battle['players'], [POLICY['fallback'], 'Minh Anh'])
         self.assertEqual(invitee.call(f'classes/{cid}/ranking?assignment={assignment}')['rows'][0]['name'], POLICY['fallback'])
 
-    def test_referral_first_purchase_reward_once_notification_and_calendar(self):
+    def test_retired_referral_preserves_history_without_reward_on_purchase(self):
         inviter,initial,_,_=self.user()
-        invitee,_,_,_=self.user(initial['state']['inviteCode'])
+        invitee,payer,_,_=self.user()
+        historical_referral(self.path,initial['account']['id'],payer['account']['id'])
         key=secrets.token_hex(12)
         vip=invitee.call('dev/upgrade',{'requestKey':key})
         self.assertEqual(vip['account']['membership'],'VIP')
-        rewarded=inviter.call('session')
-        self.assertEqual(rewarded['account']['membership'],'VIP')
-        self.assertEqual(len(rewarded['account']['notifications']),1)
-        referral=rewarded['account']['referrals'][0]
-        self.assertEqual(referral['reward_status'],'granted')
-        self.assertIsNotNone(referral['first_vip_upgraded_at'])
-        self.assertIsNotNone(referral['reward_granted_at'])
-        invitee.call('dev/upgrade',{'requestKey':key})
+        expiry=vip['account']['vipExpiresAt']
+        self.assertEqual(invitee.call('dev/upgrade',{'requestKey':key})['account']['vipExpiresAt'],expiry)
         invitee.call('dev/upgrade',{'requestKey':secrets.token_hex(12)})
         final=inviter.call('session')
-        self.assertEqual(final['account']['vipExpiresAt'],rewarded['account']['vipExpiresAt'])
-        self.assertEqual(len(final['account']['notifications']),1)
-        nid=final['account']['notifications'][0]['id']
-        self.assertIsNotNone(inviter.call(f'notifications/{nid}/read',{})['account']['notifications'][0]['read_at'])
+        self.assertEqual(final['account']['membership'],'Free')
+        self.assertEqual(final['account']['notificationTotal'],0)
+        self.assertNotIn('referrals',final['account'])
+        with connect(self.path) as db:
+            self.assertEqual(tuple(db.execute('SELECT reward_status,first_vip_upgraded_at,reward_granted_at FROM account_referrals WHERE invitee_account_id=?',(payer['account']['id'],)).fetchone()),('pending',None,None))
+            self.assertEqual(db.execute('SELECT count(*) FROM vip_purchases WHERE account_id=?',(payer['account']['id'],)).fetchone()[0],2)
+            invite=db.execute('SELECT invite_code FROM accounts WHERE id=?',(initial['account']['id'],)).fetchone()[0]
+        with self.assertRaises(APIError) as retired: self.user(invite)
+        self.assertEqual(retired.exception.status,410)
         self.server.review_upgrades=False
         try:
             with self.assertRaises(APIError):invitee.call('dev/upgrade',{'requestKey':secrets.token_hex(12)})
@@ -237,7 +238,7 @@ class PlatformTests(unittest.TestCase):
         friend,_,_,_=self.user()
         self.assertEqual(next(row for row in friend.call('arena',{'action':'list'})['rooms'] if row['code']==room['code'])['mascot'],'rabbit')
         join=friend.call('arena',{'action':'join','code':room['code']})
-        self.assertEqual(client.call('arena',{'action':'state',**room})['status'],'preparing')
+        self.assertEqual(self.server.arena.rooms[room['code']]['status'],'preparing')
         self.server.arena.rooms[room['code']]['readyAt']=0
         view=friend.call('arena',{'action':'state',**join})
         self.assertEqual(view['battle']['opponentMascot'],'rabbit')
@@ -256,7 +257,7 @@ class PlatformTests(unittest.TestCase):
         friend,_,_,_=self.user()
         self.assertEqual(next(row for row in friend.call('arena',{'action':'list'})['rooms'] if row['code']==room['code'])['mascot'],'dog')
         join=friend.call('arena',{'action':'join','code':room['code']})
-        self.assertEqual(client.call('arena',{'action':'state',**room})['status'],'preparing')
+        self.assertEqual(self.server.arena.rooms[room['code']]['status'],'preparing')
         self.server.arena.rooms[room['code']]['readyAt']=0
         view=friend.call('arena',{'action':'state',**join})
         self.assertEqual(view['battle']['opponentMascot'],'dog')

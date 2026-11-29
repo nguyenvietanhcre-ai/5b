@@ -1,4 +1,5 @@
 reportlab==4.4.9
+pypdf==6.21.4
 svglib==1.5.1
 pillow==13.0.0
 lxml==6.1.3

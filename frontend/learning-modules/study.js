@@ -17,11 +17,15 @@ function lessonExamples(lesson) {
 function lessonSamples(examples) {
         if(!examples.length)return '';
         return '<section id="lesson-exercises" class="card card-pad lesson-sample" hidden><h2>Câu hỏi mẫu theo bài</h2><p class="lesson-sample-notice">Em tự trình bày cách làm rồi đối chiếu lời giải mẫu. Phần này không chấm điểm.</p>'+examples.map((example,index)=>{
-            const steps=Array.isArray(example.steps)?example.steps.filter(step=>typeof step==='string'&&step.trim()):[],hasAnswer=example.answer!==undefined&&example.answer!==null&&String(example.answer).trim()!=='';
+            const steps=Array.isArray(example.steps)?ctx.solutionView.withoutExtension(example.steps).filter(step=>typeof step==='string'&&step.trim()):[],hasAnswer=example.answer!==undefined&&example.answer!==null&&String(example.answer).trim()!=='';
             const solution=(steps.length?'<ol>'+steps.map(step=>'<li>'+ctx.solutionView.text(step)+'</li>').join('')+'</ol>':'')+(hasAnswer?ctx.solutionView.answer(example.answer):'')+(example.thinking?'<p>'+ctx.solutionView.text(example.thinking)+'</p>':'');
             return '<section class="lesson-sample-question" aria-labelledby="lesson-sample-title-'+index+'"><h3 id="lesson-sample-title-'+index+'">Câu '+(index+1)+'</h3><p class="lesson-sample-prompt">'+ctx.escape(example.text)+'</p><label class="field"><span>Cách làm của em · Câu '+(index+1)+'</span><textarea rows="5" maxlength="20000" placeholder="Em thử viết cách giải trước khi xem bài giải mẫu."></textarea></label>'+(solution?'<details class="lesson-sample-solution"><summary>Xem lời giải mẫu · Câu '+(index+1)+'</summary>'+solution+'</details>':'<p>Em đọc lại nội dung bài học và thử trình bày cách làm của mình.</p>')+'</section>';
         }).join('')+'</section>';
     }
+function freeSgkSamples(lesson){
+ if(!lesson.freeSgkUrl)return '';
+ return '<section class="card card-pad"><h2>Luyện theo SGK · Free</h2><p>Câu trắc nghiệm theo bài. Tự kiểm, chờ giáo viên thẩm định.</p><a class="btn dark" href="'+ctx.escape(lesson.freeSgkUrl)+'">Mở kho câu hỏi của lớp</a>'+(lesson.freeSgkExamples||[]).map((q,i)=>'<section class="lesson-sample-question">'+QuestionFrame.prompt(q,{tag:'h3'})+'<fieldset><legend>Em chọn một đáp án</legend>'+q.options.map((v,j)=>'<label class="sgk-inline-choice"><input type="radio" name="sgk-lesson-'+i+'" value="'+ctx.escape(v)+'"> '+String.fromCharCode(65+j)+'. '+SgkMath.text(q.optionDisplay?.[j]??v)+'</label>').join('')+'</fieldset><details><summary>Xem giải tóm tắt</summary>'+StudySolution.render(q)+'</details></section>').join('')+'</section>';
+}
 const views = {
 dashboard() {
             const lesson = ctx.lessonList().find(item => item.id === ctx.state.lastLesson) || ctx.lessonList()[0];
@@ -44,15 +48,16 @@ weekly() {
 topics() {
             const lessons=[...new Map(ctx.lessonList().map(l=>[l.topic,l])).values()];
             if (!lessons.length) return `${ctx.intro('Bài giảng','Chuyên đề khối '+ctx.grade())}<div class="toolbar">${ctx.tabs('topics')}</div>${ctx.notice('Học liệu đang được cập nhật.')}`;
-            return `${ctx.intro('Bài giảng','Chọn một chuyên đề để đọc lý thuyết và tự luyện.',ctx.badge('Khối '+ctx.grade(),'sage'))}<div class="toolbar">${ctx.tabs('topics')}<label class="search">${ctx.icon('search',17)}<input id="topic-search" type="search" value="${ctx.escape(ctx.topicSearch)}" placeholder="Tìm chuyên đề" aria-label="Tìm chuyên đề"></label></div><p id="topic-count" role="status"></p>
+            return `<a class="btn dark" href="/ngan-hang-toan-sgk/?lop=${ctx.grade()}">Toán SGK · Free · Trắc nghiệm</a>${ctx.intro('Bài giảng','Chọn một chuyên đề để đọc lý thuyết và tự luyện.',ctx.badge('Khối '+ctx.grade(),'sage'))}<div class="toolbar">${ctx.tabs('topics')}<label class="search">${ctx.icon('search',17)}<input id="topic-search" type="search" value="${ctx.escape(ctx.topicSearch)}" placeholder="Tìm chuyên đề" aria-label="Tìm chuyên đề"></label></div><p id="topic-count" role="status"></p>
             <div class="grid3 topic-results">${lessons.map((lesson,index)=>`<a data-topic-title="${ctx.escape(lesson.title.toLocaleLowerCase('vi'))}" class="card topic" href="${ctx.href('advanced',{id:lesson.id})}"><div class="topic-art ${index%2?'sage':'peach'}" aria-hidden="true">${ctx.escape(lesson.symbol)}</div><div class="card-pad"><h3>${ctx.escape(lesson.title)}</h3><p>${ctx.escape(lesson.description)}</p><small>Lý thuyết · Ví dụ · Luyện tập</small></div></a>`).join('')}</div><p id="topic-empty" hidden>Chưa tìm thấy chuyên đề phù hợp.</p>`;
         },
 lesson(advanced = false) {
             const lesson=ctx.selectedLesson();if(!lesson)return ctx.back('Bài giảng','weekly')+ctx.intro('Bài giảng','Bài học này chưa có trong danh mục của em.');
             const examples=lessonExamples(lesson),isDone=Boolean(ctx.state.completed[lesson.id]);
-            const controls=ctx.lessonStudy.render({completed:isDone,videoRef:lesson.videoRef||lesson.video_ref||'',videoTitle:lesson.title,bunnyVideo:lesson.video?.provider==='bunny',exerciseAvailable:examples.length>0,exerciseTarget:'lesson-exercises',materials:lesson.materials});
-            const sample=lessonSamples(examples);
-            return ctx.back(advanced?'Chuyên đề':'Bài giảng',advanced?'topics':'weekly')+ctx.intro(lesson.title,'Khối '+ctx.grade()+' · '+(advanced?'Chuyên đề':'Tuần '+lesson.week),ctx.badge('Học liệu tự biên soạn','peach'))+controls+'<article class="card card-pad lesson-reading"><h2>Nội dung bài học</h2>'+(ctx.live&&lesson.body?ctx.rich(lesson.body,lesson.assets||[]):'<p>'+ctx.escape(lesson.theory)+'</p>')+'</article>'+sample;
+            const outline=lesson.contentStatus==='outline',videoRef=lesson.videoRef||lesson.video_ref||'';
+            const controls=outline&&!videoRef&&lesson.video?.provider!=='bunny'?'<p class="learning-notice">Khung bài đã có trong chương trình. Nội dung chi tiết, video và bài tập đang được chuẩn bị.</p>':ctx.lessonStudy.render({completed:isDone,videoRef,videoTitle:lesson.title,bunnyVideo:lesson.video?.provider==='bunny',outline,exerciseAvailable:examples.length>0,exerciseTarget:'lesson-exercises',materials:lesson.materials});
+            const sample=lessonSamples(examples)+freeSgkSamples(lesson);
+            return ctx.back(advanced?'Chuyên đề':'Bài giảng',advanced?'topics':'weekly')+ctx.intro(lesson.title,'Khối '+ctx.grade()+' · '+(lesson.learningTrack?lesson.frameworkGroup:(advanced?'Chuyên đề':'Tuần '+lesson.week)),ctx.badge('Học liệu tự biên soạn','peach'))+controls+'<article class="card card-pad lesson-reading"><h2>Nội dung bài học</h2>'+(ctx.live&&lesson.body?ctx.rich(ctx.solutionView.withoutExtension(lesson.body),lesson.assets||[]):'<p>'+ctx.escape(lesson.theory)+'</p>')+'</article>'+sample;
         }
 };
 const actions = {

@@ -4,6 +4,9 @@ const RuntimeAssets = (() => {
     const manifest = /* RUNTIME_MANIFEST_START */
 {
     "files": [
+        "xem-hoat-canh.html",
+        "xem-hoat-canh.css",
+        "xem-hoat-canh.js",
         "ui-controls.js",
         "page-loading.js",
         "runtime-assets.js",
@@ -104,7 +107,8 @@ const RuntimeAssets = (() => {
         "learning-modules/profile.js",
         "learning-modules/commerce.js",
         "learning-modules/classroom.js",
-        "learning-modules/arena.js"
+        "learning-modules/arena.js",
+        "sgk-math.js"
     ],
     "groups": {
         "learning": {
@@ -172,6 +176,7 @@ const RuntimeAssets = (() => {
         },
         "learningCore": {
             "scripts": [
+                "sgk-math.js",
                 "ui-controls.js",
                 "arena-art/badge-mascots/data.js",
                 "arena-art/badge-mascots/runtime.js",
@@ -207,6 +212,7 @@ const RuntimeAssets = (() => {
         },
         "learningPractice": {
             "scripts": [
+                "family-cart.js",
                 "practice-scratchpad.js",
                 "local-pilot.js",
                 "practice-layout.js",
@@ -221,6 +227,7 @@ const RuntimeAssets = (() => {
         },
         "learningProfile": {
             "scripts": [
+                "family-cart.js",
                 "practice-scratchpad.js",
                 "local-pilot.js",
                 "learning-modules/profile.js"

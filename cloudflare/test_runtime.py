@@ -118,7 +118,7 @@ def fixture_database(directory):
         return {'login': login, 'password': password, 'student_id': sid, 'account_id': state['account']['id']}, state
 
     other, other_state = student('Học sinh thử')
-    tuition, _ = student('Mầm Xanh', other_state['state']['inviteCode'])
+    tuition, _ = student('Mầm Xanh')
     for record in (tuition, other):
         admin.call('classes/' + str(group['id']) + '/enroll', {'action': 'enroll', 'studentId': record['student_id']})
     detail = teacher_client.call('classes/' + str(group['id']) + '/sessions', {
@@ -338,7 +338,7 @@ def run(port):
         from runtime_financial_qa import run_financial_qa
         report['financial'] = run_financial_qa(origin, fixture, webhook_secret)
         assert all(report['financial'].values())
-        report['checks'].append('Synthetic signed SePay flows: first VIP, exactly-once referral, renewal, tuition owner/month, duplicate/conflict behavior.')
+        report['checks'].append('Synthetic signed SePay flows: first VIP, retired referral policy, renewal, tuition owner/month, duplicate/conflict behavior.')
 
         print('Runtime QA: long Unicode admin searches', flush=True)
         admin = HTTPClient(origin)
@@ -348,13 +348,13 @@ def run(port):
         for route, query in [
             ('accounts', {'q': search}),
             ('content', {'kind': 'questions', 'q': search}),
-            ('payments', {'q': search, 'referrer': search}),
             ('payment-receipts', {'q': search}),
             ('admissions', {'q': search}),
         ]:
             matches = admin.call('/api/staff/' + route + '?' + urlencode(query))
             assert matches['total'] == 0 and not matches['rows'], 'Long Unicode search returned unrelated rows'
-        report['checks'].append('Five actual admin searches accept long Unicode and literal wildcard characters without SQLite LIKE-limit errors.')
+        admin.call('/api/staff/payments?' + urlencode({'q':search,'referrer':search}),expected=410)
+        report['checks'].append('Four actual admin searches accept long Unicode and literal wildcard characters; retired payment list returns410.')
 
         print('Runtime QA: private10MB file and restart persistence', flush=True)
         assert student.call('/api/v1/class-submissions/' + str(fixture['legacy_id']) + '/file', raw=True) == legacy

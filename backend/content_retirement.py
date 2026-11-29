@@ -1,5 +1,6 @@
 """Approved grade-five discovery retirement. Explicit activation; never delete content."""
 import json
+import re
 from . import platform_api as api
 
 SCHEMA = '''CREATE TABLE IF NOT EXISTS content_retirement_policy(grade INTEGER PRIMARY KEY CHECK(grade=5),enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),manifest_json TEXT NOT NULL,applied_at TEXT NOT NULL)'''
@@ -8,6 +9,28 @@ def retired(db, grade):
     if grade != 5 or not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content_retirement_policy'").fetchone():return False
     row=db.execute('SELECT enabled FROM content_retirement_policy WHERE grade=5').fetchone()
     return bool(row and row[0])
+
+
+def curriculum_outline(lesson):
+    """The approved lecture outline is separate from the retired grade-five bank."""
+    if not isinstance(lesson, dict) or lesson.get('grade') != 5 or lesson.get('contentStatus') != 'outline':
+        return False
+    key = lesson.get('id')
+    if not isinstance(key, str):
+        return False
+    match = re.fullmatch(r'g5-(sgk-b|advanced-)(\d{2})', key)
+    if not match:
+        return False
+    track, limit = ('sgk', 75) if match[1] == 'sgk-b' else ('advanced', 23)
+    return lesson.get('learningTrack') == track and 1 <= int(match[2]) <= limit
+
+
+def curriculum_outline_record(row):
+    try:
+        value = json.loads(row['presentation_json'])
+    except (ValueError, TypeError):
+        return False
+    return isinstance(value, dict) and curriculum_outline({**value, 'id': row['client_key'], 'grade': row['grade_id']})
 
 def manifest(db):
     return {'scope':'approved-A-grade5-only','topics':[r[0] for r in db.execute('SELECT id FROM topics WHERE grade_id=5 ORDER BY id')],

@@ -71,7 +71,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     };
     const sections = {topics:'weekly',lesson:'weekly',advanced:'weekly',testing:'exams',results:'exams',room:'arena',battle:'arena',battleResult:'arena',rank:'arena',payment:'upgrade'};
     const emptyState = () => ({
-        birthYear:null, inviteCode:'', invitedBy:'', mascot:'sprout', points:0, xpScale:2,
+        birthYear:null, mascot:'sprout', points:0, xpScale:2,
         completed:{}, exams:{}, battles:{}, activity:{}, lastLesson:'', activeExam:'',
     });
     let state = emptyState();
@@ -92,11 +92,11 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     if(browser)try{const saved=sessionStorage.getItem('5bmath-arena-mode');if(['quick','friends','bot'].includes(saved))arenaMode=saved;}catch{}
     let arenaScope='all',arenaDiscipline={availableAt:0,recentAbandons:0,recentStrikes:0,warning:''},arenaDisciplineUntil=0;
     let arenaPreflight=null,duelAllowance=null;
-    const accountPages={notifications:{page:1,rows:null,total:0,error:'',request:0},referrals:{page:1,rows:null,total:0,error:'',request:0}};
+    const accountPages={notifications:{page:1,rows:null,total:0,error:'',request:0}};
     let accountPageOwner=null,notificationPollTimer=null,notificationPolling=false,notificationPollBusy=false;
     let notificationLifecycle=0,notificationVersion=0,notificationLastRefresh=0,notificationPending=null;
     let entitlementRefreshPending=false;
-    const entitlementNoticeKinds=new Set(['referral_vip_reward','vip_subscription_success','vip_renewal_success']);
+    const entitlementNoticeKinds=new Set(['vip_subscription_success','vip_renewal_success']);
     let paymentWatch=null,paymentGeneration=0;
 
     const escape = value => String(value).replace(/[&<>"']/g, char => ({
@@ -195,7 +195,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     const meter = (value, label) => `<div class="meter" role="progressbar" aria-label="${escape(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}"><span style="--value:${value}%"></span></div>`;
     const stat = (symbol, value, label, color = '') => `<div class="stat card-pad">${tile(symbol,color)}<div><strong>${escape(value)}</strong><small>${escape(label)}</small></div></div>`;
     const field = (label, id, options, value = '') => `<label class="field"><span>${escape(label)}</span><select id="${id}">${options.map(([key,title]) => `<option value="${escape(key)}" ${String(value) === String(key) ? 'selected' : ''}>${escape(title)}</option>`).join('')}</select></label>`;
-    const tabs = selected => `<nav class="tabs" aria-label="Cách học">${[['weekly','Theo tuần','calendar'],['topics','Chuyên đề','grid']].map(([route,title,symbol]) => `<a href="${href(route)}" ${selected === route ? 'aria-current="page"' : ''}>${icon(symbol,17)} ${title}</a>`).join('')}</nav>`;
+    const tabs = selected => `<nav class="tabs" aria-label="Cách học">${[['weekly','Theo tuần','calendar'],['topics','Chuyên đề','grid']].map(([route,title,symbol]) => `<a href="${href(route)}" ${selected === route ? 'aria-current="page"' : ''}>${icon(symbol,17)} ${title}</a>`).join('')}${selected==='topics'?'<a href="/ngan-hang-toan-sgk/">Toán SGK · Free</a>':''}</nav>`;
     const notice = text => `<p class="learning-notice">${escape(text)}</p>`;
     const lessonList = () => live ? PlatformAPI.snapshot.lessons || [] : content.lessons(grade());
     const bankNotice = () => live && PlatformAPI.snapshot.questionBankReady === false ? notice((PlatformAPI.snapshot.arenaQuestionSource?.qaOnly||PlatformAPI.snapshot.arenaQuestionSource?.localTest)?'Bài tập đang được cập nhật. Em vẫn có thể xem lại bài đã làm; chưa thể tạo đề mới.':'Bài tập đang được cập nhật. Em vẫn có thể xem lại bài đã làm; chưa thể tạo đề hoặc bắt đầu trận mới.') : '';
@@ -203,7 +203,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     const submittedExams = () => {
         const rows=new Map();for(const exam of Object.values(state.exams)){if(!exam.submittedAt)continue;const key=String(exam.rootExamId||exam.id),prior=rows.get(key);if(!prior||exam.submittedAt>prior.submittedAt||(exam.submittedAt===prior.submittedAt&&Number(exam.id)>Number(prior.id)))rows.set(key,exam);}return [...rows.values()];
     };
-    const level = () => Math.min(15,Math.floor(Math.max(0,state.points)/20)+1);
+    const level = () => mascotVisuals.rankInfo(state.points).index+1;
     const petName = () => (mascotAvatars[state.mascot] || mascotAvatars.sprout)[0];
 
     function load() {
@@ -232,10 +232,6 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         host = options;
         if(live){applySnapshot(PlatformAPI.snapshot);return;}
         load();
-        if (!state.inviteCode) {
-            state.inviteCode = '5B' + uid().replaceAll('-','').slice(0,8).toUpperCase();
-            save();
-        }
         const old = host.progress.completed || [];
         for (const [oldId,newId] of [['decimal','g5-decimal'],['percent','g5-percent']]) {
             if (old.includes(oldId) && !state.completed[newId]) {
@@ -281,8 +277,6 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         load();
         if (state.birthYear && state.birthYear !== birthYear) throw new Error('Năm sinh đã cố định sau khi đăng ký.');
         state.birthYear = birthYear;
-        const invitedBy = query('invite');
-        if (invitedBy && invitedBy !== state.inviteCode && !state.invitedBy) state.invitedBy = invitedBy.slice(0,20);
         save();
     }
 
@@ -330,15 +324,15 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
             for(const record of Object.values(accountPages))Object.assign(record,{page:1,rows:null,total:0,error:'',loading:false,request:record.request+1});
         }
         if(!account)return;
-        for(const kind of ['notifications','referrals']){
+        for(const kind of ['notifications']){
             const record=accountPages[kind];
-            record.total=Number(account[kind==='notifications'?'notificationTotal':'referralTotal'])||account[kind]?.length||0;
+            record.total=Number(account.notificationTotal)||account[kind]?.length||0;
             if(record.page===1)record.rows=account[kind]||[];
         }
         notificationVersion++;
     }
     const accountDate=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'}):'Chưa phát sinh';
-    const notificationTitle=item=>item.title||({referral_vip_reward:'Em đã nhận thưởng VIP',referral_contact_support:'Hướng dẫn nhận thưởng giới thiệu'}[item.kind])||'Thông báo tài khoản';
+    const notificationTitle=item=>item.title||'Thông báo tài khoản';
     const notificationSender=item=>item.sender_name||'5BMath';
     function unreadNotificationCount(){
         if(!live||!PlatformAPI.snapshot.authenticated)return 0;
@@ -431,22 +425,15 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         const lifecycle=notificationLifecycle,owner=accountPageOwner,version=notificationVersion,classVersion=classUnreadVersion;
         const sessionCsrf=PlatformAPI.snapshot.csrf;
         const knownEntitlementNotices=new Set((PlatformAPI.snapshot.account?.notifications||[]).filter(item=>entitlementNoticeKinds.has(item.kind)).map(item=>item.id));
-        const referralPage=accountPages.referrals.page,referralRequest=accountPages.referrals.request;
         notificationPollBusy=true;
         try{
             const familyProfile=Boolean(PlatformAPI.familyContext);
-            const [result,classResult,referralResult]=await Promise.all([familyProfile?Promise.resolve(null):PlatformAPI.request('notifications?page=1'),isInternal()?PlatformAPI.request('classes/unread').catch(()=>null):Promise.resolve(null),!familyProfile&&currentRoute==='profile'&&!accountPages.referrals.loading?PlatformAPI.request('referrals?page='+referralPage).catch(()=>null):Promise.resolve(null)]);
+            const [result,classResult]=await Promise.all([familyProfile?Promise.resolve(null):PlatformAPI.request('notifications?page=1'),isInternal()?PlatformAPI.request('classes/unread').catch(()=>null):Promise.resolve(null)]);
             if(!notificationPolling||lifecycle!==notificationLifecycle||owner!==accountPageOwner||version!==notificationVersion||notificationPending!==null)return;
             if(result?.rows.some(item=>entitlementNoticeKinds.has(item.kind)&&!knownEntitlementNotices.has(item.id)))entitlementRefreshPending=true;
             notificationLastRefresh=Date.now();if(result)adoptNotificationSummary(result);
             if(classResult&&!classReadBusy&&classVersion===classUnreadVersion)adoptClassUnread(classResult.classroomUnread);
             if(result&&currentRoute==='profile'&&accountPages.notifications.page===1&&!document.querySelector('#modal')?.open)updateAccountSection('notifications');
-            if(referralResult&&referralPage===accountPages.referrals.page&&referralRequest===accountPages.referrals.request&&!(currentRoute==='profile'&&document.querySelector('#modal')?.open)){
-                const changed=referralResult.total!==accountPages.referrals.total||JSON.stringify(referralResult.rows)!==JSON.stringify(accountPages.referrals.rows);
-                Object.assign(accountPages.referrals,{rows:referralResult.rows,total:referralResult.total});
-                if(referralResult.page===1){PlatformAPI.snapshot.account.referrals=referralResult.rows;PlatformAPI.snapshot.account.referralTotal=referralResult.total;}
-                if(changed&&currentRoute==='profile'&&!document.querySelector('#modal')?.open)updateAccountSection('referrals');
-            }
             if(entitlementRefreshPending&&!document.hidden&&navigator.onLine!==false&&PlatformAPI.snapshot.csrf===sessionCsrf){
                 const snapshot=await PlatformAPI.request('session',undefined,{owner});
                 if(!notificationPolling||lifecycle!==notificationLifecycle||owner!==accountPageOwner||PlatformAPI.snapshot.csrf!==sessionCsrf||version!==notificationVersion||notificationPending!==null||document.hidden||navigator.onLine===false)return;
@@ -493,9 +480,9 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     const member=()=>live?PlatformAPI.snapshot.account?.membership||'Free':'Free';
     const isInternal=()=>member()==='SVip';
     const isPaid=()=>member()!=='Free';
-    const petRank=n=>{const step=Math.max(0,Math.min(14,(Number(n)||1)-1));return ['Đồng','Bạc','Vàng'][Math.floor(step/5)]+' '+['I','II','III','IV','V'][step%5]};
-    const rankProgress=()=>state.points>=280?'Đã đạt Vàng V · Tiếp tục tích lũy kinh nghiệm.':'Còn '+(20-state.points%20)+' kinh nghiệm đến '+petRank(level()+1);
-    const rankPercent=()=>state.points>=280?100:state.points%20*5;
+    const petRank=n=>{const steps=mascotVisuals.rankSteps,step=steps[Math.max(0,Math.min(steps.length-1,(Number(n)||1)-1))];return step.name+' '+['I','II','III'][step.sub]};
+    const rankProgress=()=>{const info=mascotVisuals.rankInfo(state.points);return info.next?'Còn '+info.remaining+' kinh nghiệm đến '+info.next.name:'Đã đạt bậc cao nhất · Tiếp tục tích lũy kinh nghiệm.'};
+    const rankPercent=()=>mascotVisuals.rankInfo(state.points).percent;
     const emotes=[['👋','Chào bạn!'],['🌟','Bạn giỏi quá!'],['💪','Cố lên nào!'],['👏','Tuyệt vời!'],['🤝','Cùng cố gắng!'],['😊','Vui quá!'],['🤔','Để mình nghĩ!'],['🔥','Hết mình nhé!'],['🍀','Chúc may mắn!'],['❤️','Không bỏ cuộc!']];
     const celebrationMarkup=options=>(browser?window.GamesArt:require('./games-art.js'))?.confettiMarkup?.(options)||'';
     function mountCelebration(root,options={}){if(!root||!browser||!window.GamesArt?.mountConfetti)return null;const effect=window.GamesArt.mountConfetti(root,{...options,repeat:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});celebrationControllers.add(effect);return effect;}
@@ -508,7 +495,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         return {used,limit:{content:1,combined:1,human:3,bot:5}[category]};
     }
     const canUse=category=>isPaid()||quota(category).limit===null||quota(category).used<quota(category).limit;
-    const arenaScopeLabel=()=> 'Đề Đấu trí do máy chủ cấp';
+    const arenaScopeLabel=()=> 'Các bài SGK đã học đến tuần '+(PlatformAPI.snapshot.week||1);
     const arenaSourceNotice=()=>live&&(PlatformAPI.snapshot.arenaQuestionSource?.qaOnly||PlatformAPI.snapshot.arenaQuestionSource?.localTest)?'<p class="learning-notice" data-duel-test-notice role="status">'+(PlatformAPI.snapshot.arenaQuestionSource?.localTest?'Bản thử cục bộ':'Bản QA')+' · Bộ câu test riêng cho Đấu trí · Chưa duyệt học liệu.</p>':'';
     function setArenaDiscipline(value,serverNow) {
         arenaDiscipline=value;
@@ -698,7 +685,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     }
 
     function answerInput(value='',battle=false,kind='auto',question=null) {
-        if(battle&&question?.responseMode==='choice')return `<fieldset class="battle-choices"><legend>Chọn đáp án để gửi ngay</legend>${question.options.map((option,i)=>`<label class="answer"><input type="radio" name="battle-choice" value="${escape(option)}" ${value===option?'checked':''}><b>${'ABCD'[i]}.</b><span>${escape(option)}</span></label>`).join('')}</fieldset>`;
+        if(battle&&question?.responseMode==='choice')return `<fieldset class="battle-choices"><legend>Chọn đáp án để gửi ngay</legend>${question.options.map((option,i)=>`<label class="answer"><input type="radio" name="battle-choice" value="${escape(option)}" ${value===option?'checked':''}><b>${'ABCD'[i]}.</b><span>${globalThis.SgkMath?SgkMath.text(question.optionDisplay?.[i]??option):escape(question.optionDisplay?.[i]??option)}</span></label>`).join('')}</fieldset>`;
         return `<div class="typed-answer"><label for="${battle?'battle-answer':'exam-answer'}">Đáp án của em</label><input id="${battle?'battle-answer':'exam-answer'}" name="${battle?'battle-answer':'learning-answer'}" type="text" inputmode="${kind==='number'?'decimal':'text'}" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escape(value)}" aria-describedby="${battle?'battle-answer-help':'exam-answer-help'}"><small id="${battle?'battle-answer-help':'exam-answer-help'}">${kind==='ordered'||kind==='unordered'?'Ngăn cách các kết quả bằng dấu ;':'Nhập số, phân số (ví dụ 3/4) hoặc dấu theo yêu cầu. Dùng dấu phẩy hoặc chấm cho phần thập phân.'}</small>${battle?'<button class="btn dark" type="submit">Gửi đáp án</button>':'<span id="answer-save-status" role="status"></span>'}</div>`;
     }
     const examDrafts=new Map();let draftTimer=null,draftSaving=null;
@@ -771,8 +758,8 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     function nextBot(...args) { return feature('arena').nextBot(...args); }
 
     const promotionOwner=()=>live?String(PlatformAPI.snapshot.account?.id||''):('offline:'+name());
-    function queuePromotion(result,before,after){if(result.mode==='bot'||result.completed===false||result.outcome!=='win'||after<=before||Math.min(14,Math.floor(after/20))<=Math.min(14,Math.floor(before/20)))return;const owner=promotionOwner(),seen='5bmath-promotion-seen:'+owner+':'+result.id;if(sessionStorage.getItem(seen))return;sessionStorage.setItem('5bmath-promotion',JSON.stringify({id:result.id,owner,pet:state.mascot,before,after}));}
-    function showPromotion(){let p;try{p=JSON.parse(sessionStorage.getItem('5bmath-promotion')||'null')}catch{return}if(!p||currentRoute!=='battleResult'||p.id!==query('id')||p.owner!==promotionOwner())return;const seen='5bmath-promotion-seen:'+p.owner+':'+p.id;if(sessionStorage.getItem(seen))return;sessionStorage.setItem(seen,'1');sessionStorage.removeItem('5bmath-promotion');setMobileMenu(false,false);host.showModal(`<section class="rank-promotion" role="status">${celebrationMarkup({seed:'promotion:'+p.id})}<span class="eyebrow">Một bước trưởng thành mới</span><h2 class="modal-title">Chúc mừng thăng hạng!</h2><p>${escape(mascotAvatars[p.pet]?.[0]||petName())} đã cùng em tiến bộ.</p><div class="promotion-evolution" data-from-form="${mascotVisuals.formFor(p.before)}" data-to-form="${mascotVisuals.formFor(p.after)}"><div class="promotion-old">${art(p.pet,'Trước khi thăng hạng',false,p.before)}</div><div class="promotion-spark" aria-hidden="true">✦ ✧ ✦</div><div class="promotion-new">${art(p.pet,'Sau khi thăng hạng',false,p.after)}</div></div><p class="promotion-ranks"><span>${mascotVisuals.rankFor(p.before)}</span><b aria-hidden="true">→</b><strong>${mascotVisuals.rankFor(p.after)}</strong></p><p>${content.format(p.before)} → ${content.format(p.after)} kinh nghiệm</p><button type="button" class="btn dark" id="promotion-close">Tiếp tục hành trình</button></section>`);const modal=document.getElementById('modal'),fx=mountCelebration(modal.querySelector('.rank-promotion'));modal.addEventListener('close',()=>{fx?.destroy();celebrationControllers.delete(fx);},{once:true});document.getElementById('promotion-close').onclick=()=>modal.close();}
+    function queuePromotion(result,before,after){if(result.mode==='bot'||result.completed===false||result.outcome!=='win'||after<=before||mascotVisuals.rankInfo(after).index<=mascotVisuals.rankInfo(before).index)return;const owner=promotionOwner(),seen='5bmath-promotion-seen:'+owner+':'+result.id;if(sessionStorage.getItem(seen))return;sessionStorage.setItem('5bmath-promotion',JSON.stringify({id:result.id,owner,pet:state.mascot,before,after}));}
+    function showPromotion(){let p;try{p=JSON.parse(sessionStorage.getItem('5bmath-promotion')||'null')}catch{return}if(!p||currentRoute!=='battleResult'||p.id!==query('id')||p.owner!==promotionOwner())return;const seen='5bmath-promotion-seen:'+p.owner+':'+p.id;if(sessionStorage.getItem(seen))return;sessionStorage.setItem(seen,'1');sessionStorage.removeItem('5bmath-promotion');setMobileMenu(false,false);host.showModal(`<section class="rank-promotion" role="status">${celebrationMarkup({seed:'promotion:'+p.id})}<span class="eyebrow">Một bước trưởng thành mới</span><h2 class="modal-title">Chúc mừng thăng hạng!</h2><p>${escape(mascotAvatars[p.pet]?.[0]||petName())} đã cùng em tiến bộ.</p><div class="promotion-evolution" data-from-form="${mascotVisuals.evolutionFor(p.before)}" data-to-form="${mascotVisuals.evolutionFor(p.after)}"><div class="promotion-old">${art(p.pet,'Trước khi thăng hạng',false,p.before)}</div><div class="promotion-spark" aria-hidden="true">✦ ✧ ✦</div><div class="promotion-new">${art(p.pet,'Sau khi thăng hạng',false,p.after)}</div></div><p class="promotion-ranks"><span>${mascotVisuals.rankFor(p.before)}</span><b aria-hidden="true">→</b><strong>${mascotVisuals.rankFor(p.after)}</strong></p><p>${content.format(p.before)} → ${content.format(p.after)} kinh nghiệm</p><button type="button" class="btn dark" id="promotion-close">Tiếp tục hành trình</button></section>`);const modal=document.getElementById('modal'),fx=mountCelebration(modal.querySelector('.rank-promotion'));modal.addEventListener('close',()=>{fx?.destroy();celebrationControllers.delete(fx);},{once:true});document.getElementById('promotion-close').onclick=()=>modal.close();}
     function challengeOpponent(...args) { return feature('arena').challengeOpponent(...args); }
 
     function finishBattle(...args) { return feature('arena').finishBattle(...args); }
@@ -855,7 +842,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         const featureKey={weekly:'learning_open',topics:'learning_open',lesson:'learning_open',advanced:'learning_open',
             exams:'practice_open',arena:'arena_open',rank:'leaderboard_open'}[route];
         const parentPlans=browser&&live&&route==='upgrade'&&PlatformAPI.familyState?.activeProfile?.type==='parent'&&window.ParentPlanPicker;
-        if(parentPlans)body=intro('Gói học','Chọn gói và kỳ đăng ký cho con.')+(window.FamilyCart?.planEntry()||'')+ParentPlanPicker.render()+'<div data-parent-plan-details hidden></div>';
+        if(parentPlans)body=intro('Gói học','Chọn gói và kỳ đăng ký cho con.')+ParentPlanPicker.render()+'<div data-parent-plan-details hidden></div>';
         else if(live && featureKey && PlatformAPI.snapshot.features?.[featureKey]===false) body=intro(title,'Chức năng đang được tạm dừng. Em có thể chọn hoạt động khác.')+link('Về tổng quan','dashboard');
         else if (browser && !host.progress?.name && !['zoomRegistration','classroom'].includes(route)) body = accountGate();
         else if(browser && live && groupGames?.handles(route)) body=groupGames.shell(route);
@@ -922,8 +909,6 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
 "choose-horse"(...args){return feature('profile').actions["choose-horse"](...args);},
 "refresh-account"(...args){return feature('profile').actions["refresh-account"](...args);},
 "review-upgrade"(...args){return feature('commerce').actions["review-upgrade"](...args);},
-"copy-invite"(...args){return feature('profile').actions["copy-invite"](...args);},
-"copy-invite-link"(...args){return feature('profile').actions["copy-invite-link"](...args);},
 "class-preview"(...args){return feature('classroom').actions["class-preview"](...args);},
 "rename"(...args){return feature('profile').actions["rename"](...args);},
 async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('5bmath-room');sessionStorage.removeItem('5bmath-bot-battle');}host.progress.name = ''; host.saveProgress(); location.assign(new URL(location.protocol==='file:'?'index.html#home':'./',document.baseURI)); }

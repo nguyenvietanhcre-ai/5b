@@ -80,7 +80,11 @@ def recovery(handler, action, body):
 
 
 def companion_remaining(db, sid):
-    return 0 if db.execute('SELECT 1 FROM companion_reselections WHERE student_id=?', (sid,)).fetchone() else 1
+    legacy = 0 if db.execute('SELECT 1 FROM companion_reselections WHERE student_id=?', (sid,)).fetchone() else 1
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='membership_epoch_v1'").fetchone():
+        return legacy
+    from .member_entitlements import snapshot
+    return legacy + snapshot(db,sid)['balances']['mascot']['remaining']
 
 
 def reselect(db, sid, code):
@@ -93,8 +97,12 @@ def reselect(db, sid, code):
     if before[0] == target[0]:
         return
     if not companion_remaining(db, sid):
-        raise api.APIError('Con đã dùng một lần chọn lại Bạn Đồng Hành.', 409)
-    db.execute('INSERT INTO companion_reselections VALUES(?,?,?,?)', (sid, api.stamp(), before[0], target[0]))
+        raise api.APIError('Con đã dùng hết lượt đổi Bạn Đồng Hành.', 409)
+    if not db.execute('SELECT 1 FROM companion_reselections WHERE student_id=?',(sid,)).fetchone():
+        db.execute('INSERT INTO companion_reselections VALUES(?,?,?,?)', (sid, api.stamp(), before[0], target[0]))
+    else:
+        from .entitlement_ledger import spend
+        spend(db,sid,'mascot','mascot-'+secrets.token_hex(16),1,api.stamp())
     db.execute('UPDATE student_companions SET mascot_id=? WHERE student_id=?', (target[0], sid))
 
 

@@ -3,30 +3,26 @@
 function create(ctx){
 function showEvolution(pet){
         if(!Object.hasOwn(ctx.evolutionRows,pet))return;
-        const [board,row]=ctx.evolutionRows[pet],box=ctx.evolutionBoxes[board],title=ctx.mascotAvatars[pet][0];
-        ctx.host.showModal(`<section class="pet-evolution"><p class="eyebrow">Hành trình trưởng thành</p><h2 class="modal-title">Tiến hóa của ${ctx.escape(title)}</h2><p>Bắt đầu với 0 kinh nghiệm ở Đồng I. Mỗi 20 kinh nghiệm lên một bậc. Chọn linh vật khác vẫn giữ kinh nghiệm đã tích lũy.</p><div class="pet-evolution-grid">${['Đồng','Bạc','Vàng'].map((name,i)=>{const x=box.x[i]+5,y=box.y[row]+5,w=box.x[i+1]-box.x[i]-10,h=box.y[row+1]-box.y[row]-10;return `<article class="pet-evolution-form">${ctx.mascotVisuals.portrait(pet,i*100,title+' dạng '+name)}<div><h3>${name} I–V</h3><strong>Từ ${i*100} kinh nghiệm</strong><ul>${['I','II','III','IV','V'].map((roman,k)=>`<li><span>${name} ${roman}</span><b>${i*100+k*20} XP</b></li>`).join('')}</ul></div></article>`}).join('')}</div><p class="learning-notice">Vàng V là bậc cao nhất hiện tại, đạt từ 280 kinh nghiệm. Em vẫn tích lũy kinh nghiệm sau mốc này.</p></section>`);
+        const title=ctx.mascotAvatars[pet][0],steps=ctx.mascotVisuals.rankSteps;
+        ctx.host.showModal(`<section class="pet-evolution"><p class="eyebrow">Hành trình trưởng thành</p><h2 class="modal-title">Tiến hóa của ${ctx.escape(title)}</h2><p>Mười chặng đường, mỗi chặng có ba bậc. Em giữ toàn bộ kinh nghiệm khi đổi Bạn Đồng Hành.</p><div class="pet-evolution-grid">${steps.filter(step=>step.sub===0).map((step,i)=>`<article class="pet-evolution-form">${ctx.mascotVisuals.portrait(pet,step.threshold,title+' · '+step.name)}<div><h3>${ctx.escape(step.name)} I–III</h3><strong>Từ ${step.threshold} kinh nghiệm</strong><ul>${steps.slice(i*3,i*3+3).map(s=>`<li><span>${ctx.escape(s.name)} ${['I','II','III'][s.sub]}</span><b>${s.threshold} XP</b></li>`).join('')}</ul></div></article>`).join('')}</div><p class="learning-notice">Thần Mộc III là bậc cao nhất. Em vẫn tích lũy kinh nghiệm sau mốc này.</p><div class="pet-evolution-preview"><h3>Bản mẫu bảy dạng tiếp theo</h3><p>Các dạng từ Cây Non đến Thần Mộc.</p><img loading="lazy" src="/arena-art/evolution-preview/${ctx.escape(ctx.mascotVisuals.data[pet].id)}.webp" alt="Bảy mẫu tạo hình tiếp theo của ${ctx.escape(title)}" style="display:block;width:100%;height:auto;border-radius:16px"></div></section>`);
     }
 
 function accountPagination(kind,record){
-        const pages=Math.max(1,Math.ceil(record.total/5)),label=kind==='notifications'?'thông báo':'lượt giới thiệu';
+        const pages=Math.max(1,Math.ceil(record.total/5)),label='thông báo';
         return record.total?`<nav class="account-pagination" aria-label="Trang ${label}"><span>${record.total} ${label} · Trang ${record.page} / ${pages}</span><div class="actions"><button type="button" class="btn outline" data-account-page="${kind}" data-page="${record.page-1}" ${record.page<=1||record.loading?'disabled':''}>Trang trước</button><button type="button" class="btn outline" data-account-page="${kind}" data-page="${record.page+1}" ${record.page>=pages||record.loading?'disabled':''}>Trang sau</button></div></nav>`:'';
     }
 
 function accountRecordsMarkup(kind){
+        if(kind!=='notifications')return '';
         const record=ctx.accountPages[kind],rows=record.rows||[];
-        const title=kind==='notifications'?'Thông báo tài khoản':'Lịch sử giới thiệu';
+        const title='Thông báo tài khoản';
         let body;
         if(kind==='notifications')body=rows.map(item=>`<article class="account-notification ${item.read_at?'is-read':'is-unread'}" data-notification-row="${Number(item.id)}"><div class="account-notification-copy"><div class="account-notification-state">${item.read_at?'Đã đọc':'Chưa đọc'}<time datetime="${ctx.escape(item.created_at)}">${ctx.escape(ctx.accountDate(item.created_at))}</time></div><h3>${ctx.escape(ctx.notificationTitle(item))}</h3><p class="account-notification-sender"><span>Người gửi</span><strong>${ctx.escape(ctx.notificationSender(item))}</strong></p></div><button class="btn ${item.read_at?'outline':'dark'}" type="button" data-notification="${Number(item.id)}" aria-label="Xem thông báo: ${ctx.escape(ctx.notificationTitle(item))}" ${ctx.notificationPending===item.id?'disabled':''}>${ctx.notificationPending===item.id?'Đang mở…':'Xem'}</button></article>`).join('');
-        else body=rows.map(item=>{
-            const supported=Boolean(item.support_confirmed_at),granted=item.reward_status==='granted',support=item.reward_status==='customer_service';
-            const label=supported||granted?'Đã nhận thưởng':support?'Cần hỗ trợ nhận thưởng':'Chờ nâng cấp VIP';
-            return `<article class="account-referral" data-referral-row="${Number(item.id)}"><header><h3>${ctx.escape(ctx.displayName(item.full_name))}</h3><span class="referral-status ${supported||granted?'is-granted':support?'needs-support':'is-pending'}">${label}</span></header><dl class="referral-dates"><div><dt>Ngày đăng ký</dt><dd>${ctx.escape(ctx.accountDate(item.registered_at))}</dd></div><div><dt>Nâng cấp VIP lần đầu</dt><dd>${ctx.escape(ctx.accountDate(item.first_vip_upgraded_at))}</dd></div></dl><div class="referral-reward ${supported||granted?'is-granted':support?'needs-support':''}">${supported?`<strong>Đã được hỗ trợ nhận thưởng</strong><span>Ngày xác nhận hỗ trợ: ${ctx.escape(ctx.accountDate(item.support_confirmed_at))}</span>`:granted?`<strong>Đã cộng 1 tháng VIP</strong><span>Ngày cộng thưởng: ${ctx.escape(ctx.accountDate(item.reward_granted_at))}</span><b>VIP sau cộng thưởng đến: ${item.reward_vip_expires_at?ctx.escape(ctx.accountDate(item.reward_vip_expires_at)):'Chờ cập nhật thời hạn'}</b>`:support?'<strong>Liên hệ chăm sóc khách hàng</strong><span>Đội ngũ 5BMath sẽ hỗ trợ tài khoản nội bộ nhận thưởng.</span>':'<strong>Chưa phát sinh thưởng</strong><span>Thưởng được ghi nhận khi bạn nâng cấp VIP lần đầu.</span>'}</div></article>`;
-        }).join('');
-        const empty=kind==='notifications'?'Em chưa có thông báo.':'Chưa có tài khoản đăng ký qua mã của em.';
+        const empty='Em chưa có thông báo.';
         return `<div class="account-records-head"><h2 data-account-heading tabindex="-1">${title}</h2>${kind==='notifications'?`<span class="account-record-count">${ctx.unreadNotificationCount()} chưa đọc</span>`:''}</div><div class="account-records-list">${body||`<p class="account-records-empty">${empty}</p>`}</div><p class="account-records-feedback" id="${kind}-feedback" role="alert" ${record.error?'':'hidden'}>${ctx.escape(record.error)}</p>${record.loading?'<p class="account-records-loading" role="status">Đang tải…</p>':''}${accountPagination(kind,record)}`;
     }
 
-function accountRecordsSection(kind){return `<section class="card card-pad account-records" id="account-${kind}" aria-label="${kind==='notifications'?'Thông báo tài khoản':'Lịch sử giới thiệu'}">${accountRecordsMarkup(kind)}</section>`;}
+function accountRecordsSection(kind){if(kind!=='notifications')return '';return `<section class="card card-pad account-records" id="account-${kind}" aria-label="Thông báo tài khoản">${accountRecordsMarkup(kind)}</section>`;}
 
 async function loadAccountPage(kind,page=ctx.accountPages[kind].page,{quiet=false}={}){
         if(!ctx.live||!PlatformAPI.snapshot.authenticated)return;
@@ -40,8 +36,7 @@ async function loadAccountPage(kind,page=ctx.accountPages[kind].page,{quiet=fals
             if(owner!==ctx.accountPageOwner||ticket!==record.request)return;
             Object.assign(record,{page:result.page,rows:result.rows,total:result.total,error:''});
             if(kind==='notifications')ctx.adoptNotificationSummary(result);
-            else if(result.page===1){PlatformAPI.snapshot.account.referrals=result.rows;PlatformAPI.snapshot.account.referralTotal=result.total;}
-        }catch(error){if(owner===ctx.accountPageOwner&&ticket===record.request){record.error='Chưa tải được '+(kind==='notifications'?'thông báo':'lịch sử giới thiệu')+'. '+error.message;}}
+        }catch(error){if(owner===ctx.accountPageOwner&&ticket===record.request){record.error='Chưa tải được '+'thông báo'+'. '+error.message;}}
         finally{if(owner===ctx.accountPageOwner&&ticket===record.request){record.loading=false;ctx.updateAccountSection(kind);}}
     }
 
@@ -74,19 +69,11 @@ function personalNoticeContext(){
         return ctx.personalNotices;
     }
 
-function personalRewardNotices(){
-        const rewards=PlatformAPI.snapshot.personalSummary?.referral?.rewards;
-        if(!Array.isArray(rewards))return '';
-        const rows=rewards.filter(item=>item&&['VIP','VIP+'].includes(item.tier)&&Number.isFinite(Number(item.days))&&Number(item.days)>0);
-        if(!rows.length)return '';
-        const date=value=>value&&Number.isFinite(Date.parse(value))?ctx.escape(ctx.accountDate(value)):'Chờ xếp lịch';
-        const labels={queued:'Đã xếp lịch',active:'Đang sử dụng',used:'Đã sử dụng','held-internal':'Đang bảo lưu'};
-        return `<div class="personal-reward-notices"><h3>Phần thưởng giới thiệu của em</h3>${rows.map(item=>`<article class="account-notification personal-reward-notice"><div><h3>Đã nhận ${personalCount(item.days)} ngày ${ctx.escape(item.tier)}</h3><p>${labels[item.status]||'Đã ghi nhận'}</p>${item.status==='held-internal'?'<p>Phần thưởng được bảo lưu trong thời gian em có quyền học Zoom.</p>':`<p>Từ ${date(item.startsAt)}<br>Đến ${date(item.endsAt)}</p>`}</div></article>`).join('')}</div>`;
-    }
+function personalRewardNotices(){return '';}
 
 function personalNotificationsPanel(){
         const context=personalNoticeContext();
-        return `<section class="card card-pad account-records" id="account-notifications" aria-label="Thông báo của em"><h2>Thông báo của em</h2><p>${personalCount(context.unreadCount)} chưa đọc</p>${personalRewardNotices()}${context.error?`<p role="alert">${ctx.escape(context.error)}</p>`:''}${context.rows===null?'<p role="status">Đang tải thông báo…</p>':context.rows.length?context.rows.map(item=>`<article class="account-notification ${item.readAt?'is-read':'is-unread'}"><div><h3>${ctx.escape(item.title||'Thông báo')}</h3><p>${ctx.escape(item.senderName||'5BMath')} · ${ctx.escape(ctx.accountDate(item.createdAt))}</p><small>${item.readAt?'Đã đọc':'Chưa đọc'}</small></div><button type="button" class="btn outline" data-personal-notice="${Number(item.id)}">Xem</button></article>`).join(''):'<p>Em chưa có thông báo lớp học.</p>'}</section>`;
+        return `<section class="card card-pad account-records" id="account-notifications" aria-label="Thông báo của em"><h2>Thông báo của em</h2><p>${personalCount(context.unreadCount)} chưa đọc</p>${context.error?`<p role="alert">${ctx.escape(context.error)}</p>`:''}${context.rows===null?'<p role="status">Đang tải thông báo…</p>':context.rows.length?context.rows.map(item=>`<article class="account-notification ${item.readAt?'is-read':'is-unread'}"><div><h3>${ctx.escape(item.title||'Thông báo')}</h3><p>${ctx.escape(item.senderName||'5BMath')} · ${ctx.escape(ctx.accountDate(item.createdAt))}</p><small>${item.readAt?'Đã đọc':'Chưa đọc'}</small></div><button type="button" class="btn outline" data-personal-notice="${Number(item.id)}">Xem</button></article>`).join(''):'<p>Em chưa có thông báo lớp học.</p>'}</section>`;
     }
 
 function updatePersonalNotices(){
@@ -139,16 +126,51 @@ async function continueStudy(){
 
 function personalSummaryCard(){
         const summary=PlatformAPI.snapshot.personalSummary||{},study=summary.study||{};
-        return `<section class="card card-pad personal-overview"><div class="personal-identity">${ctx.art(ctx.state.mascot,ctx.petName())}<div><span class="tag sage" data-account-membership>${ctx.escape(ctx.member())}</span><h2>${ctx.escape(ctx.name())}</h2><p>Khối ${ctx.grade()}${ctx.state.birthYear?' · Sinh năm '+ctx.escape(ctx.state.birthYear):''}</p><p>${ctx.escape(ctx.petName())} · ${ctx.content.format(ctx.state.points)} XP</p></div></div><div class="actions">${ctx.button('Đổi tên','rename','outline')}${companionRemaining()>0?ctx.button('Đổi Bạn Đồng Hành','open-companion','outline'):''}</div><p class="personal-companion-note">${companionRemaining()>0?'Còn 1 lần chọn lại Bạn Đồng Hành.':'Đã dùng lượt chọn lại Bạn Đồng Hành.'}</p><dl class="personal-summary" aria-label="Tổng kết học tập"><div><dt>Bài đã học</dt><dd>${personalCount(study.completedLessons)}</dd></div><div><dt>Bài luyện đã nộp</dt><dd>${personalCount(study.submittedExams)}</dd></div><div><dt>Câu đã trả lời</dt><dd>${personalCount(study.answeredQuestions)}</dd></div></dl>${personalContinue()}${!summary.study?'<p class="learning-notice">Tổng kết đang chờ dữ liệu từ máy chủ.</p>':''}</section>`;
+        return `<section class="card card-pad personal-overview"><div class="personal-identity">${ctx.art(ctx.state.mascot,ctx.petName())}<div><span class="tag sage" data-account-membership>${ctx.escape(ctx.member())}</span><h2>${ctx.escape(ctx.name())}</h2><p>Khối ${ctx.grade()}${ctx.state.birthYear?' · Sinh năm '+ctx.escape(ctx.state.birthYear):''}</p><p>${ctx.escape(ctx.petName())} · ${ctx.content.format(ctx.state.points)} XP</p></div></div><div class="actions">${ctx.button('Đổi tên','rename','outline')}${companionRemaining()>0?ctx.button('Đổi Bạn Đồng Hành','open-companion','outline'):''}</div><p class="personal-companion-note">${companionRemaining()>0?'Còn '+companionRemaining()+' lượt đổi Bạn Đồng Hành.':'Đã dùng lượt chọn lại Bạn Đồng Hành.'}</p><dl class="personal-summary" aria-label="Tổng kết học tập"><div><dt>Bài đã học</dt><dd>${personalCount(study.completedLessons)}</dd></div><div><dt>Bài luyện đã nộp</dt><dd>${personalCount(study.submittedExams)}</dd></div><div><dt>Câu đã trả lời</dt><dd>${personalCount(study.answeredQuestions)}</dd></div></dl>${personalContinue()}${!summary.study?'<p class="learning-notice">Tổng kết đang chờ dữ liệu từ máy chủ.</p>':''}</section>`;
     }
 
-function personalInvitePanel(){
-        const referral=PlatformAPI.snapshot.personalSummary?.referral||{};
-        return `<section class="card card-pad personal-invite"><h2>Mã giới thiệu của em</h2>${referral.code?`<label class="field"><span>Mã của em</span><input id="personal-referral-code" readonly value="${ctx.escape(referral.code)}"></label>${ctx.button('Sao chép mã','copy-personal-code','outline','copy')}`:'<p>Mã giới thiệu đang được chuẩn bị.</p>'}<p>Mời bạn nhập mã khi thanh toán gói VIP hoặc VIP+ lần đầu. Khi thanh toán được xác nhận, em nhận 7 ngày của loại gói bạn mua theo điều kiện chương trình.</p></section>`;
-    }
+function personalInvitePanel(){return '';}
 
+async function loadBossDecorations(owner,csrf,familyContext){
+ const panel=document.querySelector('[data-boss-decorations]');if(!panel||!ctx.live)return;
+ const same=()=>panel.isConnected&&PlatformAPI.snapshot.account?.id===owner&&PlatformAPI.snapshot.csrf===csrf&&PlatformAPI.familyContext===familyContext;
+ async function request(body){
+  const path=body===undefined?'boss/decorations':'boss/decorations/select';
+  return PlatformAPI.request(path,body,{owner,expectedCsrf:csrf,expectedFamilyContext:familyContext});
+ }
+ function draw(result){
+  if(!same())return;
+  const now=Number(result.serverTime)||Date.now();
+  const identity=document.querySelector('.personal-identity');
+  identity?.querySelector('[data-selected-boss]')?.remove();
+  const selected=(result.items||[]).find(item=>item.selected&&item.active);
+  if(identity&&selected){
+   const decoration=document.createElement('span');decoration.className='boss-decor-selected';decoration.dataset.selectedBoss='';
+   decoration.innerHTML=`<img src="/arena-art/boss-decor/${Number(selected.imageIndex)}.webp" alt=""><strong>${ctx.escape(selected.title)}</strong>`;
+   identity.append(decoration);
+  }
+  panel.innerHTML=`<h2>Huy hiệu Boss của em</h2><p>Hạ boss cùng các bạn để mở huy hiệu và danh hiệu trong 7 ngày.</p><div class="boss-decor-grid">${(result.items||[]).map(item=>{
+   const left=Math.max(0,Math.ceil((Number(item.expiresAt)-now)/3600000));
+   const when=item.active?`Còn ${Math.floor(left/24)} ngày ${left%24} giờ`:item.expiresAt?'Đã hết hạn':'Chưa nhận';
+   return `<article class="boss-decor-item ${item.active?'':'is-locked'}"><img src="/arena-art/boss-decor/${Number(item.imageIndex)}.webp" alt=""><h3>${ctx.escape(item.boss)}</h3><p>${ctx.escape(item.title)}</p><small>${when}</small>${item.active?`<button type="button" class="btn ${item.selected?'dark':'outline'}" data-boss-select="${Number(item.imageIndex)}">${item.selected?'Đang trang trí':'Chọn trang trí'}</button>`:''}</article>`;
+  }).join('')}</div><p data-boss-decor-status role="status"></p>`;
+  panel.querySelectorAll('[data-boss-select]').forEach(button=>button.onclick=async()=>{
+   const item=result.items[Number(button.dataset.bossSelect)];button.disabled=true;
+   try{draw(await request({boss:item.selected?null:item.boss}));}
+   catch(error){if(same()){panel.querySelector('[data-boss-decor-status]').textContent=error.message;button.disabled=false;}}
+  });
+ }
+ try{draw(await request());}catch(error){if(same())panel.textContent='Chưa tải được huy hiệu Boss. Em hãy thử lại sau.';}
+}
+function bossDecorationsPanel(){
+ if(!ctx.live)return '';
+ const owner=PlatformAPI.snapshot.account?.id,csrf=PlatformAPI.snapshot.csrf,familyContext=PlatformAPI.familyContext;
+ setTimeout(()=>loadBossDecorations(owner,csrf,familyContext),0);
+ return '<section class="card card-pad boss-decorations" data-boss-decorations aria-label="Huy hiệu Boss"><p>Đang tải huy hiệu…</p></section>';
+}
 function liveProfile() {
-        return ctx.intro('Cá nhân','Một góc riêng cho hành trình học của em.')+personalSummaryCard()+personalNotificationsPanel()+ctx.themeSettings()+personalInvitePanel();
+        setTimeout(()=>window.FamilyCart?.mountMemberCredits(document.querySelector('[data-personal-credits]')),0);
+        return ctx.intro('Cá nhân','Một góc riêng cho hành trình học của em.')+personalSummaryCard()+'<section class="card card-pad member-credits" data-personal-credits aria-label="Số dư câu và đề"></section>'+bossDecorationsPanel()+'<section class="card card-pad journey-personal-card" data-journey-personal><div class="journey-personal-heading"><h2>Kiểm tra của em</h2><span data-journey-count hidden></span></div><div data-journey-feed><p>Đang kiểm tra đề mới và kết quả…</p></div><a class="btn dark" href="/kiem-tra-ca-nhan/">Mở kiểm tra cá nhân</a></section>'+personalNotificationsPanel()+ctx.themeSettings();
     }
 
 function openCompanionDialog(){
@@ -167,13 +189,13 @@ function initials() {
 
 function companionRemaining(){
         const value=ctx.live?PlatformAPI.snapshot.account?.companionChangesRemaining??PlatformAPI.snapshot.state?.companionChangesRemaining:ctx.state.companionChangesRemaining??1;
-        return Number(value)===1?1:0;
+        return Number.isInteger(Number(value))&&Number(value)>=0?Number(value):0;
     }
 
 async function chooseCompanion(pet){
         if(ctx.companionChanging||pet===ctx.state.mascot)return;
         if(!companionRemaining()){ctx.host.toast('Em đã dùng lượt chọn lại Bạn Đồng Hành.');return;}
-        if(ctx.browser&&!window.confirm('Em chỉ được chọn lại Bạn Đồng Hành một lần. Chọn '+ctx.mascotAvatars[pet][0]+'?'))return;
+        if(ctx.browser&&!window.confirm('Dùng 1 lượt đổi Bạn Đồng Hành. Chọn '+ctx.mascotAvatars[pet][0]+'?'))return;
         ctx.companionChanging=true;
         if(ctx.browser)document.querySelectorAll('[data-learning^="choose-"]').forEach(node=>node.disabled=true);
         try{if(ctx.live)await ctx.mutate('mascot',{mascot:pet});else{ctx.state.mascot=pet;ctx.state.companionChangesRemaining=0;ctx.save();}}
@@ -181,19 +203,18 @@ async function chooseCompanion(pet){
     }
 const views = {
 mascot() {
-            return `<section class="personal-companion" aria-labelledby="companion-heading"><h2 id="companion-heading">Bạn Đồng Hành</h2><p>${companionRemaining()>0?'Em còn 1 lần chọn lại Bạn Đồng Hành sau lựa chọn ban đầu.':'Em đã dùng lượt chọn lại Bạn Đồng Hành.'} Kinh nghiệm và quyền học được giữ nguyên.</p>
-            <section class="card feature-row sage mascot-feature"><div>${ctx.badge('Đang đồng hành · '+ctx.petRank(ctx.level()),'white')}<h2>${ctx.escape(ctx.petName())}</h2><p>${ctx.content.format(ctx.state.points)} kinh nghiệm · Mỗi 20 kinh nghiệm lên một bậc</p>${ctx.meter(ctx.rankPercent(),'Tiến độ huy hiệu')}<small>${ctx.rankProgress()}</small></div>${ctx.art(ctx.state.mascot,ctx.petName())}</section>
+            return `<section class="personal-companion" aria-labelledby="companion-heading"><h2 id="companion-heading">Bạn Đồng Hành</h2><p>${companionRemaining()>0?'Em còn '+companionRemaining()+' lượt đổi Bạn Đồng Hành. Lượt được cộng dồn, không hết hạn.':'Em đã dùng lượt chọn lại Bạn Đồng Hành.'} Kinh nghiệm và quyền học được giữ nguyên.</p>
+            <section class="card feature-row sage mascot-feature"><div>${ctx.badge('Đang đồng hành · '+ctx.petRank(ctx.level()),'white')}<h2>${ctx.escape(ctx.petName())}</h2><p>${ctx.content.format(ctx.state.points)} kinh nghiệm · Cùng khám phá mười chặng trưởng thành</p>${ctx.meter(ctx.rankPercent(),'Tiến độ huy hiệu')}<small>${ctx.rankProgress()}</small></div>${ctx.art(ctx.state.mascot,ctx.petName())}</section>
             ${ctx.heading('Chọn lại Bạn Đồng Hành')}<div class="grid2">${['dog','horse','dolphin','octopus','starfish','bee','butterfly','ca-map','tiger','crab','eagle','sparrow','sprout','cu-meo','fox','voi','rabbit','cat','gau','lion'].map(pet => {const title=ctx.mascotAvatars[pet][0];return `<section class="card card-pad pet-option">${ctx.art(pet,title)}<div><h3>${title}</h3>${pet === ctx.state.mascot ? ctx.badge('Đang chọn','sage') : companionRemaining()>0?ctx.button('Chọn ' + title,'choose-' + pet,'outline'):'<span class="tag">Đã hết lượt đổi</span>'}<button type="button" class="btn outline pet-evolution-button" data-evolution="${pet}" aria-label="Xem tiến hóa của ${title}">Xem tiến hóa</button></div></section>`;}).join('')}</div></section>`;
         },
 profile() {
             if(ctx.live)return liveProfile();
-            return ctx.intro('Cá nhân','Hồ sơ trải nghiệm trên trình duyệt.')+`<section class="card card-pad personal-overview"><div class="personal-identity">${ctx.art(ctx.state.mascot,ctx.petName())}<div><h2>${ctx.escape(ctx.name())}</h2><p>${ctx.escape(ctx.petName())}</p></div></div><div class="actions">${ctx.button('Đổi tên','rename','outline')}${companionRemaining()>0?ctx.button('Đổi Bạn Đồng Hành','open-companion','outline'):''}</div><p>Kết nối máy chủ để xem tổng kết và mã giới thiệu riêng của em.</p></section>`+ctx.themeSettings();
+            return ctx.intro('Cá nhân','Hồ sơ trải nghiệm trên trình duyệt.')+`<section class="card card-pad personal-overview"><div class="personal-identity">${ctx.art(ctx.state.mascot,ctx.petName())}<div><h2>${ctx.escape(ctx.name())}</h2><p>${ctx.escape(ctx.petName())}</p></div></div><div class="actions">${ctx.button('Đổi tên','rename','outline')}${companionRemaining()>0?ctx.button('Đổi Bạn Đồng Hành','open-companion','outline'):''}</div><p>Kết nối máy chủ để xem tổng kết học tập của em.</p></section>`+ctx.themeSettings();
         }
 };
 const actions = {
 'continue-study':continueStudy,
 'open-companion':openCompanionDialog,
-'copy-personal-code':()=>ctx.copyText(PlatformAPI.snapshot.personalSummary?.referral?.code||''),
 'choose-sparrow':()=>chooseCompanion('sparrow'),
 'choose-butterfly':()=>chooseCompanion('butterfly'),
 'choose-dolphin':()=>chooseCompanion('dolphin'),
@@ -215,8 +236,6 @@ const actions = {
 'choose-dog':()=>chooseCompanion('dog'),
 'choose-horse':()=>chooseCompanion('horse'),
 'refresh-account':async () => {ctx.applySnapshot(await PlatformAPI.refresh());ctx.refresh();},
-'copy-invite':() => ctx.copyText(ctx.state.inviteCode),
-'copy-invite-link':() => ctx.copyText(new URL('./?invite=' + ctx.state.inviteCode,document.baseURI).href),
 rename() {
             ctx.host.showModal(`<h2 class="modal-title">Đổi biệt danh</h2><form id="learning-name-form"><label class="field"><span>Biệt danh của em</span><input name="name" value="${ctx.escape(ctx.name())}" minlength="2" maxlength="40" autocomplete="nickname" aria-describedby="nickname-help nickname-error" required></label><p class="modal-copy" id="nickname-help">${ctx.escape(ctx.nicknames.help)}</p><p id="nickname-error" role="alert"></p><button class="btn dark" type="submit">Lưu tên</button></form>`);
             const nameInput = document.querySelector('#learning-name-form [name=name]');

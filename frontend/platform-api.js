@@ -133,13 +133,17 @@ const PlatformAPI = (() => {
             pending.cleanup();
         }
     }
-    async function refresh({compact=false}={}) {
-        const family=await prepareFamily({force:true});
+    async function refresh({compact=false,view='',initialFamily}={}) {
+        // init() has just read this exact context. Explicit refreshes still recheck.
+        if(initialFamily && initialFamily===window.FamilyProfiles?.state) {
+            familyBootstrap=Promise.resolve(adoptFamily(initialFamily));
+        }
+        const family=await prepareFamily({force:!initialFamily||initialFamily!==window.FamilyProfiles?.state});
         if(family&&family.activeProfile?.type!=='child'&&(compact||!family.selectedChildId||family.scope!=='parent_full')){
             snapshot={authenticated:true,familyParent:true,csrf:family.csrf,name:'',account:null,state:{}};
             return snapshot;
         }
-        await request('session'+(compact?'?view=identity':''));
+        await request('session'+(compact?'?view=identity':view==='practice'?'?view=practice':''));
         const id=new URLSearchParams(location.search).get('id');
         if(snapshot.authenticated && /^\/(lam-de|ket-qua-thi)\/$/.test(location.pathname) && /^\d+$/.test(id || '')) {
             const result=await request('exams/'+id);

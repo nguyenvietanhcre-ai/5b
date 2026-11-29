@@ -20,7 +20,7 @@ class MascotBadgeMigrationTest(unittest.TestCase):
             client=Client(SimpleNamespace(database_path=target,review_upgrades=False,arena=Arena()))
             result=client.call('auth/register',{'login':'rank-boundaries','password':'Rank-QA-Only-2026','name':'Mầm thử','birthYear':academic()[0]-10})
             self.assertEqual(result['state']['points'],0)
-            for xp,level in [(0,1),(19,1),(20,2),(80,5),(99,5),(100,6),(199,10),(200,11),(280,15),(999,15)]:
+            for xp,level in [(0,1),(34,1),(35,2),(69,2),(70,3),(99,3),(100,4),(199,6),(200,7),(449,9),(450,10),(7349,27),(7350,28),(8949,29),(8950,30),(9999,30)]:
                 with connect(target,True) as db:
                     db.execute('UPDATE student_companions SET xp=?',(xp,))
                 row=client.call('leaderboard?kind=battle&period=all')['rows'][0]

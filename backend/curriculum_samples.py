@@ -6,6 +6,8 @@ CSRF, quota, immutable exam and purchased-credit paths remain authoritative.
 """
 import base64
 from collections import Counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import replace
 import hashlib
@@ -80,7 +82,7 @@ def validate_package(package):
     return digest(package)
 
 
-def install(db,package,*,pilot,question_keys=None):
+def install(db,package,*,pilot):
     """Caller supplies a writable transaction and backup; no old rows updated."""
     from .database import execute_sql
     from .question_access import digest as pin_digest,version
@@ -93,7 +95,6 @@ def install(db,package,*,pilot,question_keys=None):
                (BATCH,package_hash,packed(package['authorization']),api.stamp()))
     topics={t['id']:t for t in package['topics']};inserted=0
     for q in package['questions']:
-        if question_keys is not None and q['id'] not in question_keys:continue
         # Main game selectors receive only Free items. Paid contents stay in the
         # native attempt store, behind its existing quote/grant/wallet controls.
         if not pilot and q['access']!='free':continue
@@ -141,17 +142,45 @@ def install(db,package,*,pilot,question_keys=None):
     return {'inserted':inserted,'packageHash':package_hash,'pilot':pilot,'teacherReview':'pending'}
 
 
-def valid_rows(db,grade=None,*,access=None):
+# Only the catalogue read transaction shares these validated rows. Never retain
+# rights, balances or pins across requests, connections, quotes or creation.
+_catalogue_rows = ContextVar('curriculum_catalogue_rows', default=None)
+
+
+@contextmanager
+def catalogue_read(db, grade, *, include_paid=True):
+    rows = _read_valid_rows(db, grade, include_paid=include_paid)
+    token = _catalogue_rows.set((db, grade, rows, include_paid))
+    try:
+        yield
+    finally:
+        _catalogue_rows.reset(token)
+
+
+def _read_valid_rows(db, grade=None, *, access=None, include_paid=False):
     if not exists(db):return []
-    from .question_access import digest as pin_digest
-    query=('SELECT s.content_key,s.access,s.version_id,s.grade,s.content_sha256,v.*,q.grade_id,q.topic_id,q.question_code FROM curriculum_sample_versions s '
-           'JOIN curriculum_sample_batches b ON b.batch_id=s.batch_id JOIN question_versions v ON v.id=s.version_id '
-           'JOIN questions q ON q.id=v.question_id WHERE b.status=\'active\' AND v.status IN (\'draft\',\'published\')')
+    from .question_access import digest as pin_digest, PIN_KEYS
+    # Every pin field remains checked; unrelated version columns stay in SQL.
+    fields=','.join('q.'+k if k in ('grade_id','topic_id') else 'v.'+k for k in PIN_KEYS)
+    query=('SELECT s.content_key,s.access,s.version_id,s.grade,s.content_sha256,v.id,v.status,'+fields+
+           ' FROM curriculum_sample_versions s JOIN curriculum_sample_batches b ON b.batch_id=s.batch_id '
+           'JOIN question_versions v ON v.id=s.version_id JOIN questions q ON q.id=v.question_id '
+           "WHERE b.status='active' AND v.status IN ('draft','published')")
     params=[]
-    if grade is not None:query+=' AND s.grade=?';params.append(grade)
+    if grade is not None:
+        query+=" AND (s.grade=? OR s.access='paid')" if include_paid else ' AND s.grade=?'
+        params.append(grade)
     if access is not None:query+=' AND s.access=?';params.append(access)
-    rows=db.execute(query,params).fetchall()
-    return [r for r in rows if r['grade']==r['grade_id'] and r['content_sha256']==pin_digest(r)]
+    return [r for r in db.execute(query,params).fetchall()
+            if r['grade']==r['grade_id'] and r['content_sha256']==pin_digest(r)]
+
+
+def valid_rows(db, grade=None, *, access=None):
+    cached=_catalogue_rows.get()
+    if cached is not None and cached[0] is db and (grade==cached[1] or access=='paid' and cached[3]):
+        return [r for r in cached[2] if (grade is None or r['grade']==grade)
+                and (access is None or r['access']==access)]
+    return _read_valid_rows(db,grade,access=access)
 
 
 def active(db,grade):
@@ -256,7 +285,9 @@ class CurriculumPractice(Practice):
         return result
 
     def pool(self,db,session,config,*,funding=None,balances=None,_wallet=None):
-        state=wallet.balance(db,session,config) if _wallet is None else _wallet
+        # Selection capacity only needs live balances, never the global scope list.
+        # Quotes/debits still use wallet.plan() with its complete cross-grade scope.
+        state=wallet.balance(db,session,config,include_scope=False) if _wallet is None else _wallet
         budget=10000 if config.internal_unlimited else state['vip']['available']
         if funding:
             if balances is None:credits.unavailable()

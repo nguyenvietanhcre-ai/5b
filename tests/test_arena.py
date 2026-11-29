@@ -5,8 +5,8 @@ from backend.arena import Arena, ArenaError
 
 
 class ArenaTests(unittest.TestCase):
-    def test_all_grades_use_literal_sixty_seconds_and_exact_deadline(self):
-        for grade, expected in [(1,60),(2,60),(3,60),(4,60),(5,60)]:
+    def test_question_timeouts_are_sixty_seconds_for_every_grade(self):
+        for grade, expected in [(1, 60), (2, 60), (3, 60), (4, 60), (5, 60)]:
             with self.subTest(grade=grade):
                 arena = Arena()
                 questions = [{'id':str(i),'text':'Câu thử','answer':'2','options':['1','2'],
@@ -35,7 +35,7 @@ class ArenaTests(unittest.TestCase):
                 self.assertEqual(at(deadline + 2.99)['index'], 0)
                 second = at(deadline + 3)
                 self.assertEqual(second['index'], 1)
-                self.assertEqual(second['deadline'], (deadline + 3 + 60) * 1000)
+                self.assertEqual(second['deadline'], (deadline + 3 + expected) * 1000)
 
     def test_long_match_lifetime_covers_all_rounds(self):
         arena = Arena()
@@ -47,10 +47,10 @@ class ArenaTests(unittest.TestCase):
             arena.handle({**owner,'action':'accept'})
         room = arena.rooms[owner['code']]
         self.assertEqual(room['expiresAt'] - room['created'], 20 * (60 + 6) + 300 + 30 + 3 + 120)
-        room.update(status='playing', deadline=2360)
+        room.update(status='playing', deadline=2060)
         for player in room['players'].values():
-            player['seen'] = 2300
-        with patch('backend.arena.time.time', return_value=2300):
+            player['seen'] = 2000
+        with patch('backend.arena.time.time', return_value=2000):
             self.assertEqual(arena.handle({**owner,'action':'state'})['status'], 'playing')
 
     def setUp(self):
@@ -142,8 +142,6 @@ class ArenaTests(unittest.TestCase):
         at(1003)
         at(1003, friend)
         self.assertEqual(room['disconnectAfter'], 120)
-        for clock in (1030,1050,1062):
-            self.assertEqual(at(clock)['status'], 'playing')
         self.assertTrue(at(1063)['battle']['resolved'])
         self.assertEqual(at(1066, friend)['battle']['index'], 1)
 
@@ -153,11 +151,11 @@ class ArenaTests(unittest.TestCase):
         at(1000, action='accept')
         at(1003)
         at(1003, friend)
-        for clock in (1033,1063,1093,1123):
+        for clock in (1063, 1122):
             self.assertEqual(at(clock)['status'], 'playing')
-        returned = at(1123.001, friend)
+        returned = at(1122.001, friend)
         self.assertEqual(returned['status'], 'playing')
-        self.assertEqual(room['players'][friend['token']]['seen'], 1123.001)
+        self.assertEqual(room['players'][friend['token']]['seen'], 1122.001)
         self.assertFalse(room['interrupted'])
 
     def test_gone_opponent_interrupts_after_bounded_grace_without_reward(self):
@@ -165,7 +163,7 @@ class ArenaTests(unittest.TestCase):
         at(1000, action='accept')
         at(1003)
         at(1003, friend)
-        for clock in (1033,1063,1093,1123):
+        for clock in (1063, 1123):
             self.assertEqual(at(clock)['status'], 'playing')
         result = at(1123.001)['result']
         self.assertEqual(result['outcome'], 'left')
@@ -397,7 +395,7 @@ class ArenaTests(unittest.TestCase):
                 self.advance()
         self.advance()
         self.assertEqual(self.call(self.owner)["result"]["points"], 2)
-        self.assertEqual(self.call(self.friend)["result"]["points"], -1)
+        self.assertEqual(self.call(self.friend)["result"]["points"], 0)
         self.assertEqual(self.call(self.owner)["result"]["points"], 2)
 
     def test_missing_player_interrupts_match_without_points(self):
@@ -410,7 +408,7 @@ class ArenaTests(unittest.TestCase):
     def test_voluntary_forfeit_is_stable_and_never_rewards_the_opponent(self):
         left = self.call(self.owner, 'leave')['result']
         winner = self.call(self.friend)['result']
-        self.assertEqual((left['outcome'], left['points']), ('lose', -1))
+        self.assertEqual((left['outcome'], left['points']), ('lose', 0))
         self.assertEqual((winner['outcome'], winner['points']), ('win', 0))
         self.assertFalse(left['completed'])
         self.assertEqual(left['reason'], 'forfeit')

@@ -155,11 +155,11 @@ class LocalPilot:
         if role in ('VIP','VIP+','SVip'):db.execute('INSERT OR IGNORE INTO wallet_terms VALUES (?,?,?)',(row['pilot_student_id'],api.stamp(),wallet.POLICY))
         return {**dict(main),'account_id':row['pilot_account_id'],'student_id':row['pilot_student_id']}
 
-    def catalogue(self,db,session,config,m,role):
+    def catalogue(self,db,session,config,m,role,*,compact=False):
         eligible=self.typed_eligible
         history=[{'id':str(r['exam_id']),'submitted':r['status']=='submitted','mode':r['response_mode']} for r in db.execute('SELECT a.exam_id,a.status,e.response_mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? ORDER BY a.id DESC LIMIT 60',(session['student_id'],))]
         rows=[{'contentKey':q['contentKey'],'title':self.lessons[q['contentKey']]['title'],'access':q['proposedAccess'],'typed':q['contentKey'] in eligible,'choiceRequired':q['contentKey'] in self.choice_required,'skillKey':q['skillKey']} for q in self.choice['questions']]
-        result={'localPilot':True,'notice':'Thí điểm cục bộ lớp 5 · học liệu tự biên soạn, chờ giáo viên rà · ví/điểm riêng, không đổi VIP hoặc XP tài khoản chính','role':role,'internalUnlimited':role=='SVip','windowStart':m['windowStart'],'windowEnd':m['windowEnd'],'sets':m['freeSets'],'questions':rows,'typedEligible':sorted(eligible),'responsePolicy':'single-or-complete-choice-v1','wallet':wallet.balance(db,session,config),'history':history,'cycleNotice':('Gói năm: 30 câu mới/ngày, tối đa 3.600 câu cho toàn bộ kỳ 12 tháng; không đặt lại mỗi tháng.' if config.vip_cycle_start else 'Chu kỳ ví thí điểm 30 ngày từ lần đầu sử dụng với quyền VIP; không thay kỳ thanh toán gói chính.')}
+        result={'localPilot':True,'notice':'Thí điểm cục bộ lớp 5 · học liệu tự biên soạn, chờ giáo viên rà · ví/điểm riêng, không đổi VIP hoặc XP tài khoản chính','role':role,'internalUnlimited':role=='SVip','windowStart':m['windowStart'],'windowEnd':m['windowEnd'],'sets':m['freeSets'],'questions':rows,'typedEligible':sorted(eligible),'responsePolicy':'single-or-complete-choice-v1','wallet':wallet.balance(db,session,config,include_scope=not compact),'history':history,'cycleNotice':('Gói năm: 30 câu mới/ngày, tối đa 3.600 câu cho toàn bộ kỳ 12 tháng; không đặt lại mỗi tháng.' if config.vip_cycle_start else 'Chu kỳ ví thí điểm 30 ngày từ lần đầu sử dụng với quyền VIP; không thay kỳ thanh toán gói chính.')}
         if self.practice and not hasattr(self.practice,'catalogue'):
             from .free_vip_pilot import clock_window
             _,start,end=clock_window()
@@ -209,7 +209,7 @@ class LocalPilot:
         if not cloud and method=='POST' and handler.headers.get('Origin')!='http://'+host:raise api.APIError('Yêu cầu thí điểm phải cùng origin.',403)
         allocated=method=='POST' and path in ('practice/quote','practice/exams')
         sku=credits.funding(body) if allocated else None
-        if sku and (self.practice is None or cloud and not getattr(handler.server,'cloud_paid_credits_enabled',False)):credits.unavailable()
+        if sku and (cloud or self.practice is None):credits.unavailable()
         paid_create=bool(sku and path=='practice/exams')
         with api.connect(handler.server.database_path) as main_db:
             main=api.read_session(handler,main_db)
@@ -250,7 +250,7 @@ class LocalPilot:
             with api.connect(self.path) as source:
                 key=credits.store_key(source)
             credits.bind_native(handler.server.database_path,main['student_id'],key)
-        purchased_catalogue=(not cloud or getattr(handler.server,'cloud_paid_credits_enabled',False)) and self.practice and method=='GET' and path=='catalogue'
+        purchased_catalogue=not cloud and self.practice and method=='GET' and path=='catalogue'
         sample_free_create=bool(sample_grade and role=='Free' and not sku and method=='POST' and path=='practice/exams')
         with ExitStack() as stack:
             # Hold the canonical writer from before the pilot BEGIN until after
@@ -319,10 +319,21 @@ class LocalPilot:
                         return self.knowledge.asset(db,session,parts[1],query.get('sha',[''])[0],int(rev))
                     raise api.APIError('Không có thao tác bài kiến thức này.',404)
             if method=='GET' and path=='catalogue':
-                result=self.catalogue(db,session,config,m,role)
-                if purchased_catalogue:
-                    balance=credits.catalogue(bank,main,self,native_db=db)
-                    result.update(purchasedCredits=balance,purchasedPractice=self.practice.paid_metadata(db,session,config,balance))
+                from contextlib import nullcontext
+                from .curriculum_samples import catalogue_read
+                compact=sample_grade and query.get('view')==['practice']
+                shared=catalogue_read(db,grade,include_paid=not compact) if sample_grade else nullcontext()
+                with shared:
+                    result=self.catalogue(db,session,config,m,role,compact=compact)
+                    if purchased_catalogue:
+                        balance=credits.catalogue(bank,main,self,native_db=db)
+                        result.update(purchasedCredits=balance,purchasedPractice=self.practice.paid_metadata(db,session,config,balance))
+                if query.get('view')==['practice']:
+                    # This response serves the selector, not question/lesson detail.
+                    result={k:v for k,v in result.items() if k not in ('knowledge','sets','typedEligible','availableFreeKeys','history')}
+                    fields=('contentKey','access','topicKey','difficulty','eligible','cost')
+                    result['questions']=[{k:q[k] for k in fields if k in q} for q in result['questions']]
+                    result['wallet']={k:v for k,v in result['wallet'].items() if k not in ('scopeKeys','orders','catalog')}
                 return result
             if method=='GET' and path=='wallet':return wallet.balance(db,session,config)
             if method=='POST' and path=='quote':return wallet.quote(db,session,body,config)

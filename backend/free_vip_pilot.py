@@ -71,6 +71,11 @@ def active(handler, db, session):
 
 def guard(handler, db, session, path):
     config = active(handler, db, session)
+    if config and path.startswith('/api/v1/lessons/') and path.endswith('/open'):
+        from .content_retirement import curriculum_outline_record
+        row = db.execute("SELECT client_key,grade_id,presentation_json FROM lessons WHERE client_key=? AND publication_status='published'", (path.split('/')[4],)).fetchone()
+        if row is not None and curriculum_outline_record(row):
+            return config
     if config and (path.startswith('/api/v1/lessons/') or path in (
             '/api/v1/bot/start', '/api/v1/arena', '/api/v1/materials', '/api/v1/dev/upgrade')):
         raise api.APIError('Đường nội dung này chưa hỗ trợ pilot; đã khóa trên QA.', 403)
@@ -79,7 +84,8 @@ def guard(handler, db, session, path):
 
 def snapshot(handler, db, session, payload):
     if active(handler, db, session):
-        payload['lessons'] = []
+        from .content_retirement import curriculum_outline
+        payload['lessons'] = [lesson for lesson in payload.get('lessons', []) if curriculum_outline(lesson)]
         payload.get('state', {})['battles'] = {}
         payload['pilot'] = {'enabled': True, 'apiOnly': True, 'unsupported': ['lessons','bot','arena','materials']}
     return payload
@@ -196,6 +202,9 @@ def create_exam(db, session, body, config, *, quote_only=False):
         if pins:
             if len(pins)!=len(selected):raise api.APIError('Pin bài hỗn hợp cũ chưa đủ.',503)
             selected=[{**dict(row),'itemMode':pins[pos]['response_mode'],'topicTitle':pins[pos]['topic_title']} for pos,row in enumerate(selected,1)]
+    if 'setIndex' not in body and 'replayExamId' not in body:
+        from .learning_identity import require_fresh
+        require_fresh(db,session['student_id'],[r['version_id'] for r in selected])
     for row in selected:
         version = db.execute('SELECT q.grade_id,v.status,c.proposed_access FROM question_versions v '
             'JOIN questions q ON q.id=v.question_id JOIN pilot_content c ON c.question_id=q.id '

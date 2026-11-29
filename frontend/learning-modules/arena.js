@@ -1,6 +1,7 @@
 /* arena: extracted behavior; state and cross-feature services supplied explicitly. */
 (function(global){'use strict';
 function create(ctx){
+let botAdvancing=false;
 function liveRank() {
         return `${ctx.intro('Bảng xếp hạng','Cùng học, cùng tiến bộ trên 5BMath.')}<div class="toolbar rank-tools"><div class="tabs">${[['battle','Linh vật'],['activity','Chăm chỉ']].map(([type,title])=>`<button type="button" data-rank="${type}" class="${ctx.rankType===type?'selected':''}" aria-pressed="${ctx.rankType===type}">${title}</button>`).join('')}</div><div class="actions">${ctx.field('Phạm vi','rank-scope',[['all','Tất cả'],['grade','Lớp '+ctx.grade()],...(ctx.isInternal()?[['class','Lớp Zoom']]:[])],ctx.rankScope)}${ctx.field('Thời gian','rank-period',[['all','Tất cả'],['day','Hôm nay'],['week','Tuần này'],['month','Tháng này']],ctx.rankPeriod)}</div></div><div class="card leaderboard" id="live-rank" role="status">Đang tải bảng xếp hạng…</div>`;
     }
@@ -291,7 +292,7 @@ function answerBot(answer) {
     }
 
 function tickBot() {
-        const battle=ctx.currentBattle;if(!battle||battle.mode!=='bot'||ctx.live&&(!ctx.botLeaseReady||document.hidden))return;
+        const battle=ctx.currentBattle;if(botAdvancing||!battle||battle.mode!=='bot'||ctx.live&&(!ctx.botLeaseReady||document.hidden))return;
         const now=Date.now();if(now<(battle.readyAt||0))return;
         if(battle.resolved){if(now>=battle.nextAt)nextBot();return;}
         const limit=battle.defenseUntil||battle.deadline;
@@ -309,9 +310,13 @@ function tickBot() {
         persistBot();updateBattleVisuals();
     }
 
-function nextBot() {
+async function nextBot() {
         const battle = ctx.currentBattle;
-        if (!battle?.resolved||ctx.live&&(!ctx.botLeaseReady||document.hidden)) return;
+        if (botAdvancing||!battle?.resolved||ctx.live&&(!ctx.botLeaseReady||document.hidden)) return;
+        botAdvancing=true;
+        try {
+        if(ctx.live)await window.GameSession.flushBot();
+        if(ctx.currentBattle!==battle||ctx.live&&(!ctx.botLeaseReady||document.hidden))return;
         if(battle.review.length===battle.index)battle.review.push({...battle.questions[battle.index],myAnswer:battle.answer,correct:ctx.isCorrect(battle.questions[battle.index],battle.answer)});
         if (battle.hp === 0 || battle.opponentHp === 0 || battle.index === battle.questions.length - 1) {
             const outcome = battle.hp === 0 ? 'lose' : battle.opponentHp === 0 ? 'win' : 'draw';
@@ -326,7 +331,11 @@ function nextBot() {
         battle.roundOutcome='waiting';battle.roundReason=null;
         setBotRoundTiming(battle,Date.now());
         persistBot();
+        if(ctx.live)await window.GameSession.flushBot();
+        if(ctx.currentBattle!==battle||ctx.live&&(!ctx.botLeaseReady||document.hidden))return;
         ctx.refresh();
+        }catch(error){if(ctx.currentBattle===battle){ctx.botLeaseReady=false;ctx.host.toast(error.message||'Chưa đồng bộ được câu tiếp theo.');}}
+        finally{botAdvancing=false;}
     }
 
 function challengeOpponent(result){const s=result.opponentStats||{},code=Object.hasOwn(ctx.mascotAvatars,s.mascot)?s.mascot:'sprout',xp=Math.max(0,Number(s.xp)||0);return `<div class="challenge-opponent">${ctx.art(code,ctx.mascotAvatars[code][0],false,xp)}<div><h3>${ctx.escape(ctx.mascotAvatars[code][0])}</h3><p>${ctx.mascotVisuals.rankFor(xp)} · ${ctx.content.format(xp)} XP</p><dl><div><dt>Khối</dt><dd>${Number(result.opponentGrade)||ctx.grade()}</dd></div><div><dt>Máu khi vào trận</dt><dd>100 HP</dd></div><div><dt>Thắng / Thua</dt><dd>${Math.max(0,Number(s.wins)||0)} / ${Math.max(0,Number(s.losses)||0)}</dd></div></dl></div></div>`;}
@@ -802,7 +811,7 @@ const views = {
 arena() {
             const controls=[['quick','zap','Đấu nhanh'],['friends','users','Với bạn'],['bot','bot','Với máy']];
             const quotaGame=ctx.live&&ctx.learnerBackgroundAllowed()?'duel':undefined;
-            return `${ctx.groupGames.tabs('duel')}${ctx.intro('Đấu trí toán học','Chọn cách chơi và đồng hành cùng linh vật của em.')}
+            return `${ctx.groupGames.tabs('duel')}${ctx.intro('Đấu trí toán học','Câu hỏi SGK từ tuần 1 đến tuần '+(ctx.week()||1)+'. Chọn cách chơi và đồng hành cùng linh vật của em.')}
             <div class="arena-lobby">${ctx.arenaLobby.playerCard({game:quotaGame,pets:ctx.mascotVisuals,mascot:ctx.state.mascot,xp:ctx.state.points})}${ctx.arenaLobby.showcase('duel')}
             <div class="arena-player-usage" id="arena-mode-usage">${ctx.duelProductUsage(ctx.arenaMode==='bot'?'bot':'human')}</div>
             ${ctx.disciplinePanel()}${ctx.gameAllowance?.feedback?.(quotaGame)||''}<div class="arena-modes" role="tablist" aria-label="Chế độ đấu trí">${controls.map(([key,symbol,label])=>`<button type="button" role="tab" id="arena-tab-${key}" data-arena-mode="${key}" aria-controls="arena-panel-${key}" aria-selected="${ctx.arenaMode===key}" tabindex="${ctx.arenaMode===key?'0':'-1'}" class="${ctx.arenaMode===key?'selected':''}">${ctx.icon(symbol,25)}<span>${label}</span></button>`).join('')}</div>
@@ -839,7 +848,7 @@ battleResult() {
             const interruptionNote=unfinished?`<p class="battle-interruption-note">${result.reason==='server_restart'?'Trận đấu đã dừng do máy chủ khởi động lại. Em không bị trừ kinh nghiệm.':win?'Em thắng do đối thủ rời trận và không nhận kinh nghiệm.':result.penalty?.disconnectForgiven?'Lần mất kết nối kéo dài đầu tiên trong 24 giờ được bỏ qua; em không bị trừ kinh nghiệm.':result.points<0?'Em bị trừ 1 kinh nghiệm vì bỏ trận.':lose?'Rời trận tính là thua.':'Trận đấu chưa hoàn thành.'} Trận này không cộng vào số trận thắng/thua của cả hai.${result.quotaRefunded?' Em đã được hoàn lượt đấu trong ngày.':''}</p>${result.penalty?.kind&&!result.penalty?.disconnectForgiven?`<p class="battle-penalty-note">${result.penalty.cooldownSeconds?'Em cần nghỉ đấu với người '+Math.ceil(result.penalty.cooldownSeconds/60)+' phút.':'Đây là lần vi phạm đầu tiên trong 24 giờ. Hãy chơi trọn trận cùng bạn nhé.'}</p>`:''}`:'';
             return `${ctx.back('Đấu trí','arena')}${ctx.intro('Kết quả trận đấu',result.mode==='bot'?'Luyện với Bot':'Đấu với bạn')}
             <section class="result-band sage battle-result ${win&&!unfinished?'victory':lose?'defeat':''}"><div class="score-circle"><strong>${result.points>0?'+':''}${result.points}</strong><small>Kinh nghiệm</small></div><div><h2>${resultTitle}</h2><p>${result.correct} câu đúng · ${Math.max(0,result.rounds-result.correct)} câu chưa đúng · ${result.rounds} câu đã chơi</p>${interruptionNote}${ctx.link('Chơi tiếp','arena')}</div><div class="result-pet">${ctx.art(ctx.state.mascot,ctx.petName())}</div>${win&&!unfinished?ctx.celebrationMarkup({seed:'battle:'+result.id,className:'confetti'}):''}</section>${ctx.disciplinePanel()}
-            ${ctx.heading('Xem lại câu hỏi')}<label class="review-filter"><input type="checkbox" id="review-incorrect"> Chỉ xem câu chưa đúng</label><div class="solution-list">${(result.review||[]).map((item,i)=>`<article class="card card-pad" data-review-correct="${Boolean(item.correct)}"><div class="split"><b>Câu ${i+1}. ${ctx.escape(item.text)}</b>${ctx.badge(item.correct?'Đúng':'Cần xem lại',item.correct?'sage':'peach')}</div><p>Em chọn: ${ctx.escape(item.myAnswer??'Chưa trả lời')}</p><details class="hint"><summary>Xem cách giải</summary>${ctx.solutionView.answer(item.answer,'Đáp án')}<ol>${(item.steps||[]).map(step=>'<li>'+ctx.solutionView.text(step)+'</li>').join('')}</ol></details></article>`).join('')||'<p>Chưa có câu hỏi để xem lại.</p>'}</div>`;
+            ${ctx.heading('Xem lại câu hỏi')}<label class="review-filter"><input type="checkbox" id="review-incorrect"> Chỉ xem câu chưa đúng</label><div class="solution-list">${(result.review||[]).map((item,i)=>`<article class="card card-pad" data-review-correct="${Boolean(item.correct)}"><div class="split"><b>Câu ${i+1}. ${ctx.escape(item.text)}</b>${ctx.badge(item.correct?'Đúng':'Cần xem lại',item.correct?'sage':'peach')}</div><p>Em chọn: ${ctx.escape(item.myAnswer??'Chưa trả lời')}</p><details class="hint"><summary>Xem cách giải</summary>${ctx.solutionView.answer(item.answer,'Đáp án')}<ol>${ctx.solutionView.withoutExtension(item.steps||[]).map(step=>'<li>'+ctx.solutionView.text(step)+'</li>').join('')}</ol></details></article>`).join('')||'<p>Chưa có câu hỏi để xem lại.</p>'}</div>`;
         },
 rank() { return ctx.groupGames.tabs('rank')+ctx.intro('Bảng xếp hạng','Linh vật · Đấu trí · Cướp Cờ · Đua Thú')+'<section class="card card-pad"><p>Đăng nhập trên máy chủ để xem kết quả thật của bốn bảng xếp hạng.</p></section>'; }
 };

@@ -43,3 +43,15 @@ Thumbs.db
 /backend/website-cutover-state.json
 /cloudflare/release-content.json
 /cloudflare/wrangler.production-local.jsonc
+
+/backend/school-exam-data/
+/backend/sgk-*-pack.json
+/cloudflare/clean-source-manifest.json
+/cloudflare/core-manifest.json
+/content/lesson-library-clean/
+/SGK/
+/cloudflare/wrangler.release-local.jsonc
+/cloudflare/wrangler.qa-local.jsonc
+/cloudflare/.dev.vars
+/cloudflare/vendor/pillow-12.2.0.wasm.whl
+/cloudflare/vendor/pypdf-6.21.4-py3-none-any.whl

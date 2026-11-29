@@ -58,9 +58,18 @@ def snapshot_item(db,attempt,row,provider,frontend):
         if lesson:payload['lesson']=json.loads(lesson[0])
     from .curriculum_samples import export_lesson,export_asset
     if payload['lesson'] is None:payload['lesson']=export_lesson(db,row['id'])
+    from .sgk_free_bank import info as sgk_info,export_lesson as sgk_lesson,export_asset as sgk_asset
+    sgk=sgk_info(db,row['id'])
+    if sgk:
+        payload['lesson']=sgk_lesson(db,row['id'])
+        meta=json.loads(sgk['metadata_json'])
+        prompt[:]=[{'tag':'p','children':__import__('backend.sgk_free_bank',fromlist=['math_blocks']).math_blocks(line)} for line in meta.get('promptLines',[api.blocks_text(prompt)])]
+        payload['options']=meta.get('optionDisplay',payload['options'])
+        if sgk['image_sha']:prompt.append({'type':'media','sha256':sgk['image_sha'],'alt':'Hình minh họa theo dữ kiện câu hỏi'})
     for sha in media_keys([prompt,steps,hints,payload['lesson']]):
         asset=db.execute('SELECT mime,payload FROM local_lesson_assets WHERE sha256=?',(sha,)).fetchone() if exists(db,'local_lesson_assets') else None
         if not asset:asset=export_asset(db,row['id'],sha)
+        if not asset:asset=sgk_asset(db,row['id'],sha)
         if not asset:raise api.APIError('Thiếu hình của đúng phiên bản câu hỏi; chưa thể tạo PDF đầy đủ.',503)
         payload['assets'][sha]={'mime':asset['mime'],'data':base64.b64encode(bytes(asset['payload'])).decode()}
     # Legacy media is read only from the allowlisted frontend tree, never URL fetched.
@@ -95,7 +104,9 @@ def safe_question(payload,code,solutions=False):
     # Assets that occur only in solutions must not leak through a default lookup.
     visible=media_keys(payload['prompt'])|legacy_refs(payload['prompt']);value['assets']={k:v for k,v in payload['assets'].items() if k in visible or v.get('url') in visible}
     value['code']=code
-    if solutions:value.update(answer=payload['answer'],steps=payload['steps'],thinking=payload['thinking'],lesson=payload['lesson'],assets=payload['assets'])
+    if solutions:
+        from .solution_presentation import without_retry,lesson
+        value.update(answer=payload['answer'],steps=without_retry(payload['steps']),thinking=without_retry(payload['thinking']),lesson=lesson(payload['lesson']),assets=payload['assets'])
     return value
 
 def lookup(db,session,code,*,solutions=False):

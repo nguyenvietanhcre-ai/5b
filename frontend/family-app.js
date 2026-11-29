@@ -3,7 +3,7 @@
   const view = document.getElementById('family-view'), notice = document.getElementById('family-status'), profiles = window.FamilyProfiles;
   if (!view || !profiles) return;
   let busy = false, currentPage = '', protectedPage = false, suspended = null, childManagement = null, parentGameUsage = null;
-  const gameNames = {duel: 'Đấu trí', capture_flag: 'Cướp Cờ', animal_race: 'Đua Thú'};
+  const gameNames = {duel: 'Đấu trí', boss: 'Boss chung', animal_race: 'Đua Thú'};
   const gameLimitIds = Object.keys(gameNames);
   const gameLimitsAction = 'children/game-limits';
   const gameUsageUnavailable = 'Chưa xem được lượt chơi.';
@@ -32,7 +32,7 @@
     const {f,submit}=form(async data=>{
       const payload={email:data.email,password:data.password,remember:data.remember==='on'};
       if(register){if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');Object.assign(payload,{requestKey:data.requestKey,legalConsent:legal(data)});}
-      try{await api(register?'register':'login',payload);}catch(e){if(!register&&e.code==='family_device_limit'){deviceLimit(f,e);status(e.message,true);return;}throw e;}
+      await api(register?'register':'login',payload);
       f.reset();if(state().onboarding?.needsChild||!state().children?.length)return addChild(true);
       if(profiles.profileOf().type==='child'&&new URLSearchParams(location.search).get('view')!=='cart')return location.assign(profiles.destination());
       return home();
@@ -43,16 +43,7 @@
     else f.append(button('Lấy lại mật khẩu',forgotPassword,'family-text-button'));
     if(register){f.append(node('p','Mật khẩu từ 6 ký tự.','family-help'),link('Điều khoản sử dụng','/dieu-khoan/'),link('Thông báo dữ liệu','/bao-ve-du-lieu/'));check(f,'Tôi là người lớn và đồng ý với điều khoản sử dụng, thông báo dữ liệu.','consent',true);}
     check(f,'Ghi nhớ tài khoản trên máy này trong 30 ngày','remember',false,true);f.append(submit);view.append(f);
-    if(!register)view.append(node('p','Một gia đình dùng tối đa 3 thiết bị đăng nhập. Mỗi máy chọn hồ sơ riêng.','family-help'));
     view.append(node('hr',undefined,'family-divider'),link('Tài khoản hiện có / giáo viên','/?legacy_login=1'));
-  }
-  function deviceLimit(loginForm,error){
-    loginForm.querySelector('[data-device-limit]')?.remove();const group=node('fieldset');group.dataset.deviceLimit='';group.append(node('legend','Gia đình đã đăng nhập đủ 3 máy'),node('p','Chọn một máy ngừng sử dụng và nhập PIN phụ huynh để thay. Các máy khác vẫn giữ đăng nhập.'));
-    const label=node('label',undefined,'family-field'),select=node('select');select.name='replaceDeviceId';select.required=true;label.append(node('span','Máy muốn thay'),select);
-    const placeholder=node('option','Chọn thiết bị');placeholder.value='';select.append(placeholder);for(const device of error.devices||[]){const option=node('option',device.name||'Thiết bị gia đình');option.value=String(device.id);select.append(option);}group.append(label);
-    field(group,'PIN phụ huynh · 6 số','parentPin','password',{inputmode:'numeric',pattern:'[0-9]{6}',maxlength:6,autocomplete:'off'});
-    const replace=node('button','Thay máy và đăng nhập');replace.type='button';replace.onclick=()=>run(async()=>{if(!loginForm.reportValidity())return;const current=Object.fromEntries(new FormData(loginForm));const payload={email:current.email,password:current.password,remember:current.remember==='on',replaceDeviceId:String(select.value),parentPin:current.parentPin};await api('login',payload);loginForm.reset();return home();});
-    group.append(replace,button('Giữ các máy đang đăng nhập',()=>{group.remove();loginForm.querySelector('input[name=password]')?.focus();},'secondary'));loginForm.append(group);select.focus();
   }
   async function home(){
     const requestedView=new URLSearchParams(location.search).get('view');
@@ -212,6 +203,15 @@
       head.append(profiles.avatar({type:'child',childId:child.id}), childTitle);
       card.append(head,node('p','Lớp '+child.grade+' · '+(child.pinSet===true?'Có mã PIN':child.pinSet===false?'Không dùng mã PIN':'Chưa có thông tin PIN'),'family-child-meta'));
       if(child.membership)card.append(node('p','Gói học: '+membershipLabel(child.membership),'family-badge'));
+      const creditPanel=node('section',undefined,'family-credit-summary');
+      creditPanel.append(node('h4','Lượt xuất của con'));
+      const creditList=node('dl',undefined,'family-daily-summary');
+      for(const [kind,label] of [['question_advanced','Câu Nâng cao'],['question_thinking','Câu Tư duy'],['exam_general','Đề chung'],['exam_school','Đề theo trường']]){
+        const count=child.entitlements?.balances?.[kind]?.remaining;
+        const item=node('div');item.append(node('dt',label),node('dd',Number.isSafeInteger(count)&&count>=0?String(count):'Chưa tải được'));
+        creditList.append(item);
+      }
+      creditPanel.append(creditList,node('p','Lượt câu và lượt đề được sử dụng riêng.','family-help'));card.append(creditPanel);
       const summary=child.today;
       card.append(node('h4','Hôm nay con đã học'));
       if(summary){const dl=node('dl',undefined,'family-daily-summary');for(const [label,value]of [['Bài học',summary.completedLessons],['Câu luyện tập',summary.answeredQuestions],['Bài kiểm tra',summary.submittedExams]]){const group=node('div');group.append(node('dt',label),node('dd',Number.isFinite(value)?String(value):'Chưa có dữ liệu'));dl.append(group);}card.append(dl);}
@@ -226,7 +226,7 @@
       manage.setAttribute('aria-describedby', childTitle.id);
       manage.addEventListener('click', () => openChildManagement(child, manage));
       head.append(manage);
-      const row=node('div',undefined,'family-actions');row.append(button('Chọn gói học',()=>full(()=>manageChild(child,'/nang-cap/'))),button('Đổi mã PIN',()=>full(()=>setPin(child)),'secondary'));card.append(row);view.append(card);
+      const row=node('div',undefined,'family-actions');row.append(button('Chọn gói học',()=>full(()=>manageChild(child,'/nang-cap/'))),button('Đổi mã PIN',()=>full(()=>setPin(child)),'secondary'));card.append(row);view.append(card);window.LearningJourney?.mountParent(card,child,context);
     }
     const footer = node('div', undefined, 'family-actions family-overview-actions');
     footer.append(button('Thêm con', () => full(() => addChild(false))));
@@ -395,13 +395,27 @@
     actions(button('Đổi mật khẩu',()=>full(passwordForm)),button('Đổi PIN phụ huynh',()=>full(()=>setPin()),'secondary'));
     const section=node('section',undefined,'family-account-devices'),heading=node('h3','Thiết bị đăng nhập'),list=node('div');
     heading.id='family-devices-title';section.setAttribute('aria-labelledby',heading.id);list.setAttribute('aria-live','polite');list.append(node('p','Đang đọc các thiết bị…','family-help'));
-    section.append(heading,node('p','Tối đa 3 máy đăng nhập. Thu hồi máy không còn dùng; các máy khác vẫn hoạt động.','family-help'),list);view.append(section);
+    section.append(heading,list);view.append(section);
     const all=node('div',undefined,'family-actions');all.append(button('Đăng xuất tất cả thiết bị',()=>full(logoutAllPrompt),'danger'));section.append(all);
     view.append(node('hr',undefined,'family-divider'));actions(button('Xóa tài khoản',()=>full(deleteAccount),'danger'));
     const result=await api('devices');
     if(!section.isConnected&&!suspended?.fragment.contains(section))return;
     list.replaceChildren();
-    for(const device of result.devices||[]){const row=node('section',undefined,'family-device'),own=String(device.id)===String(state().device?.id);row.append(node('strong',device.name||device.label||'Thiết bị gia đình'),node('p',own?'Máy đang dùng':'Thiết bị của gia đình'));if(device.lastSeenAt)row.append(node('p','Hoạt động gần nhất: '+device.lastSeenAt,'family-help'));row.append(button(own?'Đăng xuất máy này':'Thu hồi thiết bị',()=>full(async()=>{await api('devices/revoke',{deviceId:device.id});if(own){profiles.accept({authenticated:false});login();}else await account();}),'secondary'));list.append(row);}
+    const dates=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Ho_Chi_Minh'});
+    for(const device of result.devices||[]){
+      const row=node('section',undefined,'family-device'),own=String(device.id)===String(state().device?.id);
+      row.classList.toggle('is-current',own);
+      const info=node('div',undefined,'family-device-info'),name=node('strong',device.name||'Thiết bị · Trình duyệt');
+      info.append(name);
+      if(own)info.append(node('span','Máy đang dùng','family-device-current'));
+      const seen=new Date(device.lastSeenAt||''),activity=node('p','Hoạt động gần nhất: ','family-help');
+      if(Number.isNaN(seen.getTime()))activity.append('Chưa có thông tin');
+      else{const time=node('time',dates.format(seen));time.dateTime=seen.toISOString();activity.append(time);}
+      info.append(activity);
+      row.append(info,button(own?'Đăng xuất':'Thu hồi',()=>full(async()=>{await api('devices/revoke',{deviceId:device.id});if(own){profiles.accept({authenticated:false});login();}else await account();}),'secondary'));
+      row.querySelector('button').setAttribute('aria-label',(own?'Đăng xuất máy này: ':'Thu hồi thiết bị: ')+(device.name||'Thiết bị'));
+      list.append(row);
+    }
     if(!list.childNodes.length)list.append(node('p','Chưa có thiết bị để hiển thị.','family-help'));
   }
   function deleteAccount(){clear('delete-account',true);title('Xóa tài khoản gia đình','Đóng tài khoản sẽ đăng xuất mọi thiết bị và ngừng quyền truy cập của gia đình. Chứng từ giao dịch được giữ theo yêu cầu lưu trữ; thao tác này không xóa ngay mọi bản ghi.');const {f,submit}=form(async data=>{if(data.confirm!=='on')throw new Error('Ba mẹ cần xác nhận đóng tài khoản.');await api('account/delete',{pin:data.pin,confirm:'XOA TAI KHOAN'});f.reset();profiles.accept({authenticated:false});login();status('Tài khoản đã đóng. Các thiết bị đã được đăng xuất.');},'Xác nhận xóa tài khoản');field(f,'PIN phụ huynh · 6 số','pin','password',{inputmode:'numeric',pattern:'[0-9]{6}',maxlength:6,autocomplete:'off'});check(f,'Tôi xác nhận đóng tài khoản gia đình và ngừng quyền truy cập của các hồ sơ con.','confirm',true);submit.className='danger';f.append(submit);view.append(f);actions(button('Giữ tài khoản',account,'secondary'));}

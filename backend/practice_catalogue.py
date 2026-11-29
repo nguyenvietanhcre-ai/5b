@@ -83,6 +83,9 @@ class Practice:
             budget=remaining if funding==credits.QUESTIONS else (credits.COMPLETE_COUNT if remaining else 0)
             entitled=bool(remaining)
             valid=self.pinned_source(db,config)
+        from .learning_identity import fresh_versions
+        candidates=[r[0] for r in db.execute('SELECT v.id FROM question_versions v JOIN pilot_content c ON c.question_id=v.question_id')]
+        fresh=set(fresh_versions(db,session['student_id'],candidates,distinct=False))
         pool=[]
         for ck,x in self.mapping.items():
             q=self.original[ck];mode='typed' if ck in self.provider.typed_eligible else 'choice';level=min(4,(q['difficultyOriginal']['value']-1)//3+1)
@@ -93,6 +96,7 @@ class Practice:
                 pins=db.execute("SELECT v.version_id FROM qa_batch_versions v JOIN qa_content_batches b ON b.set_key=v.set_key WHERE v.content_key=? AND v.mode=? AND ((b.mode='choice' AND b.set_key=?) OR (b.mode='typed' AND b.parent_set_key=?))",(ck,mode,config.batch_set_key,config.batch_set_key)).fetchall()
                 if len(pins)!=1:raise api.APIError('Pin phiên bản không duy nhất; chưa cấp đề.',503)
                 vid=pins[0][0]
+            if vid not in fresh:continue
             old=db.execute('SELECT version_id FROM pilot_grants WHERE student_id=? AND content_key=?',(session['student_id'],ck)).fetchone()
             access=q['proposedAccess'];cost=0
             if old:
@@ -200,7 +204,10 @@ class Practice:
             raise api.APIError('Xác nhận này đã được dùng để tạo một đề.',409)
         row=db.execute('SELECT * FROM practice_intents WHERE student_id=? AND intent_id=?',(sid,intent)).fetchone()
         if not row:raise api.APIError('Không tìm thấy bộ câu đã chọn của em.',404)
-        selection=json.loads(row['selection_json']);a=self.allocation(db,session,selection,config,funding=sku,balances=balances)
+        selection=json.loads(row['selection_json'])
+        from .learning_identity import require_fresh
+        require_fresh(db,sid,[q['versionId'] for q in selection])
+        a=self.allocation(db,session,selection,config,funding=sku,balances=balances)
         a.update(intentId=intent,selection=selection,catalogueRevision=row['catalogue_revision'])
         quoted_fields={'intentId':intent,'selection':selection,'catalogueRevision':self.revision}
         if sku:

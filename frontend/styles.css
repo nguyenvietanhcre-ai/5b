@@ -521,3 +521,23 @@ dialog::backdrop { background: #203a3280; }
 .password-toggle:hover { background: #1f62480d; }
 .password-toggle:focus-visible { outline: 3px solid var(--green); outline-offset: -3px; }
 .password-toggle [hidden] { display: none; }
+
+/* Membership balances share the garden palette and remain visible on narrow screens. */
+.member-credit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:18px 0}
+.member-credit-grid>div{background:var(--cream,#FFF9ED);border:1px solid #d7e5d6;border-radius:16px;padding:15px;min-width:0}
+.member-credit-grid dt{font-weight:700;color:#203A32}.member-credit-grid dd{font-size:1.8rem;font-weight:800;margin:6px 0;color:#1F6248}
+.member-credit-grid small{display:block;color:#486356}.member-credit-note{font-size:.92rem;line-height:1.65}
+.member-export-form{display:flex;flex-wrap:wrap;gap:14px;align-items:end;border-top:1px solid #d7e5d6;padding-top:18px}.member-export-form label{flex:1 1 180px}.member-export-form p{flex-basis:100%;margin:0}
+.membership-policy-note{margin:22px 0;background:#FFF9ED}.membership-policy-note p{line-height:1.8}.subscription-plans .plan{display:flex;flex-direction:column}.subscription-plans .plan ul{flex:1}.subscription-plans .plan li{line-height:1.65;margin-bottom:10px}
+@media(max-width:480px){.member-credit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.member-credit-grid>div{padding:12px}.member-export-form .btn{width:100%}}
+
+/* SGK readable prompts, tables and multi-part choices, shared across games. */
+.sgk-data-scroll{max-width:100%;overflow-x:auto;margin:1rem 0}
+.sgk-data-table{width:100%;border-collapse:collapse;font-size:clamp(16px,2vw,21px);line-height:1.65}
+.sgk-data-table caption{font-weight:700;text-align:left;margin-bottom:.4rem}
+.sgk-data-table th,.sgk-data-table td{border:1px solid #aac6b5;padding:.5rem .65rem;text-align:center;overflow-wrap:anywhere}
+.sgk-data-table th{background:#DCEEE0;color:#203A32}
+.practice-question-text p,.group-question-content p,.sgk-question p{line-height:1.65}
+.practice-question-text p+p,.group-question-content p+p{margin-top:.6rem}
+.answer>span,.sgk-choice>span,.group-choices label>span{min-width:0;line-height:1.7;overflow-wrap:anywhere}
+.sgk-question .solution-diagram-figure,.group-question-content .solution-diagram-figure{max-width:760px}

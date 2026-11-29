@@ -79,22 +79,20 @@ class LiteralSearchTests(unittest.TestCase):
                 self.assertEqual(result['rows'][0]['grade_id'],5)
         self.assertEqual(staff_api.content_list(self.db,self.handler(q='Old only prompt',kind='questions'))['total'],0)
 
-    def test_payment_search_matches_long_referrer_and_literal_filters_together(self):
-        referrer = self.account(LONG_NAME+' %_',login='referrer_literal')
-        buyer = self.account('Buyer')
+    def test_payment_search_matches_long_payer_and_retired_filter_stays_closed(self):
+        buyer = self.account(LONG_NAME+' %_',login='buyer_literal')
         stranger = self.account('Stranger')
-        invite = self.db.execute('SELECT invite_code FROM accounts WHERE id=?',(referrer,)).fetchone()[0]
-        self.db.execute('INSERT INTO account_referrals(inviter_account_id,invitee_account_id,invite_code,registered_at) VALUES (?,?,?,?)',
-                        (referrer,buyer,invite,stamp()))
         matched = self.order(buyer,'PAY_%_LITERAL')
         self.order(stranger,'PAY-PLAIN')
-        for filters in ({'q':LONG_NAME},{'referrer':LONG_NAME},{'q':'%_'},{'q':'pay_%','referrer':LONG_NAME},
-                        {'q':'buyer','referrer':'_'},{'q':'%','referrer':'referrer_literal'}):
-            result = staff_api.payment_list(self.db,self.handler(**filters))
+        for query in (LONG_NAME,'%_','pay_%','buyer_literal'):
+            result = staff_api.payment_list(self.db,self.handler(q=query))
             self.assertEqual([row['id'] for row in result['rows']],[matched])
             self.assertEqual(result['total'],1)
-        self.assertEqual(staff_api.payment_list(self.db,self.handler(q='PLAIN',referrer=LONG_NAME))['total'],0)
         self.assertEqual(staff_api.payment_list(self.db,self.handler(q=LONG_NAME,page=2))['rows'],[])
+        self.assertEqual(staff_api.payment_list(self.db,self.handler(q="' OR 1=1 --"))['total'],0)
+        with self.assertRaises(staff_api.APIError) as retired:
+            staff_api.payment_list(self.db,self.handler(q='PLAIN',referrer=LONG_NAME))
+        self.assertEqual(retired.exception.status,410)
 
     def receipt(self, transaction, reference, bank_reference, status='review'):
         return self.db.execute("INSERT INTO payment_receipts(provider,transaction_id,payload_hash,status,reason,amount,reference,bank,bank_account,bank_reference,received_at) VALUES ('sepay',?,?,?,'unknown_reference',100000,?,'ACB','123456789',?,?)",
