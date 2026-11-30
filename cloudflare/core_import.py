@@ -8,6 +8,22 @@ MANIFEST_PATH=Path(__file__).with_name('core-manifest.json')
 MANIFEST=json.loads(MANIFEST_PATH.read_bytes()) if MANIFEST_PATH.exists() else None
 STATE='_release_core_state'
 
+def audit(database,table):
+ """Read-only digest of every typed cell; never returns private row values."""
+ if MANIFEST is None:raise APIError('Core audit is not configured.',503)
+ if table not in MANIFEST['tables']:raise APIError('Unknown core table.',404)
+ q=transfer.quote_identifier
+ columns=[row['name'] for row in database.storage.sql.exec('PRAGMA table_info('+q(table)+')')]
+ projection=[]
+ for name in columns:
+  column=q(name)
+  projection.extend(['typeof('+column+')',"CASE typeof("+column+") WHEN 'blob' THEN hex("+column+") WHEN 'real' THEN printf('%!.17g',"+column+") ELSE CAST("+column+' AS TEXT) END'])
+ hashes=[]
+ for row in database.storage.sql.exec('SELECT '+','.join(projection)+' FROM '+q(table)).raw():
+  encoded=json.dumps(list(row),ensure_ascii=False,separators=(',',':')).encode()
+  hashes.append(hashlib.sha256(encoded).hexdigest())
+ return {'table':table,'rows':len(hashes),'sha256':hashlib.sha256('\n'.join(sorted(hashes)).encode()).hexdigest()}
+
 def progress(database):
  if not list(database.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name=?",STATE)):return {'next':0,'complete':False}
  row=database.storage.sql.exec('SELECT position,complete FROM '+STATE+' WHERE id=1').one()

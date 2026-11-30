@@ -140,6 +140,11 @@ class SchoolBackend(DurableObject):
                 release_id=getattr(self.env,'RELEASE_ID','')
                 if path == '/__ops/core-progress' and method == 'GET':
                     payload=core_import.progress(self.database)
+                elif path == '/__ops/core-audit' and method == 'GET':
+                    from urllib.parse import parse_qs
+                    names=parse_qs(urlsplit(request.url).query).get('table',[])
+                    if len(names)!=1:raise APIError('One table is required.')
+                    payload=core_import.audit(self.database,names[0])
                 elif path == '/__ops/core-segment' and method == 'POST':
                     payload=core_import.apply(self.database,await bounded_body(request,3*1024*1024))
                 elif path == '/__ops/source-chunks' and method == 'POST':

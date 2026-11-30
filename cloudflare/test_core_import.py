@@ -31,3 +31,10 @@ class CoreImportTests(unittest.TestCase):
   with self.assertRaises(APIError):core_import.apply(self.database,self.raw[1])
   self.assertEqual(core_import.progress(self.database),{'next':1,'complete':False})
   self.assertEqual(self.storage.db.execute('SELECT count(*) FROM synthetic').fetchone()[0],0)
+ def test_private_audit_detects_int64_and_unicode_changes_without_returning_rows(self):
+  for raw in self.raw:core_import.apply(self.database,raw)
+  before=core_import.audit(self.database,'synthetic')
+  self.assertEqual(before['rows'],1);self.assertNotIn('đúng dữ liệu',json.dumps(before,ensure_ascii=False))
+  self.storage.db.execute('UPDATE synthetic SET id=id+1')
+  self.assertNotEqual(before['sha256'],core_import.audit(self.database,'synthetic')['sha256'])
+  with self.assertRaises(APIError):core_import.audit(self.database,'synthetic; DROP TABLE synthetic')
