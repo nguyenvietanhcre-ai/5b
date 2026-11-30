@@ -38,3 +38,16 @@ class CoreImportTests(unittest.TestCase):
   self.storage.db.execute('UPDATE synthetic SET id=id+1')
   self.assertNotEqual(before['sha256'],core_import.audit(self.database,'synthetic')['sha256'])
   with self.assertRaises(APIError):core_import.audit(self.database,'synthetic; DROP TABLE synthetic')
+ def test_source_extension_stays_unready_until_all_new_pinned_files_arrive(self):
+  import clean_release,base64
+  for raw in self.raw:core_import.apply(self.database,raw)
+  def source(value):return {'bytes':len(value),'sha256':hashlib.sha256(value).hexdigest(),'parts':[{'bytes':len(value),'sha256':hashlib.sha256(value).hexdigest()}]}
+  first={'chunks':1,'sourceSha256':'first','files':{'first.png':source(b'first')}}
+  second={'chunks':2,'sourceSha256':'second','files':{**first['files'],'second.pdf':source(b'second')}}
+  with patch.object(clean_release,'MANIFEST',first):
+   clean_release.chunks(self.database,{'chunks':[{'name':'first.png','part':0,'data':base64.b64encode(b'first').decode()}]})
+   clean_release.finalize(self.database,{'sourceSha256':'first'});self.assertTrue(clean_release.is_ready(self.database))
+  with patch.object(clean_release,'MANIFEST',second):
+   self.assertFalse(clean_release.state(self.database)['ready'])
+   clean_release.chunks(self.database,{'chunks':[{'name':'second.pdf','part':0,'data':base64.b64encode(b'second').decode()}]})
+   clean_release.finalize(self.database,{'sourceSha256':'second'});self.assertTrue(clean_release.is_ready(self.database))

@@ -134,6 +134,11 @@ class Connection:
     def __init__(self, database):
         self.database = database
 
+    @property
+    def in_transaction(self):
+        scope=REQUEST_SCOPE.get()
+        return bool(scope and scope.transaction)
+
     def execute(self, statement, parameters=()):
         clean = re.sub(r'\A\s*(?:--[^\n]*\n\s*)*', '', statement).strip()
         command = clean.split(None, 1)[0].upper().rstrip(';') if clean else ''

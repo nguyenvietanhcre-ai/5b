@@ -11,6 +11,8 @@ Nguồn ứng dụng là bản localhost đã tích hợp SGK Free, giới hạn
 - Các tệp đề và snapshot AI phụ trợ được lưu riêng trong SQLite Durable Object, chỉ đọc qua API có kiểm quyền hoặc operator. Database, đáp án nguồn và bộ nhập riêng không có trong tài sản Pages hay Git công khai.
 - Worker tạm `5bmath-api-release-20261129` dùng tenant mới và khóa operator riêng. Production cũ được giữ nguyên cho tới khi bản mới nhập đủ, niêm phong và kiểm tra đạt.
 - Đợt một đã nhập 139/356 phần; dự toán 79.681 lượt ghi. Hạn mức Free 100.000 lượt ghi/ngày bao gồm chỉ mục, nên phần còn lại chờ ngày UTC tiếp theo.
+- Ngày 30/11 đã nhập đủ 356/356 phần. Đối chiếu SHA-256 trên kiểu và giá trị từng ô của cả 190 bảng, 38.392 dòng trên Worker thật khớp snapshot. Phần nguồn mở rộng gồm 1.521 tệp đề và một snapshot AI phụ trợ, chia thành 1.590 phần; phát hiện và bổ sung 87 tệp mới qua nghiệm thu PDF theo trường.
+- Adapter Cloudflare hỗ trợ trạng thái giao dịch cho sổ quyền VIP; manifest mở rộng phải đủ phần mới được coi là sẵn sàng. Bộ kiểm thử Cloudflare cập nhật: 49 trường hợp, năm trường hợp cần kho riêng được bỏ qua có lý do.
 
 ## Trạng thái
 

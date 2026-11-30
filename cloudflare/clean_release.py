@@ -11,12 +11,13 @@ def exists(database):
     return bool(list(database.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clean_release_state'")))
 
 def is_ready(database):
-    return exists(database) and bool(database.storage.sql.exec('SELECT ready FROM clean_release_state WHERE id=1').one()['ready'])
+    return (exists(database) and bool(database.storage.sql.exec('SELECT ready FROM clean_release_state WHERE id=1').one()['ready'])
+            and database.storage.sql.exec('SELECT count(*) AS n FROM school_source_chunks').one()['n']==MANIFEST['chunks'])
 
 def state(database):
     if not exists(database): return {'ready':False, 'chunks':0}
     row=database.storage.sql.exec('SELECT ready FROM clean_release_state WHERE id=1').one()
-    return {'ready':bool(row['ready']), 'chunks':database.storage.sql.exec('SELECT count(*) AS n FROM school_source_chunks').one()['n'],
+    return {'ready':is_ready(database), 'chunks':database.storage.sql.exec('SELECT count(*) AS n FROM school_source_chunks').one()['n'],
             'expectedChunks':MANIFEST['chunks'], 'sourceSha256':MANIFEST['sourceSha256']}
 
 def begin(database, digest, transactional=True):

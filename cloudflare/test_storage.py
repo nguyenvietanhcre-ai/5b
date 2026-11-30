@@ -60,6 +60,18 @@ class FakeStorage:
 
 
 class StorageTests(unittest.TestCase):
+    def test_entitlement_debit_uses_active_transaction_and_retry_spends_once(self):
+        from backend import entitlement_ledger as ledger
+        self.assertFalse(Connection(self.database).in_transaction)
+        def debit():
+            with self.database.connect(True) as db:
+                self.assertTrue(db.in_transaction)
+                ledger.grant(db,1,'exam_school','adapter-qa-source',4,'2026-01-01T00:00:00Z')
+                ledger.spend(db,1,'exam_school','adapter-qa-request',1,'2026-11-30T00:00:00Z')
+        self.database.run(debit);self.database.run(debit)
+        self.assertFalse(Connection(self.database).in_transaction)
+        self.assertEqual(self.storage.db.execute('SELECT SUM(quantity) FROM entitlement_spends_v1 WHERE request_key=?',('adapter-qa-request',)).fetchone()[0],1)
+
     def test_migration_constraint_probe_stays_transactional_without_temp_database(self):
         storage=FakeStorage();database=StorageDatabase(storage)
         try:

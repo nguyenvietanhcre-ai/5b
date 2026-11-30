@@ -10,7 +10,7 @@ migrations_dir = "backend/migrations"
 
 [[services]]
 binding = "BACKEND"
-service = "5bmath-api"
+service = "5bmath-api-release-20261129"
 
 [[env.preview.d1_databases]]
 binding = "DB"
