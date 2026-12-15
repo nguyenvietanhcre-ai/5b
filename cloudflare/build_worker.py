@@ -132,6 +132,8 @@ def build(include_sdk=False):
     for name in BACKEND_MODULES:
         shutil.copy2(ROOT / 'backend' / name, backend / name)
     for name in ('learning-catalog.json', 'nickname-policy.json', 'trial-content.json', 'learning-skill-catalogue.json', 'cdnc-blueprints.json', 'cdnc-response-variants.json', 'cdnc-rubrics.json', 'cdnc-school-topic-policy.json', 'practice-topic-groups.json', 'sgk-lesson-links-v1.json', 'sgk-lesson-supplement-v1.json'):
+        if name == 'sgk-lesson-supplement-v1.json' and not (ROOT / 'backend' / name).exists():
+            continue  # Private package is required and checked by release QA.
         shutil.copy2(ROOT / 'backend' / name, backend / name)
     private = ROOT/'backend/curriculum-samples.json'
     if private.exists():

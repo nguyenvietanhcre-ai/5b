@@ -66,6 +66,7 @@ class SchoolBackend(DurableObject):
         self.sgk_games = None
         self.ready = False
         self.clean_sealed = False
+        self.delta_sealed = False
         self.learning = None
         self.demo_games = None
         self.trial_alarm_scheduled=False
@@ -100,6 +101,10 @@ class SchoolBackend(DurableObject):
         if not self.clean_sealed:self.clean_sealed=clean_release.is_ready(self.database)
         return self.clean_sealed
 
+    def delta_is_ready(self,identity):
+        if not self.delta_sealed:self.delta_sealed=delta_release.ready(self.database,identity)
+        return self.delta_sealed
+
     async def schedule_trial_cleanup(self):
         if getattr(self.env,'QA_LEGACY_CONTRACT','0')=='1':return
         active=bool(list(self.database.storage.sql.exec('SELECT 1 FROM boss_events WHERE settled=0 LIMIT 1')))
@@ -114,7 +119,7 @@ class SchoolBackend(DurableObject):
             return
         configure(self.env)
         delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
-        if delta_id and not delta_release.ready(self.database,delta_id):return
+        if delta_id and not self.delta_is_ready(delta_id):return
         if getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready():
             return
         release_id=getattr(self.env,'RELEASE_ID','')
@@ -154,13 +159,27 @@ class SchoolBackend(DurableObject):
                     payload=delta_release.begin(self.database)
                 elif path == '/__ops/delta-segment' and method == 'POST':
                     payload=delta_release.apply(self.database,await bounded_body(request,3*1024*1024))
+                elif path == '/__ops/delta-batch' and method == 'POST':
+                    import base64
+                    batch=json.loads(await bounded_body(request,3*1024*1024))
+                    if not isinstance(batch,list)or not 1<=len(batch)<=8:raise APIError('Invalid release batch.')
+                    written=0;changed=0
+                    for segment in batch:
+                        payload=delta_release.apply(self.database,base64.b64decode(segment,validate=True))
+                        written+=payload.get('written',0);changed+=payload.get('changedRows',0)
+                    payload={**payload,'written':written,'changedRows':changed}
                 elif path == '/__ops/delta-audit' and method == 'GET':
                     from urllib.parse import parse_qs
                     names=parse_qs(urlsplit(request.url).query).get('table',[])
                     if len(names)!=1:raise APIError('One release table is required.')
                     payload=delta_release.audit(self.database,names[0])
+                elif path == '/__ops/delta-audits' and method == 'POST':
+                    names=json.loads(await bounded_body(request,4096))
+                    if not isinstance(names,list)or not 1<=len(names)<=8:raise APIError('Invalid audit batch.')
+                    payload=[delta_release.audit(self.database,name)for name in names]
                 elif path == '/__ops/delta-finalize' and method == 'POST':
                     payload=delta_release.finalize(self.database)
+                    self.delta_sealed=True
                 elif path == '/__ops/delta-archive' and method == 'POST':
                     payload=delta_release.archive(self.database,json.loads(await bounded_body(request,2*1024*1024)))
                 elif path == '/__ops/core-audit' and method == 'GET':
@@ -237,7 +256,7 @@ class SchoolBackend(DurableObject):
                 return Response('Bản cập nhật đang được kiểm tra. Vui lòng quay lại sau ít phút.',status=503,headers={'Cache-Control':'no-store','Retry-After':'30','X-5BMath-Maintenance':'1'})
             pending_import = (getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready()) or (getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.table_names(self.database))
             delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
-            if delta_id and not delta_release.ready(self.database,delta_id):pending_import=True
+            if delta_id and not self.delta_is_ready(delta_id):pending_import=True
             if path == '/api/health' and method == 'GET':
                 return Response.json({'status': 'ok', 'ready': not pending_import and (not release_id or release_audit.is_open(self.database,release_id)),
                                       'backend': 'python-durable-object-sqlite'}, headers={'Cache-Control': 'no-store'})

@@ -79,10 +79,11 @@ jobs:
       - run: node node_modules/playwright/cli.js install --with-deps chromium
       - name: Validate and start production image with isolated volume
         run: |
-          docker compose config --quiet
-          docker compose up --build --wait --wait-timeout 120
+          node -e "const f=require('fs');f.mkdirSync('work/ci-school-fixture',{recursive:true});f.writeFileSync('work/ci-school-fixture/catalogue-all.json','[]');f.writeFileSync('work/ci-school-fixture/profile.json','{}');f.writeFileSync('work/ci-compose.json',JSON.stringify({services:{web:{environment:{MAM_TOAN_ASGI:'0'},volumes:[{type:'bind',source:'./work/ci-school-fixture',target:'/app/backend/school-exam-data',read_only:true}]}}}));"
+          docker compose -f compose.yaml -f work/ci-compose.json config --quiet
+          docker compose -f compose.yaml -f work/ci-compose.json up --build --wait --wait-timeout 120
       - name: Seed only the disposable CI learning fixture
-        run: docker compose exec -T web python -c "from pathlib import Path; from backend.platform_api import seed_catalog; seed_catalog(Path('/data/5bmath-demo.sqlite3'))"
+        run: docker compose -f compose.yaml -f work/ci-compose.json exec -T web python -c "from pathlib import Path; from backend.platform_api import seed_catalog; seed_catalog(Path('/data/5bmath-demo.sqlite3'))"
       - name: Full suite inside the built image
         run: docker compose -f compose.yaml -f compose.test.yaml run --build --rm --no-deps -T web python -m unittest discover -s tests -v
       - name: Real browser flows
@@ -92,7 +93,7 @@ jobs:
         run: npm run test:browser
       - name: Logs
         if: failure()
-        run: docker compose logs
+        run: docker compose -f compose.yaml -f work/ci-compose.json logs
       - name: Stop disposable CI containers
         if: always()
-        run: docker compose down --volumes
+        run: docker compose -f compose.yaml -f work/ci-compose.json down --volumes
