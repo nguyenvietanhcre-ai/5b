@@ -161,7 +161,12 @@ class SchoolBackend(DurableObject):
                     payload=delta_release.apply(self.database,await bounded_body(request,3*1024*1024))
                 elif path == '/__ops/delta-batch' and method == 'POST':
                     import base64
-                    batch=json.loads(await bounded_body(request,3*1024*1024))
+                    raw=await bounded_body(request,3*1024*1024)
+                    if request.headers.get('Content-Encoding','')=='gzip' and raw.startswith(b'\x1f\x8b'):
+                        import gzip,io
+                        with gzip.GzipFile(fileobj=io.BytesIO(raw))as compressed:raw=compressed.read(3*1024*1024+1)
+                        if len(raw)>3*1024*1024:raise APIError('Release batch exceeds bound.',413)
+                    batch=json.loads(raw)
                     if not isinstance(batch,list)or not 1<=len(batch)<=8:raise APIError('Invalid release batch.')
                     written=0;changed=0
                     for segment in batch:
