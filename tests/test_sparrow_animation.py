@@ -37,7 +37,11 @@ class SparrowTests(unittest.TestCase):
 
             def register(c):
                 credentials = {'login':'sparrow-' + secrets.token_hex(8), 'password':secrets.token_urlsafe(24)}
-                call(c, 'auth/register', {**credentials, 'name':'QA Chim sẻ', 'birthYear':academic()[0]-10})
+                state=call(c, 'auth/register', {**credentials, 'name':'QA Chim sẻ', 'birthYear':academic()[0]-10})
+                from backend.platform_api import connect,stamp
+                with connect(db,True) as fixture:
+                    sid=fixture.execute('SELECT id FROM students WHERE account_id=?',(state['account']['id'],)).fetchone()[0]
+                    fixture.execute("INSERT OR IGNORE INTO mascot_unlocks_v2 SELECT ?,id,?,'visual-test' FROM mascots WHERE name='Chim sẻ'",(sid,stamp()))
                 return credentials
 
             owner, friend = client(), client()

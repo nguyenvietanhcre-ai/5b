@@ -14,11 +14,14 @@ def apply(db,manifest):
         raise ValueError('Expected a nonempty versions manifest')
     seen=set()
     for item in manifest['versions']:
-        if not isinstance(item,dict) or set(item)!={'versionId','level','reviewedBy','source'}:
+        if not isinstance(item,dict) or set(item)-{'versionId','level','reviewedBy','source','practiceLevel'} or not {'versionId','level','reviewedBy','source'}<=set(item):
             raise ValueError('Invalid metadata fields')
         vid=item['versionId'];level=item['level']
         if type(vid) is not int or vid<=0 or vid in seen or type(level) is not int or level not in range(1,6):
             raise ValueError('Invalid or duplicate version/level')
+        practice=item.get('practiceLevel')
+        if practice is not None and (not isinstance(practice,str) or practice not in ('+1','+2','+3','+3+') or level!=(4 if practice in ('+1','+2') else 5)):
+            raise ValueError('Practice level must match the Nâng Cao/Tư Duy wallet')
         seen.add(vid)
         if any(not isinstance(item[k],str) or not item[k].strip() or len(item[k])>1000 for k in ('reviewedBy','source')):
             raise ValueError('A real reviewer and source are required')
@@ -29,6 +32,8 @@ def apply(db,manifest):
         prior=db.execute('SELECT level,reviewed_by,source FROM member_bank_levels_v1 WHERE version_id=?',(vid,)).fetchone()
         if prior and tuple(prior)!=(level,item['reviewedBy'],item['source']):
             raise ValueError('Metadata is already pinned; create a new content version for revisions')
+        previous_practice=db.execute('SELECT practice_level FROM member_bank_levels_v1 WHERE version_id=?',(vid,)).fetchone()
+        if previous_practice and previous_practice[0] is not None and previous_practice[0]!=practice:raise ValueError('Practice level is pinned; create a new version')
         from .question_access import version,digest
         content_sha=digest(version(db,vid))
         previous=db.execute('SELECT content_sha256 FROM member_bank_levels_v1 WHERE version_id=?',(vid,)).fetchone()
@@ -36,6 +41,7 @@ def apply(db,manifest):
             raise ValueError('Approved content changed; a new reviewed version is required')
         db.execute('INSERT INTO member_bank_levels_v1(version_id,level,approved,reviewed_by,source,content_sha256) VALUES(?,?,1,?,?,?) ON CONFLICT(version_id) DO UPDATE SET content_sha256=excluded.content_sha256',
                    (vid,level,item['reviewedBy'],item['source'],content_sha))
+        if practice is not None:db.execute('UPDATE member_bank_levels_v1 SET practice_level=? WHERE version_id=?',(practice,vid))
     return {'connected':len(seen)}
 
 

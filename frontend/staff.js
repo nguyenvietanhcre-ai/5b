@@ -25,7 +25,7 @@ const StaffApp = (() => {
     const adminTabs = [
         ['overview','Tổng quan','▦'],['management','Trung tâm điều hành','⌂'],['videoSeries','Series & video','▷'],['examProducts','Đề bán riêng','₫'],['vipContent','Nội dung VIP+','✦'],['nativeLessons','Bài giảng lớp 5','▤'],['operations','Vận hành','⚙'],['classes','Lớp Zoom','◷'],['content','Học liệu','▤'],
         ['accounts','Học sinh','♙'],['users','Nhân sự & quyền','♧'],
-        ['admissions','Đăng ký đầu vào','✎'],['notifications','Gửi thông báo','✉'],['payments','Đối soát','₫'],['settings','Cấu hình','⚙'],['audit','Nhật ký','≡'],
+        ['admissions','Đăng ký đầu vào','✎'],['notifications','Gửi thông báo','✉'],['question-reports','Báo cáo câu hỏi','⚑'],['payments','Đối soát','₫'],['settings','Cấu hình','⚙'],['audit','Nhật ký','≡'],
     ];
     let mode = 'teacher';
     let user = null;
@@ -78,7 +78,7 @@ const StaffApp = (() => {
     }
 
     function loginView() {
-        return `<div class="staff-login"><div class="staff-login-intro"><span class="staff-kicker">5BMath · Vườn Toán</span><h1>${mode==='admin'?'Quản trị hệ thống':'Không gian giáo viên'}</h1><p>${mode==='admin'?'Theo dõi hoạt động, quản lý học liệu và cập nhật hệ thống.':'Chuẩn bị buổi học, theo dõi học sinh và đồng hành cùng từng lớp Zoom.'}</p><div class="staff-mascot" role="img" aria-label="Mầm Sách đang đọc sách"></div></div><section class="staff-login-card"><img src="5bmath-logo.svg" alt="5BMath Gieo Mầm Toán" width="628" height="168"><h2>Đăng nhập làm việc</h2><form id="staff-login-form">${input('Tên đăng nhập','login','','text','required autocomplete="username" maxlength="100"')}${input('Mật khẩu','password','','password','required autocomplete="current-password" maxlength="128"')}${submit('Vào '+(mode==='admin'?'trang quản trị':'trang giáo viên'))}<p id="staff-login-error" class="staff-error" role="alert"></p></form><p>Tài khoản nhân sự do quản trị viên cấp.</p>${setupNeeded ? '<details class="staff-setup"><summary>Khởi tạo quản trị viên đầu tiên</summary><p>Chạy lệnh sau trong thư mục dự án. Lệnh hỏi mật khẩu trực tiếp trên máy.</p><code>docker compose exec web python -m backend.staff_admin --database /data/5bmath-demo.sqlite3</code></details>' : ''}<div class="staff-login-links"><a href="${mode==='admin'?'giao-vien/':'quan-tri/'}">${mode==='admin'?'Trang giáo viên':'Trang quản trị'}</a><a href="./">Về trang chủ</a></div></section></div>`;
+        return "<header class=\"staff-auth-header\"><a href=\"/\" aria-label=\"5BMath — Trang chủ\"><img src=\"/5bmath-logo.svg\" alt=\"5BMath Gieo Mầm Toán\" width=\"158\" height=\"60\"></a></header><div class=\"staff-login\"><section class=\"staff-login-card\"><div class=\"staff-auth-brand\"><img src=\"/5bmath-logo.svg\" alt=\"5BMath Gieo Mầm Toán\" width=\"160\" height=\"64\"></div><h1>Đăng nhập __ROLE__</h1><form id=\"staff-login-form\">__FIELDS__<p id=\"staff-login-error\" class=\"staff-error\" role=\"alert\"></p></form></section></div>".replace("__ROLE__",mode==="admin"?"quản trị":"giáo viên").replace("__FIELDS__",input("Tên đăng nhập","login","","text",'required autocomplete="username" maxlength="100" placeholder="Tên đăng nhập"')+input("Mật khẩu","password","","password",'required autocomplete="current-password" maxlength="128" placeholder="Mật khẩu"')+submit("Đăng nhập"));
     }
 
     function shell(body) {
@@ -89,7 +89,7 @@ const StaffApp = (() => {
         }
         const nav = mode==='admin' ? adminTabs.map(([key,label,symbol]) => `<button type="button" data-tab="${key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${symbol}</span>${label}</button>`).join('') :
             `<button type="button" data-tab="overview" ${tab!=='notifications'?'aria-current="page"':''}><span aria-hidden="true">▦</span>Lớp của tôi</button><button type="button" data-tab="notifications" ${tab==='notifications'?'aria-current="page"':''}><span aria-hidden="true">✉</span>Gửi thông báo</button><a href="./"><span aria-hidden="true">⌂</span>Trang chủ 5BMath</a>`;
-        return `<div class="staff-shell"><aside class="staff-sidebar"><a class="staff-brand" href="./"><img src="5bmath-logo.svg" alt="5BMath Gieo Mầm Toán" width="628" height="168"></a><span class="staff-role">${mode==='admin'?'Quản trị hệ thống':'Không gian giáo viên'}</span>${mode==='admin'?'<label class="admin-nav-search"><span>Tìm mục quản lý</span><input type="search" data-admin-nav-search aria-label="Tìm mục quản lý"></label>':''}<nav aria-label="Điều hướng nhân sự">${nav}</nav><div class="staff-side-footer">${user.role==='admin'?'<a href="'+(mode==='admin'?'giao-vien/':'quan-tri/')+'">'+(mode==='admin'?'Mở trang giáo viên':'Mở trang quản trị')+' ↗</a>':''}<span>5BMath · Gieo Mầm Toán</span></div></aside>
+        return `<div class="staff-shell"><aside class="staff-sidebar"><a class="staff-brand" href="./"><img src="5bmath-logo.svg" alt="5BMath Gieo Mầm Toán" width="628" height="168"></a><span class="staff-role">${mode==='admin'?'Quản trị hệ thống':'Không gian giáo viên'}</span>${mode==='admin'?'<label class="admin-nav-search"><span>Tìm mục quản lý</span><input type="search" data-admin-nav-search aria-label="Tìm mục quản lý"></label>':''}<nav aria-label="Điều hướng nhân sự">${nav}</nav><div class="staff-side-footer">${user.role==='admin'?'<a href="/quan-tri/email/">Email và báo cáo phụ huynh ↗</a><a href="/bao-cao-tuan/">Bản thử nhận xét AI ↗</a>':''}${user.role==='admin'?'<a href="'+(mode==='admin'?'giao-vien/':'quan-tri/')+'">'+(mode==='admin'?'Mở trang giáo viên':'Mở trang quản trị')+' ↗</a>':''}<span>5BMath · Gieo Mầm Toán</span></div></aside>
         <div class="staff-main"><header class="staff-topbar"><a class="staff-mobile-brand" href="./"><img src="5bmath-logo.svg" alt="5BMath" width="628" height="168"></a><span class="staff-date">${new Intl.DateTimeFormat('vi-VN',{dateStyle:'full',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())}</span><div class="staff-identity"><span class="staff-avatar">${esc(user.full_name.trim().split(/\s+/).slice(-2).map(part=>part[0]).join(''))}</span><div><b>${esc(user.full_name)}</b><small>${statusLabel(user.role)}</small></div>${button('Đổi mật khẩu','password')}${button('Thoát','logout')}</div></header>
         <div class="staff-content">${body}</div></div></div>`;
     }
@@ -202,7 +202,7 @@ const StaffApp = (() => {
         let rows;
         if(kind==='lessons') rows=table(['Bài giảng','Khối / tuần','Trạng thái',''],(payload.rows||[]).map(row=>`<tr><td><b>${esc(row.title)}</b><small>${row.kind==='topic'?'Theo chuyên đề':'Theo tuần'}</small></td><td>Khối ${row.grade_id} · Tuần ${row.week_no}</td><td>${badge(row.publication_status)}</td><td>${button('Chỉnh sửa','edit-content','data-id="'+row.id+'"')}</td></tr>`));
         else if(kind==='topics') rows=table(['Chuyên đề','Khối',''],(payload.rows||[]).map(row=>`<tr><td><b>${esc(row.title)}</b><small>${esc(row.intro.slice(0,100))}</small></td><td>Khối ${row.grade_id}</td><td>${button('Chỉnh sửa','edit-content','data-id="'+row.id+'"')}</td></tr>`));
-        else rows=table(['Bài toán','Khối / mức độ','Phiên bản',''],(payload.rows||[]).map(row=>`<tr><td><b>${esc(row.prompt)}</b><small>${esc(row.question_code)}</small></td><td>Khối ${row.grade_id} · ${['Cơ bản','Nâng cao','Khó','Tư duy'][row.difficulty-1]}</td><td>v${row.revision} ${badge(row.status)}</td><td>${button('Sửa nội dung','edit-content','data-id="'+row.id+'"')}</td></tr>`));
+        else rows=table(['Bài toán','Khối / mức độ','Phiên bản',''],(payload.rows||[]).map(row=>`<tr><td><b>${esc(row.prompt)}</b><small>${esc(row.question_code)}</small></td><td>Khối ${row.grade_id} · ${['Cơ bản','Nâng cao','Khó','Tư duy'][row.difficulty-1]}</td><td>v${row.revision} ${badge(row.status)}</td><td>${button(row.hasResponseVariants?'Cách trả lời':'Sửa nội dung','edit-content','data-id="'+row.id+'"')}</td></tr>`));
         return header('Học liệu','Quản lý nội dung theo khối và chuyên đề.',button('Thêm '+(kind==='questions'?'câu hỏi':kind==='topics'?'chuyên đề':'bài giảng'),'new-content','','dark'))+
             `<nav class="staff-tabs" aria-label="Loại học liệu">${Object.entries(titles).map(([id,title])=>`<button type="button" data-content-kind="${id}" aria-current="${kind===id?'page':'false'}">${title}</button>`).join('')}</nav>`+
             panel(titles[kind],searchForm(true)+(payload.rows?.length?rows:empty('Chưa có học liệu phù hợp'))+pagination());
@@ -454,6 +454,7 @@ const StaffApp = (() => {
         if(loading) return header(mode==='admin'?'Quản trị hệ thống':'Không gian giáo viên','Đang đọc dữ liệu…')+panel('Đang tải','<div class="staff-loading" role="status">Đang kết nối dữ liệu.</div>');
         if(detail) return classView();
         if(tab==='notifications') return notificationsView();
+        if(tab==='question-reports')return QuestionFeedbackStaff.view(payload)+pagination();
         if(mode==='teacher' || tab==='overview') return overview();
         if(catalogueUI?.handles(tab))return catalogueUI.view();
         return ({classes:classView,content:contentView,accounts:accountsView,users:usersView,payments:paymentsView,admissions:admissionsView,settings:settingsView,audit:auditView}[tab]||overview)();
@@ -461,6 +462,7 @@ const StaffApp = (() => {
 
     function render(route) {
         mode=route;
+        if(browser)document.body.classList.toggle('staff-auth',!user);
         return shell(body());
     }
 
@@ -486,7 +488,7 @@ const StaffApp = (() => {
                 classList=result.classes;teachers=result.teachers;
             } else {
                 const query=new URLSearchParams({...filter,...(tab==='content'?{kind:topicKind}:{})});
-                let result=await request(catalogueUI?.path(tab,query)||(tab+(tab==='overview'||tab==='users'||tab==='settings'?'':'?'+query)));
+                let result=await request(tab==='question-reports'?'question-reports?status='+encodeURIComponent(QuestionFeedbackStaff.status)+'&page='+filter.page:(catalogueUI?.path(tab,query)||(tab+(tab==='overview'||tab==='users'||tab==='settings'?'':'?'+query))));
                 if(ticket!==generation) return;
                 if(tab==='accounts' && !result.rows?.length && filter.page>1) {
                     filter.page=Math.max(1,Math.ceil((result.total||0)/(result.pageSize||25)));
@@ -806,7 +808,22 @@ const StaffApp = (() => {
             async()=>{await request('accounts/'+row.id+'/restore',{revision:row.revision});filter={q:row.login_identifier,grade:'0',status:'suspended',page:1};},'Khôi phục tài khoản');
     }
 
+    async function responseVariantsForm(row) {
+        try {
+            const data=await request('cdnc-responses/'+row.id),labels={FILL:'Điền đáp số',ESSAY:'Tự luận',MCQ:'Trắc nghiệm 4 phương án',TRUE_FALSE:'Đúng / Sai'};
+            const previews=data.variants.map(v=>{
+                const q=v.question,figures=(q.nativeDiagrams||[]).filter(d=>/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(d.src||d.dataUrl||'')).map(d=>`<img src="${esc(d.src||d.dataUrl)}" alt="${esc(d.alt||'Hình đề bài')}" style="max-width:100%;height:auto">`).join('');
+                const choices=q.responseMode==='choice'?`<ol type="A">${q.options.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:(q.answerFields||[]).map(f=>`<p>${esc(f.label||'Đáp số')}: ${f.kind==='select'?'□ Đúng / □ Sai':'________________'} ${esc(f.unit||'')}</p>`).join('');
+                return `<details class="staff-account-section"><summary>${esc(labels[v.type]||v.type)} · ${esc(v.level)}${v.versionId===data.defaultVersionId?' · Mặc định':''}</summary><p>${esc(q.problem)}</p>${figures}${choices}<p><b>Đáp án:</b> ${esc(q.answer)}</p><p>PDF: ${Number(q.pdfLayout?.answer_lines||0)} dòng viết bài.</p></details>`;
+            }).join('');
+            openForm('Cách trả lời của câu hỏi',`<p>Chọn cách trả lời mặc định khi xuất câu và đề thông thường. Đề theo trường chọn dạng theo ma trận. Các đề đã tạo giữ nguyên.</p>${select('Cách trả lời mặc định','versionId',data.variants.map(v=>[String(v.versionId),(labels[v.type]||v.type)+' · '+v.level]),String(data.defaultVersionId))}${previews}`,async values=>{
+                await request('cdnc-responses/'+row.id,{versionId:Number(values.get('versionId')),expectedDefaultVersionId:data.defaultVersionId});
+            },'Lưu mặc định');
+        } catch(error) {message(error.message);}
+    }
+
     function contentForm(row=null) {
+        if(row?.hasResponseVariants){void responseVariantsForm(row);return;}
         const kind=topicKind;
         const staffId=user?.id,staffToken=csrf;
         const grade=row?.grade_id||Number(filter.grade)||5;
@@ -955,6 +972,8 @@ const StaffApp = (() => {
             if(event.target.name==='record-session') {sessionId=Number(event.target.value);draw();}
         };
         catalogueUI?.bind();
+        if(mode==='admin'&&user?.role==='admin')window.QuestionFeedbackStaff?.watch({request,valid:()=>Boolean(user?.role==='admin'&&document.body.classList.contains('staff-mode'))});
+        if(tab==='question-reports')QuestionFeedbackStaff.bind({request,reload:loadTab,reset:()=>{filter.page=1;}});
         const navSearch=document.querySelector('[data-admin-nav-search]');if(navSearch)navSearch.oninput=()=>{const q=navSearch.value.toLocaleLowerCase('vi');document.querySelectorAll('.staff-sidebar [data-tab]').forEach(b=>b.hidden=!b.textContent.toLocaleLowerCase('vi').includes(q));};
         bindNotificationComposer();
         bindReceipts();

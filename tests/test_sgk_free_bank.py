@@ -8,7 +8,7 @@ from backend.question_bank import arena_questions
 from backend.arena import Arena
 from test_platform_api import Client
 
-@unittest.skipUnless((Path(__file__).resolve().parents[1]/'backend/sgk-free-pack.json').exists(), 'Private SGK source: full local release suite required')
+@unittest.skipUnless(Path(bank.__file__).with_name('sgk-free-pack.json').exists(), 'Private SGK package is checked in the authorized release QA, never published in Git.')
 class FreeSgkBankTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -87,7 +87,7 @@ class FreeSgkBankTests(unittest.TestCase):
   first.call('arena',{'action':'leave',**room});second.call('arena',{'action':'leave',**join})
   bank.attach_server(self.server)
   self.assertEqual(first.call('group-games/catalogue')['sourceStatus'],'source-checked-teacher-pending')
-  play=first.call('group-games/rooms',{'mode':'animal_race','playMode':'bot','public':False,'requestKey':secrets.token_hex(12)})
+  play=first.call('group-games/rooms',{'mode':'capture_flag','playMode':'bot','public':False,'requestKey':secrets.token_hex(12)})
   q=play['room']['question'];self.assertEqual(q['responseMode'],'choice');self.assertNotIn('answer',q)
  def test_export_contains_same_pinned_figure_and_single_summary(self):
   from backend.practice_export import snapshot_item
@@ -117,3 +117,28 @@ class FreeSgkBankTests(unittest.TestCase):
    self.assertEqual(hashlib.sha256(asset['text'].encode()).hexdigest(),sha);ET.fromstring(asset['text']);scene=asset['scene']
    if scene['kind']=='pie':self.assertAlmostEqual(sum(v for _,v in scene['values']),100)
    if scene['kind']=='rectangle':self.assertAlmostEqual(scene['a']/scene['b'],scene['ratio'])
+ def test_game_batch_matches_individual_access_and_rechecks_withdrawal_and_pin(self):
+  with api.connect(self.path) as db:
+   db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
+   for grade in range(1,6):
+    expected={r['version_id'] for level in (-1,0,1) for r in bank.game_rows(db,grade,level) if bank.allowed(db,r['version_id'],purpose='arena',public_game=True)}
+    self.assertEqual({r['version_id'] for r in bank.game_candidates(db,grade,(-1,0,1))},expected)
+   selected=bank.game_candidates(db,5,(-1,0))[:2];self.assertEqual(len(selected),2)
+  with api.connect(self.path,True) as db:
+   db.execute("UPDATE question_versions SET status='draft' WHERE id=?",(selected[0]['version_id'],))
+   meta=json.loads(selected[1]['metadata_json']);meta['stem']='Nội dung đổi nhưng chưa duyệt lại mã băm'
+   db.execute('UPDATE sgk_editorial_versions SET metadata_json=? WHERE version_id=?',(json.dumps(meta),selected[1]['version_id']))
+  with api.connect(self.path) as db:
+   db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
+   ids={r['version_id'] for r in bank.game_candidates(db,5,(-1,0))}
+   for row in selected:self.assertNotIn(row['version_id'],ids);self.assertFalse(bank.allowed(db,row['version_id'],purpose='arena',public_game=True))
+ def test_game_batch_excludes_live_supplement_collision_after_cache_warm(self):
+  with api.connect(self.path) as db:
+   db.execute('PRAGMA query_only=ON');db.execute('BEGIN');row=bank.game_candidates(db,5,(-1,0))[0]
+  with api.connect(self.path,True) as db:
+   db.execute("INSERT INTO sgk_lesson_supplement_batches_v1 VALUES('collision-test','fixture','user-confirmed-localhost','pending','2026-12-07T00:00:00Z')")
+   db.execute('INSERT INTO sgk_lesson_supplements_v1 VALUES(?,?,?,?,?,?,?,?,?,?,?)',('collision-test',row['version_id'],5,row['topic_key'],0,'ready',row['pin_sha256'],row['metadata_json'],row['image_sha'],'fixture-lesson','collision-test'))
+  with api.connect(self.path) as db:
+   db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
+   self.assertFalse(bank.allowed(db,row['version_id'],purpose='arena',public_game=True))
+   self.assertNotIn(row['version_id'],{r['version_id'] for r in bank.game_candidates(db,5,(-1,0))})

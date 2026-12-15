@@ -57,7 +57,7 @@ function sampleFigure(question){
  const image=question?.sampleDiagram;
  if(!image||typeof image.dataUrl!=='string'||!/^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/.test(image.dataUrl)||image.dataUrl.length>3000000)return '';
  const width=Number(image.width),height=Number(image.height);if(!(width>0&&height>0))return '';
- return `<figure class="solution-diagram-figure"><img data-solution-diagram${image.captionMode==='compact'?' data-compact-caption':''} src="${escape(image.dataUrl)}" alt="${escape(image.alt||'Hình trong đề bài')}" width="${width}" height="${height}" style="max-width:100%;height:auto" decoding="async">${image.captionMode==='compact'&&image.caption?'<figcaption class="solution-diagram-summary">'+escape(image.caption)+'</figcaption>':''}</figure>`;
+ return `<figure class="solution-diagram-figure"><img data-solution-diagram${image.captionMode==='compact'?' data-compact-caption':''} src="${escape(image.dataUrl)}" alt="${escape(image.alt||'Hình trong đề bài')}" width="${width}" height="${height}" style="width:${width}px;max-width:100%;height:auto" decoding="async">${image.captionMode==='compact'&&image.caption?'<figcaption class="solution-diagram-summary">'+escape(image.caption)+'</figcaption>':''}</figure>`;
 }
 function captionRows(records){
  const usable=records.every(r=>Number.isFinite(r.x)&&Number.isFinite(r.y)&&!r.transformed);

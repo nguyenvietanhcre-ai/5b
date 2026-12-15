@@ -12,6 +12,7 @@ function playerCard({game,mascot='sprout',xp=0,pets=global.BadgeMascots}={}){
   <div class="arena-player-overview"><div class="arena-player-pet">${portrait}<div><strong>${e(rank)}</strong><small>${points.toLocaleString('vi-VN')} kinh nghiệm</small></div></div>${allowance}</div>
   <div class="meter" role="progressbar" aria-label="Tiến độ linh vật" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="--value:${percent}%"></span></div>
   <small>${progress?.next?`Còn ${progress.remaining} kinh nghiệm đến ${e(progress.next.name)}`:'Đã đạt bậc cao nhất · Tiếp tục tích lũy kinh nghiệm.'}</small>
+  <span class="boss-badge-strip">${(typeof PlatformAPI!=='undefined'?PlatformAPI.snapshot.state?.bossBadges||[]:[]).filter(b=>b.active).map(b=>`<img src="/arena-art/boss-decor/${Number(b.imageIndex)}.webp" alt="${e(b.title)}" title="${e(b.title)}">`).join('')}</span>
   ${activeRoom}
  </section>`;
 }

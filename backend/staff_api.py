@@ -722,6 +722,7 @@ def content_list(db, handler):
         # q.id is the stable identity; version id is exposed separately.
         for row in rows:
             row['id'] = row['question_id']
+            row['hasResponseVariants']=bool(db.execute('SELECT 1 FROM cdnc_question_versions_v1 c JOIN question_versions v ON v.id=c.version_id WHERE v.question_id=? LIMIT 1',(row['id'],)).fetchone())
             row['prompt'] = intro_text(row['prompt_json'])
             row['answer'] = str(json.loads(row['grading_rule_json']).get('answer', ''))
             row['responseType'] = json.loads(row['grading_rule_json']).get('responseType','typed')
@@ -850,6 +851,7 @@ def save_question(db, user, body):
     previous = None
     if identity:
         question = get_row(db, 'questions', identity)
+        if db.execute('SELECT 1 FROM cdnc_question_versions_v1 c JOIN question_versions v ON v.id=c.version_id WHERE v.question_id=? LIMIT 1',(identity,)).fetchone():raise APIError('Câu nguồn dùng phần Cách trả lời để chọn mặc định; nhập bản nguồn mới để sửa nội dung.',409)
         previous = db.execute('SELECT * FROM question_versions WHERE question_id=? ORDER BY revision DESC LIMIT 1', (identity,)).fetchone()
         if question['grade_id'] != grade or question['topic_id'] != topic_id:
             raise APIError('Tạo câu hỏi mới khi đổi khối hoặc chuyên đề của một bài toán đã có phiên bản.')
@@ -997,6 +999,12 @@ def prepare_credentials(handler, path, body):
 
 def dispatch(handler, method, path, body=None):
     body = body or {}
+    if path.startswith('/api/staff/email'):
+        from .mail_admin import dispatch as mail_dispatch
+        return mail_dispatch(handler, method, path, body), 200
+    if path.startswith('/api/staff/weekly-reports'):
+        from .weekly_reports import dispatch as weekly_dispatch
+        return weekly_dispatch(handler, method, path, body), 200
     from .site_visibility import ENDPOINT,state as visibility_state,save as visibility_save
     recovery=path.startswith(ENDPOINT)
     login_path=path in ('/api/staff/login',ENDPOINT+'/login')
@@ -1025,6 +1033,9 @@ def dispatch(handler, method, path, body=None):
         if method == 'POST' and not hmac.compare_digest(handler.headers.get('X-CSRF-Token', ''), user['csrf_token']):
             raise APIError('Phiên đăng nhập cần được tải lại.', 403)
         if recovery:require_admin(user)
+        if path=='/api/staff/question-reports' or path.startswith('/api/staff/question-reports/'):
+            from .question_feedback import staff as feedback_staff
+            return feedback_staff(db,user,method,path,body,urlsplit(handler.path).query),200
         if path == '/api/staff/learning-journey' or path.startswith('/api/staff/learning-journey/'):
             from .learning_journey import staff
             return staff(db, user, method, path, body), 200
@@ -1139,6 +1150,17 @@ def dispatch(handler, method, path, body=None):
                 return save_staff(db, user, body, credential), 200
         if path == '/api/staff/content' and method == 'GET':
             return content_list(db, handler), 200
+        match=re.fullmatch(r'/api/staff/cdnc-responses/([1-9][0-9]*)',path)
+        if match and method in ('GET','POST'):
+            from .cdnc_variants import authoring_view,set_default
+            result=authoring_view(db,int(match[1]))
+            if method=='POST':
+                if set(body)!={'versionId','expectedDefaultVersionId'}or type(body['versionId'])is not int or body['versionId']not in {v['versionId']for v in result['variants']}:raise APIError('Biến thể không hợp lệ.')
+                if body['expectedDefaultVersionId']!=result['defaultVersionId']:raise APIError('Cách trả lời mặc định vừa thay đổi. Hãy mở lại câu hỏi.',409)
+                set_default(db,result['coreId'],body['versionId'])
+                audit(db,user,'default','question',int(match[1]),result['coreId']+' / version '+str(body['versionId']))
+                result=authoring_view(db,int(match[1]))
+            return result,200
         if path == '/api/staff/lessons' and method == 'POST':
             return save_lesson(db, user, body, handler.server), 200
         if path in ('/api/staff/topics', '/api/staff/questions') and method == 'POST':

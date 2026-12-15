@@ -15,7 +15,13 @@
         if (onClick) button.addEventListener('click', onClick);
         return button;
     }
-    const api = {markup, create};
+    function showExportError(error) {
+        const dialog=document.createElement('dialog');dialog.className='card card-pad export-check-dialog';dialog.style.maxWidth='min(32rem,calc(100vw - 2rem))';
+        const title=document.createElement('h2');title.className='modal-title';const network=['TypeError','AbortError','TimeoutError'].includes(error?.name);title.textContent=network||error?.status>=500?'Chưa thể kết nối':'Chưa thể xuất đề';
+        const message=document.createElement('p');message.textContent=network?'Kết nối bị gián đoạn. Em hãy kiểm tra mạng rồi thử lại. Lựa chọn của em vẫn được giữ.':error?.message||'Chưa thể hoàn tất. Em hãy thử lại.';
+        const actions=document.createElement('div');actions.className='actions';const button=create(document,'Đã hiểu',{className:'dark',onClick:()=>dialog.close()});actions.append(button);dialog.append(title,message,actions);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();button.focus();return dialog;
+    }
+    const api = {markup, create, showExportError};
     global.UIControls = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

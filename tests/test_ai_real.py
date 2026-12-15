@@ -48,7 +48,7 @@ class RealAI(unittest.TestCase):
             with self.assertRaises(provider.ProviderError):provider.grade(self.problem,self.problem['sample'],lambda p:value)
     def test_ocr_payload_and_uncertainty(self):
         calls=[];result=provider.transcribe(b'image','image/png',lambda p:(calls.append(p) or reply({'text':'12 + 8 = 20','uncertain':True})))
-        self.assertTrue(result['uncertain']);self.assertEqual(calls[0]['input'][0]['content'][0]['detail'],'low')
+        self.assertTrue(result['uncertain']);self.assertEqual(calls[0]['input'][0]['content'][0]['detail'],'high')
         with self.assertRaises(provider.ProviderError):provider.transcribe(b'image','image/png',lambda p:reply({'text':'','uncertain':False}))
     def test_synthetic_gate_rejects_arbitrary_text_images(self):
         for body in ({'mode':'typed','text':'Nguyen Van A, số điện thoại...'}, {'mode':'image','sampleImage':True,'image':{}}, {'mode':'image','image':{}}):

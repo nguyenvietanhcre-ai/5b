@@ -90,13 +90,13 @@
       storageKey='5bmath.context.create.'+api.familyContext+'.'+(session.account?.id||'');
       try { createKey=sessionStorage.getItem(storageKey); } catch (_) {}
       const metadata=await api.request('context-skinning');
-      if(metadata.available===false && metadata.notice){message(metadata.notice);return;}
+      if(metadata.available===false){message(metadata.learnerGrade!==2?'Bài luyện này dành cho lớp 2. Hãy chọn đúng hồ sơ con.':'Bài luyện đang được cập nhật. Em có thể chọn nội dung khác để học tiếp.');return;}
       for(const item of [...metadata.history].reverse())historyEntry(item);
       const id=new URLSearchParams(location.search).get('id');
       if(id) { if(!/^[a-f0-9]{32}$/.test(id))throw new Error('Mã câu hỏi không hợp lệ.'); show((await api.request('context-skinning/questions/'+id)).question); }
       else if(metadata.current) { createKey=null;saved(null);show(metadata.current); }
       else if(metadata.available) { $('welcome').hidden=false; message('Chào '+(session.name||'em')+'! Mỗi câu chuyện là một lần luyện tập.'); }
-      else message(metadata.learnerGrade!==2?'Bộ luyện thử này dành cho lớp 2. Hãy chọn đúng hồ sơ con.':'Bộ luyện đang được chuẩn bị.');
+      else message(metadata.learnerGrade!==2?'Bài luyện này dành cho lớp 2. Hãy chọn đúng hồ sơ con.':'Bài luyện đang được cập nhật.');
     } catch(error) { message(error.message); }
     finally { pending(false); }
   }

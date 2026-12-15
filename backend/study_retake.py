@@ -14,8 +14,10 @@ def root_id(db,eid):
 
 def versions_retakable(db,eid):
     from .free_vip_pilot import version_allowed
-    rows=db.execute('SELECT v.id,v.status FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id WHERE i.exam_id=?',(eid,)).fetchall()
-    return bool(rows) and all(version_allowed(db,row['id'],row['status']) for row in rows)
+    rows=db.execute('SELECT v.id,v.status,v.question_id FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id WHERE i.exam_id=?',(eid,)).fetchall()
+    from .question_feedback import exclusions
+    versions,cores=exclusions(db)
+    return bool(rows) and all(row['id']not in versions and row['question_id']not in cores and version_allowed(db,row['id'],row['status']) for row in rows)
 
 def retake(db,session,eid,body):
     if type(eid) is not int or eid<1 or not isinstance(body,dict) or set(body)!={'requestKey'}:
@@ -28,11 +30,15 @@ def retake(db,session,eid,body):
     if prior:
         if prior['requested_exam_id']!=eid:raise api.APIError('Mã yêu cầu đã dùng cho đề khác.',409)
         return {'exam':api.exam_view(db,api.owned_attempt(db,session,prior['exam_id'])),'rootExamId':str(root_id(db,eid))}
+    from .practice_review import main_perfect,PERFECT
+    if main_perfect(db,sid,eid):raise api.APIError(PERFECT,409)
+    from .practice_review import main_perfect,PERFECT
+    if main_perfect(db,sid,eid):raise api.APIError(PERFECT,409)
     root=root_id(db,eid)
     # A withdrawn root cannot be revived through one of its retakes.
     if not db.execute("SELECT 1 FROM exams WHERE id=? AND owner_student_id=? AND status='published' AND form_id IS NULL",(root,sid)).fetchone():
         raise api.APIError('Đề gốc không còn mở làm lại.',403)
-    active=db.execute("SELECT a.exam_id,r.root_exam_id FROM exam_attempts a LEFT JOIN study_retakes r ON r.exam_id=a.exam_id WHERE a.student_id=? AND a.status='in_progress' AND a.due_at>? ORDER BY a.id DESC LIMIT 1",(sid,api.stamp())).fetchone()
+    active=db.execute("SELECT a.exam_id,r.root_exam_id FROM exam_attempts a JOIN study_retakes r ON r.exam_id=a.exam_id WHERE a.student_id=? AND a.status='in_progress' AND r.root_exam_id=? ORDER BY a.id DESC LIMIT 1",(sid,root)).fetchone()
     if active:
         if active['root_exam_id']!=root:raise api.APIError('Con còn bài đang làm. Hãy hoàn thành bài đó trước.',409)
         new_id=active['exam_id']
@@ -51,6 +57,8 @@ def retake(db,session,eid,body):
         db.execute('INSERT INTO study_retakes VALUES(?,?,?,?,?)',(new_id,root,eid,sid,api.stamp()))
         db.execute("INSERT INTO exam_attempts(exam_id,student_id,started_at,due_at,status,request_key) VALUES(?,?,?,?,'in_progress',?)",
             (new_id,sid,api.stamp(),api.stamp(api.now()+timedelta(minutes=duration)),'retake-'+secrets.token_hex(20)))
+    from .practice_sessions import register
+    register(db,'main',new_id,sid,api.owned_attempt(db,session,new_id)['due_at'],owned['duration_minutes']*60000)
     db.execute('INSERT INTO study_retake_requests VALUES(?,?,?,?)',(sid,key,eid,new_id))
     return {'exam':api.exam_view(db,api.owned_attempt(db,session,new_id)),'rootExamId':str(root)}
 

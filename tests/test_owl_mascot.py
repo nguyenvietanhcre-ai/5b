@@ -49,6 +49,8 @@ class OwlMascotTests(unittest.TestCase):
         login, password = 'owl-' + secrets.token_hex(6), secrets.token_urlsafe(18)
         client.call('auth/register', {'login': login, 'password': password, 'name': 'Bạn Cú mèo',
                                     'birthYear': academic()[0] - 10, 'inviteCode': ''})
+        from mascot_visual_fixture import own_all
+        own_all(client)
         return client, login, password
 
     def test_old_catalog_adds_owl_without_changing_existing_companion(self):
@@ -56,6 +58,7 @@ class OwlMascotTests(unittest.TestCase):
         client.call('mascot', {'mascot': 'fox'})
         with connect(self.path, True) as db:
             before = tuple(db.execute('SELECT student_id,mascot_id,xp FROM student_companions').fetchone())
+            db.execute('DELETE FROM mascot_unlocks_v2 WHERE mascot_id IN (SELECT id FROM mascots WHERE name=?)', ('Cú mèo',))
             db.execute('DELETE FROM mascots WHERE name=?', ('Cú mèo',))
         seed_catalog(self.path)
         seed_catalog(self.path)

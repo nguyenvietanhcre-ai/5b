@@ -65,7 +65,9 @@ def skill_ids(db, value, grade=None):
 
 def tag(db, source):
     row = db.execute('SELECT * FROM learning_question_tags WHERE source_key=?', (source,)).fetchone()
-    return dict(row) if row else {'skills_json': '[]', 'equivalence_key': '', 'difficulty': '', 'visual_json': None}
+    if row:return dict(row)
+    from .cdnc_semantics import version_tag
+    return version_tag(db,source)or {'skills_json': '[]', 'equivalence_key': '', 'difficulty': '', 'visual_json': None}
 
 
 def visual_spec(value):
@@ -288,7 +290,13 @@ def parent_summary(handler, db, sid, grade):
             latest = wrong[0]; token = row['id'] + ':' + digest([latest['attempt_key'],latest['source_key']])[:12]
             for step,label,href in [('learn','Ôn bài nền',row['lesson_href']),('practice','Xem và chữa bài đã sai',latest['href']),('check','Kiểm lại bằng câu mới tương đương','/thi-thu/')]:
                 key=token+':'+step
-                tasks.append({'id':key,'skillId':row['id'],'attemptKey':latest['attempt_key'],'title':label+' · '+row['title'], 'reason':'Con còn mất điểm ở kỹ năng này trong bài đã nộp ngày '+datetime.fromisoformat(latest['finished_at'].replace('Z','+00:00')).astimezone(api.VN).strftime('%d/%m/%Y')+'.',
+                followup=None
+                if step=='check'and latest['attempt_key'].startswith('school:')and latest['source_key'].startswith('school:'):
+                    paper=db.execute('SELECT snapshot FROM school_exam_attempts WHERE id=?AND student_id=?',(latest['attempt_key'][7:],sid)).fetchone()
+                    if paper:
+                        position=next((i+1 for i,q in enumerate(json.loads(paper[0])['questions'])if q['id']==latest['source_key'][7:]),None)
+                        if position:followup={'provider':'school','attemptId':latest['attempt_key'][7:],'position':position}
+                tasks.append({'id':key,'skillId':row['id'],'attemptKey':latest['attempt_key'],'title':label+' · '+row['title'], 'followupReference':followup,'reason':'Con còn mất điểm ở kỹ năng này trong bài đã nộp ngày '+datetime.fromisoformat(latest['finished_at'].replace('Z','+00:00')).astimezone(api.VN).strftime('%d/%m/%Y')+'.',
                               'href':href,'state':state.get(key,'todo'),'needsContent':step=='learn' and not href})
     history = pilot_history+other_history
     for a in db.execute('SELECT a.*,e.title,e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.submitted_at IS NOT NULL ORDER BY a.started_at DESC LIMIT 100', (sid,)):
@@ -496,6 +504,8 @@ def start(db,session,identity,body):
     if active:
         aid=active['id']
     else:
+        from .signup_trials import current as signup_trial
+        if signup_trial(db,sid):raise api.APIError('Ưu đãi tài khoản mới chỉ xuất câu và đề từ kho dùng thử tại mục Luyện tập.',403)
         if not retry and (e['status']!='published' or not e['opens_at']<=api.stamp()<e['closes_at']):raise api.APIError('Đợt kiểm tra chưa mở hoặc đã hết giờ.',409)
         spec=json.loads(e['snapshot_json']);aid=secrets.token_hex(16)
         due=api.stamp(api.now()+timedelta(minutes=e['duration_minutes']))

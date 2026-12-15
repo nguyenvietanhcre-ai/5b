@@ -148,17 +148,16 @@ def checkout_preview(db, session, body):
     else:
         plan = body.get('plan', 'VIP')
         selected = product(plan, body.get('period', 'month'))
-        if membership(db, session) == 'SVip':
+        if membership(db, session,include_trial=False) == 'SVip':
             raise APIError('Học sinh nội bộ đã có đầy đủ quyền học.', 403)
-        if membership(db, session) == 'VIP+' and plan == 'VIP':
+        if membership(db, session,include_trial=False) == 'VIP+' and plan == 'VIP':
             raise APIError('Em đang dùng VIP+. Chọn gia hạn VIP+ để giữ quyền học nâng cao.', 409)
         rights = ['100 câu Nâng cao và 4 đề chung mỗi chu kỳ tháng.',
                   'Xem trọn series video đã phát hành.', 'Quyền học được cấp sau khi xác nhận thanh toán.']
         if plan == 'VIP+':
-            rights.extend(['Thêm 10 câu Tư duy và 4 đề theo trường mỗi chu kỳ tháng (đề theo trường dành cho lớp 5).',
-                           '3 lượt đổi linh vật mỗi kỳ; cộng dồn, không hết hạn.'])
-        else:
-            rights.append('1 lượt đổi linh vật mỗi kỳ; cộng dồn, không hết hạn.')
+            rights.append('Thêm 10 câu Tư duy và 4 đề theo trường mỗi chu kỳ tháng (đề theo trường dành cho lớp 5).')
+        unlocks=(20 if plan=='VIP+' else 10) if selected['period']=='year' else (2 if plan=='VIP+' else 1)
+        rights.append(str(unlocks)+' lượt mở khóa linh vật khi mua gói; không hết hạn.')
         rights.extend(['Lượt câu/đề của gói không cộng dồn; lượt mua riêng không hết hạn. Câu và đề dùng số dư riêng.',
                        'Gói năm có 12 chu kỳ tháng, cấp lượt từng kỳ theo ngày bắt đầu gói.',
                        'Nội dung cần có nguồn đã phát hành. Không bao gồm gia sư 1–1 hoặc học Zoom.'])
@@ -279,9 +278,9 @@ def _create_order(db, session, body):
             raise APIError('Tháng này đã nộp hoặc không có học phí.')
         amount = fee['amount']
     else:
-        if membership(db, session) == 'SVip':
+        if membership(db, session,include_trial=False) == 'SVip':
             raise APIError('Học sinh nội bộ đã có đầy đủ quyền học.', 403)
-        if membership(db, session) == 'VIP+' and plan == 'VIP':
+        if membership(db, session,include_trial=False) == 'VIP+' and plan == 'VIP':
             raise APIError('Em đang dùng VIP+. Chọn gia hạn VIP+ để giữ quyền học nâng cao.', 409)
         amount = selection['amount']
     order = db.execute("SELECT * FROM payment_orders WHERE account_id=? AND coalesce(fee_id,0)=? AND status='pending'",
@@ -404,6 +403,8 @@ def settle_order(db, order, source, receipt_id=None):
     problem = settlement_problem(db, order)
     if problem:
         raise APIError(REASONS[problem] + '. Kiểm tra lại trước khi xác nhận.', 409)
+    from .subscription_reversals import before_payment, after_payment as record_subscription
+    subscription_before = before_payment(db, order)
     confirmed = stamp()
     if order['purchase_type'] == 'exam':
         from .exam_commerce import notify_purchase
@@ -437,6 +438,7 @@ def settle_order(db, order, source, receipt_id=None):
     if order['kind']=='vip' and order['purchase_type']=='subscription':
         from .family_personal import preserve_after_purchase
         preserve_after_purchase(db,order['account_id'],order['subscription_plan'])
+        record_subscription(db, order, subscription_before, confirmed)
         from .member_entitlements import after_payment
         after_payment(db, order['account_id'])
     return True

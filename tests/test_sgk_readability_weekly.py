@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 from backend import sgk_free_bank as bank,sgk_reading as reading,sgk_editorial as editorial,platform_api as api
 
-@unittest.skipUnless((Path(__file__).resolve().parents[1]/'backend/sgk-free-pack.json').exists(), 'Private SGK source: full local release suite required')
+@unittest.skipUnless(Path(bank.__file__).with_name('sgk-free-pack.json').exists(), 'Private SGK package requires release QA.')
 class SgkReadingWeeklyTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):

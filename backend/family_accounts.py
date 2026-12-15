@@ -16,9 +16,9 @@ from urllib.parse import parse_qs, urlsplit
 from . import platform_api as api
 
 COOKIE = '5bmath_family'
-PIN_LOCK = timedelta(minutes=15)
-PIN_SETUP = timedelta(minutes=10)
+PASSWORD_LOCK = timedelta(minutes=15)
 MAX_DEVICES = None
+MAX_CHILDREN = 3
 
 def access_changed(message):
     error=api.APIError(message,403)
@@ -67,9 +67,17 @@ def _row(handler, db):
 
 
 def _parent_expired(row):
-    # Parent access lasts until explicit profile change, logout or device expiry.
-    # Device validity, PIN entry, CSRF and context checks remain authoritative.
-    return False
+    return row['scope'] in ('parent_read','parent_full') and not row['parent_password_verified']
+
+
+def _needs_password(row):
+    return row['password_hash'].startswith('google-only:')
+
+
+def _require_password(row):
+    if _needs_password(row):
+        raise _error('Ba mẹ hãy tạo mật khẩu 5BMath để tiếp tục.', 403,
+                     'family_password_setup_required')
 
 
 def _context(handler, row, required=True):
@@ -84,8 +92,9 @@ def _csrf(handler, row):
 
 
 def _require(row, full=False):
+    _require_password(row)
     if _parent_expired(row) or row['scope'] not in (('parent_full',) if full else ('parent_read', 'parent_full')):
-        raise access_changed('Hãy nhập PIN phụ huynh để mở lại Góc phụ huynh.')
+        raise access_changed('Hãy nhập mật khẩu 5BMath để mở lại Góc phụ huynh.')
     if row['allowed_student_id'] is not None:
         raise access_changed('Thiết bị này chỉ dành cho một con.')
 
@@ -101,6 +110,7 @@ def _children(db, row):
 
 
 def _child(db, row, identity=None):
+    _require_password(row)
     identity = row['selected_student_id'] if identity is None else identity
     if type(identity) is not int or identity <= 0:
         raise api.APIError('Hãy chọn đúng hồ sơ con trên thiết bị này.', 403)
@@ -138,13 +148,19 @@ def read_learner_session(handler, db):
     row = _row(handler, db)
     if not row:
         return None
+    _require_password(row)
     path = urlsplit(handler.path).path
     # Browser attachment links cannot supply the SPA context header. This
     # read-only route still validates any supplied context and all child gates.
     material_link = (getattr(handler, 'command', 'GET') == 'GET' and
                      re.fullmatch(r'/api/v1/lesson-materials/(?:main|native)/[A-Za-z0-9._-]{1,120}/[1-9][0-9]{0,8}/[a-f0-9]{32}', path))
     journey_link = (getattr(handler,'command','GET')=='GET' and re.fullmatch(r'/api/v1/learning-journey/attempts/[a-f0-9]{32}/(?:files/[a-f0-9]{32}|pages/[0-9]{1,3})',path))
-    _context(handler, row, required=not (material_link or journey_link))
+    # HTML5 media cannot send the SPA header. This exact read-only route
+    # still requires its signed, session-and-profile-bound playback capability
+    # in dictionary_videos.request, after the normal cookie/child gates below.
+    dictionary_link = (getattr(handler, 'command', 'GET') in ('GET', 'HEAD') and
+                       re.fullmatch(r'/api/v1/dictionary-videos/g[1-5]-[a-z0-9]+(?:-[a-z0-9]+){1,16}/stream', path))
+    _context(handler, row, required=not (material_link or journey_link or dictionary_link or path=='/api/v1/practice-bootstrap'))
     if _parent_expired(row):
         raise access_changed('Góc phụ huynh đã khóa. Hãy mở lại để tiếp tục.')
     if _sensitive(path):
@@ -187,6 +203,7 @@ def require_child(handler, db, full_parent=False):
     row = _row(handler, db)
     if not row:
         raise api.APIError('Hãy đăng nhập tài khoản gia đình.', 401)
+    _require_password(row)
     _context(handler, row)
     _csrf(handler, row)
     if full_parent:
@@ -219,18 +236,18 @@ def _revoke_staff_on_browser(handler,db):
     if '5bmath_staff' in jar and db.execute("SELECT 1 FROM sqlite_master WHERE name='staff_sessions'").fetchone():
         db.execute('DELETE FROM staff_sessions WHERE token_hash=?',(hashlib.sha256(jar['5bmath_staff'].value.encode()).hexdigest(),))
 
-def _rotate(handler, db, row, scope, selected=None, preserve_elevation=False, active_profile=None):
+def _rotate(handler, db, row, scope, selected=None, preserve_elevation=False, active_profile=None, password_verified=False):
     if scope in ('child','profiles'):_revoke_staff_on_browser(handler,db)
     token, csrf, context = (secrets.token_urlsafe(32) for _ in range(3))
     elevated = scope in ('parent_read', 'parent_full')
     active_profile = active_profile or ('parent' if elevated else 'child' if scope == 'child' else row['active_profile'])
     db.execute('UPDATE family_devices SET token_hash=?,csrf_token=?,context=?,scope=?,selected_student_id=?,active_profile=?, '
-               'parent_opened_at=?,parent_seen_at=?,full_authenticated_at=?,last_seen_at=? WHERE id=?',
+               'parent_opened_at=?,parent_seen_at=?,full_authenticated_at=?,last_seen_at=?,parent_password_verified=? WHERE id=?',
                (hashlib.sha256(token.encode()).hexdigest(), csrf, context, scope, selected, active_profile,
                 row['parent_opened_at'] if preserve_elevation else api.stamp() if elevated else None,
                 api.stamp() if elevated else None,
                 row['full_authenticated_at'] if preserve_elevation else api.stamp() if scope == 'parent_full' else None,
-                api.stamp(), row['id']))
+                api.stamp(), int(elevated and (password_verified or preserve_elevation and row['parent_password_verified'])), row['id']))
     seconds = max(0, int((datetime.fromisoformat(row['expires_at'].replace('Z', '+00:00')) - api.now()).total_seconds()))
     handler.api_headers = {'Set-Cookie': api.session_cookie(COOKIE, token, seconds)}
     return _row(handler_with_token(handler, token), db)
@@ -239,6 +256,29 @@ def _rotate(handler, db, row, scope, selected=None, preserve_elevation=False, ac
 def handler_with_token(handler, token):
     from types import SimpleNamespace
     return SimpleNamespace(headers={**dict(handler.headers), 'Cookie': COOKIE + '=' + token})
+
+
+def _save_password(handler, db, row, body):
+    password = body.get('newPassword')
+    if not isinstance(password, str) or password != body.get('confirmPassword'):
+        raise api.APIError('Hai lần nhập mật khẩu chưa khớp.')
+    credential = api.password_hash(password)
+    db.execute('UPDATE family_accounts SET password_hash=?,auth_revision=auth_revision+1 WHERE id=?',
+               (credential, row['family_id']))
+    db.execute('UPDATE family_devices SET auth_revision=(SELECT auth_revision FROM family_accounts WHERE id=?) WHERE id=?',
+               (row['family_id'], row['id']))
+    db.execute('UPDATE family_devices SET revoked_at=? WHERE family_id=? AND id<>? AND revoked_at IS NULL',
+               (api.stamp(), row['family_id'], row['id']))
+    db.execute('UPDATE family_password_resets SET redeemed_at=? WHERE family_id=? AND redeemed_at IS NULL',
+               (api.stamp(), row['family_id']))
+    db.execute("UPDATE mail_outbox SET state='cancelled',error='password_changed' "
+               "WHERE family_id=? AND kind='reset' AND state='queued'", (row['family_id'],))
+    current = _row(handler, db)
+    # Password changes keep this device's existing capabilities and expiry, while
+    # replacing its bearer cookie, CSRF token and profile context atomically.
+    return _state(db, _rotate(handler, db, current, current['scope'],
+                             current['selected_student_id'], preserve_elevation=True,
+                             active_profile=current['active_profile']))
 
 
 def _new_device(handler, db, family, remember=True, name=None, existing=None):
@@ -257,7 +297,7 @@ def _new_device(handler, db, family, remember=True, name=None, existing=None):
     token, csrf, context = (secrets.token_urlsafe(32) for _ in range(3))
     name = _browser_device_name(handler) if name is None else name
     days = 30 if remember else 7
-    setup_until = api.stamp(api.now() + PIN_SETUP) if not family['pin_hash'] else None
+    setup_until = None
     if existing:
         db.execute('UPDATE family_devices SET remembered=?,device_name=?,expires_at=?,pin_setup_until=? WHERE id=?',
                    (int(remember), _device_name(name if name is not None else existing['device_name']),
@@ -271,7 +311,7 @@ def _new_device(handler, db, family, remember=True, name=None, existing=None):
                (identity, family['id'], hashlib.sha256(token.encode()).hexdigest(), csrf, context,
                 'profiles', None, _device_name(name), int(remember), family['auth_revision'],
                 api.stamp(), api.stamp(), api.stamp(api.now() + timedelta(days=days)),
-                'parent' if not family['pin_hash'] else 'profiles', setup_until))
+                'profiles', setup_until))
     handler.api_headers = {'Set-Cookie': api.session_cookie(COOKIE, token, days * 86400)}
     return _row(handler_with_token(handler, token), db)
 
@@ -314,24 +354,40 @@ def _device_name(value):
     return value.strip()
 
 
-def _state(db, row):
-    from .family_features import companion_remaining
+def _child_capacity(db, row):
+    capacity = {'limit': MAX_CHILDREN, 'canAdd': False}
+    if row['allowed_student_id'] is not None:
+        return capacity
+    used = db.execute('SELECT count(*) FROM family_children WHERE family_id=?', (row['family_id'],)).fetchone()[0]
+    remaining = max(0, MAX_CHILDREN - used)
+    capacity.update(used=used, remaining=remaining,
+                    canAdd=bool(remaining and not _needs_password(row) and
+                                (used == 0 or row['scope'] == 'parent_full' and not _parent_expired(row))))
+    return capacity
+
+
+def _state(db, row, *, reconcile=True):
+    from .member_entitlements import snapshot as wallet_snapshot
+    def mascot_remaining(sid):
+        if reconcile:return wallet_snapshot(db,sid)['balances']['mascot']['remaining']
+        now=api.stamp()
+        return db.execute("SELECT coalesce(sum(g.quantity-coalesce((SELECT sum(s.quantity) FROM entitlement_spends_v1 s WHERE s.grant_id=g.id),0)-coalesce((SELECT sum(v.quantity) FROM entitlement_revocations_v4 v WHERE v.grant_id=g.id),0)),0) FROM entitlement_grants_v1 g WHERE g.student_id=? AND g.kind='mascot' AND g.starts_at<=? AND (g.ends_at IS NULL OR g.ends_at>?)",(sid,now,now)).fetchone()[0]
     children = [{'id': c['student_id'], 'name': api.safe_nickname(c['full_name']),
                  'nickname': api.safe_nickname(c['full_name']), 'grade': child_grade(c), 'birthYear': c['birth_year'],
                  'avatar': api.mascot_code(c['mascot_name']), 'mascot': api.mascot_code(c['mascot_name']),
                  'mascotCode': api.mascot_code(c['mascot_name']), 'avatarUrl': _art(api.mascot_code(c['mascot_name'])),
-                 'pinSet': bool(c['pin_hash']), 'pinRequired': bool(c['pin_hash']),
-                 'companionChangesRemaining': companion_remaining(db, c['student_id'])} for c in _children(db, row)]
+                 'pinSet': False, 'pinRequired': False,
+                 'companionChangesRemaining': mascot_remaining(c['student_id'])} for c in _children(db, row)]
     family = {'id': row['family_id']}
     if row['scope'] == 'parent_full' and not _parent_expired(row):
         family.update(email=row['email'], parentName=row['parent_name'], verificationStatus='self_declared')
     selected = row['selected_student_id'] if any(c['id'] == row['selected_student_id'] for c in children) else None
-    return {'authenticated': True, 'csrf': row['csrf_token'], 'context': row['context'], 'scope': row['scope'],
+    return {'authenticated': True, 'csrf': row['csrf_token'], 'context': row['context'], 'scope': 'profiles' if _parent_expired(row) else row['scope'],
             'activeProfile': {'type': row['active_profile'], 'childId': selected if row['active_profile'] == 'child' else None},
             'parentLocked': row['active_profile'] == 'parent' and (row['scope'] != 'parent_full' or _parent_expired(row)),
-            'onboarding': {'needsParentPin': not bool(row['family_pin_hash']), 'needsChild': not bool(children),
-                           'canSetupParentPin': not bool(row['family_pin_hash']) and bool(row['pin_setup_until'] and row['pin_setup_until'] > api.stamp())},
-            'selectedChildId': selected, 'children': children, 'parentPinSet': bool(row['family_pin_hash']),
+            'onboarding': {'needsChild': not bool(children), 'needsPassword': _needs_password(row)},
+            'selectedChildId': selected, 'children': children, 'childCapacity': _child_capacity(db, row),
+            'parentPasswordSet': not row['password_hash'].startswith('google-only:'),
             'device': {'id': row['id'], 'name': row['device_name'], 'remember': bool(row['remembered']),
                        'childOnly': row['allowed_student_id'] is not None, 'expiresAt': row['expires_at']},
             'family': family, 'parentIdleSeconds': None, 'parentMaxSeconds': None}
@@ -381,17 +437,27 @@ def _digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
+def _registration_consent(db,family_id):
+    from .website_legal import VERSION
+    row=db.execute('SELECT * FROM family_registration_consents WHERE family_id=?',(family_id,)).fetchone()
+    if not row or row['version']!=VERSION:raise api.APIError('Ba mẹ cần xác nhận điều khoản hiện hành trước khi thêm hồ sơ.',409)
+    return {'legalConsent':{'accepted':True,'version':row['version'],'name':row['representative_name'],'contact':row['representative_contact'],'role':row['representative_role']}}
+
+
 def _child_input(body):
     name = api.nickname_field(body)
-    if body.get('pin') is not None and (not isinstance(body['pin'], str) or not re.fullmatch(r'[0-9]{4,6}', body['pin'])):
-        raise api.APIError('PIN con cần từ 4 đến 6 chữ số.')
     birth = body.get('birthYear')
+    if 'age' in body:
+        age=body['age']
+        if type(age) is not int or not 1<=age<=18:raise api.APIError('Tuổi của con cần từ 1 đến 18.')
+        birth=api.now().astimezone(api.VN).year-age
     if type(birth) is not int or not 1900 <= birth <= api.academic()[0]:
         raise api.APIError('Hãy điền năm sinh thật của con.')
     grade = body.get('grade', max(1, min(5, api.academic()[0] - birth - 5)))
     if type(grade) is not int or grade not in range(1, 6):
         raise api.APIError('Hãy chọn khối lớp từ 1 đến 5.')
     mascot = body.get('mascot', body.get('mascotCode', 'sprout'))
+    if mascot != 'sprout':raise api.APIError('Hồ sơ mới bắt đầu với Mầm Toán. Con có thể mở khóa linh vật khác sau.')
     if not isinstance(mascot, str) or mascot not in api.MASCOT_NAMES:
         raise api.APIError('Hãy chọn Bạn Đồng Hành trong danh sách.')
     return name, grade, birth, mascot
@@ -400,10 +466,7 @@ def _child_input(body):
 def _add_child(db, family_id, body, key, consent_body, legacy=False):
     from .website_legal import record_consent, validate_consent, VERSION
     name, grade, birth, mascot_code = _child_input(body)
-    pin = body.get('pin')
-    pin_hash = _hash_pin(pin) if pin is not None else None
-    if not pin_hash and not legacy and body.get('noPin') is not True:
-        raise api.APIError('Hãy đặt PIN riêng cho hồ sơ con.')
+    pin_hash = None
     consent = validate_consent(consent_body)
     fingerprint = _digest({'name': name, 'grade': grade, 'birthYear': birth, 'mascot': mascot_code,
                            'pinSet': bool(pin_hash), 'consent': consent, 'version': VERSION})
@@ -411,9 +474,11 @@ def _add_child(db, family_id, body, key, consent_body, legacy=False):
     if previous:
         if not hmac.compare_digest(previous['request_digest'], fingerprint):
             raise api.APIError('Mã yêu cầu đã được dùng cho hồ sơ khác.', 409)
-        if pin_hash and not api.verify_password(pin, previous['pin_hash']):
-            raise api.APIError('Mã yêu cầu đã được dùng với PIN khác.', 409)
         return previous['student_id']
+    # The caller holds the write transaction: the count and inserts are atomic.
+    # Count retained profiles too; deactivating a child must not create a slot.
+    if db.execute('SELECT count(*) FROM family_children WHERE family_id=?', (family_id,)).fetchone()[0] >= MAX_CHILDREN:
+        raise _error('Mỗi tài khoản chỉ được tạo tối đa 3 hồ sơ con.', 409, 'family_child_limit_reached')
     code = secrets.token_hex(16).upper()
     aid = db.execute('INSERT INTO accounts(account_code,login_identifier,birth_year,invite_code,created_at,password_hash) '
                      'VALUES(?,?,?,?,?,NULL)', ('FCH-' + code, 'family-child-' + code.lower() + '@example.invalid',
@@ -433,45 +498,22 @@ def _add_child(db, family_id, body, key, consent_body, legacy=False):
     record_consent(db, aid, consent_body)
     db.execute("INSERT INTO family_child_consents(family_id,student_id,purpose,version,representative_role,accepted_at) VALUES(?,?,'learning',?,?,?)",
                (family_id, sid, VERSION, consent['role'], api.stamp()))
+    from .signup_trials import bind_first_child
+    bind_first_child(db,family_id,sid)
     return sid
 
 
-def _pin(handler, db, row, value, encoded):
+def _password(handler, db, row, value, encoded):
     if row['pin_locked_until'] and row['pin_locked_until'] > api.stamp():
-        raise api.APIError('Cổng PIN trên thiết bị tạm khóa 15 phút. Hãy thử lại sau.', 429)
-    if not isinstance(value, str) or not re.fullmatch(r'[0-9]{4,6}', value) or not encoded or not api.verify_password(value, encoded):
+        raise api.APIError('Xác thực mật khẩu trên thiết bị tạm khóa 15 phút. Hãy thử lại sau.', 429)
+    if not isinstance(value, str) or not 6<=len(value)<=128 or not encoded or not api.verify_password(value, encoded):
         count = row['pin_failures'] + 1 if not row['pin_locked_until'] or row['pin_locked_until'] > api.stamp() else 1
         db.execute('UPDATE family_devices SET pin_failures=?,pin_locked_until=? WHERE id=?',
-                   (count, api.stamp(api.now() + PIN_LOCK) if count >= 5 else None, row['id']))
+                   (count, api.stamp(api.now() + PASSWORD_LOCK) if count >= 5 else None, row['id']))
         # Failed attempts must survive the APIError/transaction rollback.
         db.commit()
-        raise api.APIError('PIN chưa đúng.' if count < 5 else 'Cổng PIN trên thiết bị tạm khóa 15 phút.', 403 if count < 5 else 429)
+        raise api.APIError('Mật khẩu chưa đúng.' if count < 5 else 'Xác thực mật khẩu trên thiết bị tạm khóa 15 phút.', 403 if count < 5 else 429)
     db.execute('UPDATE family_devices SET pin_failures=0,pin_locked_until=NULL WHERE id=?', (row['id'],))
-
-
-def _hash_pin(value, parent=False):
-    if not isinstance(value, str) or not re.fullmatch(r'[0-9]{6}' if parent else r'[0-9]{4,6}', value):
-        raise api.APIError('PIN phụ huynh cần 6 chữ số.' if parent else 'PIN con cần từ 4 đến 6 chữ số.')
-    # PBKDF same work factor and unique random salt; no PIN plaintext stored.
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac('sha256', value.encode(), salt, api.ITERATIONS)
-    return f'pbkdf2_sha256${api.ITERATIONS}${salt.hex()}${digest.hex()}'
-
-
-def _replacement_pin(db, family, value):
-    row = db.execute('SELECT * FROM family_replacement_pin_locks WHERE family_id=?', (family['id'],)).fetchone()
-    if row and row['locked_until'] and row['locked_until'] > api.stamp():
-        raise api.APIError('Cổng PIN thay thiết bị tạm khóa 15 phút.', 429)
-    if (not isinstance(value, str) or not re.fullmatch(r'[0-9]{6}', value) or not family['pin_hash']
-            or not api.verify_password(value, family['pin_hash'])):
-        count = row['failures'] + 1 if row and not row['locked_until'] else 1
-        db.execute('INSERT INTO family_replacement_pin_locks VALUES(?,?,?) ON CONFLICT(family_id) '
-                   'DO UPDATE SET failures=excluded.failures,locked_until=excluded.locked_until',
-                   (family['id'], count, api.stamp(api.now() + PIN_LOCK) if count >= 5 else None))
-        db.commit()
-        raise api.APIError('PIN phụ huynh chưa đúng.' if count < 5 else 'Cổng PIN thay thiết bị tạm khóa 15 phút.',
-                           403 if count < 5 else 429)
-    db.execute('DELETE FROM family_replacement_pin_locks WHERE family_id=?', (family['id'],))
 
 
 def _expire_parent(db, row):
@@ -486,6 +528,7 @@ def _expire_parent(db, row):
 
 
 def _overview(db, row, handler=None, include_game_usage=False):
+    from .signup_trials import snapshot as signup_trial_snapshot
     from .learning_update import membership
     from .family_features import today
     children = _children(db, row)
@@ -499,7 +542,7 @@ def _overview(db, row, handler=None, include_game_usage=False):
         student_id = child['student_id']
         session = _mapped(db, row, child)
         entry = {'id': student_id, 'name': api.safe_nickname(child['full_name']), 'grade': child_grade(child),
-                 'membership': membership(db, session),
+                 'membership': membership(db, session),'signupTrial':signup_trial_snapshot(db,student_id),
                  'completedLessons': db.execute('SELECT count(*) FROM lesson_progress WHERE student_id=?', (student_id,)).fetchone()[0],
                  'submittedExams': db.execute("SELECT count(*) FROM exam_attempts WHERE student_id=? AND status='submitted'", (student_id,)).fetchone()[0],
                  'today': today(handler, db, child)}
@@ -529,6 +572,12 @@ def request(handler, method, path, body=None):
             raise api.APIError('Yêu cầu đọc lượt chơi không nhận thông tin chọn hồ sơ.')
     if not isinstance(body, dict):
         raise api.APIError('Nội dung yêu cầu không hợp lệ.')
+    if (method=='GET' and action=='cart/catalog' and
+            getattr(handler.server,'capacity_reads',None) is not None and
+            not getattr(handler.server,'local_pilot',None) and
+            not getattr(handler.server,'free_vip_pilot',None)):
+        from .family_catalogue import read
+        return read(handler)
     if method == 'POST' and (not api.same_origin(handler) or not handler.headers.get('Origin')):
         raise api.APIError('Yêu cầu phải xuất phát từ website đang mở.', 403)
     if action == 'trial-history':
@@ -536,18 +585,24 @@ def request(handler, method, path, body=None):
     if method == 'POST' and action in ('password/reset/request', 'password/reset/confirm'):
         from .family_features import recovery
         return recovery(handler, action, body)
+    if action == 'google/start' and method == 'POST':
+        from .family_google import start
+        return start(handler, body), 200
     if action == 'config' and method == 'GET':
         from .website_legal import VERSION
         from .family_features import recovery_config
-        return {'emailPassword': True, 'google': {'available': False, 'reason': 'Đăng nhập Google chưa được cấu hình và kiểm chứng.'},
+        from .family_google import configuration as google_configuration
+        return {'emailPassword': True, 'google': google_configuration(),
                 'legalVersion': VERSION, 'legacyLoginUrl': '/?legacy_login=1', 'passwordReset': recovery_config(),
                 'minPasswordLength': 6, 'maxDevices': MAX_DEVICES, 'rememberDefault': True, 'rememberDays': 30,
                 'companions': [{'code': code, 'name': api.MASCOT_DISPLAY_NAMES[code], 'artUrl': _art(code)}
-                               for code in api.MASCOT_NAMES]}, 200
+                               for code in ('sprout',)]}, 200
     if action in ('register', 'login') and method == 'POST':
         api.limit_auth(handler)
-        if body.get('inviteCode') or body.get('referralCode'):
-            raise api.APIError('Chức năng này đã ngừng sử dụng.', 410)
+        from .family_referrals import normalize, attribute
+        referral_code = normalize(body.get('referralCode', '')) if action == 'register' else ''
+        if body.get('inviteCode') or (action == 'login' and body.get('referralCode')):
+            raise api.APIError('Chỉ nhập mã giới thiệu trong đăng ký hoặc Góc Phụ Huynh.')
         email = _email(body)
         password = body.get('password')
         if not isinstance(password, str) or not 6 <= len(password) <= 128:
@@ -558,7 +613,8 @@ def request(handler, method, path, body=None):
         else:
             with api.connect(handler.server.database_path) as db:
                 family = db.execute("SELECT * FROM family_accounts WHERE email=? AND status='active'", (email,)).fetchone()
-            if not api.verify_password(password, family['password_hash'] if family else None) or not family:
+            encoded = family['password_hash'] if family and not _needs_password(family) else None
+            if not api.verify_password(password, encoded) or not family or _needs_password(family):
                 raise api.APIError('Thông tin đăng nhập không đúng.', 401)
             credential = family['password_hash']
         with api.connect(handler.server.database_path, True) as db:
@@ -574,18 +630,13 @@ def request(handler, method, path, body=None):
                 parent = api.text_field({**body, 'parentName': body.get('parentName') or 'Phụ huynh'}, 'parentName', 120, 2)
                 if child_body is not None:
                     _child_input(child_body)
-                fingerprint = _digest({'email': email, 'parentName': parent,
+                fingerprint = _digest({'email': email, 'parentName': parent, 'referralCode': referral_code,
                                        'child': {k: v for k, v in child_body.items() if k != 'pin'} if child_body is not None else None,
                                        'legalConsent': body.get('legalConsent')})
                 family = db.execute('SELECT * FROM family_accounts WHERE registration_key=?', (key,)).fetchone()
                 if family:
                     if not hmac.compare_digest(family['registration_digest'], fingerprint) or not api.verify_password(password, family['password_hash']):
                         raise api.APIError('Yêu cầu đăng ký không khớp lần trước.', 409)
-                    if child_body and child_body.get('pin') is not None:
-                        first_child = db.execute('SELECT pin_hash FROM family_children WHERE family_id=? AND request_key=?',
-                                                 (family['id'], 'first-' + key)).fetchone()
-                        if not first_child or not api.verify_password(child_body['pin'], first_child['pin_hash']):
-                            raise api.APIError('PIN hồ sơ không khớp lần đăng ký trước.', 409)
                 else:
                     if (db.execute('SELECT 1 FROM family_accounts WHERE email=?', (email,)).fetchone() or
                             db.execute('SELECT 1 FROM accounts WHERE lower(login_identifier)=?', (email,)).fetchone() or
@@ -594,6 +645,9 @@ def request(handler, method, path, body=None):
                     fid = db.execute('INSERT INTO family_accounts(email,password_hash,registration_key,registration_digest,created_at) VALUES(?,?,?,?,?)',
                                      (email, credential, key, fingerprint, api.stamp())).lastrowid
                     db.execute('INSERT INTO family_parent_profiles VALUES(?,?,?,?)', (fid, parent, 'self_declared', api.stamp()))
+                    from .signup_trials import register
+                    register(db,fid)
+                    attribute(db, fid, referral_code)
                     _record_registration_consent(db, fid, body)
                     if child_body is not None:
                         _add_child(db, fid, child_body, 'first-' + key, body, legacy=True)
@@ -622,6 +676,15 @@ def request(handler, method, path, body=None):
         _context(handler, row, required=method == 'POST' or cart_action or game_limits_action or game_usage_action or journey_action)
         if method == 'POST':
             _csrf(handler, row)
+        if _needs_password(row) and (method, action) not in (
+                ('GET', 'state'), ('POST', 'logout'), ('POST', 'password/setup')):
+            _require_password(row)
+        if action == 'password/setup' and method == 'POST':
+            if row['allowed_student_id'] is not None:
+                raise api.APIError('Thiết bị này chỉ dành cho một con.', 403)
+            if not _needs_password(row):
+                raise api.APIError('Tài khoản đã có mật khẩu 5BMath.', 409)
+            return _save_password(handler, db, row, body), 200
         name = _browser_device_name(handler) if row['device_name'] == 'Thiết bị gia đình' else row['device_name']
         if action == 'state' and (name != row['device_name'] or row['last_seen_at'] <= api.stamp(api.now() - timedelta(minutes=1))):
             db.execute('UPDATE family_devices SET device_name=?,last_seen_at=? WHERE id=?', (name, api.stamp(), row['id']))
@@ -629,14 +692,14 @@ def request(handler, method, path, body=None):
         if game_usage_action:
             if (row['active_profile'] != 'parent' or row['scope'] != 'parent_full'
                     or row['allowed_student_id'] is not None or _parent_expired(row)):
-                raise _error('Hãy nhập PIN phụ huynh để xem lượt chơi của các con.', 403, 'family_parent_pin_required')
+                raise _error('Hãy nhập mật khẩu 5BMath để xem lượt chơi của các con.', 403, 'family_parent_pin_required')
             from . import game_claims, game_limits
             children = _children(db, row)
             return game_limits.family_view(db, (child['student_id'] for child in children), game_claims.now(handler)), 200
         if cart_action:
             if row['active_profile'] == 'parent' and row['allowed_student_id'] is None and (
                     row['scope'] != 'parent_full' or _parent_expired(row)):
-                raise _error('Hãy nhập PIN phụ huynh để mở lại giỏ hàng.', 403, 'family_parent_pin_required')
+                raise _error('Hãy nhập mật khẩu 5BMath để mở lại giỏ hàng.', 403, 'family_parent_pin_required')
             _require(row, full=True)
             if method == 'POST':
                 db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
@@ -653,28 +716,23 @@ def request(handler, method, path, body=None):
             return {'authenticated': False}, 200
         if action == 'select' and method == 'POST':
             child = _child(db, row, body.get('childId'))
-            if child['pin_hash']:
-                _pin(handler, db, row, body.get('pin'), child['pin_hash'])
             return _state(db, _rotate(handler, db, row, 'child', child['student_id'])), 200
         if action == 'lock' and method == 'POST':
             return _state(db, _rotate(handler, db, row, 'profiles', row['selected_student_id'])), 200
-        if action == 'parent/pin/setup' and method == 'POST':
-            if row['allowed_student_id'] is not None or row['family_pin_hash']:
-                raise api.APIError('Không thể thiết lập PIN phụ huynh trên phiên này.', 403)
-            if not row['pin_setup_until'] or row['pin_setup_until'] <= api.stamp():
-                raise _error('Hãy đăng nhập lại để thiết lập PIN phụ huynh lần đầu.', 403, 'family_pin_setup_expired')
-            db.execute('UPDATE family_accounts SET pin_hash=? WHERE id=?', (_hash_pin(body.get('pin'), parent=True), row['family_id']))
-            db.execute('UPDATE family_devices SET pin_setup_until=NULL WHERE family_id=?', (row['family_id'],))
-            return _state(db, _rotate(handler, db, row, 'parent_full', row['selected_student_id'])), 200
+        if action in ('parent/pin/setup','parent/pin','child/pin'):
+            raise api.APIError('Chức năng mã PIN đã ngừng sử dụng.',410)
+        if action == 'children/add' and method == 'POST' and (not db.execute('SELECT 1 FROM family_children WHERE family_id=?',(row['family_id'],)).fetchone() or db.execute('SELECT 1 FROM family_children WHERE family_id=?AND request_key=?',(row['family_id'],body.get('requestKey'))).fetchone()):
+            if row['allowed_student_id'] is not None:
+                _require(row,full=True)
+            child_id=_add_child(db,row['family_id'],body,_key(body),_registration_consent(db,row['family_id']))
+            return {**_state(db,row),'addedChildId':child_id},200
         if action in ('parent/unlock', 'parent/reauth') and method == 'POST':
             if row['allowed_student_id'] is not None:
                 raise api.APIError('Thiết bị này chỉ dành cho một con.', 403)
-            if action == 'parent/unlock':
-                _pin(handler, db, row, body.get('pin'), row['family_pin_hash'])
-                scope = 'parent_full'
-            else:
-                raise api.APIError('Hãy dùng PIN phụ huynh để mở quyền quản lý.', 403)
-            return _state(db, _rotate(handler, db, row, scope, row['selected_student_id'])), 200
+            if row['password_hash'].startswith('google-only:'):
+                raise _error('Ba mẹ hãy thiết lập mật khẩu 5BMath qua liên kết xác nhận email. Không nhập mật khẩu Google.',403,'family_password_setup_required')
+            _password(handler, db, row, body.get('password'), row['password_hash'])
+            return _state(db, _rotate(handler, db, row, 'parent_full', row['selected_student_id'],password_verified=True)), 200
         if action == 'parent/overview' and method == 'GET':
             _require(row)
             db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
@@ -683,9 +741,26 @@ def request(handler, method, path, body=None):
             return {**_state(db, row), **_overview(db, row, handler, include_game_usage)}, 200
         _require(row, full=True)
         db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
+        if action == 'referrals' or action.startswith('referrals/') or action == 'subscription-requests':
+            if row['active_profile'] != 'parent':
+                raise api.APIError('Hãy mở Góc Phụ Huynh để quản lý gói thưởng.',403)
+            from . import family_referrals, subscription_reversals
+            fid = row['family_id']
+            if method == 'GET' and action == 'referrals':
+                return {**family_referrals.state(db,fid),'subscriptions':subscription_reversals.parent_orders(db,fid)},200
+            if method == 'POST' and action == 'referrals/attribute':
+                family_referrals.attribute(db,fid,body.get('code'))
+                return family_referrals.state(db,fid),200
+            if method == 'POST' and action == 'referrals/preview':return family_referrals.preview(db,fid,body),200
+            if method == 'POST' and action == 'referrals/apply':return family_referrals.apply(db,fid,body),200
+            if method == 'POST' and action == 'referrals/read':
+                family_referrals.read_notices(db,fid,body)
+                return {'read':True},200
+            if method == 'POST' and action == 'subscription-requests':return subscription_reversals.request(db,fid,body),200
+            raise api.APIError('API không tồn tại.',404)
         if journey_action:
             if row['active_profile'] != 'parent' or _parent_expired(row):
-                raise _error('Hãy nhập PIN phụ huynh để xem hồ sơ học tập.',403,'family_parent_pin_required')
+                raise _error('Hãy nhập mật khẩu 5BMath để xem hồ sơ học tập.',403,'family_parent_pin_required')
             query = parse_qs(urlsplit(handler.path).query)
             raw = query.get('childId',[''])[0] if method == 'GET' else body.get('childId')
             identity = int(raw) if isinstance(raw,str) and re.fullmatch(r'[1-9][0-9]{0,18}',raw) else raw
@@ -720,7 +795,7 @@ def request(handler, method, path, body=None):
         if action == 'account/delete' and method == 'POST':
             if body.get('confirm') != 'XOA TAI KHOAN':
                 raise api.APIError('Hãy xác nhận rõ yêu cầu đóng tài khoản.')
-            _pin(handler, db, row, body.get('pin'), row['family_pin_hash'])
+            _password(handler, db, row, body.get('password'), row['password_hash'])
             notice = 'Tài khoản đã đóng và các phiên đã thu hồi. Hồ sơ học tập, giao dịch và chứng từ được giữ phục vụ đối soát; đây chưa phải xóa toàn bộ dữ liệu cá nhân.'
             db.execute("UPDATE family_accounts SET status='suspended',auth_revision=auth_revision+1 WHERE id=?", (row['family_id'],))
             db.execute('UPDATE family_devices SET revoked_at=? WHERE family_id=? AND revoked_at IS NULL', (api.stamp(), row['family_id']))
@@ -731,20 +806,8 @@ def request(handler, method, path, body=None):
             child = _child(db, row, body.get('childId'))
             return _state(db, _rotate(handler, db, row, 'parent_full', child['student_id'], preserve_elevation=True)), 200
         if action == 'children/add' and method == 'POST':
-            child_id = _add_child(db, row['family_id'], body, _key(body), body)
+            child_id = _add_child(db, row['family_id'], body, _key(body), _registration_consent(db,row['family_id']))
             return {**_state(db, row), 'addedChildId': child_id}, 200
-        if action == 'parent/pin' and method == 'POST':
-            pin_hash = _hash_pin(body.get('pin'), parent=True)
-            db.execute('UPDATE family_accounts SET pin_hash=? WHERE id=?', (pin_hash, row['family_id']))
-            db.execute("UPDATE family_devices SET revoked_at=? WHERE family_id=? AND id<>? AND scope IN ('parent_read','parent_full')",
-                       (api.stamp(), row['family_id'], row['id']))
-            return _state(db, _rotate(handler, db, row, 'parent_full', row['selected_student_id'], preserve_elevation=True)), 200
-        if action == 'child/pin' and method == 'POST':
-            child = _child(db, row, body.get('childId'))
-            pin = body.get('pin')
-            db.execute('UPDATE family_children SET pin_hash=? WHERE student_id=?',
-                       (None if body.get('noPin') is True else _hash_pin(pin), child['student_id']))
-            return _state(db, row), 200
         if action == 'devices' and method == 'GET':
             return {**_state(db, row), 'devices': _devices(db, row['family_id'])}, 200
         if action == 'devices/revoke' and method == 'POST':
@@ -769,11 +832,9 @@ def request(handler, method, path, body=None):
             # Device restriction changes are management, not a child PIN bypass.
             return _state(db, _rotate(handler, db, row, 'profiles', selected,
                                      active_profile='child' if child_only else row['active_profile'])), 200
-        if action in ('devices/logout-all', 'password') and method == 'POST':
-            if action == 'password':
-                credential = api.password_hash(body.get('newPassword'))
-                db.execute('UPDATE family_accounts SET password_hash=?,auth_revision=auth_revision+1 WHERE id=?', (credential, row['family_id']))
-                db.execute('UPDATE family_password_resets SET redeemed_at=? WHERE family_id=? AND redeemed_at IS NULL', (api.stamp(), row['family_id']))
+        if action == 'password' and method == 'POST':
+            return _save_password(handler, db, row, body), 200
+        if action == 'devices/logout-all' and method == 'POST':
             db.execute('UPDATE family_devices SET revoked_at=? WHERE family_id=? AND revoked_at IS NULL', (api.stamp(), row['family_id']))
             handler.api_headers = {'Set-Cookie': api.session_cookie(COOKIE, '', 0)}
             return {'authenticated': False}, 200

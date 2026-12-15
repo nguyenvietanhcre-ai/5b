@@ -20,8 +20,11 @@ def pin_order(db, session, body, create):
 
 
 def bonus_tier(db, aid):
+    from .family_referrals import periods
+    rewards=[r['tier'] for r in periods(db,aid) if r['starts_at']<=api.stamp()<r['ends_at']]
+    if 'VIP+' in rewards:return 'VIP+'
     rows=db.execute('SELECT tier FROM child_referral_periods WHERE account_id=? AND starts_at<=? AND ends_at>?',(aid,api.stamp(),api.stamp())).fetchall()
-    return 'VIP+' if any(r[0]=='VIP+' for r in rows) else 'VIP' if rows else None
+    return 'VIP+' if any(r[0]=='VIP+' for r in rows) else 'VIP' if rows or rewards else None
 
 def effective_dates(db, aid):
     account=db.execute('SELECT vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?',(aid,)).fetchone()
@@ -29,6 +32,11 @@ def effective_dates(db, aid):
     for row in db.execute('SELECT tier,max(ends_at) expiry FROM child_referral_periods WHERE account_id=? AND starts_at<=? AND ends_at>? GROUP BY tier',(aid,api.stamp(),api.stamp())):
         column='vip_plus_expires_at' if row['tier']=='VIP+' else 'vip_expires_at'
         result[column]=max(result[column] or '',row['expiry'])
+    from .family_referrals import periods
+    for reward in periods(db,aid):
+        if reward['starts_at']<=api.stamp()<reward['ends_at']:
+            column='vip_plus_expires_at' if reward['tier']=='VIP+' else 'vip_expires_at'
+            result[column]=max(result[column] or '',reward['ends_at'])
     # Technical pilot wallet needs base paid capability for either paid tier.
     result['vip_expires_at']=max(result['vip_expires_at'] or '',result['vip_plus_expires_at'] or '') or None
     return result

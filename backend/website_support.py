@@ -123,6 +123,8 @@ def _refund(db, user, row, body):
     order = db.execute("SELECT * FROM payment_orders WHERE id=? AND account_id=? AND status='paid'", (row['order_id'],row['account_id'])).fetchone()
     if order is None:
         raise APIError('Đơn chưa được xác nhận đã thanh toán.')
+    if order['kind']=='vip' and order['purchase_type']=='subscription' and db.execute('SELECT 1 FROM subscription_effects_v4 WHERE order_id=?',(order['id'],)).fetchone() and not db.execute('SELECT 1 FROM subscription_reversals_v4 WHERE order_id=?',(order['id'],)).fetchone():
+        raise APIError('Hãy vào Hủy gói & thu hồi thưởng, xem trước và rollback quyền giao dịch trước khi ghi nhận khoản hoàn tiền.',409)
     amount = _integer(body.get('amount'), 'Số tiền')
     reference = text_field(body,'reference',100)
     if not re.fullmatch(r'[A-Za-z0-9._/-]{3,100}', reference):
@@ -157,6 +159,12 @@ def dispatch(handler, method, path, body=None):
             raise APIError('Phiên đăng nhập cần được tải lại.',403)
         if path == '/api/website/support/session' and method=='GET':
             return {'authenticated':True,'csrf':user['csrf_token']},200
+        if path.startswith('/api/website/admin/subscriptions'):
+            from . import subscription_reversals as reversals
+            if path == '/api/website/admin/subscriptions/requests' and method=='GET':return {'requests':reversals.admin_requests(db)},200
+            if path == '/api/website/admin/subscriptions/preview' and method=='POST':return reversals.preview(db,body.get('orderId')),200
+            if path == '/api/website/admin/subscriptions/reverse' and method=='POST':return reversals.reverse(db,dict(user),body),200
+            raise APIError('API không tồn tại.',404)
         if path == '/api/website/admin/config':
             if method=='POST':
                 row = db.execute('SELECT * FROM website_business WHERE id=1').fetchone()

@@ -11,6 +11,6 @@ def trial_config():
             'grades':[{'grade':g,'ready':False,'reason':NOTICE} for g in range(1,6)],
             'pool':{'revision':'clean-awaiting-new-bank-v1','count':0,'reviewStatus':'not-ready','teacherReview':'pending','notice':NOTICE},
             'modes':[{'key':k,'title':t,'minimumQuestions':20 if k=='bot' else 5,'ready':False}
-                     for k,t in [('bot','Đấu trí với BOT'),('capture_flag','Cướp Cờ'),('animal_race','Đua Thú')]],
+                     for k,t in [('bot','Đấu trí với BOT'),('capture_flag','Cướp Cờ')]],
             'idleSeconds':900,'warnSeconds':60,'absoluteSeconds':86400,'qaBotCheck':False,
             'preferences':False,'orderPreview':False,'mascots':[],'themes':[]}

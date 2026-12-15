@@ -29,7 +29,6 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <!-- /5BMath installed app identity -->
-<noscript><link rel="stylesheet" href="learning.css"></noscript>
 </head>
 <body class="learning-mode">
     <aside class="page-loader" id="page-loader" role="status" aria-live="polite" aria-atomic="true">
@@ -55,11 +54,12 @@
             <button id="account" class="btn outline small" type="button" disabled aria-busy="true">Đăng nhập</button>
         </div>
     </header>
-    <main id="app"><div id="learning-app" class="student-shell-content"><div class="app-main"><div class="content"><nav class="group-game-tabs" aria-label="Trò chơi và bảng xếp hạng"><a href="/dau-tri/" aria-current="page">Đấu trí</a><a href="/dau-tri/?game=boss" >Boss chung</a><a href="/dau-tri/?game=animal_race" >Đua Thú</a><a href="/xep-hang/" >Bảng xếp hạng</a></nav><div class="game-audio-bar" data-games-audio-slot></div><header class="intro"><div><h1>Đấu trí toán học</h1><p>Câu hỏi SGK từ tuần 1 đến tuần 13. Chọn cách chơi và đồng hành cùng linh vật của em.</p></div></header>
+    <main id="app"><div id="learning-app" class="student-shell-content"><div class="app-main"><div class="content"><nav class="group-game-tabs" aria-label="Trò chơi và bảng xếp hạng"><a href="/dau-tri/" aria-current="page">Đấu trí</a><a href="/dau-tri/?game=boss" >Boss chung</a><a href="/dau-tri/?game=capture_flag" >Cướp Cờ</a><a href="/xep-hang/" >Bảng xếp hạng</a></nav><div class="game-audio-bar" data-games-audio-slot></div><header class="intro"><div><h1>Đấu trí toán học</h1><p>Câu hỏi SGK từ tuần 1 đến tuần 15. Chọn cách chơi và đồng hành cùng linh vật của em.</p></div></header>
             <div class="arena-lobby"><section class="card card-pad arena-player arena-shared-player" aria-label="Thông tin linh vật">
   <div class="arena-player-overview"><div class="arena-player-pet"><svg class="mascot-art" data-mascot-code="sprout" data-mascot-form="0" viewBox="0 0 190 275" style="background:none;height:auto" aria-hidden="true"><svg width="190" height="275" viewBox="81 8 190 275" overflow="hidden"><image href="/arena-art/badge-mascots/sprout.webp" width="1261" height="1247"/></svg></svg><div><strong>Hạt Mầm I</strong><small>0 kinh nghiệm</small></div></div></div>
   <div class="meter" role="progressbar" aria-label="Tiến độ linh vật" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span style="--value:0%"></span></div>
   <small>Còn 35 kinh nghiệm đến Hạt Mầm II</small>
+  <span class="boss-badge-strip"></span>
 
  </section><section class="group-lobby-showcase group-lobby-showcase-duel arena-shared-showcase" aria-label="Hình minh họa Đấu trí"><div><span class="group-showcase-label">Thử tài kiến thức</span><h2>Hai linh vật, một cuộc đấu trí</h2><p>Giải đúng, ra đòn và phòng thủ để cùng linh vật tranh tài.</p></div><svg class="group-lobby-illustration" viewBox="0 0 260 160" role="img" aria-label="Hai linh vật cùng giải Toán trong đấu trường, có khiên phòng thủ"><ellipse cx="130" cy="133" rx="110" ry="19" fill="#b4d49e"/><path d="M34 125q22-25 43 0m106 0q22-25 43 0" fill="none" stroke="#e9f3d7" stroke-width="6"/><rect x="95" y="22" width="70" height="45" rx="13" fill="#fff9ed" stroke="#82aa75" stroke-width="3"/><path d="M108 44h15m-7-7v14m21-12h15m-15 9h15" stroke="#1f6248" stroke-width="4" stroke-linecap="round"/><g stroke="#508054" stroke-width="3"><path d="M60 70q-20-26-35-10 0 22 35 20m0-10q8-31 29-21 4 22-29 31" fill="#83b76f"/><rect x="32" y="77" width="58" height="49" rx="23" fill="#b8d68c"/><path d="M201 70q20-26 35-10 0 22-35 20m0-10q-8-31-29-21-4 22 29 31" fill="#83b76f"/><rect x="172" y="77" width="58" height="49" rx="23" fill="#b8d68c"/></g><g fill="#203a32"><circle cx="52" cy="96" r="3"/><circle cx="72" cy="96" r="3"/><circle cx="190" cy="96" r="3"/><circle cx="210" cy="96" r="3"/></g><g fill="#ffbe73"><ellipse cx="42" cy="103" rx="6" ry="4"/><ellipse cx="81" cy="103" rx="6" ry="4"/><ellipse cx="180" cy="103" rx="6" ry="4"/><ellipse cx="219" cy="103" rx="6" ry="4"/></g><path d="M55 107q7 7 14 0m124 0q7 7 14 0" fill="none" stroke="#508054" stroke-width="2.5" stroke-linecap="round"/><path d="m130 77-17 22h15l-4 23 23-29h-16l5-16z" fill="#ffbe73" stroke="#dc9e53" stroke-width="2"/><path d="m98 99 12 6v15q-6 10-12 14-6-4-12-14v-15zm65 0 12 6v15q-6 10-12 14-6-4-12-14v-15z" fill="#c7e5dc" stroke="#508d80" stroke-width="2"/></svg></section>
             <div class="arena-player-usage" id="arena-mode-usage"><p class="usage-note">0 / 3 lượt hôm nay</p></div>
@@ -80,7 +80,7 @@
     <footer>
         <a href="#home" class="footer-brand"><img src="5bmath-logo.svg" alt="5BMath — Gieo Mầm Toán" width="628" height="168"></a>
         <span>Mỗi ngày hiểu thêm một chút. Mỗi ngày tự tin hơn.</span>
-        <small>Bản demo • Học liệu mẫu tự biên soạn</small>
+
     </footer>
     <aside class="contact-dock" aria-label="Liên hệ 5BMath">
         <section class="contact-panel" id="contact-panel" aria-labelledby="contact-title" hidden>
@@ -89,7 +89,7 @@
                 <button class="contact-close" id="contact-close" type="button" aria-label="Đóng khung liên hệ">×</button>
             </div>
             <div class="contact-body" id="web-chat">
-                <p class="contact-note">Trợ lý hỏi đáp tự động · Bản demo</p>
+                <p class="contact-note">Trợ lý hỏi đáp</p>
                 <p class="chat-bubble" id="chat-answer" aria-live="polite">Chào bạn! 5BMath có thể giúp bạn tìm bài học, đề thi thử hoặc thông tin tuyển sinh.</p>
                 <div class="chat-topics" aria-label="Câu hỏi gợi ý" role="group">
                     <button type="button" data-chat-topic="learning" aria-pressed="false">Học những gì?</button>

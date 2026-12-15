@@ -37,6 +37,8 @@ class ButterflyMascotTests(unittest.TestCase):
             'login': login, 'password': password, 'name': 'Bạn Bướm thử nghiệm',
             'birthYear': academic()[0] - 10, 'inviteCode': '',
         })
+        from mascot_visual_fixture import own_all
+        own_all(client)
         return client, initial, login, password
 
     def test_choice_persists_and_authenticated_arena_uses_saved_mascot(self):

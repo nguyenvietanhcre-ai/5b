@@ -73,21 +73,36 @@ def snapshot_seed_versions(db, identities):
                    (identity, 'bank2-initial-sample-v2', packed(pin(row))))
 
 
-def entitled_tiers(db, session):
+def entitled_tiers(db, session, *, projected_tier=None):
     if not session or not session['account_id'] or not session['student_id']:
         return ()
     from .learning_update import membership
-    role = membership(db, session)
+    role = projected_tier if projected_tier is not None else membership(db, session)
     return ('free', 'vip', 'vip_plus') if role in ('VIP+', 'SVip') else ('free', 'vip') if role == 'VIP' else ('free',)
 
 
 def allowed(db, identity, *, session=None, purpose='practice', public_game=False,
-            trial_ids=(), allow_legacy=True):
+            trial_ids=(), allow_legacy=True, projected_tier=None):
     if purpose not in PURPOSES:
         return False
     row = version(db, identity)
     if not row or row['status'] != 'published':
         return False
+    from .question_feedback import exclusions
+    blocked,cores=exclusions(db)
+    if identity in blocked or row['question_id']in cores:return False
+    from .cdnc_bank import info as cdnc_info
+    native=cdnc_info(db,identity)
+    if native is not None:
+        if not native.get('eligible') or not native.get('validPin') or public_game or purpose not in ('practice','premium','exam-sale'):
+            return False
+        if not session or not session['student_id']:
+            return False
+        owned=db.execute('SELECT 1 FROM exam_items i JOIN exam_attempts a ON a.exam_id=i.exam_id WHERE a.student_id=?AND i.question_version_id=?LIMIT 1',(session['student_id'],identity)).fetchone()
+        if owned:return True
+        from .learning_update import membership
+        role=projected_tier if projected_tier is not None else membership(db,session)
+        return role in (('VIP+','SVip') if native.get('practiceLevel') in ('+3','+3+') else ('VIP','VIP+','SVip'))
     from .sgk_free_bank import allowed as sgk_allowed
     sgk=sgk_allowed(db,identity,session=session,purpose=purpose,public_game=public_game)
     if sgk is not None:return sgk
@@ -106,7 +121,7 @@ def allowed(db, identity, *, session=None, purpose='practice', public_game=False
             return identity in trial_ids and purpose == 'practice'
         if public_game:
             return label['tier'] == 'free' and purpose in ('arena', 'group-games')
-        return label['tier'] in entitled_tiers(db, session)
+        return label['tier'] in entitled_tiers(db, session,projected_tier=projected_tier)
     return False
 
 

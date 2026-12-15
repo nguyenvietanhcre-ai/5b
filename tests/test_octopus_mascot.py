@@ -27,7 +27,11 @@ class OctopusMascotTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.directory.cleanup()
 
-    user = platform_tests.PlatformTests.user
+    def user(self,*args,**kwargs):
+        result=platform_tests.PlatformTests.user(self,*args,**kwargs)
+        from mascot_visual_fixture import own_all
+        own_all(result[0])
+        return result
 
     def test_octopus_identity_persists_and_server_ignores_forged_mascot(self):
         client, initial, login, password = self.user()

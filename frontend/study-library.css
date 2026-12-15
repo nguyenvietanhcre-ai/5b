@@ -14,3 +14,67 @@
  .study-library-progress{font-size:14px;margin:0}.study-library .study-library-empty{display:block}
 }
 .study-library-intro>.tag{white-space:nowrap}
+
+/* Advanced topics follow the grade dictionaries; existing lessons keep their IDs. */
+.study-dictionary{margin-top:20px;min-width:0}
+.study-dictionary-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.study-dictionary-heading h2{margin:0}
+.study-dictionary-count{margin:0;color:var(--green,#1f6248);font-weight:700;font-size:14px}
+.study-dictionary .study-library-filter select{flex:1;width:100%}
+.study-dictionary-groups{display:grid;gap:12px}
+.study-dictionary-group{border:1px solid var(--line,#dfe2cd);border-radius:18px;background:var(--paper,#fff);min-width:0;overflow:clip}
+.study-dictionary-group>summary{display:flex;gap:12px;align-items:center;list-style:none;cursor:pointer;padding:18px;min-height:var(--control-height,48px);box-sizing:border-box;overflow-wrap:anywhere}
+.study-dictionary-group>summary::-webkit-details-marker{display:none}
+.study-dictionary-number{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;background:var(--cream,#fff9ed);color:var(--green,#1f6248);font-weight:800}
+.study-dictionary-title{display:grid;gap:6px;min-width:0;flex:1}
+.study-dictionary-title strong{line-height:1.5;font-size:16px}
+.study-dictionary-title small{font-size:13px;color:var(--muted,#617568)}
+.study-dictionary-toggle{color:var(--green,#1f6248);font-size:26px;font-weight:700;flex:none;transition:transform .15s}
+.study-dictionary-group[open] .study-dictionary-toggle{transform:rotate(45deg)}
+.study-dictionary-group[open]>summary{background:var(--cream,#fff9ed);border-bottom:1px solid var(--line,#dfe2cd)}
+.study-dictionary-body{padding:0 18px 18px}
+.study-dictionary-types{margin:0;padding-left:26px}
+.study-dictionary-types li{padding:16px 0;border-bottom:1px solid var(--line,#dfe2cd);line-height:1.6;overflow-wrap:anywhere}
+.study-dictionary-types li::marker{color:var(--green,#1f6248);font-weight:700}
+.study-dictionary-types li:last-child{border-bottom:0}
+.study-dictionary-types h3{font-size:15px;line-height:1.6;margin:0;color:var(--ink,#203a32)}
+.study-dictionary-status,.study-dictionary-subject{font-size:13px;line-height:1.6;margin:5px 0 0;color:var(--muted,#617568)}
+.study-dictionary-subject{color:var(--green,#1f6248);font-weight:600}
+.study-dictionary-legacy p{font-size:14px;line-height:1.6;margin:0 0 14px}
+.study-dictionary-links{display:flex;flex-wrap:wrap;gap:10px;min-width:0}
+.study-dictionary-links a.btn{display:inline-flex;justify-content:center;align-items:center;text-align:center;white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:var(--control-height,48px);box-sizing:border-box;font-size:var(--control-font-size,14px)}
+.study-dictionary-legacy{margin-top:24px;padding:16px;border:1px solid var(--line,#dfe2cd);border-radius:16px;background:var(--cream,#fff9ed)}
+.study-dictionary-legacy>summary{cursor:pointer;min-height:var(--control-height,48px);align-content:center;line-height:1.6;font-weight:700;color:var(--green,#1f6248)}
+.study-dictionary-legacy[open]>summary{margin-bottom:12px}
+@media(max-width:650px){
+ .study-dictionary-group>summary{padding:14px 12px;gap:9px}
+ .study-dictionary-title strong{font-size:15px}
+ .study-dictionary-number{width:30px;height:30px;border-radius:10px}
+ .study-dictionary-body{padding:0 12px 14px}
+ .study-dictionary-links{display:grid;grid-template-columns:minmax(0,1fr)}
+ .study-dictionary-links a.btn{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.study-dictionary-toggle{transition:none}}
+
+/* Private HTML5 dictionary playback retains the existing dialog pattern. */
+.study-library-dialog.study-dictionary-video-dialog{width:min(960px,calc(100vw - 24px));max-width:calc(100vw - 24px);box-sizing:border-box;padding:20px}
+.study-dictionary-video-dialog video{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:16/9;background:#203A32;border-radius:12px;max-height:70dvh}
+.study-dictionary-video-dialog h2{font-size:20px;line-height:1.5;margin:0 0 12px}
+.study-dictionary-video-dialog [data-player-status]{font-size:14px;line-height:1.6;margin:8px 0}
+.study-dictionary-video-dialog [data-player-status]:empty{display:none}
+@media(max-width:650px){.study-library-dialog.study-dictionary-video-dialog{padding:12px}.study-dictionary-video-dialog h2{font-size:17px}}
+@media(max-height:500px) and (orientation:landscape){.study-library-dialog.study-dictionary-video-dialog{padding:12px}.study-dictionary-video-dialog video{max-height:calc(100dvh - 180px)}.study-dictionary-video-dialog h2{font-size:17px;margin-bottom:8px}.study-dictionary-video-dialog form{margin-top:10px}}
+/* One clear progress pattern for SGK and advanced subtopics. */
+.study-library-search{display:grid;gap:8px;margin:18px 0 8px;font-weight:600}
+.study-library-search input{width:100%;min-width:0;box-sizing:border-box;min-height:48px;padding:12px 15px;border:1px solid var(--line,#dfe2cd);border-radius:14px;background:#fff;font:inherit;color:var(--ink,#203A32)}
+.study-library-search input:focus-visible{outline:3px solid #FFBE73;outline-offset:2px}
+.study-search-count{font-size:14px;color:var(--muted);margin:8px 0 14px}.study-search-count:empty{display:none}
+.study-subtopic-list{display:grid;gap:10px;list-style:none;margin:0;padding:16px}
+.study-subtopic{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border:1px solid var(--line,#dfe2cd);border-left:4px solid #D5DFD3;border-radius:14px;background:#fff;min-width:0;box-sizing:border-box}
+.study-subtopic.is-completed{background:#EDF6EB;border-color:#BED4BB;border-left-color:#1F6248}
+.study-subtopic>div{min-width:0}.study-subtopic h3{font-size:16px;line-height:1.6;margin:7px 0 0;overflow-wrap:anywhere}
+.study-progress-badge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:4px 10px;font-size:12px;line-height:1.5;font-weight:700;background:#F3F2EC;color:#566557}
+.study-progress-badge.is-done{background:#D5E8D0;color:#1F6248}
+.study-subtopic-action{flex-shrink:0;text-align:right}.study-subtopic-action .btn{margin-top:8px;max-width:100%}
+.study-subtopic>.btn{flex-shrink:0;white-space:nowrap}
+@media(max-width:650px){.study-subtopic-list{padding:12px}.study-subtopic{flex-wrap:wrap;padding:12px;gap:10px}.study-subtopic>div:first-child{flex-basis:100%}.study-subtopic-action{text-align:left}.study-subtopic h3{font-size:15px}}

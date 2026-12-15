@@ -1,5 +1,7 @@
 # 5BMath — Python / GitHub / Docker
 
+Bản đồng bộ15/12/2026 tích hợp các tính năng localhost đã nghiệm thu14/12 và lớp tương thích Cloudflare. [Phạm vi, kiểm thử và các phần bổ sung sau](docs/RELEASE_2026-12-15.md).
+
 Bản đồng bộ localhost ngày 20/11/2026 gồm Gia đình, trải nghiệm, giỏ hàng, bài giảng/video, khung câu hỏi và thanh điều hướng PC/Mobile. [Phạm vi và kiểm thử](docs/LOCALHOST_SYNC_2026-11-20.md).
 
 Website tiếng Việt của 5BMath, có bài đọc công khai và khu vực học sinh lớp 1–5. Học liệu và ngân hàng mẫu được gắn nhãn, chưa thay cho chương trình/đề chính thức đã duyệt.

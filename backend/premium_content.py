@@ -25,9 +25,9 @@ def series(db, session):
         for index, video in enumerate(db.execute(
                 'SELECT id,title,position FROM series_videos WHERE series_slug=? AND published=1 AND archived=0 ORDER BY position',
                 (item['slug'],)), 1):
-            videos.append({**dict(video), 'accessible': opened and (paid or index <= 3)})
+            videos.append({**dict(video), 'accessible': opened and paid})
         result.append({'slug': item['slug'], 'title': 'Giải câu điểm 10' if item['slug'] == 'cau-phan-loai' else item['title'], 'videos': videos,
-                       'freePreviewCount': 3})
+                       'freePreviewCount': 0})
     return {'series': result}
 
 
@@ -39,8 +39,8 @@ def video(db, session, identity):
         raise APIError('Video chưa được phát hành.', 404)
     position = db.execute('SELECT count(*) FROM series_videos WHERE series_slug=? AND published=1 AND archived=0 AND position<=?',
                           (row['series_slug'], row['position'])).fetchone()[0]
-    if membership(db, session) == 'Free' and position > 3:
-        raise APIError('Free xem được 3 video đầu mỗi series. Nâng cấp VIP để xem tiếp.', 403)
+    if membership(db, session) == 'Free':
+        raise APIError('Series video dành cho gói VIP trở lên. Em có thể học miễn phí các bài giảng SGK.', 403)
     parsed = urlsplit(row['media_url'])
     if (parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password
             or '\\' in row['media_url'] or any(ord(c) < 32 for c in row['media_url'])):
@@ -94,6 +94,8 @@ def issue_exam(db,session,payload,key,code,*,purchase_order_id=None):
         if owned_payload != payload:
             raise APIError('Đề yêu cầu không khớp bản lưu của đơn đã mua.',403)
     else:
+        from .signup_trials import current
+        if current(db,session['student_id']):raise APIError('Ưu đãi tài khoản mới chỉ xuất câu và đề từ kho dùng thử tại mục Luyện tập.',403)
         require_plus(db,session)
         if not valid_payload(db,payload,session=session,purpose='premium'):
             raise APIError('Bộ nội dung chưa đủ phiên bản và quyền đã duyệt; chưa cấp bài.',503)
@@ -120,4 +122,6 @@ def issue_exam(db,session,payload,key,code,*,purchase_order_id=None):
         db.execute('INSERT INTO exam_items VALUES (?,?,?,?,?)', (eid, position, identity, 1, api.packed(options)))
     db.execute("INSERT INTO exam_attempts(exam_id,student_id,started_at,due_at,status,request_key) VALUES (?,?,?,?,'in_progress',?)",
                (eid, session['student_id'], api.stamp(), api.stamp(api.now()+timedelta(minutes=payload['duration_minutes'])), key))
+    from .practice_sessions import register
+    register(db,'main',eid,session['student_id'],api.owned_attempt(db,session,eid)['due_at'],payload['duration_minutes']*60000)
     return {'exam': api.exam_view(db, api.owned_attempt(db, session, eid))}

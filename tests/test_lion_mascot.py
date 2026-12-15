@@ -27,7 +27,11 @@ class LionMascotTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.directory.cleanup()
 
-    user = platform_tests.PlatformTests.user
+    def user(self,*args,**kwargs):
+        result=platform_tests.PlatformTests.user(self,*args,**kwargs)
+        from mascot_visual_fixture import own_all
+        own_all(result[0])
+        return result
 
     def test_lion_persists_and_authenticated_choice_reaches_arena_and_ranking(self):
         lion, initial, login, password = self.user()

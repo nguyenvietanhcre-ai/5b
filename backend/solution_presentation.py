@@ -70,3 +70,10 @@ def sections(parts):
 def lesson(value):
     if not value: return value
     return {**value,'overview':without_retry(value.get('overview',[])), 'sections':sections(value.get('sections',[]))}
+
+def lines(value):
+    """Separate prose and calculations without splitting decimals or ratios."""
+    value=str(value).replace('\r\n','\n')
+    value=re.sub(r'(?<=[A-Za-zÀ-ỹ]):[ \t]+(?=[(\d])',':\n',value)
+    value=re.sub(r'(?<=[.;])[ \t]+(?=[A-ZĐÀ-Ỹ])','\n',value)
+    return [part.strip() for part in value.split('\n') if part.strip()]

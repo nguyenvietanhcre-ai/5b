@@ -97,9 +97,10 @@
         const quantity=item.quantity||1;
         const timing={subscription:()=>[actions[item.subscriptionAction],lineDates(item,receipt)].filter(Boolean).join(' · '),credits:()=>`${quantity} gói × ${vnd.format(item.unitAmount??item.amount)} · Không hết hạn`,tuition:()=>item.className,exam:()=>[item.questionCount&&item.questionCount+' câu',item.durationMinutes&&item.durationMinutes+' phút'].filter(Boolean).join(' · ')}[type];
         const status=item.fulfillmentStatus||(receipt?'granted':'');
-        const statusLabel={granted:type==='tuition'?'Đã nộp học phí':type==='credits'?'Đã cộng lượt':type==='exam'?'Đã mở bộ đề':'Đã cấp gói',pending:'Chờ xử lý',processing:'Đang xử lý',review:'Đang đối soát',cancelled:'Đã hủy'}[status];
+        const statusLabel={reversed:'Đã rollback quyền gói',granted:type==='tuition'?'Đã nộp học phí':type==='credits'?'Đã cộng lượt':type==='exam'?'Đã mở bộ đề':'Đã cấp gói',pending:'Chờ xử lý',processing:'Đang xử lý',review:'Đang đối soát',cancelled:'Đã hủy'}[status];
         const unavailable=editable&&!availableItem(item);
-        const note=unavailable?item.unavailableReason||'Khoản này chưa thể thanh toán. Xóa để tiếp tục.':timing?.();
+        const referralNote=item.referralReward?' · Gói VIP/VIP+ đầu tiên trong đơn: người giới thiệu nhận 1 tháng '+item.referralReward.tier+'.':'';
+        const note=unavailable?item.unavailableReason||'Khoản này chưa thể thanh toán. Xóa để tiếp tục.':(timing?.()||'')+referralNote;
         return `<li class="family-cart-line" ${attributes} data-item-type="${escape(type)}"><div class="family-cart-line-info"><strong>${title}</strong>${note?`<p class="${unavailable?'family-cart-line-warning':'family-cart-muted'}">${escape(note)}</p>`:''}${statusLabel?`<p class="family-cart-line-state" data-line-state="${escape(status)}">${statusLabel}</p>`:''}</div><strong class="family-cart-line-price">${vnd.format(item.amount)}</strong>${editable?`<div class="family-cart-line-actions">${edit}${remove}</div>`:''}</li>`;
     }
     function editForm(context){
@@ -377,7 +378,7 @@
         } catch(error) {
             if(!active(context))return;
             if(error.code==='family_parent_pin_required'){
-                setMessage(context,'Nhập PIN phụ huynh để tiếp tục.');
+                setMessage(context,'Nhập mật khẩu 5BMath để tiếp tục.');
                 await window.FamilyProfiles.refresh().catch(()=>{});
             } else if(error.status===409){
                 try {
@@ -640,8 +641,11 @@
             finally{host.removeAttribute('aria-busy');buttons.forEach(button=>button.disabled=false);}
         };
     }
-    function loadPlanData(studentId,signal){
-        return Promise.all([request('',undefined,signal),request('/catalog',undefined,signal)]).then(([result,catalog])=>{
+    function loadPlanData(studentId,signal,onCart){
+        const cart=request('/brief',undefined,signal);
+        const selected=request('/catalog?childId='+encodeURIComponent(studentId),undefined,signal);
+        const ready=cart.then(result=>{if(onCart)onCart({cart:result.cart});return result;});
+        return Promise.all([ready,selected]).then(([result,catalog])=>{
             if(!Array.isArray(result.cart?.items)||!Object.hasOwn(catalog.balances||{},studentId))throw new Error('Chưa đọc được giỏ hàng và danh sách gói của con.');
             return {cart:result.cart,catalog};
         });
@@ -705,6 +709,7 @@
             } finally {
                 busy=false;
                 for(const itemButton of [...buttons,...(catalogHost?.querySelectorAll('[data-add-catalog]')||[])])itemButton.disabled=false;
+                renderCatalog();
             }
         }
         if(!current())return;
@@ -715,11 +720,12 @@
             const item=button&&catalogItems(catalog).find(line=>lineKey(line)===button.dataset.addCatalog);
             if(item&&Number(item.studentId)===beneficiaryId&&availableItem(item))add(button,item);
         };
+        return {updateCatalog(value){catalog=value;if(!busy)renderCatalog();}};
     }
 
     function entitlementMarkup(data){
-        const rows=[['question_advanced','Câu Nâng cao'],['question_thinking','Câu Tư duy'],['exam_general','Đề chung'],['exam_school','Đề theo trường'],['mascot','Đổi linh vật']];
-        return `<h2>Lượt học của em</h2><dl class="member-credit-grid">${rows.map(([key,label])=>{const value=data.balances?.[key];const valid=Number.isInteger(value?.remaining)&&value.remaining>=0;return `<div><dt>${label}</dt><dd>${valid?(value.remaining+(key==='mascot'?(data.initialMascotChanges||0):0)):'Chưa tải được'}</dd>${valid&&key!=='mascot'?`<small>Kỳ này ${value.monthly} · Mua riêng ${value.purchased}</small>`:''}</div>`;}).join('')}</dl><p class="member-credit-note">Câu và đề dùng lượt riêng. Lượt của kỳ dùng trước, lượt mua riêng dùng sau. Đổi linh vật và lượt mua riêng không hết hạn.${data.cycleEndsAt?' Kỳ hiện tại đến '+escape(date(data.cycleEndsAt,true))+'.':''}</p>`;
+        const rows=[['question_advanced','Câu Nâng cao'],['question_thinking','Câu Tư duy'],['exam_general','Đề chung'],['exam_school','Đề theo trường'],['mascot','Mở khóa linh vật']];
+        return `<h2>Lượt học của em</h2><dl class="member-credit-grid">${rows.map(([key,label])=>{const value=data.balances?.[key];const valid=Number.isInteger(value?.remaining)&&value.remaining>=0;return `<div><dt>${label}</dt><dd>${valid?(key==='mascot'?'<strong class="companion-credit-count">'+(value.remaining+(data.initialMascotChanges||0))+' lượt</strong>':value.remaining):'Chưa tải được'}</dd>${valid&&key!=='mascot'?`<small>Kỳ này ${value.monthly} · Mua riêng ${value.purchased}</small>`:''}</div>`;}).join('')}</dl><p class="member-credit-note">Câu và đề dùng lượt riêng. Lượt của kỳ dùng trước, lượt mua riêng dùng sau. Mở khóa linh vật và lượt mua riêng không hết hạn.${data.cycleEndsAt?' Kỳ hiện tại đến '+escape(date(data.cycleEndsAt,true))+'.':''}</p>`;
     }
     function mountMemberCredits(panel,options={}){
         if(!panel||typeof PlatformAPI==='undefined'||!PlatformAPI.snapshot?.account?.id)return;
@@ -739,7 +745,7 @@
                 pending=null;
                 const exam=kind.value==='exam_general';if(exam)count.value='10';count.disabled=exam;
                 const n=Number(count.value),units=exam?1:n,left=result.balances[kind.value]?.remaining??0;
-                const tier=PlatformAPI.snapshot.account?.membership,allowed=['VIP','VIP+','SVip'].includes(tier)&&(kind.value!=='question_thinking'||['VIP+','SVip'].includes(tier));
+                const allowed=left>=units;
                 const ready=(result.sourceCounts?.[kind.value]??0)>=n;
                 button.disabled=!allowed||!ready||left<units||!Number.isInteger(n)||n<1||n>100;
                 note.textContent=!allowed?'Cần gói phù hợp để mở loại nội dung này.':!ready?'Kho chưa đủ câu đã phát hành cho lựa chọn này. Chưa trừ lượt.':`Dùng ${units} ${exam?'lượt đề chung':'lượt câu'}, còn ${Math.max(0,left-units)} sau khi tạo thành công.`;

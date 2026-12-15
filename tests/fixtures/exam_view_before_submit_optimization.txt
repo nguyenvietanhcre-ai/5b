@@ -1,0 +1,116 @@
+def exam_view(db, attempt, summary=False, *, annotations=None):
+    submitted = attempt['status'] == 'submitted'
+    from .practice_ai import wallet_eligible
+    ai_eligible=wallet_eligible(db,'main',attempt['id'],attempt['student_id'])
+    explanations={str(r['position']):r['explanation'] for r in db.execute('SELECT position,explanation FROM practice_essay_drafts WHERE attempt_id=?',(attempt['id'],))} if ai_eligible else {}
+    from .wallet_essay_uploads import metadata as essay_files
+    attached_files=essay_files(db,attempt['id']) if ai_eligible else []
+    from .study_retake import root_id, exists, versions_retakable
+    lineage = {'rootExamId':str(root_id(db,attempt['exam_id'])) if exists(db,'study_retakes') else str(attempt['exam_id'])}
+    if submitted:
+        own=db.execute('SELECT owner_student_id,form_id,status FROM exams WHERE id=?',(attempt['exam_id'],)).fetchone()
+        lineage['canRetake']=bool(own and own['owner_student_id']==attempt['student_id'] and own['form_id'] is None and own['status']=='published'
+            and db.execute("SELECT 1 FROM exams WHERE id=? AND status='published'",(int(lineage['rootExamId']),)).fetchone()
+            and versions_retakable(db,attempt['exam_id']))
+    if summary and submitted:
+        from .practice_ai import history_states
+        return {'id':str(attempt['exam_id']),'code':attempt['exam_code'],'title':attempt['title'],
+                'grade':attempt['grade_level'],'submittedAt':attempt['submitted_at'],
+                  'score':round(attempt['earned_points']/attempt['total_points']*10,1),'questions':[],**lineage,**history_states(db,attempt['student_id'],'main').get(str(attempt['exam_id']),{})}
+    if annotations is None:
+        # Reuse only revision-bound public annotations. Drafts, cursor, clock,
+        # shuffled choices and ownership are still read for this request.
+        from .question_annotations import Snapshot
+        annotations=Snapshot(db)
+    answers = {str(r['position']):r['answer'] for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?', (attempt['id'],))}
+    pins={r['position']:r for r in db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='practice_exam_items'").fetchone() else {}
+    questions = []
+    for row in db.execute('SELECT i.position,i.max_points AS item_max_points,i.options_json AS exam_options_json,v.*,q.question_code,t.title topic_title FROM exam_items i '
+                          'JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id '
+                          'JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position', (attempt['exam_id'],)):
+        prompt = json.loads(row['prompt_json'])
+        # options are immutable per exam, not a client-generated shuffle.
+        options = json.loads(row['exam_options_json'])
+        question = {'id':str(row['position']),'text':blocks_text(prompt),'prompt':prompt,
+                    'topicTitle':row['topic_title']}
+        from .answers import response_mode
+        pin=pins.get(row['position'])
+        item_mode=pin['response_mode'] if pin else response_mode(json.loads(row['grading_rule_json']),attempt['response_mode'])
+        if pin:question.update(contentKey=pin['content_key'],topicTitle=pin['topic_title'])
+        from .practice_assessment import main_rule,metadata
+        item_mode=main_rule(json.loads(row['grading_rule_json']),item_mode)
+        question['responseMode']=item_mode
+        question['isEssay']=ai_eligible and item_mode=='essay'
+        question['hasFinalAnswer']=__import__('backend.practice_assessment',fromlist=['has_final_answer']).has_final_answer(json.loads(row['grading_rule_json']))
+        if ai_eligible:question['attachments']=[f for f in attached_files if f['position']==row['position']]
+        question['assessment']={'maxPoints':str(json.loads(row['grading_rule_json']).get('maxPoints',row['item_max_points'])),'version':'practice-essay-20261210-v1'}
+        if item_mode == 'choice':
+            question['options'] = options
+        else:
+            question['answerKind'] = json.loads(row['grading_rule_json']).get('answerKind', 'auto')
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='mcq_versions'").fetchone():
+                metadata=db.execute('SELECT metadata_json FROM mcq_versions WHERE version_id=?',(row['id'],)).fetchone()
+                guide=json.loads(metadata[0]).get('inputGuide') if metadata else None
+                if guide:question['inputGuide']={k:guide[k] for k in ('instruction','labels','units','separator')}
+        if submitted:
+            question['questionCode']=row['question_code']
+            rule = json.loads(row['grading_rule_json'])
+            steps = json.loads(row['solution_steps_json'])
+            question.update(answer=rule['answer'],steps=[blocks_text([b]) for b in steps],
+                            solution=steps,thinking=blocks_text(json.loads(row['hints_json'])))
+            awarded = db.execute('SELECT awarded_points FROM exam_answers WHERE attempt_id=? AND position=?', (attempt['id'],row['position'])).fetchone()
+            question['correct'] = bool(awarded[0]) if awarded else False
+        if annotations is not None:annotations.apply(row['id'],question,submitted=submitted)
+        else:
+            from .curriculum_samples import annotate as annotate_sample
+            annotate_sample(db,row['id'],question,submitted=submitted)
+            from .sgk_free_bank import annotate as annotate_sgk
+            annotate_sgk(db,row['id'],question,submitted=submitted)
+            from .cdnc_bank import annotate as annotate_cdnc
+            annotate_cdnc(db,row['id'],question,submitted=submitted)
+        native_rule=json.loads(row['grading_rule_json'])
+        if native_rule.get('nativeGroups'):
+            question['assessment']={'maxPoints':str(row['item_max_points']),'version':'cdnc-groups-20261213-v1'}
+            question['originalQuestionType']='ESSAY' if native_rule.get('essay') else 'FILL'
+            question['webPracticeMode']='short_answer_proxy'
+            if submitted:
+                from .cdnc_answers import answer_text,evaluate
+                question['answer']=answer_text(native_rule)
+                check=evaluate(answers.get(str(row['position']),''),native_rule)
+                question['correct']=check['correct']
+                question['answerGroupResults']=check['groups']
+                question['earnedPoints']=str(awarded[0] if awarded else 0)
+                if question.get('nativeLesson'):question['lesson']=question['nativeLesson']
+        if attempt['grade_level'] in (1,2):
+            from .learning_journey import tag
+            visual=tag(db,'version:'+str(row['id']))['visual_json']
+            if visual:question['visual']={**json.loads(visual),'examId':attempt['exam_id'],'position':row['position']}
+        questions.append(question)
+    assets = [dict(r) for r in db.execute('SELECT DISTINCT m.* FROM media_assets m JOIN question_assets a ON a.asset_id=m.id '
+                                         'JOIN exam_items i ON i.question_version_id=a.question_version_id WHERE i.exam_id=?', (attempt['exam_id'],))]
+    start = datetime.fromisoformat(attempt['started_at'].replace('Z','+00:00'))
+    due = datetime.fromisoformat(attempt['due_at'].replace('Z','+00:00'))
+    result = {**lineage,'id':str(attempt['exam_id']),'code':attempt['exam_code'],'title':attempt['title'],
+              'grade':attempt['grade_level'],'responseMode':attempt['response_mode'],'questions':questions,'assets':assets,'answers':answers,'aiEligible':ai_eligible,'explanations':explanations,
+              'index':attempt['cursor'],'startedAt':int(start.timestamp()*1000),'expiresAt':int(due.timestamp()*1000)}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='family_exam_revisions'").fetchone():
+        revision = db.execute('SELECT revision FROM family_exam_revisions WHERE attempt_id=?', (attempt['id'],)).fetchone()
+        result['revision'] = revision[0] if revision else 0
+    result['reference']='pilot:'+str(attempt['exam_id']) if db.execute("SELECT 1 FROM sqlite_master WHERE name='pilot_environment'").fetchone() else 'main:'+str(attempt['exam_id'])
+    from .purchased_credits import receipt as purchased_receipt
+    purchased=purchased_receipt(db,attempt['student_id'],attempt['exam_id'])
+    if purchased:result['purchasedCredits']=purchased
+    from .practice_sessions import projection
+    result.update(projection(db,'main',attempt['exam_id']))
+    if result.get('runState')=='running':result['expiresAt']=result['serverTime']+result['remainingMs']
+    if submitted:
+        end = datetime.fromisoformat(attempt['submitted_at'].replace('Z','+00:00'))
+        result.update(submittedAt=attempt['submitted_at'],correct=attempt['earned_points'],
+                      score=round(attempt['earned_points']/attempt['total_points']*10,1),
+                      duration=max(0,int((min(end,due)-start).total_seconds())))
+    if submitted and ai_eligible:result['correct']=sum(q.get('correct')is True for q in questions)
+    if submitted and result.get('totalMs') is not None:result['duration']=max(0,(result['totalMs']-result['remainingMs'])//1000)
+    if submitted:
+        from .practice_ai import attach
+        attach(db,'main',attempt['id'],result)
+    return result

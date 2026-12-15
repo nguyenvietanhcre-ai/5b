@@ -4,7 +4,6 @@ from pathlib import Path
 from . import platform_api as api
 D=Path(__file__).with_name('school-exam-data')
 def initialize(db):
-    if not (D/'catalogue-all.json').exists():return
     packs=json.loads((D/'catalogue-all.json').read_text(encoding='utf-8'))
     for p in packs:
         if type(p.get('source',{}).get('originalQuestionCount')) is int:
@@ -30,12 +29,15 @@ def initialize(db):
             else:db.execute('INSERT INTO school_question_versions VALUES (?,?,?,?,?,?,?,?,?)',values)
             db.execute('INSERT INTO school_paper_items VALUES (?,?,?)',(identity,position,q['id']))
 def load(db):
+    blocked=set()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='question_withdrawals_v1'").fetchone():blocked={r[0]for r in db.execute("SELECT source_key FROM question_withdrawals_v1 WHERE source_kind='school'")}
     result=[]
     for row in db.execute('SELECT * FROM school_paper_versions p WHERE revision=(SELECT max(revision) FROM school_paper_versions WHERE paper_key=p.paper_key) ORDER BY paper_key'):
         p=json.loads(row['payload_json']);p['paperVersionId']=row['id'];p['questions']=[]
         for q in db.execute('SELECT q.* FROM school_paper_items i JOIN school_question_versions q ON q.id=i.question_version_id WHERE i.paper_version_id=? ORDER BY i.position',(row['id'],)):
             prompt=json.loads(q['prompt_json']);value=json.loads(q['solution_json'])
             value.update(id=q['id'],revision=q['revision'],label=q['label'],prompt=prompt,problem='\n'.join(b['text'] for b in prompt),responseMode=q['response_mode'],options=json.loads(q['options_json']),grading=json.loads(q['grading_json']),source=json.loads(q['source_json']))
+            if str(q['id'])+':'+str(q['revision']) in blocked:value['source']['withdrawn']=True
             p['questions'].append(value)
         result.append(p)
     return result
@@ -46,6 +48,7 @@ def source_completeness(paper):
     expected=source.get('originalQuestionCount',len(questions))
     if type(expected) is not int or expected<1:expected=len(questions)
     problems=[]
+    if any(q.get('source',{}).get('withdrawn')for q in questions):problems.append('Có câu đang ngừng cung cấp để kiểm tra; chưa xuất đề.')
     if len(questions)!=expected:problems.append(f'Bản này có {len(questions)}/{expected} vị trí câu nguồn.')
     missing=[q['label'] for q in questions if q.get('source',{}).get('missingSource') or q.get('source',{}).get('missingEssentialFigure')]
     if missing:problems.append('Nguồn thiếu nội dung hoặc hình bắt buộc: '+', '.join(missing)+'.')
@@ -74,6 +77,10 @@ def learning_manifest():
     # Materialized and reviewed metadata, separate from immutable source rows.
     return _learning_manifest()
 
+def presentation_version():
+    from .school_native_text import revision
+    return learning_manifest()['version']+'-source-order-v3-'+revision()
+
 from functools import lru_cache
 @lru_cache(maxsize=1)
 def _learning_manifest():
@@ -90,6 +97,8 @@ def learning_paper(source):
         q.update(originalLabel=q['label'],originalPosition=position,difficulty=profile['difficulty'],difficultyLabel=profile['difficultyLabel'],requiresExplanation=profile['requiresExplanation'],answerFields=copy.deepcopy(profile['fields']),answerInstruction=profile['instruction'],unorderedAnswers=profile['unorderedAnswers'])
         q['options']=[];q['responseMode']='essay' if q['requiresExplanation'] else 'typed'
         q['grading']={'mode':'manual' if q['requiresExplanation'] or any(not f['auto'] for f in q['answerFields']) else 'fields'}
+        from .school_native_text import apply as native_text
+        native_text(q,digest)
         groups.setdefault(profile['group'],[]).append(q)
     ranked=[]
     for group in groups.values():
@@ -97,12 +106,12 @@ def learning_paper(source):
         for q in group:
             q['section']='written' if written else 'answers';q['difficulty']=difficulty;q['difficultyLabel']={1:'Nhận biết',2:'Cơ bản',3:'Vận dụng',4:'Nâng cao',5:'Tư duy'}[difficulty]
         ranked.append((written,difficulty,min(q['originalPosition'] for q in group),group))
-    p['questions']=[q for _,_,_,group in sorted(ranked,key=lambda v:v[:3]) for q in group]
+    p['questions']=sorted((q for group in groups.values() for q in group),key=lambda q:q['originalPosition'])
     for i,q in enumerate(p['questions'],1):q['label']='Câu '+str(i)
-    p['presentation']={'version':manifest['version'],'sourceIds':[q['id'] for q in source['questions']],'sourceOrder':[q['originalPosition'] for q in p['questions']],'review':manifest['review']}
+    p['presentation']={'version':presentation_version(),'sourceIds':[q['id'] for q in source['questions']],'sourceOrder':[q['originalPosition'] for q in p['questions']],'review':manifest['review']}
     p['title']+=' · Bản luyện'
     p['review']=p['review'].replace('đúng thứ tự và các ý','giữ các ý và nhãn câu gốc')
-    p['review']+=' Bản luyện được sắp xếp dễ đến khó; phần cần lập luận ở cuối. Số câu gốc được giữ để đối chiếu.'
+    p['review']+=' Các câu giữ thứ tự đề gốc và được đánh số liên tục. Nhãn câu gốc được giữ để đối chiếu.'
     if not source_completeness(p)['exportableSource']:raise api.APIError('Bản luyện chưa giữ đủ nguồn.',409)
     return p
 
@@ -115,6 +124,12 @@ def response_values(question,answer):
     else:
         try:values=json.loads(answer)
         except (ValueError,TypeError):raise api.APIError('Hãy nhập bài làm đúng các ô trả lời.')
+    if isinstance(values,dict):
+        # Preserve old saved text from the short-lived AI overlay, while grading
+        # the original free fields. The submitted JSON is never rewritten here.
+        if 'explanation' not in {f['id'] for f in fields} and set(values)-{f['id'] for f in fields}=={'explanation'}:
+            values={k:v for k,v in values.items() if k!='explanation'}
+        values={**{f['id']:'' for f in fields if f['kind']=='explanation'},**values}
     if not isinstance(values,dict) or set(values)!={f['id'] for f in fields}:raise api.APIError('Thiếu ô trả lời hoặc có ô không hợp lệ.')
     for f in fields:
         value=values[f['id']]
@@ -145,6 +160,15 @@ def answer_key(value):
     return {'bằngnhau':'=','nhỏhơn':'<','béhơn':'<','lớnhơn':'>'}.get(compact,compact)
 
 def response_result(question,answer):
+    if question.get('nativeGroups') or question.get('grading',{}).get('nativeGroups'):
+        from .cdnc_answers import evaluate
+        try:
+            values=json.loads(answer)
+            if isinstance(values,dict):
+                values.pop('explanation',None);answer=json.dumps(values,ensure_ascii=False)
+        except (ValueError,TypeError):pass
+        result=evaluate(answer,{'nativeGroups':question.get('nativeGroups')or question['grading']['nativeGroups']})
+        return result['correct'],result['groups']
     values=response_values(question,answer);fields=question['answerFields'];details=[]
     short=[f for f in fields if f['kind']!='explanation']
     if question.get('unorderedAnswers') and all(f['auto'] for f in short):

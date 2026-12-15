@@ -20,6 +20,8 @@ class MascotIntegrationTests(unittest.TestCase):
             for i,pet,xp in [(0,'sprout',98),(1,'dolphin',120)]:
                 client=Client(server)
                 session=client.call('auth/register',{'login':'mascot-integration-'+str(i),'password':'Only-QA-Integration-2026','name':'Mầm thử','birthYear':academic()[0]-10})
+                from mascot_visual_fixture import own_all
+                own_all(client)
                 client.call('mascot',{'mascot':pet})
                 with connect(dbpath,True) as db:
                     db.execute('UPDATE student_companions SET xp=? WHERE student_id=(SELECT id FROM students WHERE account_id=?)',(xp,session['account']['id']))

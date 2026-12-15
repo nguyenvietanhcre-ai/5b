@@ -4,7 +4,7 @@ from pathlib import Path
 
 FRONTEND = Path(__file__).resolve().parent.parent / 'frontend'
 CORE = ('index.html', 'admissions.html', 'app.js', 'platform-api.js',
-        'nickname-policy.js', 'themes.js', 'themes.css', 'styles.css',
+        'shared-requests.js', 'nickname-policy.js', 'themes.js', 'themes.css', 'styles.css',
         '5bmath-logo.svg', '5bmath-icon.svg',
         'manifest.webmanifest', '5bmath-app-192.png', '5bmath-app-512.png', '5bmath-app-maskable-512.png', 'apple-touch-icon.png', 'demo-rectangle.svg',
         'mascots.webp', 'admissions.js', 'admissions.css')
@@ -24,12 +24,15 @@ def public_assets():
     files.update(('school-exams/index.html','school-exams.js','school-exams.css'))
     files.update(('learning-journey/student.html','learning-journey/staff.html','learning-journey.js','learning-journey.css','visual-manipulatives.js'))
     files.update(('ai-feedback/index.html', 'ai-feedback.js', 'ai-feedback.css'))
+    files.update(('email-center/index.html','email-center.js','email-center.css'))
+    files.update(('weekly-reports/index.html','weekly-reports.js','weekly-reports.css'))
     files.update(('sgk-math.js','free-sgk-bank.js','free-sgk-bank.css','free-sgk-bank/index.html'))
     files.update(('free-sgk-demo/index.html','free-sgk-demo.js','free-sgk-demo.css'))
     for folder in ('arena-art', 'theme-art'):
         for item in (FRONTEND / folder).rglob('*'):
             if item.is_file() and item.suffix in ('.webp', '.png', '.svg', '.json', '.js'):
                 files.add(item.relative_to(FRONTEND).as_posix())
+    files.update(('question-actions.js','question-actions.css','question-feedback-staff.js'))
     for name in files:
         resolved = (FRONTEND / name).resolve()
         if not resolved.is_relative_to(FRONTEND.resolve()) or not resolved.is_file():

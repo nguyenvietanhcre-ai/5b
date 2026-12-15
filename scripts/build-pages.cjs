@@ -18,6 +18,8 @@ if (fs.readdirSync(output).length) throw new Error('The output directory must be
 
 const live = ['python', 'cloudflare-live'].includes(target);
 const template = fs.readFileSync(path.join(frontend, 'index.html'), 'utf8');
+const identityMatch = template.match(/    <!-- 5BMath installed app identity -->[\s\S]*?    <!-- \/5BMath installed app identity -->/);
+if (!identityMatch) throw new Error('Missing shared installed-app identity');
 const sitemap = [];
 for (const [id, page] of Object.entries(pages)) {
     const canonical = new URL(page.path, site).href;
@@ -64,6 +66,7 @@ for (const directory of ['arena-art', 'theme-art']) {
 siteShell.copyExtra(frontend,output,target);
 }
 const root = target === 'github' ? '/5b/' : '/';
+const installedAppIdentity = identityMatch[0].replace(/href="\//g, 'href="' + root);
 fs.writeFileSync(path.join(output, '404.html'), `<!doctype html>
 <html lang="vi" data-theme="clay-sprout">
 <head>
@@ -75,6 +78,7 @@ fs.writeFileSync(path.join(output, '404.html'), `<!doctype html>
     <script src="${root}page-loading.js"></script>
     <link rel="stylesheet" href="${root}styles.css">
     <link rel="stylesheet" href="${root}themes.css">
+${installedAppIdentity}
 </head>
 <body>
     ${template.match(/<aside class="page-loader"[\s\S]*?<\/aside>/)[0]}

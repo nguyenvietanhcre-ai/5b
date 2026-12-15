@@ -5,7 +5,7 @@ from . import platform_api as api
 
 
 GAMES = {'duel': 'Đấu trí', 'capture_flag': 'Cướp Cờ', 'animal_race': 'Đua Thú', 'boss': 'Boss chung'}
-VISIBLE_GAMES = ('duel', 'boss', 'animal_race')
+VISIBLE_GAMES = ('duel', 'boss', 'capture_flag')
 MAX_LIMIT = 1000
 
 

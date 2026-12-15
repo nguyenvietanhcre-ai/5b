@@ -3,18 +3,20 @@
   const view = document.getElementById('family-view'), notice = document.getElementById('family-status'), profiles = window.FamilyProfiles;
   if (!view || !profiles) return;
   let busy = false, currentPage = '', protectedPage = false, suspended = null, childManagement = null, parentGameUsage = null;
-  const gameNames = {duel: 'Đấu trí', boss: 'Boss chung', animal_race: 'Đua Thú'};
+  const gameNames = {duel: 'Đấu trí', boss: 'Boss chung', capture_flag: 'Cướp Cờ'};
   const gameLimitIds = Object.keys(gameNames);
   const gameLimitsAction = 'children/game-limits';
   const gameUsageUnavailable = 'Chưa xem được lượt chơi.';
   const gameUsageLoading = 'Đang cập nhật lượt chơi…';
-  let resetToken = new URLSearchParams(location.hash.slice(1)).get('token') || '';
-  if(resetToken) history.replaceState(null,'','/gia-dinh/?mode=reset');
+  function resetTokenFromLocation(){const values=new URLSearchParams(location.hash.slice(1)).getAll('token');return values.length===1?values[0]:'';}
+  let resetToken = resetTokenFromLocation();
+  if(new URLSearchParams(location.hash.slice(1)).has('token'))history.replaceState(null,'','/gia-dinh/?mode=reset'+location.hash);
+  function leaveReset(target){resetToken='';history.replaceState(null,'',target);}
   const state = () => profiles.state, config = () => profiles.config;
   const node = (tag,text,cls) => { const n=document.createElement(tag); if(text !== undefined) n.textContent=String(text); if(cls)n.className=cls; return n; };
   function status(message='',error=false){notice.textContent=message;notice.dataset.error=String(error);}
   function syncShellView(){const map={parent:'overview','add-child':'addchild',devices:'account',account:'account',password:'account','delete-account':'account','logout-all':'account','parent-pin':'account','child-pin':'overview',cart:'cart','cart-locked':'cart'};if(state().authenticated)window.AppShell?.setView({role:'parent',view:map[currentPage]||'overview'});}
-  function clear(page,privatePage=false){closeChildManagement(false);clearParentGameUsage();if(currentPage==='cart')window.FamilyCart?.unmount();view.replaceChildren();status();currentPage=page;protectedPage=privatePage;syncShellView();}
+  function clear(page,privatePage=false){document.body.classList.remove('family-first-child');document.body.classList.toggle('family-auth',['login','register','forgot','reset','create-password'].includes(page));closeChildManagement(false);clearParentGameUsage();if(currentPage==='cart')window.FamilyCart?.unmount();view.replaceChildren();status();currentPage=page;protectedPage=privatePage;syncShellView();}
   function title(text,help){view.append(node('h2',text));if(help)view.append(node('p',help));}
   function button(text,action,cls=''){return UIControls.create(document,text,{className:cls,onClick:()=>run(action)});}
   function link(text,href){const a=node('a',text);a.href=href;return a;}
@@ -23,50 +25,96 @@
   function check(form,text,name,required=false,checked=false){const label=node('label',undefined,'family-check'),input=node('input');input.type='checkbox';input.name=name;input.required=required;input.checked=checked;label.append(input,node('span',text));form.append(label);return input;}
   function requestKey(){if(typeof crypto.randomUUID==='function')return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const hex=Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('');return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);}
   function form(onSubmit,text){const f=node('form',undefined,'family-form'),submit=UIControls.create(document,text,{type:'submit'});f.addEventListener('submit',event=>{event.preventDefault();if(!f.reportValidity())return;const data=Object.fromEntries(new FormData(f));data.requestKey=f.requestKey ||= requestKey();run(()=>onSubmit(data,f));});return {f,submit};}
-  async function run(action){if(busy)return;busy=true;status('Đang xử lý…');view.setAttribute('aria-busy','true');const buttons=[...view.querySelectorAll('button')].map(b=>({node:b,disabled:b.disabled,busy:b.getAttribute('aria-busy')}));buttons.forEach(({node:b,disabled})=>{b.disabled=true;if(!disabled)b.setAttribute('aria-busy','true');});try{await action();if(notice.textContent==='Đang xử lý…')status();}catch(e){if(e.familyAccessChanged){clearParentGameUsage();suspended=null;view.replaceChildren();protectedPage=false;title('Hồ sơ vừa thay đổi','Mở lại để dùng đúng hồ sơ trên máy này.');actions(button('Mở gia đình',async()=>{await profiles.refresh();await home();},'secondary'));}else if(e.status===401&&state().authenticated===false){login();}status(e.message||'Chưa thể kết nối. Vui lòng thử lại.',true);}finally{busy=false;view.removeAttribute('aria-busy');buttons.forEach(({node:b,disabled,busy})=>{b.disabled=disabled;if(busy===null)b.removeAttribute('aria-busy');else b.setAttribute('aria-busy',busy);});}}
+  async function run(action){if(busy)return;busy=true;status('Đang xử lý…');view.setAttribute('aria-busy','true');const buttons=[...view.querySelectorAll('button')].map(b=>({node:b,disabled:b.disabled,busy:b.getAttribute('aria-busy')}));buttons.forEach(({node:b,disabled})=>{b.disabled=true;if(!disabled)b.setAttribute('aria-busy','true');});try{await action();if(notice.textContent==='Đang xử lý…')status();}catch(e){if(e.code==='family_password_setup_required'){await profiles.refresh().catch(()=>{});if(state().authenticated)createPassword();else login();}else if(e.familyAccessChanged){clearParentGameUsage();suspended=null;view.replaceChildren();protectedPage=false;title('Hồ sơ vừa thay đổi','Mở lại để dùng đúng hồ sơ trên máy này.');actions(button('Mở gia đình',async()=>{await profiles.refresh();await home();},'secondary'));}else if(e.status===401&&state().authenticated===false){login();}status(e.message||'Chưa thể kết nối. Vui lòng thử lại.',true);}finally{busy=false;view.removeAttribute('aria-busy');buttons.forEach(({node:b,disabled,busy})=>{b.disabled=disabled;if(busy===null)b.removeAttribute('aria-busy');else b.setAttribute('aria-busy',busy);});}}
   function legal(data){return {accepted:data.consent==='on',version:config().legalVersion,name:data.parentName||state().family?.parentName||state().family?.name||'Phụ huynh',contact:data.email||state().family?.email||'',role:'parent'};}
   async function api(action,data){return profiles.request(action,data);}
-  function login(register=false){
-    clear(register?'register':'login');title(register?'Cùng con bắt đầu':'Chào ba mẹ!',register?'Tạo tài khoản của ba mẹ, rồi mở góc học riêng cho con.':'Đăng nhập một lần, chọn đúng hồ sơ trên từng máy.');
-    const tabs=node('div',undefined,'family-tabs');tabs.append(button('Đăng nhập',()=>login(false),register?'secondary':''),button('Đăng ký 5BMath',()=>login(true),register?'':'secondary'));view.append(tabs);
+  function authBrand(){const brand=node('div',undefined,'family-auth-brand'),logo=node('img');logo.src='/5bmath-logo.svg';logo.alt='5BMath Gieo Mầm Toán';logo.width=160;logo.height=64;brand.append(logo);view.prepend(brand);}
+  function authField(form,label,name,type,attrs){const input=field(form,label,name,type,attrs);input.placeholder=label;input.setAttribute('aria-label',label);input.parentElement.classList.add('family-auth-field');return input;}
+  function authPasswordToggles(f){f.querySelectorAll('input[type=password]').forEach(input=>{const holder=node('span',undefined,'family-password-wrap'),toggle=button('Hiện',()=>{const show=input.type==='password';input.type=show?'text':'password';toggle.textContent=show?'Ẩn':'Hiện';toggle.setAttribute('aria-label',(show?'Ẩn ':'Hiện ')+(input.name==='confirm'?'mật khẩu nhập lại':'mật khẩu'));toggle.setAttribute('aria-pressed',String(show));},'family-password-toggle');toggle.setAttribute('aria-label','Hiện '+(input.name==='confirm'?'mật khẩu nhập lại':'mật khẩu'));toggle.setAttribute('aria-pressed','false');input.replaceWith(holder);holder.append(input,toggle);});}
+  function googleMark(){
+    const ns='http://www.w3.org/2000/svg',mark=document.createElementNS(ns,'svg');mark.setAttribute('viewBox','0 0 48 48');mark.setAttribute('class','family-google-mark');mark.setAttribute('aria-hidden','true');mark.setAttribute('focusable','false');
+    for(const [fill,d] of [['#4285F4','M43.61 24.46c0-1.36-.12-2.66-.35-3.92H24v7.42h11a9.4 9.4 0 0 1-4.08 6.15v5.1h6.6c3.86-3.56 6.09-8.8 6.09-14.75Z'],['#34A853','M24 44c5.5 0 10.1-1.82 13.47-4.94l-6.6-5.1c-1.82 1.22-4.14 1.95-6.87 1.95-5.3 0-9.8-3.58-11.41-8.4H5.77v5.27A20 20 0 0 0 24 44Z'],['#FBBC05','M12.59 27.51A12 12 0 0 1 11.96 24c0-1.22.22-2.4.63-3.51v-5.27H5.77A20 20 0 0 0 4 24c0 3.22.77 6.27 1.77 8.78l6.82-5.27Z'],['#EA4335','M24 12.09c3 0 5.69 1.03 7.81 3.05l5.86-5.86C34.09 5.96 29.5 4 24 4A20 20 0 0 0 5.77 15.22l6.82 5.27c1.6-4.82 6.11-8.4 11.41-8.4Z']]){const path=document.createElementNS(ns,'path');path.setAttribute('fill',fill);path.setAttribute('d',d);mark.append(path);}return mark;
+  }
+  function createPassword(){
+    clear('create-password');title('Tạo mật khẩu');authBrand();
     const {f,submit}=form(async data=>{
-      const payload={email:data.email,password:data.password,remember:data.remember==='on'};
-      if(register){if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');Object.assign(payload,{requestKey:data.requestKey,legalConsent:legal(data)});}
+      if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');
+      await api('password/setup',{newPassword:data.password,confirmPassword:data.confirm});f.reset();history.replaceState(null,'','/gia-dinh/');return home();
+    },'Tiếp tục');
+    authField(f,'Mật khẩu','password','password',{minlength:6,maxlength:128,autocomplete:'new-password'});
+    authField(f,'Nhập lại mật khẩu','confirm','password',{minlength:6,maxlength:128,autocomplete:'new-password'});
+    authPasswordToggles(f);f.append(submit);view.append(f);
+  }
+  function login(register=false){
+    clear(register?'register':'login');title(register?'Đăng ký':'Đăng nhập');authBrand();
+    if(register)view.append(node('p','Tặng 7 ngày gói VIP+ cho hồ sơ con đầu tiên.','family-help'));
+    const tabs=node('div',undefined,'family-tabs');tabs.append(button('Đăng nhập',()=>login(false),register?'secondary':''),button('Đăng ký 5BMath',()=>login(true),register?'':'secondary'));view.append(tabs);
+    tabs.querySelectorAll('button').forEach((b,index)=>b.setAttribute('aria-pressed',String(index===(register?1:0))));
+    const {f,submit}=form(async data=>{
+      const identifier=String(data.email||'').trim();
+      if(!register&&!identifier.includes('@')){
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+        try{
+          const response=await fetch('/api/v1/auth/login?view=identity',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({login:identifier,password:data.password}),signal:controller.signal});
+          let result;try{result=await response.json();}catch{throw new Error('Máy chủ chưa sẵn sàng. Vui lòng thử lại.');}
+          if(!response.ok)throw new Error(result.error||'Chưa thể đăng nhập. Vui lòng thử lại.');
+          f.reset();
+          location.assign(result.principal==='staff'?(result.user?.role==='admin'?'/quan-tri/':'/giao-vien/'):'/tai-khoan/');
+          return;
+        }catch(error){
+          if(error.name==='AbortError'||error instanceof TypeError)throw new Error('Kết nối bị gián đoạn. Vui lòng thử lại.');
+          throw error;
+        }finally{clearTimeout(timeout);}
+      }
+      const payload={email:identifier,password:data.password,remember:true};
+      if(register){if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');Object.assign(payload,{requestKey:data.requestKey,legalConsent:legal({...data,consent:'on'}),referralCode:data.referralCode||''});}
       await api(register?'register':'login',payload);
-      f.reset();if(state().onboarding?.needsChild||!state().children?.length)return addChild(true);
+      f.reset();if(state().onboarding?.needsPassword)return createPassword();if(state().onboarding?.needsChild||!state().children?.length)return addChild(true);
       if(profiles.profileOf().type==='child'&&new URLSearchParams(location.search).get('view')!=='cart')return location.assign(profiles.destination());
       return home();
     },register?'Tạo tài khoản':'Đăng nhập');
-    field(f,'Email của ba mẹ','email','email',{autocomplete:'username',maxlength:254});
-    field(f,'Mật khẩu 5BMath','password','password',{autocomplete:register?'new-password':'current-password',minlength:register?6:1,maxlength:128});
-    if(register)field(f,'Nhập lại mật khẩu','confirm','password',{autocomplete:'new-password',minlength:6,maxlength:128});
+    authField(f,register?'Email của ba mẹ':'Email hoặc tên đăng nhập','email',register?'email':'text',{autocomplete:'username',autocapitalize:'none',spellcheck:'false',maxlength:254});
+    authField(f,register?'Mật khẩu 5BMath (từ 6 ký tự)':'Mật khẩu 5BMath','password','password',{autocomplete:register?'new-password':'current-password',minlength:register?6:1,maxlength:128});
+    if(register){authField(f,'Nhập lại mật khẩu','confirm','password',{autocomplete:'new-password',minlength:6,maxlength:128});const code=authField(f,'Mã giới thiệu (không bắt buộc)','referralCode','text',{required:false,maxlength:12,autocomplete:'off',autocapitalize:'characters',spellcheck:'false'});code.value=new URLSearchParams(location.search).get('ref')||'';}
     else f.append(button('Lấy lại mật khẩu',forgotPassword,'family-text-button'));
-    if(register){f.append(node('p','Mật khẩu từ 6 ký tự.','family-help'),link('Điều khoản sử dụng','/dieu-khoan/'),link('Thông báo dữ liệu','/bao-ve-du-lieu/'));check(f,'Tôi là người lớn và đồng ý với điều khoản sử dụng, thông báo dữ liệu.','consent',true);}
-    check(f,'Ghi nhớ tài khoản trên máy này trong 30 ngày','remember',false,true);f.append(submit);view.append(f);
-    view.append(node('hr',undefined,'family-divider'),link('Tài khoản hiện có / giáo viên','/?legacy_login=1'));
+    authPasswordToggles(f);
+    f.append(submit);view.append(f);
+    const google=button('Tiếp tục với Google',async()=>{
+      if(!config().google?.available){status(config().google?.reason||'Đăng ký Google đang chờ kết nối.');return;}
+      google.disabled=true;
+      try{const data=await api('google/start',{acceptedTerms:true,legalVersion:config().legalVersion,referralCode:register?String(new FormData(f).get('referralCode')||''):''});location.assign(data.url);}catch(e){status(e.message);google.disabled=false;}
+    },'family-google-button');
+    google.prepend(googleMark());
+    const group=node('div',undefined,'family-google-signup');group.append(node('span','hoặc'),google);
+    view.append(group);
+    const googleError=new URLSearchParams(location.search).get('google');
+    if(googleError){const messages={existing:'Email này đã có tài khoản 5BMath. Ba mẹ vui lòng đăng nhập bằng mật khẩu hiện có; hệ thống không tự ghép tài khoản.',cancelled:'Ba mẹ đã hủy đăng nhập Google.',unavailable:'Đăng ký Google đang chờ kết nối.',terms_changed:'Điều khoản vừa đổi. Ba mẹ vui lòng thử lại.',failed:'Chưa thể đăng nhập Google. Ba mẹ vui lòng thử lại.'};status(messages[googleError]||messages.failed);history.replaceState(null,'','/gia-dinh/');}
+
   }
   async function home(){
+    if(new URLSearchParams(location.search).get('mode')==='forgot')return forgotPassword();
     const requestedView=new URLSearchParams(location.search).get('view');
     if(resetToken||new URLSearchParams(location.search).get('reset')==='1'||new URLSearchParams(location.search).get('mode')==='reset')return resetPassword();
     if(!state().authenticated){if(resetToken||new URLSearchParams(location.search).get('mode')==='reset'||new URLSearchParams(location.search).get('reset')==='1')return resetPassword();return login(new URLSearchParams(location.search).get('mode')==='register');}
-    if(state().onboarding?.needsChild||!state().children?.length)return addChild(true);
-    if(state().onboarding?.needsParentPin)return parentGate();
+    if(state().onboarding?.needsPassword)return createPassword();
+    const parentLanding=['parent','overview','account','devices','cart'].includes(requestedView)&&state().scope==='parent_full'&&profiles.profileOf().type==='parent';
+    if((state().onboarding?.needsChild||!state().children?.length)&&!parentLanding)return addChild(true);
+
     if(requestedView==='cart'){
       if(state().device?.childOnly){clear('cart-locked');title('Giỏ hàng gia đình','Ba mẹ mở giỏ trên thiết bị được phép dùng hồ sơ phụ huynh.');return;}
       if(state().scope!=='parent_full'){lockedShell('cart');return profiles.open({target:'parent',stay:true,onSuccess:()=>navigate('cart',false)});}
       return navigate('cart',false);
     }
     if(profiles.profileOf().type==='parent'||['parent','overview','addchild','devices','account'].includes(requestedView))return full(()=>navigate(requestedView||'overview',false));
-    clear('profiles');title('Mình dùng hồ sơ nào?','Mỗi con có góc học riêng. Chọn hồ sơ rồi nhập PIN của hồ sơ đó.');
+    clear('profiles');title('Mình dùng hồ sơ nào?','Mỗi con có góc học riêng. Chọn hồ sơ của con để vào học.');
     const grid=node('div',undefined,'family-grid');
     if(!state().device?.childOnly){const b=button('',()=>profiles.open({target:'parent',stay:true,onSuccess:()=>{history.replaceState(null,'','/gia-dinh/?view=parent');return parent();}}),'family-child');b.append(profiles.avatar({type:'parent'}),node('strong','Góc Phụ Huynh'));grid.append(b);}
     for(const child of state().children||[]){const b=button('',()=>profiles.open({target:{type:'child',childId:child.id}}),'family-child');b.dataset.childId=String(child.id);b.append(profiles.avatar({type:'child',childId:child.id}),node('strong',child.nickname||child.name),node('span','Lớp '+child.grade));grid.append(b);}view.append(grid);
     actions(button('Đăng xuất máy này',logout,'secondary'));
   }
-  function full(next){return state().scope==='parent_full'?next():profiles.open({target:'parent',stay:true,onSuccess:next});}
-  function parentGate(){if(state().scope==='parent_full')return parent();if(state().onboarding?.needsParentPin)return state().children?.length?setupExistingParent():addChild(true);lockedShell();profiles.open({target:'parent',stay:true,onSuccess:parent});}
-  function setupExistingParent(){clear('setup-parent');title('Đặt PIN phụ huynh','Ba mẹ đặt PIN 6 số để mở các chức năng quản lý. Hồ sơ và tiến độ hiện có của con vẫn được giữ.');if(!state().onboarding?.canSetupParentPin){view.append(node('p','Ba mẹ cần đăng nhập lại để thiết lập PIN lần đầu.'));actions(button('Đăng nhập lại',logout));return;}const {f,submit}=form(async data=>{await api('parent/pin/setup',{pin:data.pin});f.reset();return parent();},'Lưu PIN phụ huynh');field(f,'PIN phụ huynh · 6 số','pin','password',{inputmode:'numeric',pattern:'[0-9]{6}',minlength:6,maxlength:6,autocomplete:'new-password'});f.append(submit);view.append(f);}
-  function lockedShell(page){clearParentGameUsage();view.replaceChildren();status();currentPage=page==='cart'?'cart-locked':'parent-locked';protectedPage=false;syncShellView();title(page==='cart'?'Giỏ hàng gia đình':'Góc Phụ Huynh','Nhập PIN phụ huynh để tiếp tục.');actions(button('Mở bằng PIN phụ huynh',()=>profiles.open({target:'parent',stay:true,onSuccess:restoreParent})),button('Chọn hồ sơ',()=>profiles.open(),'secondary'));}
+  function full(next){if(state().onboarding?.needsPassword)return createPassword();return state().scope==='parent_full'?next():profiles.open({target:'parent',stay:true,onSuccess:next});}
+  function parentGate(){if(state().scope==='parent_full')return parent();lockedShell();profiles.open({target:'parent',stay:true,onSuccess:parent});}
+  function lockedShell(page){clearParentGameUsage();view.replaceChildren();status();currentPage=page==='cart'?'cart-locked':'parent-locked';protectedPage=false;syncShellView();title(page==='cart'?'Giỏ hàng gia đình':'Góc Phụ Huynh','Nhập mật khẩu 5BMath để tiếp tục.');actions(button('Mở bằng mật khẩu',()=>profiles.open({target:'parent',stay:true,onSuccess:restoreParent})),button('Chọn hồ sơ',()=>profiles.open(),'secondary'));}
   function membershipLabel(value){return typeof value==='string'?value:value?.label||value?.name||value?.tier||value?.membership||'Chưa có thông tin';}
   function canReadGameUsage(context) {
     const s = state();
@@ -201,7 +249,7 @@
       card.setAttribute('aria-labelledby', childTitle.id);
       card.dataset.childId = String(child.id);
       head.append(profiles.avatar({type:'child',childId:child.id}), childTitle);
-      card.append(head,node('p','Lớp '+child.grade+' · '+(child.pinSet===true?'Có mã PIN':child.pinSet===false?'Không dùng mã PIN':'Chưa có thông tin PIN'),'family-child-meta'));
+      card.append(head,node('p','Lớp '+child.grade,'family-child-meta'));
       if(child.membership)card.append(node('p','Gói học: '+membershipLabel(child.membership),'family-badge'));
       const creditPanel=node('section',undefined,'family-credit-summary');
       creditPanel.append(node('h4','Lượt xuất của con'));
@@ -226,10 +274,18 @@
       manage.setAttribute('aria-describedby', childTitle.id);
       manage.addEventListener('click', () => openChildManagement(child, manage));
       head.append(manage);
-      const row=node('div',undefined,'family-actions');row.append(button('Chọn gói học',()=>full(()=>manageChild(child,'/nang-cap/'))),button('Đổi mã PIN',()=>full(()=>setPin(child)),'secondary'));card.append(row);view.append(card);window.LearningJourney?.mountParent(card,child,context);
+      const row=node('div',undefined,'family-actions');row.append(button('Chọn gói học',()=>full(()=>manageChild(child,'/nang-cap/'))));card.append(row);view.append(card);window.LearningJourney?.mountParent(card,child,context);
     }
     const footer = node('div', undefined, 'family-actions family-overview-actions');
-    footer.append(button('Thêm con', () => full(() => addChild(false))));
+    const capacity=state().childCapacity,add=button('Thêm con', () => full(() => addChild(false)));
+    add.dataset.familyAddChild='';
+    if(capacity){
+      const count=node('p',capacity.used>capacity.limit?'Đã tạo '+capacity.used+' hồ sơ con · Giới hạn tạo: '+capacity.limit:'Hồ sơ con: '+capacity.used+'/'+capacity.limit,'family-help');
+      count.dataset.childCapacitySummary='';footer.append(count);
+      add.disabled=!capacity.canAdd;
+      if(capacity.remaining===0)add.title='Tài khoản đã đạt giới hạn '+capacity.limit+' hồ sơ con.';
+    }
+    footer.append(add);
     view.append(footer);
     applyGameUsage(batch, result.gameUsage, result.overview?.map(child => child.gameUsage));
   }
@@ -387,12 +443,60 @@
     title.focus({preventScroll: true});
     load();
   }
-  function navigate(target,update=true){const views={overview:parent,parent:parent,addchild:()=>addChild(false),devices:account,account,cart};if(!views[target])target='overview';if(target==='devices')target='account';if(update)history.replaceState(null,'','/gia-dinh/?view='+target);return full(views[target]);}
+  function navigate(target,update=true){if(state().onboarding?.needsPassword)return createPassword();const views={overview:parent,parent:parent,addchild:()=>addChild(false),devices:account,account,cart};if(!views[target])target='overview';if(target==='devices')target='account';if(update)history.replaceState(null,'','/gia-dinh/?view='+target);return full(views[target]);}
   function cart(){clear('cart',true);const section=node('div',undefined,'family-cart');view.append(section);return window.FamilyCart?.mount(section);}
+
+  function displayDate(value){return value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Chưa có';}
+  async function loadRewards(section){
+    const context=state().context;
+    const active=()=>section.isConnected&&currentPage==='account'&&state().context===context&&profiles.profileOf().type==='parent';
+    section.replaceChildren(node('h3','Giới thiệu & phần thưởng'),node('p','Đang tải gói thưởng…'));
+    try{
+      const data=await api('referrals');if(!active())return;
+      section.replaceChildren(node('h3','Giới thiệu & phần thưởng'));
+      section.append(node('p','Giới thiệu gia đình mới: khi họ mua VIP/VIP+ lần đầu, ba mẹ nhận 1 tháng cùng hạng. Gói câu hỏi/đề không áp dụng.'));
+      const code=node('strong',data.code,'family-referral-code'),copyRow=node('div',undefined,'family-actions');
+      const copy=async text=>{try{await navigator.clipboard.writeText(text);status('Đã sao chép.');}catch{status('Chưa sao chép tự động được. Ba mẹ chọn mã hoặc liên kết để sao chép.');}};
+      const share=node('a','Liên kết giới thiệu');share.href=location.origin+'/gia-dinh/?mode=register&ref='+encodeURIComponent(data.code);
+      copyRow.append(code,button('Sao chép mã',()=>copy(data.code),'secondary'),button('Sao chép liên kết',()=>copy(share.href),'secondary'));section.append(copyRow,share);
+      if(data.referrerCode)section.append(node('p','Mã người giới thiệu: '+data.referrerCode,'family-help'));
+      else if(data.eligible){const{f,submit}=form(async b=>{await api('referrals/attribute',{code:b.code});await loadRewards(section);status('Đã lưu mã người giới thiệu.');},'Lưu mã');field(f,'Mã người giới thiệu (nếu có)','code','text',{maxlength:12,autocomplete:'off'});f.append(submit);section.append(f);}
+      const grid=node('div',undefined,'family-reward-list');
+      if(!data.rewards.length)grid.append(node('p','Chưa có gói thưởng. Gói chưa dùng được giữ để ba mẹ áp dụng khi cần.','family-help'));
+      for(const reward of data.rewards){
+        const card=node('article',undefined,'family-reward-card');card.dataset.rewardId=String(reward.id);
+        card.append(node('h4','1 tháng '+reward.tier),node('strong',({available:'Chưa dùng',applied:'Đã áp dụng',revoked:'Đã thu hồi'})[reward.status]),node('p','Nhận ngày '+displayDate(reward.granted_at),'family-help'));
+        if(reward.student_id)card.append(node('p','Con nhận: '+reward.child_name),node('p',displayDate(reward.starts_at)+' → '+displayDate(reward.ends_at),'family-help'));
+        if(reward.status==='revoked')card.append(node('p','Giao dịch nguồn đã được admin hủy/hoàn tiền.','family-help'));
+        if(reward.status==='available'){
+          const label=node('label','Chọn con nhận gói','family-field'),select=node('select');select.setAttribute('aria-label','Con nhận gói thưởng '+reward.id);const empty=node('option','Chọn một con');empty.value='';select.append(empty);
+          for(const child of state().children||[]){const o=node('option',child.name||child.nickname);o.value=child.id;select.append(o);}label.append(select);
+          const confirmation=node('div',undefined,'family-reward-confirmation');
+          card.append(label,button('Xem trước áp dụng',async()=>{if(!select.value)throw Error('Ba mẹ chọn một con để nhận gói.');const childId=Number(select.value),p=await api('referrals/preview',{rewardId:reward.id,childId});if(!active())return;confirmation.replaceChildren(node('p','Áp dụng 1 tháng '+p.tier+' cho '+p.childName+'. Từ '+displayDate(p.startsAt)+' đến '+displayDate(p.endsAt)+'. Gói đang có được giữ, gói thưởng xếp sau thời hạn hiện có.'),button('Xác nhận áp dụng',async()=>{await api('referrals/apply',{rewardId:reward.id,childId,previewToken:p.previewToken});if(active()){await loadRewards(section);status('Đã áp dụng gói thưởng cho con.');}}),button('Hủy',()=>confirmation.replaceChildren(),'secondary'));}),confirmation);
+          select.addEventListener('change',()=>confirmation.replaceChildren());
+        }
+        grid.append(card);
+      }
+      section.append(grid,node('h3','Thông báo tài khoản'));
+      if(!data.notices.length)section.append(node('p','Chưa có thông báo.','family-help'));
+      for(const n of data.notices){const row=node('article',undefined,'family-notice');row.dataset.read=String(Boolean(n.read_at));row.append(node('strong',n.title),node('p',n.body),node('small',displayDate(n.created_at)));section.append(row);}
+      const unread=data.notices.filter(n=>!n.read_at).map(n=>n.id);if(unread.length)section.append(button('Đánh dấu đã đọc',async()=>{await api('referrals/read',{ids:unread});if(active())await loadRewards(section);},'secondary'));
+      section.append(node('h3','Gói đã mua · Hủy / hoàn tiền'),node('p','Gửi yêu cầu để admin đối soát. Quyền học chỉ thay đổi sau khi admin xác nhận; chuyển trả tiền được xử lý riêng.','family-help'));
+      for(const order of data.subscriptions){
+        const row=node('article',undefined,'family-reward-card');row.dataset.paymentOrderId=String(order.id);row.append(node('strong',order.tier+' · '+order.child_name+' · '+(order.period==='year'?'12 tháng':'1 tháng')),node('p','Mã giao dịch: '+order.reference,'family-help'));if(order.id===data.firstSubscriptionOrderId)row.append(node('p','Gói VIP/VIP+ đầu tiên của tài khoản','family-help'));
+        if(order.subscription_reversed_at)row.append(node('p','Đã rollback ngày '+displayDate(order.subscription_reversed_at)));
+        else if(order.request_id)row.append(node('p',order.resolved_at?'Đã xử lý yêu cầu':'Yêu cầu đang chờ admin xử lý'));
+        else{const area=node('div');row.append(button('Yêu cầu hủy / hoàn tiền',()=>{const{f,submit}=form(async b=>{await api('subscription-requests',{orderId:order.id,kind:b.kind,message:b.message});if(active()){await loadRewards(section);status('Đã gửi yêu cầu. Gói học chưa thay đổi.');}},'Gửi yêu cầu');const label=node('label','Loại yêu cầu','family-field'),choice=node('select');choice.name='kind';for(const [value,text]of [['cancel','Hủy gói'],['refund','Hoàn tiền']]){const o=node('option',text);o.value=value;choice.append(o);}label.append(choice);f.append(label);field(f,'Lý do / nội dung yêu cầu','message','text',{minlength:3,maxlength:2000});f.append(submit);area.replaceChildren(f,button('Đóng',()=>area.replaceChildren(),'secondary'));},'secondary'),area);}
+        section.append(row);
+      }
+    }catch(error){if(active()){section.replaceChildren(node('h3','Giới thiệu & phần thưởng'),node('p',error.message));section.append(button('Tải lại phần thưởng',()=>loadRewards(section),'secondary'));}}
+  }
+
   async function account(){
     clear('account',true);title('Tài khoản phụ huynh','Quản lý thông tin đăng nhập và quyền truy cập của gia đình.');
     if(state().family?.email)view.append(node('p',state().family.email,'family-account-email'));
-    actions(button('Đổi mật khẩu',()=>full(passwordForm)),button('Đổi PIN phụ huynh',()=>full(()=>setPin()),'secondary'));
+    actions(button('Đổi mật khẩu',()=>full(passwordForm)));
+    const rewardSection=node('section',undefined,'family-rewards');view.append(rewardSection);loadRewards(rewardSection);
     const section=node('section',undefined,'family-account-devices'),heading=node('h3','Thiết bị đăng nhập'),list=node('div');
     heading.id='family-devices-title';section.setAttribute('aria-labelledby',heading.id);list.setAttribute('aria-live','polite');list.append(node('p','Đang đọc các thiết bị…','family-help'));
     section.append(heading,list);view.append(section);
@@ -418,36 +522,36 @@
     }
     if(!list.childNodes.length)list.append(node('p','Chưa có thiết bị để hiển thị.','family-help'));
   }
-  function deleteAccount(){clear('delete-account',true);title('Xóa tài khoản gia đình','Đóng tài khoản sẽ đăng xuất mọi thiết bị và ngừng quyền truy cập của gia đình. Chứng từ giao dịch được giữ theo yêu cầu lưu trữ; thao tác này không xóa ngay mọi bản ghi.');const {f,submit}=form(async data=>{if(data.confirm!=='on')throw new Error('Ba mẹ cần xác nhận đóng tài khoản.');await api('account/delete',{pin:data.pin,confirm:'XOA TAI KHOAN'});f.reset();profiles.accept({authenticated:false});login();status('Tài khoản đã đóng. Các thiết bị đã được đăng xuất.');},'Xác nhận xóa tài khoản');field(f,'PIN phụ huynh · 6 số','pin','password',{inputmode:'numeric',pattern:'[0-9]{6}',maxlength:6,autocomplete:'off'});check(f,'Tôi xác nhận đóng tài khoản gia đình và ngừng quyền truy cập của các hồ sơ con.','confirm',true);submit.className='danger';f.append(submit);view.append(f);actions(button('Giữ tài khoản',account,'secondary'));}
-  function forgotPassword(){clear('forgot');title('Lấy lại mật khẩu','Nhập email của ba mẹ để nhận liên kết xác nhận và tự đặt mật khẩu mới.');if(config().passwordReset?.delivery==='local-test')view.append(node('p','Bản thử cục bộ: liên kết được gửi vào hộp thư thử nghiệm của 5BMath.','family-help'));const {f,submit}=form(async data=>{await api('password/reset/request',{email:data.email});f.reset();status('Nếu email có tài khoản, liên kết đặt lại mật khẩu sẽ được gửi đến hộp thư. Vui lòng kiểm tra thư đến.');},'Gửi liên kết xác nhận');field(f,'Email của ba mẹ','email','email',{autocomplete:'email',maxlength:254});f.append(submit);view.append(f);actions(button('Về đăng nhập',()=>login(),'family-text-button'));}
-  function resetPassword(){clear('reset');title('Đặt mật khẩu mới','Chỉ khi xác nhận tại đây, mật khẩu mới có hiệu lực và các thiết bị cũ được đăng xuất.');if(!resetToken){view.append(node('p','Liên kết thiếu mã xác nhận. Ba mẹ vui lòng yêu cầu liên kết mới.'));actions(button('Lấy liên kết mới',forgotPassword));return;}const {f,submit}=form(async data=>{if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');await api('password/reset/confirm',{token:resetToken,newPassword:data.password,confirmPassword:data.confirm});resetToken='';f.reset();login();status('Đã đặt mật khẩu mới. Ba mẹ đăng nhập lại để tiếp tục.');},'Xác nhận mật khẩu mới');field(f,'Mật khẩu mới','password','password',{minlength:6,maxlength:128,autocomplete:'new-password'});field(f,'Nhập lại mật khẩu mới','confirm','password',{minlength:6,maxlength:128,autocomplete:'new-password'});f.append(submit);view.append(f);actions(button('Lấy liên kết mới',()=>{resetToken='';forgotPassword();},'family-text-button'));}
+  function deleteAccount(){clear('delete-account',true);title('Xóa tài khoản gia đình','Đóng tài khoản sẽ đăng xuất mọi thiết bị và ngừng quyền truy cập của gia đình. Chứng từ giao dịch được giữ theo yêu cầu lưu trữ; thao tác này không xóa ngay mọi bản ghi.');const {f,submit}=form(async data=>{if(data.confirm!=='on')throw new Error('Ba mẹ cần xác nhận đóng tài khoản.');await api('account/delete',{password:data.password,confirm:'XOA TAI KHOAN'});f.reset();profiles.accept({authenticated:false});login();status('Tài khoản đã đóng. Các thiết bị đã được đăng xuất.');},'Xác nhận xóa tài khoản');field(f,'Mật khẩu 5BMath','password','password',{maxlength:128,autocomplete:'current-password'});check(f,'Tôi xác nhận đóng tài khoản gia đình và ngừng quyền truy cập của các hồ sơ con.','confirm',true);submit.className='danger';f.append(submit);view.append(f);actions(button('Giữ tài khoản',account,'secondary'));}
+  function forgotPassword(){clear('forgot');authBrand();title('Lấy lại mật khẩu','Nhập email của ba mẹ để nhận liên kết xác nhận và tự đặt mật khẩu mới.');const {f,submit}=form(async data=>{await api('password/reset/request',{email:data.email});f.reset();status('Vui lòng kiểm tra hộp thư.');},'Gửi liên kết xác nhận');authField(f,'Email của ba mẹ','email','email',{autocomplete:'email',maxlength:254});f.append(submit);view.append(f);const back=node('div',undefined,'family-auth-back');back.append(link('Về đăng nhập','/gia-dinh/'));view.append(back);}
+  function resetPassword(){clear('reset');authBrand();title('Đặt mật khẩu mới','Đặt mật khẩu mới để mở Góc Phụ Huynh.');if(!resetToken){view.append(node('p','Liên kết thiếu mã xác nhận. Ba mẹ vui lòng yêu cầu liên kết mới.'));actions(button('Lấy liên kết mới',()=>{leaveReset('/gia-dinh/?mode=forgot');forgotPassword();}));return;}const {f,submit}=form(async data=>{if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');await api('password/reset/confirm',{token:resetToken,newPassword:data.password,confirmPassword:data.confirm});f.reset();leaveReset('/gia-dinh/?view=parent');return home();},'Xác nhận mật khẩu mới');authField(f,'Mật khẩu mới (từ 6 ký tự)','password','password',{minlength:6,maxlength:128,autocomplete:'new-password'});authField(f,'Nhập lại mật khẩu mới','confirm','password',{minlength:6,maxlength:128,autocomplete:'new-password'});authPasswordToggles(f);f.append(submit);view.append(f);const back=node('div',undefined,'family-auth-back');back.append(button('Về đăng nhập',()=>{leaveReset('/gia-dinh/');login();},'family-text-button'),button('Lấy liên kết mới',()=>{leaveReset('/gia-dinh/?mode=forgot');forgotPassword();},'family-text-button'));view.append(back);}
 
     async function manageChild(child,destination){await api('parent/select',{childId:child.id});const next=new URLSearchParams(location.search).get('next');location.assign(safePath(next,destination));}
   function addChild(first=false){
-    clear('add-child',state().scope==='parent_full');title(first?'Tạo góc học cho bé':'Thêm góc học cho con','Chọn tên gọi, năm sinh và Bạn Đồng Hành. Ba mẹ có thể đặt mã PIN riêng cho con hoặc chọn không dùng mã PIN.');
+    if(state().onboarding?.needsPassword)return createPassword();
+    if(state().device?.childOnly){
+      clear('add-child');title('Thêm hồ sơ con','Ba mẹ mở Góc Phụ Huynh trên thiết bị được phép quản lý gia đình.');return;
+    }
+    const capacity=state().childCapacity;
+    if(capacity?.remaining===0){
+      clear('add-child',true);title('Đã đủ '+capacity.limit+' hồ sơ con','Mỗi tài khoản chỉ được tạo tối đa '+capacity.limit+' hồ sơ con.');
+      actions(button('Về Góc Phụ Huynh',()=>full(parent),'secondary'));return;
+    }
+    if(capacity?.canAdd===false)return full(()=>addChild(first));
+    clear('add-child',!first);document.body.classList.toggle('family-first-child',first);title(first?'Tạo hồ sơ con':'Thêm hồ sơ con');
     const {f,submit}=form(async data=>{
-      if(state().onboarding?.needsParentPin){await api('parent/pin/setup',{pin:data.parentPin});f.querySelector('[data-parent-bootstrap]')?.remove();protectedPage=true;}
-      if(state().scope!=='parent_full'){profiles.open({target:'parent',stay:true,onSuccess:()=>create(data)});return;}
-      return create(data);
-    },first?'Tạo hồ sơ và vào học':'Thêm con');
-    async function create(data){const result=await api('children/add',{name:data.nickname,birthYear:Number(data.birthYear),mascot:data.mascot,...(data.noPin==='on'?{noPin:true}:{pin:data.pin}),requestKey:data.requestKey,legalConsent:legal(data)});const childId=result.addedChildId||state().children?.at(-1)?.id;if(first){await api('select',{childId,pin:data.noPin==='on'?'':data.pin});f.reset();location.assign('/tai-khoan/');}else{f.reset();await parent();status('Đã thêm góc học cho con.');}}
-    field(f,'Tên gọi của con','nickname','text',{maxlength:40,autocomplete:'off'});
-    const birth=field(f,'Năm sinh của con','birthYear','number',{min:1900,max:new Date().getFullYear(),step:1,inputmode:'numeric',placeholder:'Ví dụ: 2016'});
-    const grade=node('p','Nhập năm sinh thật. Lớp học ban đầu được gợi ý theo năm học.','family-help');birth.addEventListener('input',()=>{const d=new Date(),year=d.getFullYear()-(d.getMonth()<6?1:0),g=Math.max(1,Math.min(5,year-Number(birth.value)-5));grade.textContent=birth.value?'Lớp học ban đầu: Lớp '+g+'.':'Nhập năm sinh thật. Lớp học ban đầu được gợi ý theo năm học.';});f.append(grade);
-    const choices=node('fieldset',undefined,'family-companions');choices.append(node('legend','Bạn Đồng Hành của con'));const grid=node('div',undefined,'family-companion-grid');
-    for(const companion of config().companions||[]){const label=node('label',undefined,'family-companion'),input=node('input');input.type='radio';input.name='mascot';input.value=companion.code;input.required=true;label.append(input,profiles.companionAvatar(companion.code),node('span',companion.name));grid.append(label);}choices.append(grid);f.append(choices);
-    optionalChildPin(f,'PIN riêng của con · 4 số');
-    if(state().onboarding?.needsParentPin){const setup=node('fieldset');setup.dataset.parentBootstrap='';setup.append(node('legend','Khóa Góc Phụ Huynh'),node('p','Ba mẹ đặt PIN 6 số để quản lý hồ sơ, gói học và thiết bị. Giữ PIN này cho ba mẹ.','family-help'));field(setup,'PIN phụ huynh · 6 số','parentPin','password',{inputmode:'numeric',pattern:'[0-9]{6}',minlength:6,maxlength:6,autocomplete:'new-password'});f.append(setup);if(!state().onboarding.canSetupParentPin){setup.replaceChildren(node('p','Phiên thiết lập PIN đã hết hạn. Ba mẹ đăng nhập lại để tiếp tục.'));actions(button('Đăng nhập lại',logout,'secondary'));submit.disabled=true;}}
-    f.append(link('Thông báo dữ liệu và quyền của gia đình','/bao-ve-du-lieu/'));check(f,'Tôi là người lớn chịu trách nhiệm quản lý hồ sơ này và đồng ý lưu thông tin cần thiết cho việc học của con.','consent',true);f.append(submit);view.append(f);
+      let result;
+      try{result=await api('children/add',{name:data.nickname,age:Number(data.age),requestKey:data.requestKey});}
+      catch(error){if(error.code==='family_child_limit_reached'){await profiles.refresh();addChild(first);return;}throw error;}
+      const childId=result.addedChildId;
+      if(first){await api('select',{childId});f.reset();location.assign('/tai-khoan/');}
+      else{f.reset();await parent();status('Đã thêm hồ sơ con.');}
+    },'Tạo hồ sơ con');
+    field(f,'Tên con','nickname','text',{maxlength:40,autocomplete:'off'});
+    field(f,'Tuổi con','age','number',{min:1,max:18,step:1,inputmode:'numeric',placeholder:'Ví dụ: 10'});
+    f.append(submit);view.append(f);
   }
-  function optionalChildPin(f,label,noPin=false){
-    const toggle=check(f,'Không dùng mã PIN','noPin',false,noPin);
-    const input=field(f,label,'pin','password',{inputmode:'numeric',pattern:'[0-9]{4}',minlength:4,maxlength:4,autocomplete:'new-password'});
-    const help=node('p','Khi không dùng PIN, người đang cầm thiết bị đã đăng nhập có thể mở hồ sơ con.','family-help');f.append(help);
-    const sync=()=>{input.required=!toggle.checked;input.disabled=toggle.checked;input.closest('label').hidden=toggle.checked;help.hidden=!toggle.checked;};toggle.addEventListener('change',sync);sync();return input;
-  }
-  function setPin(child){clear(child?'child-pin':'parent-pin',true);title(child?'Mã PIN của '+(child.nickname||child.name):'Đổi PIN phụ huynh',child?'Chọn dùng PIN riêng hoặc không dùng mã PIN cho hồ sơ con.':'PIN phụ huynh gồm 6 số và luôn cần để mở các chức năng quản lý.');const {f,submit}=form(async data=>{await api(child?'child/pin':'parent/pin',child?{childId:child.id,...(data.noPin==='on'?{noPin:true}:{pin:data.pin})}:{pin:data.pin});f.reset();await parent();status('Đã lưu lựa chọn mã PIN.');},'Lưu lựa chọn');if(child)optionalChildPin(f,'PIN mới · 4 số',child.pinSet===false);else field(f,'PIN mới','pin','password',{inputmode:'numeric',pattern:'[0-9]{6}',minlength:6,maxlength:6,autocomplete:'new-password'});f.append(submit);view.append(f);}
-  function passwordForm(){clear('password',true);title('Đổi mật khẩu 5BMath','Mật khẩu từ 6 ký tự, dùng để đăng nhập. Sau khi đổi, các máy cần đăng nhập lại.');const {f,submit}=form(async data=>{if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');await api('password',{newPassword:data.password});f.reset();login();status('Đã đổi mật khẩu. Ba mẹ đăng nhập lại để tiếp tục.');},'Lưu mật khẩu');field(f,'Mật khẩu mới','password','password',{minlength:6,maxlength:128,autocomplete:'new-password'});field(f,'Nhập lại mật khẩu mới','confirm','password',{minlength:6,maxlength:128,autocomplete:'new-password'});f.append(submit);view.append(f);actions(button('Quay lại',()=>full(parent),'secondary'));}
+  function passwordForm(){clear('password',true);title('Đổi mật khẩu 5BMath','Mật khẩu từ 6 ký tự, dùng để đăng nhập.');const {f,submit}=form(async data=>{if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');await api('password',{newPassword:data.password,confirmPassword:data.confirm});f.reset();await navigate('account');status('Đã đổi mật khẩu.');},'Lưu mật khẩu');field(f,'Mật khẩu mới','password','password',{minlength:6,maxlength:128,autocomplete:'new-password'});field(f,'Nhập lại mật khẩu mới','confirm','password',{minlength:6,maxlength:128,autocomplete:'new-password'});authPasswordToggles(f);f.append(submit);view.append(f);actions(button('Quay lại',()=>navigate('account'),'secondary'));}
   function logoutAllPrompt(){clear('logout-all',true);title('Đăng xuất tất cả thiết bị?','Các máy của ba mẹ và các con đều cần đăng nhập lại. Tiến độ học vẫn được giữ.');actions(button('Đăng xuất tất cả',()=>full(async()=>{await api('devices/logout-all',{});profiles.accept({authenticated:false});login();status('Đã đăng xuất tất cả thiết bị.');}),'danger'),button('Giữ đăng nhập',()=>full(account),'secondary'));}
   async function logout(){await api('logout',{});suspended=null;profiles.accept({authenticated:false});login();}
   function safePath(value,fallback){if(typeof value!=='string'||!/^\/(?!\/)/.test(value)||/[\\\u0000-\u0020\u007f]/.test(value))return fallback;try{const target=new URL(value,location.origin);return target.origin===location.origin?target.pathname+target.search+target.hash:fallback;}catch{return fallback;}}
@@ -473,6 +577,7 @@
   window.addEventListener('focus',refreshParentGameUsage);
   document.addEventListener('visibilitychange',refreshParentGameUsage);
   window.addEventListener('online',refreshParentGameUsage);
+  window.addEventListener('hashchange',()=>{if(new URLSearchParams(location.hash.slice(1)).has('token')||currentPage==='reset'){history.replaceState(null,'','/gia-dinh/?mode=reset'+location.hash);if(busy){location.reload();return;}resetToken=resetTokenFromLocation();run(home);}});
   window.addEventListener('pageshow',event=>{if(event.persisted)refreshParentGameUsage();});
   window.addEventListener('pagehide',()=>{
     closeChildManagement(false);

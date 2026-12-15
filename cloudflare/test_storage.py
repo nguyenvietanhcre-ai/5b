@@ -60,6 +60,35 @@ class FakeStorage:
 
 
 class StorageTests(unittest.TestCase):
+    def test_nested_read_snapshot_never_rolls_back_outer_submission(self):
+        def submit():
+            with self.database.connect(True) as writer:
+                writer.execute("INSERT INTO ledger VALUES(1,'submitted')")
+            with self.database.connect() as reader:
+                reader.execute('PRAGMA query_only=ON')
+                self.assertTrue(reader.in_transaction)
+                self.assertEqual(reader.execute('SELECT count(*) FROM ledger').fetchone()[0],1)
+                reader.rollback();reader.execute('PRAGMA query_only=OFF')
+        self.database.run(submit)
+        self.assertEqual(self.rows(),[(1,'submitted')])
+
+    def test_level_zero_migration_staging_tables_stay_in_main_transaction(self):
+        self.assertFalse(any('CREATE TEMP TABLE' in sql.upper() for sql in self.storage.writes))
+        self.assertFalse(self.storage.db.execute("SELECT name FROM sqlite_master WHERE name IN ('member_bank_levels_v1_saved','cdnc_question_versions_v1_saved')").fetchall())
+
+    def test_read_snapshot_is_request_local_and_never_allows_writes(self):
+        def read():
+            with self.database.connect() as db:
+                db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
+                self.assertTrue(db.in_transaction)
+                self.assertEqual(db.execute('PRAGMA query_only').fetchone()[0],1)
+                self.assertEqual(db.execute('SELECT 1').fetchmany(1)[0][0],1)
+                with self.assertRaises(sqlite3.OperationalError):db.execute('UPDATE accounts SET status=status')
+                db.rollback();db.execute('PRAGMA query_only=OFF')
+                self.assertFalse(db.in_transaction)
+        self.database.run(read)
+        self.assertFalse(Connection(self.database)._query_only)
+
     def test_entitlement_debit_uses_active_transaction_and_retry_spends_once(self):
         from backend import entitlement_ledger as ledger
         self.assertFalse(Connection(self.database).in_transaction)
@@ -255,7 +284,7 @@ class StorageTests(unittest.TestCase):
                 principal.append(dict(api.register(handler,db,{'login':'claims-storage-player','name':'Mầm Xanh','birthYear':api.academic()[0]-10,'password':'claims-storage-only'},credential)))
         self.database.run(setup)
         def admit():
-            with self.database.connect(True) as db:return claims.group_admission(handler,db,principal[0],game,{'mode':'animal_race','requestKey':'storage-claims-key'},'create',5)
+            with self.database.connect(True) as db:return claims.group_admission(handler,db,principal[0],game,{'mode':'capture_flag','requestKey':'storage-claims-key'},'create',5)
         first=self.database.run(admit);again=self.database.run(admit)
         self.assertEqual(first['gameClaim']['claimId'],again['gameClaim']['claimId'])
         def conflict():

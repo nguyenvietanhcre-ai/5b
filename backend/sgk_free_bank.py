@@ -8,6 +8,27 @@ from .lesson_library import validate_svg
 from .sgk_editorial import current as editorial
 
 def packed(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+
+def option_display_map(metadata):
+    options,displays=metadata.get('options'),metadata.get('optionDisplay')
+    if not isinstance(options,list) or not isinstance(displays,list) or len(options)!=len(displays):return {}
+    if any(not isinstance(value,str) for value in options+displays) or len(set(options))!=len(options):return {}
+    return dict(zip(options,displays))
+
+def aligned_option_display(metadata,options):
+    by_value=option_display_map(metadata)
+    return [by_value.get(value,value) for value in options]
+
+def align_question_options(question):
+    by_value=question.get('optionDisplayByValue')
+    if isinstance(by_value,dict) and isinstance(question.get('options'),list):
+        question['optionDisplay']=[by_value.get(value,value) for value in question['options']]
+
+def annotate_presentation(question,metadata):
+    question.update({k:metadata[k] for k in ('promptLines','dataTable','curriculum') if k in metadata})
+    if 'optionDisplay' in metadata:
+        question['optionDisplayByValue']=option_display_map(metadata)
+        align_question_options(question)
 def content_pin(v,metadata,image_sha):return hashlib.sha256((pin_digest(v)+'\n'+metadata+'\n'+(image_sha or '')).encode()).hexdigest()
 def exists(db):return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='sgk_free_questions'").fetchone())
 def active(db):
@@ -22,6 +43,9 @@ def namespace(db):
 
 def info(db,identity):
     if not exists(db):return None
+    from .sgk_lesson_supplements import info as supplement_info
+    supplement=supplement_info(db,identity)
+    if supplement:return supplement
     if editorial(db):
         item=db.execute('SELECT s.* FROM sgk_editorial_versions s JOIN sgk_editorial_batches b ON b.revision=s.edition WHERE s.version_id=? AND b.active=1',(identity,)).fetchone()
         if item:return item
@@ -30,6 +54,11 @@ def info(db,identity):
 def allowed(db,identity,*,session=None,purpose='practice',public_game=False,**_):
     entry=info(db,identity)
     if entry is None:return None
+    if db.execute("SELECT 1 FROM question_withdrawals_v1 w WHERE(w.source_kind='native'AND w.source_key=?)OR(w.source_kind='core'AND w.source_key=CAST((SELECT question_id FROM question_versions WHERE id=?)AS TEXT))",(str(identity),identity)).fetchone():return False
+    if 'lesson_key' in entry.keys():
+        v=version(db,identity)
+        valid=bool(v and v['status']=='published' and entry['status']=='ready' and content_pin(v,entry['metadata_json'],entry['image_sha'])==entry['pin_sha256'])
+        return bool(valid and (purpose=='self-study' or purpose=='practice' and session and session['student_id']))
     if editorial(db) and 'edition' not in entry.keys():return False
     if editorial(db) and entry['revision']!=db.execute('SELECT max(revision) FROM sgk_editorial_versions WHERE content_key=?',(entry['content_key'],)).fetchone()[0]:return False
     if not json.loads(entry['metadata_json'])['stem'].strip():return False
@@ -47,20 +76,20 @@ def math_blocks(text):
         result.append({'type':'math','latex':r'\frac{'+a+'}{'+b+'}', 'text':match[0], 'mathml':'<math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>'+a+'</mn><mn>'+b+'</mn></mfrac></math>'});last=match.end()
     if last<len(text):result.append({'type':'text','text':text[last:]})
     return result or [{'type':'text','text':text}]
-def image(db,sha):
+def image(db,sha,asset=None):
     if not sha:return None
-    row=db.execute('SELECT * FROM sgk_free_assets WHERE sha256=?',(sha,)).fetchone()
+    row=asset if asset is not None else db.execute('SELECT * FROM sgk_free_assets WHERE sha256=?',(sha,)).fetchone()
     if not row or hashlib.sha256(row['payload']).hexdigest()!=sha:raise api.APIError('Hình minh họa cần được kiểm tra lại.',503)
     from xml.etree import ElementTree as ET
     svg=ET.fromstring(row['payload']);description=svg.find('{http://www.w3.org/2000/svg}desc');title=svg.find('{http://www.w3.org/2000/svg}title')
     caption=''.join((description if description is not None else title).itertext()) if description is not None or title is not None else ''
     return {'dataUrl':'data:image/svg+xml;base64,'+base64.b64encode(row['payload']).decode(),'alt':row['alt'],'width':row['width'],'height':row['height'],'captionMode':'compact','caption':caption[:600]}
-def public_question(db,row,review=False):
+def public_question(db,row,review=False,assets=None):
     q=json.loads(row['metadata_json'])
     result={k:q[k] for k in ('id','revision','grade','stem','options','responseMode','topicTitle','sourceLevel')}
     result.update(text=q['stem'],prompt=math_blocks(q['stem']),contentKey=q['id'],solutionMode='summary',reviewStatus=q['reviewStatus'])
-    result.update({k:q[k] for k in ('promptLines','optionDisplay','dataTable','curriculum') if k in q})
-    if row['image_sha']:result['sampleDiagram']=image(db,row['image_sha'])
+    annotate_presentation(result,q)
+    if row['image_sha']:result['sampleDiagram']=image(db,row['image_sha'],(assets or {}).get(row['image_sha']))
     if review:result.update(answer=q['answer'],summary=q['summary'],solution=math_blocks(q['summary']),steps=[q['summary']],choiceRationales=q['choiceRationales'])
     return result
 def rows(db,grade,level=None,topic=''):
@@ -68,11 +97,19 @@ def rows(db,grade,level=None,topic=''):
     sql="SELECT s.* FROM sgk_free_questions s JOIN sgk_free_batches b ON b.revision=s.batch_revision JOIN question_versions v ON v.id=s.version_id WHERE s.grade=? AND s.status='ready' AND b.active=1 AND v.status='published'"
     if editorial(db):sql="SELECT s.* FROM sgk_editorial_versions s JOIN sgk_editorial_batches b ON b.revision=s.edition JOIN question_versions v ON v.id=s.version_id WHERE s.grade=? AND s.status='ready' AND b.active=1 AND v.status='published' AND s.revision=(SELECT max(n.revision) FROM sgk_editorial_versions n WHERE n.content_key=s.content_key)"
     args=[grade]
+    from .question_feedback import exclusions
+    blocked,cores=exclusions(db)
+    if blocked:sql+=' AND v.id NOT IN('+','.join('?'for _ in blocked)+')';args.extend(sorted(blocked))
+    if cores:sql+=' AND v.question_id NOT IN('+','.join('?'for _ in cores)+')';args.extend(sorted(cores))
     if level is not None:sql+=' AND s.source_level=?';args.append(level)
     if topic:sql+=' AND s.topic_key=?';args.append(topic)
-    return [r for r in db.execute(sql+' ORDER BY s.content_key',args).fetchall() if json.loads(r['metadata_json'])['stem'].strip() and content_pin(version(db,r['version_id']),r['metadata_json'],r['image_sha'])==r['pin_sha256']]
-def catalogue(db,grade):
-    available=rows(db,grade);topics={}
+    from .question_access import PIN_KEYS
+    columns=','.join(('q.' if k in ('grade_id','topic_id') else 'v.')+k+' AS pin_'+k for k in PIN_KEYS)
+    sql=sql.replace('SELECT s.*','SELECT s.*,'+columns,1).replace(' WHERE s.grade=?',' JOIN questions q ON q.id=v.question_id WHERE s.grade=?',1)
+    return [r for r in db.execute(sql+' ORDER BY s.content_key',args).fetchall() if json.loads(r['metadata_json'])['stem'].strip() and content_pin({k:r['pin_'+k] for k in PIN_KEYS},r['metadata_json'],r['image_sha'])==r['pin_sha256']]
+def catalogue(db,grade,*,available=None):
+    if available is None:available=rows(db,grade)
+    topics={}
     for r in available:
         if r['topic_key'] not in topics:
             q=json.loads(r['metadata_json']);topics[r['topic_key']]={'id':r['topic_key'],'title':q['topicTitle'],'count':0}
@@ -81,25 +118,36 @@ def catalogue(db,grade):
 def annotate(db,identity,q,submitted=False):
     entry=info(db,identity)
     if entry is None:return
-    q.update(contentKey=entry['content_key'],solutionMode='summary',sourceLabel='SGK Free · tự kiểm, chờ giáo viên thẩm định')
-    meta=json.loads(entry['metadata_json']);q.update({k:meta[k] for k in ('promptLines','optionDisplay','dataTable','curriculum') if k in meta})
+    q.update(contentKey=entry['content_key'],solutionMode='summary',sourceLabel='Toán SGK')
+    meta=json.loads(entry['metadata_json']);annotate_presentation(q,meta)
     if entry['image_sha']:q['sampleDiagram']=image(db,entry['image_sha'])
     if submitted:
         meta=json.loads(entry['metadata_json']);q.update(summary=meta['summary'],solution=math_blocks(meta['summary']),steps=[meta['summary']])
+        if 'lesson_key' in entry.keys():q.update(solutionMode='detailed',sampleBand='sgk-lesson-supplement',thinking=meta['thinking'],keyPoint=meta['keyPoint'],choiceRationales=meta['choiceRationales'])
 def game_rows(db,grade,level=None):
     # The client cannot expand the cutoff with scope=all or a forged week.
     # Fail closed on legacy packs without a verified weekly mapping.
     if not editorial(db):return []
-    week=api.academic()[1]
-    return [r for r in rows(db,grade,level) if r['available_week']<=week]
+    from .game_bank_cache import rows as cached_rows
+    return cached_rows(db,grade,level)
+
+def game_candidates(db,grade,levels):
+    # game_rows is bound to this transaction's source revision and week. Its
+    # rows already passed the active/latest/published/ready/stem/content-pin
+    # checks in rows(); repeating allowed() for every selected Free question
+    # adds about twelve SQL round trips per item while holding the writer.
+    # Supplements take precedence in info() and never belong to game pools.
+    # Read that exclusion live: supplement edits need no cached permission.
+    from .sgk_lesson_supplements import exists as supplements_exist
+    excluded={r[0] for r in db.execute('SELECT version_id FROM sgk_lesson_supplements_v1')} if supplements_exist(db) else set()
+    return [r for level in levels for r in game_rows(db,grade,level) if r['version_id'] not in excluded]
 
 def game_questions(db,grade,difficulty=0,scope='weekly',count=20):
     if not active(db):return None
     levels=(-1,0) if difficulty==0 else (min(1,difficulty-1),)
-    pool=[r for level in levels for r in game_rows(db,grade,level)]
+    pool=game_candidates(db,grade,levels)
     candidates=[];seen=set();secrets.SystemRandom().shuffle(pool)
     for r in pool:
-        if not allowed(db,r['version_id'],purpose='arena',public_game=True):continue
         meta=json.loads(r['metadata_json']);signature=packed([meta['stem'],sorted(meta['options'])])
         if signature in seen:continue
         seen.add(signature);q=public_question(db,r,False)
@@ -131,6 +179,7 @@ class GroupSource:
     @property
     def questions(self):
         with api.connect(self.path) as db:
+            db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
             result=[]
             for g in range(1,6):
                 pool=[r for r in game_rows(db,g) if r['source_level'] in (-1,0)]
@@ -138,6 +187,7 @@ class GroupSource:
             return result
     def select(self,grade,mode):
         with api.connect(self.path) as db:
+            db.execute('BEGIN')
             count=min(80,sum(r['source_level'] in (-1,0) for r in game_rows(db,grade)))
             if count<20:raise api.APIError('Chưa đủ câu SGK đã học đến tuần '+str(api.academic()[1])+'.',503)
             return game_questions(db,grade,0,'weekly',count)
@@ -186,18 +236,40 @@ def dispatch(handler,method,path,body):
             return {'exam':exam},200
         raise api.APIError('Không tìm thấy chức năng.',404)
 
-def boss_questions(db,revision=None):
+def boss_questions(db,revision=None,count=100):
     """Local user-authorized adapter; never manufactures a teacher attestation."""
     if not active(db):return None,()
     if not editorial(db):return None,()
     key=namespace(db).replace('sgk-free:','sgk-free-')
     if revision and revision!=key:return None,()
-    result=[]
+    from .question_access import PIN_KEYS
+    from .boss_decks import balanced
+    # Read and verify version pins in one join rather than one query per row.
+    columns=','.join(('q.' if k in ('grade_id','topic_id') else 'v.')+k+' AS pin_'+k for k in PIN_KEYS)
+    candidates=db.execute('SELECT s.*,'+columns+''' FROM sgk_editorial_versions s
+        JOIN sgk_editorial_batches b ON b.revision=s.edition
+        JOIN question_versions v ON v.id=s.version_id JOIN questions q ON q.id=v.question_id
+        WHERE b.active=1 AND s.status='ready' AND v.status='published' AND s.available_week<=?
+        AND s.revision=(SELECT max(n.revision) FROM sgk_editorial_versions n WHERE n.content_key=s.content_key)
+        ORDER BY s.content_key''',(api.academic()[1],)).fetchall()
+    valid=[]
+    for r in candidates:
+        meta=json.loads(r['metadata_json'])
+        pin={k:r['pin_'+k] for k in PIN_KEYS}
+        if meta['stem'].strip() and content_pin(pin,r['metadata_json'],r['image_sha'])==r['pin_sha256']:
+            valid.append((r,meta))
+    selected=[]
     for grade in range(1,6):
-        for r in game_rows(db,grade)[:100]:
-            q=public_question(db,r);meta=json.loads(r['metadata_json'])
-            q.update(answer=meta['answer'],purpose='boss',tier='free',answerKind='text',questionVersionId=r['version_id'])
-            result.append(q)
+        subset=[dict(meta,text=meta['stem']) for r,meta in valid if r['grade']==grade]
+        chosen={q['id'] for q in balanced(subset,count)}
+        selected.extend((r,meta) for r,meta in valid if r['grade']==grade and meta['id'] in chosen)
+    shas=tuple({r['image_sha'] for r,_ in selected if r['image_sha']})
+    assets={r['sha256']:r for r in db.execute('SELECT * FROM sgk_free_assets WHERE sha256 IN ('+','.join('?' for _ in shas)+')',shas)} if shas else {}
+    result=[]
+    for r,meta in selected:
+        q=public_question(db,r,assets=assets)
+        q.update(answer=meta['answer'],purpose='boss',tier='free',answerKind='text',questionVersionId=r['version_id'])
+        result.append(q)
     return key,tuple(result)
 
 def export_lesson(db,identity):
@@ -205,6 +277,7 @@ def export_lesson(db,identity):
     if r is None:return None
     if content_pin(version(db,identity),r['metadata_json'],r['image_sha'])!=r['pin_sha256']:raise api.APIError('Phiên bản SGK cần kiểm tra lại.',503)
     q=json.loads(r['metadata_json'])
+    if 'lesson_key' in r.keys():return q['lesson']
     return {'solutionMode':'summary','overview':[],'sections':[{'key':'summary','title':'Giải tóm tắt','blocks':[{'tag':'p','children':math_blocks(q['summary'])}]}]}
 
 def export_asset(db,identity,sha):

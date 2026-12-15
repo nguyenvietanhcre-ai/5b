@@ -95,7 +95,7 @@ def config():
         'modes': [{'key': m, 'title': {'bot': 'Đấu trí với BOT', 'capture_flag': 'Cướp Cờ',
                     'animal_race': 'Đua Thú'}[m], 'minimumQuestions': 20 if m == 'bot' else 5,
                    'ready': len(eligible(content, m)) >= (20 if m == 'bot' else 5)}
-                  for m in MODES[1:]],
+                  for m in MODES[1:] if m!='animal_race'],
         'idleSeconds': IDLE // 1000, 'warnSeconds': WARN // 1000,
         'absoluteSeconds': DAY // 1000, 'qaBotCheck': True,
         'botCheckNotice': 'Kiểm tra cục bộ bằng mẫu QA; chưa là chống bot production.',

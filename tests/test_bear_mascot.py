@@ -55,6 +55,8 @@ class BearMascotTests(unittest.TestCase):
         password = secrets.token_urlsafe(18)
         client.call('auth/register', {'login': login, 'password': password, 'name': 'Bạn Gấu thử',
                                      'birthYear': academic()[0] - 10, 'inviteCode': ''})
+        from mascot_visual_fixture import own_all
+        own_all(client)
         return client, login, password
 
     def test_seed_preserves_existing_ids_and_inserts_bear_once(self):

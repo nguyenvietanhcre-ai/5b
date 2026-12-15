@@ -2,6 +2,7 @@
 const GameSession=(()=>{
  const browser=typeof document!=='undefined',e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let mounted=false,generation=0,current=null,watcher=null,shown=null,admission=null,globalTimer=null,countdownTimer=null,mountProfile=null,pendingGet=null,roomView=null,clockSkew=0,expiryRefresh=null,leaving=null,roomProgress=null,claimVersion=0;
+ let liveSocket=null,liveKey='',liveTimer=null,liveLast=0,liveFailures=0,liveProfile=null;
  const names={duel:'Đấu trí',capture_flag:'Cướp Cờ',animal_race:'Đua Thú',boss:'Boss chung'};
  const inlineSelector='[data-game-session-inline]';
  const inlineViews=new WeakMap();
@@ -47,7 +48,27 @@ const GameSession=(()=>{
   return 'unknown';
  }
  function ownWaitingRoom(claim){return claim.roomStatus==='waiting'&&observedStatus(claim)==='waiting'&&sameRoute(claim);}
+ function stopLive(){clearTimeout(liveTimer);liveTimer=null;liveKey='';liveProfile=null;const socket=liveSocket;liveSocket=null;if(socket){socket.onclose=null;socket.close();}}
+ function liveReady(game,id){return liveSocket?.readyState===1&&liveKey===game+':'+id&&sameProfile(liveProfile)&&Date.now()-liveLast<20000;}
+ function syncLive(room){
+  if(!browser||typeof WebSocket==='undefined'||!room?.id||!childAllowed()||document.hidden||['finished','cancelled','expired'].includes(room.status)){stopLive();return;}
+  const key=room.mode+':'+room.id;if(liveKey===key&&sameProfile(liveProfile))return;stopLive();liveKey=key;liveProfile=profile();
+  const context=liveProfile,encode=value=>btoa(unescape(encodeURIComponent(value||''))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  function connect(){
+   if(liveKey!==key||!sameProfile(context)||document.hidden)return;
+   const url=new URL('/api/v1/games/live',location.origin);url.protocol=location.protocol==='https:'?'wss:':'ws:';url.search=new URLSearchParams({game:room.mode,room:room.id});
+   const socket=new WebSocket(url,['5bmath-live','csrf.'+encode(context.expectedCsrf),'ctx.'+encode(context.expectedFamilyContext)]);liveSocket=socket;
+   socket.onopen=()=>{if(liveSocket!==socket)return;liveFailures=0;liveLast=Date.now();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{game:room.mode,id:String(room.id),resume:true}}));};
+   socket.onmessage=event=>{if(liveSocket!==socket||!sameProfile(context))return;liveLast=Date.now();let update;try{update=JSON.parse(event.data);}catch{}document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{game:room.mode,id:String(room.id),common:update?.type==='boss-common'?update.common:null}}));};
+   socket.onerror=()=>{};
+   socket.onclose=()=>{if(liveSocket!==socket)return;liveSocket=null;if(liveKey!==key||!sameProfile(context))return;liveFailures++;liveTimer=setTimeout(connect,Math.min(30000,1000*2**Math.min(5,liveFailures))+Math.random()*500);};
+  }
+  connect();
+ }
+ function reconnect(){if(!mounted||document.hidden||!sameProfile(mountProfile))return;const room=roomView;stopLive();if(room)syncLive(room);void refreshGlobal();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{resume:true}}));}
+ if(browser)window.addEventListener('online',reconnect);
  function setRoomView(room){
+  liveLast=Date.now();syncLive(room);
   roomView=room?{id:room.id==null?null:String(room.id),code:room.code,mode:room.mode,status:room.status,owner:owner()}:null;
   if(browser&&mounted)show(current);
  }
@@ -114,8 +135,8 @@ const GameSession=(()=>{
  async function leave(claim){if(leaving){if(leaving.claimId===claim.claimId)return leaving.promise;throw Error('Đang rời phòng trước đó. Em hãy chờ một chút.');}const entry={claimId:claim.claimId,generation,promise:null};leaving=entry;entry.promise=(async()=>{try{const result=await request('game-claim',{action:'leave',claimId:claim.claimId});if(entry.generation!==generation||current&&current.claimId!==claim.claimId)return result;accept(result.claim);if(claim.game==='duel'){if(claim.playMode==='bot'){const saved=sessionStorage.getItem('5bmath-bot-battle');if(saved)sessionStorage.setItem('5bmath-bot-battle-backup:'+owner()+':'+claim.claimId,saved);sessionStorage.removeItem('5bmath-bot-battle');}else sessionStorage.removeItem('5bmath-room');}unwatch();return result;}finally{if(leaving===entry)leaving=null;}})();return entry.promise;}
  function unwatch(){if(watcher){watcher.alive=false;clearInterval(watcher.timer);clearTimeout(watcher.saveTimer);watcher=null;}}
  function backupLegacy(){if(!browser)return;const raw=sessionStorage.getItem('5bmath-bot-battle');if(!raw)return;try{if(!JSON.parse(raw).gameClaimId&&!sessionStorage.getItem('5bmath-legacy-bot-backup:'+owner()))sessionStorage.setItem('5bmath-legacy-bot-backup:'+owner(),raw);}catch{}}
- function unmount(){generation++;mounted=false;mountProfile=null;clearInterval(globalTimer);clearInterval(countdownTimer);globalTimer=null;countdownTimer=null;unwatch();current=null;roomView=null;roomProgress=null;leaving=null;hide();syncInline();if(browser)try{sessionStorage.removeItem('5bmath-game-claim');}catch{}}
- async function refreshGlobal(){if(!mounted||document.hidden)return null;if(!sameProfile(mountProfile)){unmount();return null;}try{return await get();}catch(error){if(error.name!=='AbortError'&&mounted&&shown){const note=document.querySelector('#game-session-floating [data-game-claim-feedback]');if(note)note.innerHTML='Chưa cập nhật được phòng. <button type="button" class="btn outline" data-game-claim-retry>Thử lại</button>';}return null;}}
+ function unmount(){stopLive();generation++;mounted=false;mountProfile=null;clearInterval(globalTimer);clearInterval(countdownTimer);globalTimer=null;countdownTimer=null;unwatch();current=null;roomView=null;roomProgress=null;leaving=null;hide();syncInline();if(browser)try{sessionStorage.removeItem('5bmath-game-claim');}catch{}}
+ async function refreshGlobal(){if(!mounted||document.hidden)return null;if(current&&sameRoute(current)&&liveReady(current.game,current.roomId))return current;if(!sameProfile(mountProfile)){unmount();return null;}try{return await get();}catch(error){if(error.name!=='AbortError'&&mounted&&shown){const note=document.querySelector('#game-session-floating [data-game-claim-feedback]');if(note)note.innerHTML='Chưa cập nhật được phòng. <button type="button" class="btn outline" data-game-claim-retry>Thử lại</button>';}return null;}}
  async function mount(){if(!childAllowed()){unmount();return null;}if(mounted&&sameProfile(mountProfile)){show(current);return current;}unmount();mounted=true;mountProfile=profile();backupLegacy();globalTimer=setInterval(refreshGlobal,15000);countdownTimer=setInterval(tickCountdown,1000);return refreshGlobal();}
  async function admit(kind,values,send){if(admission?.busy){if(admission.kind===kind)return admission.promise;throw Error('Đang kiểm tra yêu cầu bắt đầu trước đó. Em hãy chờ một chút.');}const key=JSON.stringify(values);if(!admission||admission.kind!==kind||admission.key!==key)admission={kind,key,requestKey:requestKey(),busy:false};const active=admission;active.busy=true;active.promise=(async()=>{try{const result=await send(active.requestKey);if(!result.gameClaim?.claimId)throw Error('Máy chủ chưa xác nhận quyền giữ phòng. Hãy tải lại trang trước khi bắt đầu.');if(result.gameClaim)accept(result.gameClaim);admission=null;return result;}catch(error){if(error.status===409)admission=null;conflict(error);throw error;}finally{active.busy=false;}})();return active.promise;}
  function checkpoint(state){const value={...state};for(const key of ['questions','id','grade','mode','botLevel','gameClaimId','gameClaimRevision'])delete value[key];return value;}
@@ -159,7 +180,7 @@ const GameSession=(()=>{
  async function releaseBot(state,reason){unwatch();if(!state?.gameClaimId)return;try{const result=await request('game-claim',{action:'release',claimId:state.gameClaimId,reason});accept(result.claim);}catch(error){if(error.status===409){const claim=await get();if(claim?.claimId!==state.gameClaimId)return;}throw error;}}
  if(browser){
   window.addEventListener('focus',()=>refreshGlobal());
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGlobal();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive();else{if(roomView)syncLive(roomView);refreshGlobal();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{resume:true}}));}});
   window.addEventListener('family-access-invalidated',unmount);
   window.addEventListener('family-profile-changed',unmount);
   window.addEventListener('family-state-updated',()=>{if(mounted&&!sameProfile(mountProfile))unmount();});
@@ -189,7 +210,7 @@ const GameSession=(()=>{
    }finally{if(button.isConnected)button.disabled=false;}
   });
  }
- return {accept,get,mount,mountGlobal:mount,unmount,unmountGlobal:unmount,refreshGlobal,requestKey,show,conflict,resume,leave,admit,validateBot,saveBot,watchBot,changedBot,flushBot,releaseBot,unwatch,setRoomView,inlineMarkup,syncInline,get current(){return current;}};
+ return {liveReady,accept,get,mount,mountGlobal:mount,unmount,unmountGlobal:unmount,refreshGlobal,requestKey,show,conflict,resume,leave,admit,validateBot,saveBot,watchBot,changedBot,flushBot,releaseBot,unwatch,setRoomView,inlineMarkup,syncInline,get current(){return current;}};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=GameSession;
 if(typeof window!=='undefined')window.GameSession=GameSession;

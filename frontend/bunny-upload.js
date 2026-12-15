@@ -65,7 +65,7 @@ const BunnyUpload = (() => {
     }
 
     function message(error) {
-        if(error.code==='bunny_video_limit')return 'Đã hết số video cho đợt thử nghiệm. Kiểm tra hạn mức thư viện trước khi tạo lượt tải mới.';
+        if(error.code==='bunny_video_limit')return 'Thư viện đã đạt hạn mức video. Kiểm tra hạn mức trước khi tạo lượt tải mới.';
         if(error.status===503)return 'Bunny Stream chưa được cấu hình trên máy chủ 5BMath. Bạn vẫn có thể dùng liên kết video có sẵn.';
         if(error.status===401||error.status===403)return 'Phiên quản trị đã thay đổi hoặc hết hạn. Mở lại bài sau khi đăng nhập.';
         if(error.status===404)return 'Không tìm thấy lượt tải thuộc tài khoản và bài này. Kiểm tra lại tài khoản quản trị.';

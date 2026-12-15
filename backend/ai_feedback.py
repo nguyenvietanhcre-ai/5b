@@ -59,8 +59,13 @@ PROBLEMS = {
   'sample':'Phần đã trồng là:\n3/4 + 1/8 = 7/8\nPhần còn lại là:\n1 - 7/8 = 1/8\nĐáp số: 1/8 diện tích khu vườn.',
   'rubric':[criterion('Tìm phần đã trồng',['3/4+1/8','1/8+3/4','6/8+1/8'], '7/8','Quy đồng: 3/4 = 6/8; 6/8 + 1/8 = 7/8.'),criterion('Tìm phần còn lại',['1-7/8','1-(3/4+1/8)','1-3/4-1/8','8/8-7/8'], '1/8','Cả vườn là 1; phần còn lại là 1 − 7/8 = 1/8.')]}
 }
+from .ai_problem_remainders import PROBLEM as REMAINDERS_TEST
+PROBLEMS[REMAINDERS_TEST['key']] = REMAINDERS_TEST
+
 for _key,_problem in PROBLEMS.items():
-    _problem.update(key=_key,revision=2,source='Bài tự biên soạn phục vụ kiểm thử',review='pending',synthetic=True)
+    _problem.update(key=_key,review='pending',synthetic=True)
+    _problem.setdefault('revision',2)
+    _problem.setdefault('source','Bài tự biên soạn phục vụ kiểm thử')
     _problem['detail']=[line for line in _problem['detail'] if not line.startswith('Thử lại:')]
     if len(_problem['rubric'])==1:_problem['rubric'][0]['points']=10
 
@@ -148,7 +153,7 @@ def create(db,sid,grade,body):
     if not isinstance(body,dict) or set(body)-{'problemKey','mode','text','image','requestKey'}:raise api.APIError('Trường dữ liệu không hợp lệ.')
     key=body.get('requestKey');problem=PROBLEMS.get(body.get('problemKey')) if isinstance(body.get('problemKey'),str) else None
     if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,100}',key):raise api.APIError('Mã yêu cầu không hợp lệ.')
-    if not problem or problem['grade']!=grade:raise api.APIError('Bài thử chưa phù hợp với khối của em.',404)
+    if not problem or problem['grade']!=grade and not problem.get('sharedTest'):raise api.APIError('Bài thử chưa phù hợp với khối của em.',404)
     mode=body.get('mode');raw=mime=None
     if mode=='typed':
         if 'image' in body:raise api.APIError('Lời giải gõ không nhận ảnh.')
@@ -207,6 +212,7 @@ def dispatch(handler,main_db,session,method,path,body):
         if method=='GET' and path=='/api/v1/ai-feedback':return {'available':False,'notice':NOTICE,'provider':'disabled','externalCalls':0,'problems':[],'history':[]}
         raise api.APIError(NOTICE,503)
     if getattr(handler.server,'native_python_backend',False) is not True:raise api.APIError('Bản thử chỉ chạy cục bộ.',404)
+    allow_custom=runtime.author_test(handler)
     sid=session['student_id']
     if not sid:raise api.APIError('Hãy chọn hồ sơ con.',403)
     from .learning_update import membership
@@ -223,13 +229,13 @@ def dispatch(handler,main_db,session,method,path,body):
         if method=='GET' and path.startswith(base+'/samples/'):
             sample_key=path.removeprefix(base+'/samples/')
             problem=PROBLEMS.get(sample_key)
-            if not runtime.enabled() or not problem or problem['grade']!=grade:raise api.APIError('Không có ảnh mẫu cho khối này.',404)
+            if not runtime.enabled() or not problem or problem['grade']!=grade and not problem.get('sharedTest'):raise api.APIError('Không có ảnh mẫu cho khối này.',404)
             return {'image':{'mime':'image/png','data':base64.b64encode(runtime.fixture_image(problem)).decode()}}
         if method=='GET' and path==base:
-            return {**runtime.metadata(),'problems':[{**problem_view(p),'sample':p['sample'],'samples':runtime.variants(p)} for p in PROBLEMS.values() if p['grade']==grade],
+            return {**runtime.metadata(allow_custom),'problems':[{**problem_view(p),'sample':p['sample'],'samples':runtime.variants(p)} for p in PROBLEMS.values() if p['grade']==grade or p.get('sharedTest')],
                     'dailyLimit':DAILY_LIMIT,'history':[view(r) for r in db.execute('SELECT * FROM ai_attempts WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 100',(sid,))]}
         if method=='POST' and path==base+'/attempts':
-            if runtime.enabled():body=runtime.validate_create(body,PROBLEMS.get(body.get('problemKey')) if isinstance(body,dict) else None)
+            if runtime.enabled():body=runtime.validate_create(body,PROBLEMS.get(body.get('problemKey')) if isinstance(body,dict) else None,allow_custom)
             return {'attempt':create(db,sid,grade,body)}
         m=re.fullmatch(re.escape(base)+r'/attempts/([a-f0-9]{32})(?:/(submit|image|delete|transcribe))?',path)
         if m:
@@ -241,13 +247,13 @@ def dispatch(handler,main_db,session,method,path,body):
             if method=='POST' and m[2]=='transcribe':
                 if not runtime.enabled():raise api.APIError('Chưa bật đọc ảnh.',503)
                 if body!={}:raise api.APIError('Thao tác đọc ảnh không nhận trường bổ sung.')
-                return {'transcription':runtime.transcribe(db,row)}
+                return {'transcription':runtime.transcribe(db,row,allow_custom)}
             if method=='POST' and m[2]=='submit':
-                if runtime.enabled():runtime.validate_submission(db,row,validate_text(body))
+                if runtime.enabled():runtime.validate_submission(db,row,validate_text(body),allow_custom)
                 if runtime.enabled() and runtime.provider.configured() and not runtime.provider.ready():
                     raise api.APIError('OpenAI chưa sẵn sàng. Không chấm mô phỏng thay kết quả API.',503)
                 if runtime.enabled() and runtime.provider.ready():
-                    result_provider=lambda problem,text: runtime.grade(db,owned(db,sid,m[1]),text)
+                    result_provider=lambda problem,text: runtime.grade(db,owned(db,sid,m[1]),text,allow_custom)
                 else:result_provider=mock_feedback
                 return {'attempt':submit(db,sid,m[1],body,result_provider)}
             if method=='POST' and m[2]=='delete':

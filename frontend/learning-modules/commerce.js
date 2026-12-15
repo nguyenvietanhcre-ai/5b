@@ -10,49 +10,89 @@ function upgradeView(beneficiary,account) {
         const period=ctx.query('period')==='year'?'year':'month',year=period==='year';
         const parent=Boolean(beneficiary),membership=account?.membership??ctx.member();
         const target=parent?{childId:beneficiary.id}:{};
+        const trial=account?.signupTrial||(ctx.live?PlatformAPI.snapshot.account?.signupTrial:null);
         function purchaseButtons(plan){
             if(plan==='Free')return membership===plan?'<span class="tag sage">Gói hiện tại</span>':'<span class="tag">Miễn phí</span>';
             if(membership==='SVip')return '<span class="tag sage">Đã có quyền qua lớp Zoom</span>';
-            if(membership==='VIP+'&&plan==='VIP')return '<span class="tag">Đã bao gồm trong VIP+</span>';
-            const renewal=membership===plan;
-            const buy='<a class="btn dark"'+(parent?' data-plan-buy':'')+' href="'+ctx.escape(ctx.href('payment',{...target,plan,period}))+'">'+(parent?'Mua ngay':renewal?'Gia hạn '+plan:'Chọn '+plan+' →')+'</a>';
+            if(membership==='VIP+'&&plan==='VIP'&&!trial)return '<span class="tag">Đã bao gồm trong VIP+</span>';
+            const renewal=membership===plan&&!trial;
+            const buy='<a class="btn dark" data-plan-buy href="'+ctx.escape(ctx.href('payment',{...target,plan,period}))+'">'+(parent?'Mua ngay':renewal?'Gia hạn '+plan:'Chọn '+plan+' →')+'</a>';
             const add=parent?FamilyCart.planButton({studentId:beneficiary.id,plan,period}):'';
             return (renewal?'<span class="tag sage">Gói hiện tại</span>':'')+(add?'<div class="plan-purchase-actions">'+buy+add+'</div>':buy);
         }
-        const plans=[
-            {name:'Free',price:'0đ',style:'bronze',copy:'Bắt đầu xây nền tảng',features:['Học liệu miễn phí và lượt luyện tập theo gói Free','Xem 3 video đầu của mỗi series','Ôn theo trường và câu chuyên sâu: chưa mở']},
-            {name:'VIP',price:year?'1.000.000đ':'100.000đ',style:'silver',copy:'Luyện đều, hiểu chắc',features:['100 câu Nâng cao / chu kỳ tháng','4 đề chung / chu kỳ tháng','1 lượt đổi linh vật / chu kỳ, cộng dồn không hết hạn','Mở lời giải chi tiết và tải lời giải của nội dung được cấp quyền','Video nâng cao, bản đồ kỹ năng, kế hoạch ôn và sổ tiến bộ khi có học liệu','Câu Tư duy và đề theo trường: dành cho VIP+']},
-            {name:'VIP+',price:year?'2.000.000đ':'200.000đ',style:'gold vip-plus',copy:'Chinh phục mục tiêu cao',features:['100 câu Nâng cao / chu kỳ tháng','10 câu Tư duy / chu kỳ tháng','4 đề chung + 4 đề theo trường / chu kỳ tháng','3 lượt đổi linh vật / chu kỳ, cộng dồn không hết hạn','Bao gồm quyền học liệu của VIP','Đề theo trường dành cho lớp 5; kiểm tra CLC và thi có chấm theo đợt được công bố']}
+        const groups=[
+          {key:'foundation',title:'Học nền tảng',features:[
+            {key:'sgk-lessons',label:'Bài giảng miễn phí SGK',values:['Có','Có','Có']},
+            {key:'sgk-practice',label:'Luyện tập cơ bản SGK',values:['Có','Có','Có']},
+            {key:'garden-games',label:'Trò chơi Vườn Tranh Tài',values:['Có','Có','Có']}
+          ]},
+          {key:'advanced',title:'Học nâng cao',features:[
+            {key:'advanced-videos',label:'Series video nâng cao',values:['Không','Có','Có']},
+            {key:'three-step-solutions',label:'Bài giải chi tiết 3 bước',values:['Không','Có','Có']},
+            {key:'learning-plan',label:'Bản đồ kỹ năng & kế hoạch ôn',values:['Không','Có','Có']}
+          ]},
+          {key:'allowances',title:'Câu hỏi, đề & linh vật',features:[
+            {key:'advanced-questions',label:'Câu Nâng cao',values:['0','100 câu/tháng','100 câu/tháng']},
+            {key:'thinking-questions',label:'Câu Tư duy HSG',values:['0','0','10 câu/tháng']},
+            {key:'general-exams',label:'Đề chung',values:['0','4 đề/tháng','4 đề/tháng']},
+            {key:'school-exams',label:'Đề theo trường · Lớp 5',values:['0','0','4 đề/tháng']},
+            {key:'mascot-unlocks',label:'Lượt mở khóa linh vật',values:['0',(year?'10':'1')+' lượt',(year?'20':'2')+' lượt']}
+          ]}
         ];
-        return (parent?'':ctx.intro('Nâng cấp gói','Chọn hành trình học phù hợp với em.'))+(parent?'':('<nav class="billing-period-selector" aria-label="Kỳ đăng ký">'+[['month','Theo tháng'],['year','Theo năm']].map(([key,label])=>'<a class="btn '+(period===key?'dark':'outline')+'" href="'+ctx.escape(ctx.href('upgrade',{...target,period:key}))+'" '+(period===key?'aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav><p class="billing-period-note">Gói năm có 12 chu kỳ tháng, cấp lượt từng kỳ theo ngày bắt đầu gói. Lượt câu/đề của kỳ hết hạn khi sang kỳ mới; lượt mua riêng và lượt đổi linh vật được giữ lại.</p>'))+'<div class="grid3 plans subscription-plans">'+(parent?[...plans.slice(1),plans[0]]:plans).map(p=>'<section class="card card-pad plan '+p.style+'"'+(p.name==='Free'?'':' data-subscription-plan="'+p.name+'" data-period="'+period+'"')+'>'+(p.name==='VIP+'?'<span class="plan-ribbon">THÊM TƯ DUY · ÔN THEO TRƯỜNG</span>':'')+ctx.badge(p.name,p.name==='Free'?'sage':'sand')+'<h2>'+p.name+'</h2><p>'+p.copy+'</p>'+(!parent||p.name==='Free'?'':billingSelector(period,p.name))+'<p class="plan-price" data-plan-price>'+p.price+(p.name==='Free'?'':'<small>/'+(year?'năm':'tháng')+'</small>')+'</p><ul>'+p.features.map((f,i)=>'<li'+(i===0&&p.name!=='Free'?' data-plan-allowance':'')+'>'+f+'</li>').join('')+'</ul>'+(p.name==='Free'?'':'<p class="billing-period-note" data-plan-year-note'+(year?'':' hidden')+'>Gói năm cấp quyền trong 12 tháng, cấp lượt từng chu kỳ tháng; không cấp gộp cả năm.</p>')+purchaseButtons(p.name)+'</section>').join('')+'</div>'+'<section class="card card-pad membership-policy-note"><h2>Chọn gói theo hành trình của con</h2><p><strong>Lớp 1–2:</strong> luyện đều, xem lời giải và nuôi dưỡng hứng thú học. <strong>Lớp 3–4:</strong> xây nền nâng cao, theo dõi kỹ năng. <strong>Lớp 5:</strong> VIP+ thêm câu Tư duy và ôn theo trường CLC.</p><p>Lượt câu và lượt đề độc lập. Lượt của gói cấp mỗi chu kỳ tháng; không cộng dồn. Lượt mua riêng và đổi linh vật cộng dồn, không hết hạn. Gia sư 1–1: 150.000đ / 30 phút, cần xác nhận lịch riêng.</p><p>Nội dung chỉ mở khi có nguồn đã phát hành. Không trừ lượt nếu nguồn chưa đủ.</p></section>'+(parent?FamilyCart.planCatalog(beneficiary.id):'')+(parent?'':('<section class="card card-pad premium-availability"><h2>Nội dung sẽ có gì?</h2><p>Các series, câu chuyên sâu và bộ đề chỉ mở khi nội dung tương ứng đã được biên tập và phát hành. Lượt câu và lượt đề độc lập. Chỉ trừ lượt khi tạo bài thành công; mở lại bài đã cấp không trừ thêm. Không bao gồm gia sư 1–1 hoặc học Zoom.</p><a class="btn outline" href="'+ctx.href('weekly',{tab:'giai-de-10-phut'})+'#premium-library">Xem series và kho đề</a></section><section class="card card-pad consultation"><h2>Học Zoom cùng giáo viên</h2><p>Lớp Zoom được tư vấn và đăng ký riêng.</p><a class="btn outline" href="'+ctx.href('zoomRegistration')+'">Đăng ký học Zoom</a></section>'));
+        const plans=[
+          {name:'Free',price:'0đ',style:'bronze',eyebrow:'Khởi đầu miễn phí',copy:'Học nền tảng mỗi ngày'},
+          {name:'VIP',price:year?'1.000.000đ':'100.000đ',style:'silver',eyebrow:'Học và luyện nâng cao',copy:'Luyện đều, hiểu chắc'},
+          {name:'VIP+',price:year?'2.000.000đ':'200.000đ',style:'gold vip-plus',eyebrow:'Thêm Tư duy · Đề theo trường',copy:'Chinh phục mục tiêu cao hơn'}
+        ];
+        const featureTracks=groups.reduce((count,group)=>count+group.features.length+1,0);
+        plans.forEach((plan,index)=>{plan.features=groups.map(group=>
+          '<li class="plan-feature-group" data-plan-group="'+group.key+'"><h3>'+group.title+'</h3></li>'+group.features.map(feature=>{
+            const value=feature.values[index],unavailable=value==='Không'||value==='0';
+            const boolean=value==='Có'||value==='Không';
+            const rendered=boolean?'<span class="plan-feature-icon '+(value==='Có'?'plan-feature-yes':'plan-feature-no')+'" role="img" aria-label="'+value+'"><span aria-hidden="true">'+(value==='Có'?'✓':'✕')+'</span></span>':'<span'+(feature.key==='mascot-unlocks'&&index>0?' data-plan-unlocks':'')+'>'+value+'</span>';
+            return '<li class="plan-feature'+(unavailable?' plan-feature-unavailable':'')+'" data-plan-feature="'+feature.key+'"><span class="plan-feature-label">'+feature.label+'</span><strong class="plan-feature-value">'+rendered+'</strong></li>';
+          }).join('')).join('');});
+        const comparison='<div class="grid3 plans subscription-plans" style="--plan-feature-tracks:'+featureTracks+';--plan-track-count:'+(featureTracks+3)+'">'+plans.map(p=>
+          '<section class="card card-pad plan '+p.style+'" data-plan-name="'+p.name+'"'+(p.name==='Free'?'':' data-subscription-plan="'+p.name+'" data-period="'+period+'"')+'>'+
+          '<header class="plan-heading" data-plan-region="header"><p class="plan-eyebrow">'+p.eyebrow+'</p><h2>'+p.name+'</h2><p class="plan-copy">'+p.copy+'</p><p class="plan-price" data-plan-price>'+p.price+(p.name==='Free'?'':'<small>/'+(year?'năm':'tháng')+'</small>')+'</p></header>'+
+          '<ul class="plan-feature-list" data-plan-region="features">'+p.features+'</ul>'+
+          '<div class="plan-footnote" data-plan-region="footnote">'+(p.name==='Free'?'':'<p class="billing-period-note" data-plan-year-note'+(year?'':' hidden')+'>Gói năm cấp câu và đề từng tháng; lượt mở khóa linh vật nhận một lần khi mua.</p>')+'</div>'+
+          '<div class="plan-actions" data-plan-region="actions">'+purchaseButtons(p.name)+'</div></section>').join('')+'</div>';
+        return (parent?'':ctx.intro('Nâng cấp gói','Chọn hành trình học phù hợp với em.'))+'<div class="plan-period-controls">'+billingSelector(period,'')+'<p class="billing-period-note">Hạn mức câu và đề được cấp theo tháng ở cả hai kỳ đăng ký. Lượt mua riêng và lượt mở khóa linh vật được giữ lại.</p></div>'+comparison+'<section class="card card-pad membership-policy-note"><h2>Chọn gói theo hành trình của con</h2><p><strong>Lớp 1–2:</strong> Luyện đều, xem lời giải và nuôi dưỡng hứng thú học.</p><p><strong>Lớp 3–4:</strong> Xây nền nâng cao, theo dõi kỹ năng.</p><p><strong>Lớp 5:</strong> Luyện theo Chuyên đề; làm đề tổng hợp; luyện đề riêng theo trường mục tiêu; câu Nâng Cao và Tư Duy phục vụ thi C2 CLC và HSG.</p></section>'+(parent?FamilyCart.planCatalog(beneficiary.id):'')+(parent?'':('<section class="card card-pad premium-availability"><h2>Nội dung sẽ có gì?</h2><p>Các series, câu chuyên sâu và bộ đề chỉ mở khi nội dung tương ứng đã được biên tập và phát hành. Lượt câu và lượt đề độc lập. Chỉ trừ lượt khi tạo bài thành công; mở lại bài đã cấp không trừ thêm. Không bao gồm gia sư 1–1 hoặc học Zoom.</p><a class="btn outline" href="'+ctx.href('weekly',{tab:'giai-de-10-phut'})+'#premium-library">Xem series và kho đề</a></section><section class="card card-pad consultation"><h2>Học Zoom cùng giáo viên</h2><p>Lớp Zoom được tư vấn và đăng ký riêng.</p><a class="btn outline" href="'+ctx.href('zoomRegistration')+'">Đăng ký học Zoom</a></section>'));
     }
 
 function billingSelector(period,plan){
-        return '<div class="billing-period-selector" role="group" aria-label="Kỳ đăng ký '+plan+'">'+[['month','Theo tháng'],['year','Theo năm']].map(([key,label])=>'<button type="button" class="btn '+(period===key?'dark':'outline')+'" data-billing-period="'+key+'" aria-pressed="'+(period===key)+'">'+label+'</button>').join('')+'</div>';
+        return '<div class="billing-period-selector segmented-control" role="group" aria-label="Kỳ đăng ký '+plan+'">'+[['month','Theo tháng'],['year','Theo năm']].map(([key,label])=>'<button type="button" class="btn '+(period===key?'dark':'outline')+'" data-billing-period="'+key+'" aria-pressed="'+(period===key)+'">'+label+'</button>').join('')+'</div>';
     }
 
 function mountBillingPeriods(host){
+        if(!host)return;
         if(host.billingPeriodHandler)host.removeEventListener('click',host.billingPeriodHandler);
         host.billingPeriodHandler=event=>{
             const button=event.target.closest('[data-billing-period]');
-            const card=button?.closest('[data-subscription-plan]');
-            if(!card||!host.contains(card)||host.querySelector('[data-add-family-cart]:disabled'))return;
-            const period=button.dataset.billingPeriod,plan=card.dataset.subscriptionPlan;
-            if(!['month','year'].includes(period)||!['VIP','VIP+'].includes(plan))return;
-            card.dataset.period=period;
-            const year=period==='year',price=plan==='VIP'?(year?'1.000.000đ':'100.000đ'):(year?'2.000.000đ':'200.000đ');
-            card.querySelector('[data-plan-price]').innerHTML=price+'<small>/'+(year?'năm':'tháng')+'</small>';
-            card.querySelector('[data-plan-allowance]').textContent='100 câu Nâng cao / chu kỳ tháng';
-            card.querySelector('[data-plan-year-note]').hidden=!year;
-            card.querySelectorAll('[data-billing-period]').forEach(control=>{
+            if(!button||!host.contains(button)||host.querySelector('[data-add-family-cart]:disabled:not([data-plan-cart-loading])'))return;
+            const period=button.dataset.billingPeriod,selected=button.closest('[data-subscription-plan]');
+            if(!['month','year'].includes(period))return;
+            const cards=selected?[selected]:[...host.querySelectorAll('[data-subscription-plan]')];
+            const year=period==='year';
+            for(const card of cards){
+                const plan=card.dataset.subscriptionPlan;if(!['VIP','VIP+'].includes(plan))continue;
+                card.dataset.period=period;
+                const price=plan==='VIP'?(year?'1.000.000đ':'100.000đ'):(year?'2.000.000đ':'200.000đ');
+                card.querySelector('[data-plan-price]').innerHTML=price+'<small>/'+(year?'năm':'tháng')+'</small>';
+                card.querySelector('[data-plan-year-note]').hidden=!year;
+                card.querySelector('[data-plan-unlocks]').textContent=String((year?10:1)*(plan==='VIP+'?2:1))+' lượt';
+                const add=card.querySelector('[data-add-family-cart]');
+                if(add){add.dataset.period=period;add.setAttribute('aria-label','Thêm vào giỏ · '+plan+' · '+(year?'12 tháng':'1 tháng'));}
+                const buy=card.querySelector('[data-plan-buy]');
+                if(buy){const url=new URL(buy.href);url.searchParams.set('period',period);buy.href=url.pathname+url.search;}
+                const status=card.querySelector('[data-plan-cart-status]');if(status)status.textContent='';
+            }
+            (selected||button.parentElement).querySelectorAll('[data-billing-period]').forEach(control=>{
                 const active=control.dataset.billingPeriod===period;
                 control.setAttribute('aria-pressed',String(active));control.classList.toggle('dark',active);control.classList.toggle('outline',!active);
             });
-            const add=card.querySelector('[data-add-family-cart]');
-            if(add){add.dataset.period=period;add.setAttribute('aria-label','Thêm vào giỏ · '+plan+' · '+(year?'12 tháng':'1 tháng'));}
-            const buy=card.querySelector('a.btn');
-            if(buy){const url=new URL(buy.href);url.searchParams.set('period',period);buy.href=url.pathname+url.search;}
-            const status=card.querySelector('[data-plan-cart-status]');if(status)status.textContent='';
+            if(!selected){const url=new URL(location.href);url.searchParams.set('period',period);history.replaceState(history.state,'',url);}
         };
         host.addEventListener('click',host.billingPeriodHandler);
     }
@@ -105,10 +145,7 @@ function mountParentPlans(){
             const request=new AbortController();controller=request;
             const active=()=>panel.isConnected&&controller===request&&sameParent(profiles.state)&&profiles.state.context===pending&&String(profiles.state.selectedChildId)===String(child.id);
             try{
-                const [snapshot,planData]=await Promise.all([
-                    initialSnapshot||PlatformAPI.request('session',undefined,{signal:request.signal}),
-                    FamilyCart.loadPlanData(child.id,request.signal)
-                ]);
+                const snapshot=await (initialSnapshot||PlatformAPI.request('session?view=plans',undefined,{signal:request.signal}));
                 if(!active())return;
                 const account=snapshot.account;
                 if(!snapshot.authenticated||snapshot.csrf!==family.csrf||!['Free','VIP','VIP+','SVip'].includes(account?.membership))throw new Error('Thông tin gói chưa sẵn sàng.');
@@ -116,8 +153,31 @@ function mountParentPlans(){
                 history.replaceState(history.state,'',url);
                 panel.innerHTML=planChildSummary(child,account)+upgradeView(child,account);
                 mountBillingPeriods(panel);
-                FamilyCart.mountPlans(app,{...planData,context:pending});
                 panel.removeAttribute('aria-busy');
+                // Subscription periods remain usable while optional cart/catalog data loads.
+                const addButtons=[...panel.querySelectorAll('[data-add-family-cart]')];
+                addButtons.forEach(button=>{button.disabled=true;button.dataset.planCartLoading='';});
+                async function loadCart(){
+                    if(!active())return;
+                    const status=panel.querySelector('[data-catalog-status]');
+                    if(status)status.textContent='Đang tải giỏ hàng và các gói bổ sung…';
+                    try{
+                        let controls;
+                        const planData=await FamilyCart.loadPlanData(child.id,request.signal,quick=>{
+                            if(!active())return;
+                            controls=FamilyCart.mountPlans(app,{cart:quick.cart,catalog:{creditPacks:[],tuition:[],exams:[],balances:{}},context:pending});
+                            addButtons.forEach(button=>{button.disabled=false;delete button.dataset.planCartLoading;});
+                        });
+                        if(!active())return;
+                        addButtons.forEach(button=>{button.disabled=false;delete button.dataset.planCartLoading;});
+                        if(controls)controls.updateCatalog(planData.catalog);else FamilyCart.mountPlans(app,{...planData,context:pending});
+                        if(status)status.textContent='';
+                    }catch(error){
+                        if(!active())return;
+                        if(status){status.textContent='Chưa tải được giỏ hàng. '+error.message+' ';const retry=document.createElement('button');retry.type='button';retry.className='btn outline';retry.textContent='Tải lại giỏ hàng';retry.onclick=loadCart;status.append(retry);}
+                    }
+                }
+                loadCart();
 
             }catch(error){if(active())onError(child,error);}
         }
@@ -170,11 +230,11 @@ function checkoutStyles(){
 function checkoutEvidenceMarkup(order){
         const s=order.checkoutSnapshot;
         if(!s)return '<p class="checkout-legacy">Đơn cũ: chưa lưu bằng chứng đồng ý theo phiên bản mới. Các thông tin giao dịch đã có vẫn được giữ.</p>';
-        return `<details class="checkout-evidence"><summary>Thông tin đã xác nhận khi tạo đơn</summary><p><strong>${ctx.escape(s.title)}</strong> · ${ctx.escape(s.period==='year'?'12 tháng':s.period==='month'?'1 tháng':s.period)} · Tổng ${ctx.content.format(s.total)}đ</p><ul>${(s.rights||[]).map(right=>'<li>'+ctx.escape(right)+'</li>').join('')}</ul><p>Người mua: ${ctx.escape(s.purchaser?.name)} · ${ctx.escape(s.purchaser?.contact)}<br>Vai trò tự khai: ${ctx.escape(({self:'Mua cho bản thân',parent:'Phụ huynh',representative:'Người đại diện'})[s.purchaser?.relationship]||'')}.</p><p>Đồng ý chính sách ${ctx.escape(s.acceptedPolicyVersion)} lúc ${ctx.escape(ctx.accountDate(s.acceptedAt))}. Thông tin người đại diện là tự khai.</p><a href="/phap-ly/">Xem bộ chính sách và phiên bản</a></details>`;
+        return `<details class="checkout-evidence"><summary>Thông tin đã xác nhận khi tạo đơn</summary><p><strong>${ctx.escape(s.title)}</strong> · ${ctx.escape(s.period==='year'?'12 tháng':s.period==='month'?'1 tháng':s.period)} · Tổng ${ctx.content.format(s.total)}đ</p><ul class="plan-feature-list">${(s.rights||[]).map(right=>'<li>'+ctx.escape(right)+'</li>').join('')}</ul><p>Người mua: ${ctx.escape(s.purchaser?.name)} · ${ctx.escape(s.purchaser?.contact)}<br>Vai trò tự khai: ${ctx.escape(({self:'Mua cho bản thân',parent:'Phụ huynh',representative:'Người đại diện'})[s.purchaser?.relationship]||'')}.</p><p>Đồng ý chính sách ${ctx.escape(s.acceptedPolicyVersion)} lúc ${ctx.escape(ctx.accountDate(s.acceptedAt))}. Thông tin người đại diện là tự khai.</p><a href="/phap-ly/">Xem bộ chính sách và phiên bản</a></details>`;
     }
 
 function checkoutSummaryMarkup(p){
-        return `<h3>${ctx.escape(p.title)}${p.type==='subscription'?' · '+(p.period==='year'?'12 tháng':'1 tháng'):''}</h3><p class="checkout-total">Tổng thanh toán: <strong>${ctx.content.format(p.total)}đ</strong></p><ul>${p.rights.map(right=>'<li>'+ctx.escape(right)+'</li>').join('')}</ul><p>${ctx.escape(p.fulfillment)}</p>`;
+        return `<h3>${ctx.escape(p.title)}${p.type==='subscription'?' · '+(p.period==='year'?'12 tháng':'1 tháng'):''}</h3><p class="checkout-total">Tổng thanh toán: <strong>${ctx.content.format(p.total)}đ</strong></p><ul class="plan-feature-list">${p.rights.map(right=>'<li>'+ctx.escape(right)+'</li>').join('')}</ul><p>${ctx.escape(p.fulfillment)}</p>`;
     }
 
 async function showCheckout(context){
@@ -365,7 +425,7 @@ payment() { return ctx.intro('Thanh toán','Xem lại, sửa lựa chọn và x�
 const actions = {
 'review-upgrade':async () => {await ctx.mutate('dev/upgrade',{requestKey:ctx.uid()});ctx.refresh();ctx.host.toast('Đã mô phỏng nâng cấp VIP để kiểm tra luồng giới thiệu.');}
 };
-return {views,actions,svipPlan,upgradeView,planChildSummary,mountParentPlans,paymentMarkup,checkoutStyles,checkoutEvidenceMarkup,checkoutSummaryMarkup,showCheckout,loadPaymentHistory,schedulePaymentCheck,paymentFeedback,renderPaymentOrder,syncPaidPayment,checkPayment,createPayment,startPaymentView,loadPayment};
+return {views,actions,mountBillingPeriods,svipPlan,upgradeView,planChildSummary,mountParentPlans,paymentMarkup,checkoutStyles,checkoutEvidenceMarkup,checkoutSummaryMarkup,showCheckout,loadPaymentHistory,schedulePaymentCheck,paymentFeedback,renderPaymentOrder,syncPaidPayment,checkPayment,createPayment,startPaymentView,loadPayment};
 }
 const api={create};(global.LearningFeatures??={})['commerce']=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

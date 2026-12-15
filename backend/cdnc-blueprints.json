@@ -1,0 +1,288 @@
+{
+  "schema_version": "2.1",
+  "dictionary_version": "2.1",
+  "status": "draft_pending_review",
+  "description": "Cấu trúc ma trận đề thi chuẩn hóa cho 10 trường THCS C2 CLC Hà Nội (160 slots)",
+  "blueprints": [
+    {
+      "school_code": "AMS",
+      "school_name": "THCS Hà Nội - Amsterdam",
+      "duration_minutes": 45,
+      "total_questions": 15,
+      "metadata": {
+        "reference_years": "2023-2025",
+        "status": "draft_pending_review"
+      },
+      "slots": [
+        { "slot_id": "AMS_S01", "pos": 1, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính thuận tiện thập phân/phân số" },
+        { "slot_id": "AMS_S02", "pos": 2, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD01", "CD13", "CD10"], "sub_topics": ["CD01_02", "CD13_04", "CD10_01"], "level": "0", "note": "Gỡ điểm: Chia hết cơ bản / Đổi đơn vị / Thể tích cơ bản" },
+        { "slot_id": "AMS_S03", "pos": 3, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD03", "CD08", "CD09"], "sub_topics": ["CD03_01", "CD08_00", "CD09_01"], "level": "0", "note": "Gỡ điểm: Trung bình cộng / Diện tích hình thang, hình tròn" },
+        { "slot_id": "AMS_S04", "pos": 4, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD01", "CD04"], "sub_topics": ["CD01_01", "CD04_03"], "level": "+1", "note": "Cấu tạo số / Tính ngược từ cuối" },
+        { "slot_id": "AMS_S05", "pos": 5, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD05"], "sub_topics": ["CD05_01", "CD05_02"], "level": "+1", "note": "Tỉ số phần trăm / Tăng giảm kích thước" },
+        { "slot_id": "AMS_S06", "pos": 6, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD06", "CD03"], "sub_topics": ["CD06_01", "CD03_02"], "level": "+1", "note": "Công việc chung / Hai hiệu số" },
+        { "slot_id": "AMS_S07", "pos": 7, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD07"], "sub_topics": ["CD07_01", "CD07_02"], "level": "+1", "note": "Chuyển động đều cơ bản - vận dụng" },
+        { "slot_id": "AMS_S08", "pos": 8, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD10"], "sub_topics": ["CD10_01", "CD10_02"], "level": "+2", "note": "Hình hộp chữ nhật / Sơn mặt hình lập phương" },
+        { "slot_id": "AMS_S09", "pos": 9, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_02", "CD02_05"], "level": "+2", "note": "Dãy số quy luật / Tính tổng đặc biệt" },
+        { "slot_id": "AMS_S10", "pos": 10, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD08", "CD09"], "sub_topics": ["CD08_04", "CD08_05", "CD09_02"], "level": "+2", "note": "Cắt ghép hình phẳng / Diện tích phần chồng lấn" },
+        { "slot_id": "AMS_S11", "pos": 11, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD11"], "sub_topics": ["CD11_01", "CD11_03"], "level": "+2", "note": "Tổ hợp đếm / Nguyên lý Dirichlet" },
+        { "slot_id": "AMS_S12", "pos": 12, "part_id": "P1_FILL", "rule_id": "AMS_R01", "type": "FILL", "topics": ["CD01", "CD03"], "sub_topics": ["CD01_03", "CD03_03"], "level": "+3+", "thinking_tag": "trick", "note": "Tư duy mẹo số học / Đại lượng không đổi" },
+        { "slot_id": "AMS_S13", "pos": 13, "part_id": "P2_ESSAY", "rule_id": "AMS_R02", "type": "ESSAY", "topics": ["CD03", "CD04", "CD05"], "sub_topics": ["CD03_04", "CD04_01", "CD05_03"], "level": "+2", "note": "Tự luận 1: Tỉ số / Giả thiết tạm / Khử / Dung dịch" },
+        { "slot_id": "AMS_S14", "pos": 14, "part_id": "P2_ESSAY", "rule_id": "AMS_R03", "type": "ESSAY", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_03"], "level": "+3", "note": "Tự luận 2: Tỉ số diện tích tam giác / tứ giác" },
+        { "slot_id": "AMS_S15", "pos": 15, "part_id": "P2_ESSAY", "rule_id": "AMS_R04", "type": "ESSAY", "topics": ["CD07", "CD12"], "sub_topics": ["CD07_04", "CD07_05", "CD12_01"], "level": "+3", "note": "Tự luận 3: Chuyển động nhiều giai đoạn / Suy luận logic" }
+      ]
+    },
+    {
+      "school_code": "ARC_NC",
+      "school_name": "THCS Archimedes (Vòng Nâng cao)",
+      "duration_minutes": 90,
+      "total_questions": 14,
+      "metadata": {
+        "reference_years": "2023-2025",
+        "status": "draft_pending_review"
+      },
+      "slots": [
+        { "slot_id": "ARC_S01", "pos": 1, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính giá trị biểu thức thuận tiện" },
+        { "slot_id": "ARC_S02", "pos": 2, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_01", "CD02_05"], "level": "+1", "note": "Khử liên tiếp phân số / Tìm x" },
+        { "slot_id": "ARC_S03", "pos": 3, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD01"], "sub_topics": ["CD01_01", "CD01_02"], "level": "+1", "note": "Cấu tạo số / Số tiến / Chia hết" },
+        { "slot_id": "ARC_S04", "pos": 4, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD08"], "sub_topics": ["CD08_06"], "level": "+1", "note": "Tăng giảm cạnh hình chữ nhật / hình vuông" },
+        { "slot_id": "ARC_S05", "pos": 5, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD03"], "sub_topics": ["CD03_03"], "level": "+1", "note": "Bài toán tuổi / Hiệu không đổi" },
+        { "slot_id": "ARC_S06", "pos": 6, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD05"], "sub_topics": ["CD05_02"], "level": "+2", "note": "Tỉ số phần trăm tăng giảm liên tiếp" },
+        { "slot_id": "ARC_S07", "pos": 7, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD01"], "sub_topics": ["CD01_03"], "level": "+2", "note": "Chữ số tận cùng / Đồng dư sơ cấp" },
+        { "slot_id": "ARC_S08", "pos": 8, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD02", "CD12"], "sub_topics": ["CD02_02", "CD12_01"], "level": "+2", "note": "Điền số quy luật bảng / dãy ô vuông" },
+        { "slot_id": "ARC_S09", "pos": 9, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_02"], "level": "+2", "note": "Tỉ số diện tích tam giác" },
+        { "slot_id": "ARC_S10", "pos": 10, "part_id": "P1_FILL", "rule_id": "ARC_R01", "type": "FILL", "topics": ["CD11"], "sub_topics": ["CD11_02"], "level": "+2", "note": "Quy tắc đếm có điều kiện" },
+        { "slot_id": "ARC_S11", "pos": 11, "part_id": "P2_ESSAY", "rule_id": "ARC_R02", "type": "ESSAY", "topics": ["CD12"], "sub_topics": ["CD12_01"], "level": "+3", "note": "Tự luận 1: Suy luận logic đúng/sai" },
+        { "slot_id": "ARC_S12", "pos": 12, "part_id": "P2_ESSAY", "rule_id": "ARC_R03", "type": "ESSAY", "topics": ["CD08"], "sub_topics": ["CD08_03", "CD08_04"], "level": "+3", "note": "Tự luận 2: Cắt ghép hình chữ nhật / tỉ số diện tích" },
+        { "slot_id": "ARC_S13", "pos": 13, "part_id": "P2_ESSAY", "rule_id": "ARC_R04", "type": "ESSAY", "topics": ["CD01", "CD12"], "sub_topics": ["CD01_03", "CD12_02"], "level": "+3", "note": "Tự luận 3: Nguyên lý cực hạn / Chia hết" },
+        { "slot_id": "ARC_S14", "pos": 14, "part_id": "P2_ESSAY", "rule_id": "ARC_R05", "type": "ESSAY", "topics": ["CD01", "CD07"], "sub_topics": ["CD01_01", "CD07_05"], "level": "+3+", "thinking_tag": "trick", "note": "Tự luận 4: Xóa chữ số tối ưu / Chuyển động phức hợp" }
+      ]
+    },
+    {
+      "school_code": "CG",
+      "school_name": "THCS Cầu Giấy",
+      "duration_minutes": 45,
+      "total_questions": 10,
+      "metadata": {
+        "reference_years": "2023-2025",
+        "status": "draft_pending_review"
+      },
+      "slots": [
+        { "slot_id": "CG_S01", "pos": 1, "part_id": "P1_MCQ", "rule_id": "CG_R01", "type": "MCQ", "topics": ["CD01", "CD02"], "sub_topics": ["CD01_01", "CD02_01"], "level": "0", "note": "Gỡ điểm: Hỗn số / Giá trị chữ số thập phân" },
+        { "slot_id": "CG_S02", "pos": 2, "part_id": "P1_MCQ", "rule_id": "CG_R01", "type": "MCQ", "topics": ["CD13", "CD10"], "sub_topics": ["CD13_04", "CD10_01"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo / Thể tích bể nước" },
+        { "slot_id": "CG_S03", "pos": 3, "part_id": "P1_MCQ", "rule_id": "CG_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_03"], "level": "0", "note": "Gỡ điểm: Xác suất thực nghiệm đồng xu / xúc xắc" },
+        { "slot_id": "CG_S04", "pos": 4, "part_id": "P1_MCQ", "rule_id": "CG_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính thuận tiện số thập phân" },
+        { "slot_id": "CG_S05", "pos": 5, "part_id": "P2_FILL", "rule_id": "CG_R02", "type": "FILL", "topics": ["CD02", "CD01"], "sub_topics": ["CD02_04", "CD01_01"], "level": "+1", "note": "Đếm chữ số trang sách / Cấu tạo số" },
+        { "slot_id": "CG_S06", "pos": 6, "part_id": "P2_FILL", "rule_id": "CG_R02", "type": "FILL", "topics": ["CD07"], "sub_topics": ["CD07_01", "CD07_05"], "level": "+1", "note": "Chuyển động đều (lệch giờ / đường tròn)" },
+        { "slot_id": "CG_S07", "pos": 7, "part_id": "P2_FILL", "rule_id": "CG_R02", "type": "FILL", "topics": ["CD08", "CD09"], "sub_topics": ["CD08_06", "CD09_01"], "level": "+2", "note": "Hình thang mở rộng đáy / Diện tích hình tròn" },
+        { "slot_id": "CG_S08", "pos": 8, "part_id": "P2_FILL", "rule_id": "CG_R02", "type": "FILL", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_02"], "level": "+2", "note": "Tỉ số diện tích tam giác / tứ giác" },
+        { "slot_id": "CG_S09", "pos": 9, "part_id": "P3_ESSAY", "rule_id": "CG_R03", "type": "ESSAY", "topics": ["CD03", "CD05"], "sub_topics": ["CD03_01", "CD05_01"], "level": "+2", "note": "Tự luận 1: Tỉ số phần trăm kết hợp Tổng - Hiệu - Tỉ (2 ý a, b)" },
+{ "slot_id": "CG_S10", "pos": 10, "part_id": "P3_ESSAY", "rule_id": "CG_R04", "type": "ESSAY", "topics": ["CD12", "CD02"], "sub_topics": ["CD12_02", "CD02_02"], "level": "+3", "note": "Tự luận 2: Quy luật trò chơi / Nguyên lý bất biến (2 ý a, b)" }
+]
+},
+{
+"school_code": "CNN",
+"school_name": "THCS Ngoại ngữ (UMS)",
+"duration_minutes": 35,
+"total_questions": 7,
+"metadata": {
+"reference_years": "2023-2025",
+"status": "draft_pending_review"
+},
+"slots": [
+{ "slot_id": "CNN_S01", "pos": 1, "part_id": "P1_MCQ", "rule_id": "CNN_R01", "type": "MCQ", "topics": ["CD05", "CD03"], "sub_topics": ["CD05_01", "CD03_01"], "level": "0", "note": "Gỡ điểm: Tỉ số % cơ bản / Bài toán tuổi" },
+{ "slot_id": "CNN_S02", "pos": 2, "part_id": "P1_MCQ", "rule_id": "CNN_R01", "type": "MCQ", "topics": ["CD01", "CD10"], "sub_topics": ["CD01_01", "CD10_01"], "level": "0", "note": "Gỡ điểm: Cấu tạo số 2-3 chữ số / Hình lập phương" },
+{ "slot_id": "CNN_S03", "pos": 3, "part_id": "P1_MCQ", "rule_id": "CNN_R01", "type": "MCQ", "topics": ["CD05", "CD08"], "sub_topics": ["CD05_02", "CD08_06"], "level": "+1", "note": "Tăng giảm kích thước hình chữ nhật / hình tròn" },
+{ "slot_id": "CNN_S04", "pos": 4, "part_id": "P1_MCQ", "rule_id": "CNN_R01", "type": "MCQ", "topics": ["CD03", "CD04"], "sub_topics": ["CD03_05", "CD04_03"], "level": "+1", "note": "Tỉ số nhiều đại lượng / Tính ngược từ cuối" },
+{ "slot_id": "CNN_S05", "pos": 5, "part_id": "P1_MCQ", "rule_id": "CNN_R01", "type": "MCQ", "topics": ["CD07", "CD08"], "sub_topics": ["CD07_01", "CD08_04"], "level": "+2", "note": "Chuyển động trên đường thẳng / Diện tích phần tô đậm" },
+{ "slot_id": "CNN_S06", "pos": 6, "part_id": "P2_ESSAY", "rule_id": "CNN_R02", "type": "ESSAY", "topics": ["CD07"], "sub_topics": ["CD07_02", "CD07_06"], "level": "+2", "note": "Tự luận 1: Chuyển động dòng nước / Đồng hồ / Xe gặp nhau" },
+{ "slot_id": "CNN_S07", "pos": 7, "part_id": "P2_ESSAY", "rule_id": "CNN_R03", "type": "ESSAY", "topics": ["CD08"], "sub_topics": ["CD08_03"], "level": "+3", "note": "Tự luận 2: Tỉ số diện tích tam giác qua phép nối thêm hình" }
+]
+},
+{
+"school_code": "LTV",
+"school_name": "THCS Lương Thế Vinh",
+"duration_minutes": 60,
+"total_questions": 20,
+"metadata": {
+"reference_years": "2023-2025",
+"status": "draft_pending_review"
+},
+"slots": [
+{ "slot_id": "LTV_S01", "pos": 1, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính giá trị biểu thức phân số/thập phân" },
+{ "slot_id": "LTV_S02", "pos": 2, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tìm x cơ bản" },
+{ "slot_id": "LTV_S03", "pos": 3, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD13", "CD10"], "sub_topics": ["CD13_04", "CD10_01"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo diện tích / thể tích" },
+{ "slot_id": "LTV_S04", "pos": 4, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD03"], "sub_topics": ["CD03_01"], "level": "0", "note": "Gỡ điểm: Trung bình cộng / Tổng - Hiệu" },
+{ "slot_id": "LTV_S05", "pos": 5, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD05"], "sub_topics": ["CD05_01"], "level": "0", "note": "Gỡ điểm: Tỉ số phần trăm cơ bản" },
+{ "slot_id": "LTV_S06", "pos": 6, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD08"], "sub_topics": ["CD08_00"], "level": "0", "note": "Gỡ điểm: Chu vi / Diện tích hình chữ nhật, hình vuông" },
+{ "slot_id": "LTV_S07", "pos": 7, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD01"], "sub_topics": ["CD01_02"], "level": "+1", "note": "Dấu hiệu chia hết kết hợp" },
+{ "slot_id": "LTV_S08", "pos": 8, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD03"], "sub_topics": ["CD03_03"], "level": "+1", "note": "Bài toán tuổi / Hiệu không đổi" },
+{ "slot_id": "LTV_S09", "pos": 9, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD06"], "sub_topics": ["CD06_01"], "level": "+1", "note": "Công việc chung / Rút về đơn vị kép" },
+{ "slot_id": "LTV_S10", "pos": 10, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD07"], "sub_topics": ["CD07_01", "CD07_04"], "level": "+1", "note": "Chuyển động đều (tính thời gian / vận tốc trung bình)" },
+{ "slot_id": "LTV_S11", "pos": 11, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD10"], "sub_topics": ["CD10_01"], "level": "+1", "note": "Thể tích hình hộp chữ nhật / bể nước" },
+{ "slot_id": "LTV_S12", "pos": 12, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD01"], "sub_topics": ["CD01_01"], "level": "+2", "note": "Cấu tạo số (xóa/viết thêm chữ số)" },
+{ "slot_id": "LTV_S13", "pos": 13, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD05"], "sub_topics": ["CD05_02", "CD05_04"], "level": "+2", "note": "Tỉ số phần trăm tăng giảm giá bán" },
+{ "slot_id": "LTV_S14", "pos": 14, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_02"], "level": "+2", "note": "Dãy số cách đều / Dãy số có quy luật" },
+{ "slot_id": "LTV_S15", "pos": 15, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD04"], "sub_topics": ["CD04_01", "CD04_03"], "level": "+2", "note": "Giả thiết tạm / Tính ngược từ cuối" },
+{ "slot_id": "LTV_S16", "pos": 16, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD09"], "sub_topics": ["CD09_02"], "level": "+2", "note": "Diện tích phần tô đậm hình tròn kết hợp hình vuông" },
+{ "slot_id": "LTV_S17", "pos": 17, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD10"], "sub_topics": ["CD10_02", "CD10_03"], "level": "+2", "note": "Xếp hình lập phương nhỏ / Khoét lỗ khối" },
+{ "slot_id": "LTV_S18", "pos": 18, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD11"], "sub_topics": ["CD11_01"], "level": "+2", "note": "Đếm hình vuông/tam giác trên lưới có điều kiện" },
+{ "slot_id": "LTV_S19", "pos": 19, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD01"], "sub_topics": ["CD01_03"], "level": "+3+", "thinking_tag": "trick", "note": "Chữ số tận cùng / Phép chia có dư" },
+{ "slot_id": "LTV_S20", "pos": 20, "part_id": "P1_FILL", "rule_id": "LTV_R01", "type": "FILL", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_03"], "level": "+3", "note": "Tỉ số diện tích tam giác phức hợp" }
+]
+},
+{
+      "school_code": "MC",
+      "school_name": "THCS Marie Curie",
+      "duration_minutes": 60,
+      "total_questions": 40,
+      "metadata": {
+        "reference_years": "2023-2025",
+        "status": "draft_pending_review"
+      },
+      "slots": [
+        { "slot_id": "MC_S01", "pos": 1, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD01"], "sub_topics": ["CD01_01"], "level": "0", "note": "Gỡ điểm: Đọc/viết số thập phân, giá trị chữ số" },
+        { "slot_id": "MC_S02", "pos": 2, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_06"], "level": "0", "note": "Gỡ điểm: So sánh phân số / số thập phân" },
+        { "slot_id": "MC_S03", "pos": 3, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính giá trị biểu thức cơ bản" },
+        { "slot_id": "MC_S04", "pos": 4, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tìm x cơ bản" },
+        { "slot_id": "MC_S05", "pos": 5, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_04"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo độ dài / khối lượng" },
+        { "slot_id": "MC_S06", "pos": 6, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_04"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo diện tích / thể tích" },
+        { "slot_id": "MC_S07", "pos": 7, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_04"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo thời gian" },
+        { "slot_id": "MC_S08", "pos": 8, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD01"], "sub_topics": ["CD01_02"], "level": "0", "note": "Gỡ điểm: Dấu hiệu chia hết cơ bản" },
+        { "slot_id": "MC_S09", "pos": 9, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD05"], "sub_topics": ["CD05_01"], "level": "0", "note": "Gỡ điểm: Tỉ số phần trăm cơ bản (dạng 1)" },
+        { "slot_id": "MC_S10", "pos": 10, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD05"], "sub_topics": ["CD05_01"], "level": "0", "note": "Gỡ điểm: Tỉ số phần trăm cơ bản (dạng 2)" },
+        { "slot_id": "MC_S11", "pos": 11, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD05"], "sub_topics": ["CD05_01"], "level": "0", "note": "Gỡ điểm: Tỉ số phần trăm cơ bản (dạng 3)" },
+        { "slot_id": "MC_S12", "pos": 12, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD03"], "sub_topics": ["CD03_01"], "level": "0", "note": "Gỡ điểm: Trung bình cộng cơ bản" },
+        { "slot_id": "MC_S13", "pos": 13, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD03"], "sub_topics": ["CD03_01"], "level": "0", "note": "Gỡ điểm: Tìm hai số khi biết Tổng - Hiệu" },
+        { "slot_id": "MC_S14", "pos": 14, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD03"], "sub_topics": ["CD03_01"], "level": "0", "note": "Gỡ điểm: Tìm hai số khi biết Tổng - Tỉ" },
+        { "slot_id": "MC_S15", "pos": 15, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD03"], "sub_topics": ["CD03_01"], "level": "0", "note": "Gỡ điểm: Tìm hai số khi biết Hiệu - Tỉ" },
+        { "slot_id": "MC_S16", "pos": 16, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD07"], "sub_topics": ["CD07_01"], "level": "0", "note": "Gỡ điểm: Tính vận tốc / quãng đường / thời gian cơ bản" },
+        { "slot_id": "MC_S17", "pos": 17, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD07"], "sub_topics": ["CD07_01"], "level": "0", "note": "Gỡ điểm: Chuyển động ngược chiều cơ bản" },
+        { "slot_id": "MC_S18", "pos": 18, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD07"], "sub_topics": ["CD07_01"], "level": "0", "note": "Gỡ điểm: Chuyển động cùng chiều cơ bản" },
+        { "slot_id": "MC_S19", "pos": 19, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD08"], "sub_topics": ["CD08_00"], "level": "0", "note": "Gỡ điểm: Diện tích hình tam giác cơ bản" },
+        { "slot_id": "MC_S20", "pos": 20, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD08"], "sub_topics": ["CD08_00"], "level": "0", "note": "Gỡ điểm: Diện tích hình thang cơ bản" },
+        { "slot_id": "MC_S21", "pos": 21, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD09"], "sub_topics": ["CD09_01"], "level": "0", "note": "Gỡ điểm: Chu vi / Diện tích hình tròn cơ bản" },
+        { "slot_id": "MC_S22", "pos": 22, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD10"], "sub_topics": ["CD10_01"], "level": "0", "note": "Gỡ điểm: Diện tích xung quanh / toàn phần hình hộp chữ nhật" },
+        { "slot_id": "MC_S23", "pos": 23, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD10"], "sub_topics": ["CD10_01"], "level": "0", "note": "Gỡ điểm: Thể tích hình hộp chữ nhật / hình lập phương" },
+        { "slot_id": "MC_S24", "pos": 24, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_01"], "level": "0", "note": "Gỡ điểm: Đọc biểu đồ hình quạt tròn" },
+        { "slot_id": "MC_S25", "pos": 25, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_02"], "level": "0", "note": "Gỡ điểm: Đọc bảng thống kê / biểu đồ cột" },
+        { "slot_id": "MC_S26", "pos": 26, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_03"], "level": "0", "note": "Gỡ điểm: Xác suất thực nghiệm đơn giản" },
+        { "slot_id": "MC_S27", "pos": 27, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_02"], "level": "0", "note": "Gỡ điểm: Tìm số hạng dãy số cách đều" },
+        { "slot_id": "MC_S28", "pos": 28, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD08"], "sub_topics": ["CD08_00"], "level": "0", "note": "Gỡ điểm: Tính chất hình bình hành / hình thoi" },
+        { "slot_id": "MC_S29", "pos": 29, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD06"], "sub_topics": ["CD06_01"], "level": "0", "note": "Gỡ điểm: Rút về đơn vị / Tỉ lệ thuận đơn giản" },
+        { "slot_id": "MC_S30", "pos": 30, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD01"], "sub_topics": ["CD01_01"], "level": "0", "note": "Gỡ điểm: Chuyển hỗn số sang số thập phân" },
+        { "slot_id": "MC_S31", "pos": 31, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tìm thành phần chưa biết trong biểu thức" },
+        { "slot_id": "MC_S32", "pos": 32, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD10"], "sub_topics": ["CD10_01"], "level": "0", "note": "Gỡ điểm: Đổi lít sang dm3 / cm3" },
+        { "slot_id": "MC_S33", "pos": 33, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD01"], "sub_topics": ["CD01_02"], "level": "+1", "note": "Vận dụng: Chia hết kết hợp nhiều điều kiện" },
+        { "slot_id": "MC_S34", "pos": 34, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_05"], "level": "+1", "note": "Vận dụng: Tính nhanh tổng phân số quy luật" },
+        { "slot_id": "MC_S35", "pos": 35, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD03"], "sub_topics": ["CD03_03"], "level": "+1", "note": "Vận dụng: Bài toán tuổi / Tổng không đổi" },
+        { "slot_id": "MC_S36", "pos": 36, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD04"], "sub_topics": ["CD04_01"], "level": "+1", "note": "Vận dụng: Giả thiết tạm 2 đối tượng" },
+        { "slot_id": "MC_S37", "pos": 37, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD05"], "sub_topics": ["CD05_02"], "level": "+1", "note": "Vận dụng: Tăng giảm phần trăm liên tiếp" },
+        { "slot_id": "MC_S38", "pos": 38, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD08"], "sub_topics": ["CD08_00", "CD08_06"], "level": "+1", "note": "Vận dụng: Mở rộng cạnh hình chữ nhật / tính chất tứ giác" },
+        { "slot_id": "MC_S39", "pos": 39, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD07"], "sub_topics": ["CD07_02", "CD07_03"], "level": "+1", "note": "Vận dụng: Chuyển động dòng nước / tàu qua cầu" },
+        { "slot_id": "MC_S40", "pos": 40, "part_id": "P1_MCQ", "rule_id": "MC_R01", "type": "MCQ", "topics": ["CD11"], "sub_topics": ["CD11_01", "CD11_03"], "level": "+1", "note": "Vận dụng: Đếm hình / Nguyên lý Dirichlet" }
+      ]
+    },
+    {
+      "school_code": "NTL",
+      "school_name": "THCS Nam Từ Liêm",
+      "duration_minutes": 45,
+      "total_questions": 13,
+      "metadata": {
+        "reference_years": "2024-2025",
+        "status": "draft_pending_review"
+      },
+      "slots": [
+        { "slot_id": "NTL_S01", "pos": 1, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD01", "CD02"], "sub_topics": ["CD01_01", "CD02_01"], "level": "0", "note": "Gỡ điểm: Số thập phân / Hỗn số / So sánh" },
+        { "slot_id": "NTL_S02", "pos": 2, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_04"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo hỗn hợp" },
+        { "slot_id": "NTL_S03", "pos": 3, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD05"], "sub_topics": ["CD05_01"], "level": "0", "note": "Gỡ điểm: Tỉ số phần trăm cơ bản" },
+{ "slot_id": "NTL_S04", "pos": 4, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD08", "CD09"], "sub_topics": ["CD08_00", "CD09_01"], "level": "0", "note": "Gỡ điểm: Diện tích hình thang / hình tròn" },
+{ "slot_id": "NTL_S05", "pos": 5, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD03", "CD06"], "sub_topics": ["CD03_01", "CD06_01"], "level": "+1", "note": "Trung bình cộng / Rút về đơn vị kép" },
+{ "slot_id": "NTL_S06", "pos": 6, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD07"], "sub_topics": ["CD07_01"], "level": "+1", "note": "Chuyển động đều cơ bản - vận dụng" },
+{ "slot_id": "NTL_S07", "pos": 7, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD10"], "sub_topics": ["CD10_01"], "level": "+1", "note": "Thể tích hình hộp / mực nước dâng" },
+{ "slot_id": "NTL_S08", "pos": 8, "part_id": "P1_MCQ", "rule_id": "NTL_R01", "type": "MCQ", "topics": ["CD11", "CD12"], "sub_topics": ["CD11_01", "CD12_01"], "level": "+2", "note": "Đếm hình quy luật / Suy luận logic" },
+{ "slot_id": "NTL_S09", "pos": 9, "part_id": "P1_TF", "rule_id": "NTL_R02", "type": "TRUE_FALSE", "sub_item_count": 4, "topics": ["CD13"], "sub_topics": ["CD13_01", "CD13_02", "CD13_03"], "level": "+1", "note": "Đúng/Sai 4 ý (a,b,c,d): Đọc biểu đồ quạt tròn & xác suất thực nghiệm" },
+{ "slot_id": "NTL_S10", "pos": 10, "part_id": "P1_TF", "rule_id": "NTL_R02", "type": "TRUE_FALSE", "sub_item_count": 4, "topics": ["CD08", "CD10"], "sub_topics": ["CD08_02", "CD10_02"], "level": "+2", "note": "Đúng/Sai 4 ý (a,b,c,d): Nhận định tính chất hình học / khối lập phương" },
+{ "slot_id": "NTL_S11", "pos": 11, "part_id": "P2_ESSAY", "rule_id": "NTL_R03", "type": "ESSAY", "topics": ["CD03", "CD05"], "sub_topics": ["CD03_04", "CD05_04"], "level": "+2", "note": "Tự luận 1: Bài toán tỉ số / phần trăm thương mại" },
+{ "slot_id": "NTL_S12", "pos": 12, "part_id": "P2_ESSAY", "rule_id": "NTL_R04", "type": "ESSAY", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_02"], "level": "+3", "note": "Tự luận 2: Hình học tỉ số diện tích tam giác / hình thang" },
+{ "slot_id": "NTL_S13", "pos": 13, "part_id": "P2_ESSAY", "rule_id": "NTL_R05", "type": "ESSAY", "topics": ["CD01", "CD02"], "sub_topics": ["CD01_03", "CD02_05"], "level": "+3+", "thinking_tag": "trick", "note": "Tự luận 3: Số học nâng cao / Khử liên tiếp phân số" }
+]
+},
+{
+"school_code": "NSHN",
+"school_name": "THCS Ngôi Sao Hà Nội",
+"duration_minutes": 60,
+"total_questions": 13,
+"metadata": {
+"reference_years": "2023-2025",
+"status": "draft_pending_review"
+},
+"slots": [
+{ "slot_id": "NSHN_S01", "pos": 1, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính thuận tiện biểu thức thập phân" },
+{ "slot_id": "NSHN_S02", "pos": 2, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD01", "CD03"], "sub_topics": ["CD01_01", "CD03_01"], "level": "0", "note": "Gỡ điểm: Cấu tạo số / Trung bình cộng" },
+{ "slot_id": "NSHN_S03", "pos": 3, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD05"], "sub_topics": ["CD05_01", "CD05_02"], "level": "+1", "note": "Tỉ số phần trăm thực tế" },
+{ "slot_id": "NSHN_S04", "pos": 4, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD03", "CD04"], "sub_topics": ["CD03_02", "CD04_01"], "level": "+1", "note": "Hai hiệu số / Giả thiết tạm" },
+{ "slot_id": "NSHN_S05", "pos": 5, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD06"], "sub_topics": ["CD06_01", "CD06_02"], "level": "+1", "note": "Công việc chung / Vòi nước" },
+{ "slot_id": "NSHN_S06", "pos": 6, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD07"], "sub_topics": ["CD07_01", "CD07_03"], "level": "+2", "note": "Chuyển động đều / Tàu qua cầu" },
+{ "slot_id": "NSHN_S07", "pos": 7, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD09"], "sub_topics": ["CD09_02"], "level": "+2", "note": "Diện tích hình tròn kết hợp hình vuông" },
+{ "slot_id": "NSHN_S08", "pos": 8, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD10"], "sub_topics": ["CD10_02", "CD10_03"], "level": "+2", "note": "Xếp hình lập phương / Sơn mặt / Khoét lỗ" },
+{ "slot_id": "NSHN_S09", "pos": 9, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD11"], "sub_topics": ["CD11_02", "CD11_03"], "level": "+2", "note": "Tổ hợp đếm / Nguyên lý Dirichlet" },
+{ "slot_id": "NSHN_S10", "pos": 10, "part_id": "P1_FILL", "rule_id": "NSHN_R01", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_03", "CD02_04"], "level": "+3+", "thinking_tag": "trick", "note": "Dãy số chu kỳ / Đếm chữ số trang sách" },
+{ "slot_id": "NSHN_S11", "pos": 11, "part_id": "P2_ESSAY", "rule_id": "NSHN_R02", "type": "ESSAY", "topics": ["CD03", "CD05"], "sub_topics": ["CD03_04", "CD05_03"], "level": "+2", "note": "Tự luận 1: Bài toán tỉ số / Dung dịch hạt tươi - khô" },
+{ "slot_id": "NSHN_S12", "pos": 12, "part_id": "P2_ESSAY", "rule_id": "NSHN_R03", "type": "ESSAY", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_03"], "level": "+3", "note": "Tự luận 2: Tỉ số diện tích tam giác / nối thêm hình" },
+{ "slot_id": "NSHN_S13", "pos": 13, "part_id": "P2_ESSAY", "rule_id": "NSHN_R04", "type": "ESSAY", "topics": ["CD12"], "sub_topics": ["CD12_02", "CD12_04"], "level": "+3", "note": "Tự luận 3: Nguyên lý bất biến / Trò chơi chiến thuật" }
+]
+},
+{
+"school_code": "NTT",
+"school_name": "THCS & THPT Nguyễn Tất Thành",
+"duration_minutes": 45,
+"total_questions": 12,
+"metadata": {
+"reference_years": "2023-2025",
+"status": "draft_pending_review"
+},
+"slots": [
+{ "slot_id": "NTT_S01", "pos": 1, "part_id": "P1_MCQ", "rule_id": "NTT_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính giá trị biểu thức thập phân" },
+{ "slot_id": "NTT_S02", "pos": 2, "part_id": "P1_MCQ", "rule_id": "NTT_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_04"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo diện tích / thể tích / thời gian" },
+{ "slot_id": "NTT_S03", "pos": 3, "part_id": "P1_MCQ", "rule_id": "NTT_R01", "type": "MCQ", "topics": ["CD05"], "sub_topics": ["CD05_01"], "level": "0", "note": "Gỡ điểm: Tỉ số phần trăm cơ bản" },
+{ "slot_id": "NTT_S04", "pos": 4, "part_id": "P1_MCQ", "rule_id": "NTT_R01", "type": "MCQ", "topics": ["CD08", "CD09"], "sub_topics": ["CD08_00", "CD09_01"], "level": "0", "note": "Gỡ điểm: Chu vi / Diện tích hình tròn, hình thang" },
+{ "slot_id": "NTT_S05", "pos": 5, "part_id": "P1_MCQ", "rule_id": "NTT_R01", "type": "MCQ", "topics": ["CD01", "CD03"], "sub_topics": ["CD01_02", "CD03_01"], "level": "+1", "note": "Dấu hiệu chia hết / Trung bình cộng" },
+{ "slot_id": "NTT_S06", "pos": 6, "part_id": "P1_MCQ", "rule_id": "NTT_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_01", "CD13_03"], "level": "+1", "note": "Biểu đồ hình quạt tròn / Xác suất thực nghiệm" },
+{ "slot_id": "NTT_S07", "pos": 7, "part_id": "P2_FILL", "rule_id": "NTT_R02", "type": "FILL", "topics": ["CD01"], "sub_topics": ["CD01_01"], "level": "+1", "note": "Cấu tạo số tự nhiên / số thập phân" },
+{ "slot_id": "NTT_S08", "pos": 8, "part_id": "P2_FILL", "rule_id": "NTT_R02", "type": "FILL", "topics": ["CD04", "CD06"], "sub_topics": ["CD04_02", "CD06_03"], "level": "+2", "note": "Phương pháp khử / Bài toán vòi nước" },
+{ "slot_id": "NTT_S09", "pos": 9, "part_id": "P2_FILL", "rule_id": "NTT_R02", "type": "FILL", "topics": ["CD10"], "sub_topics": ["CD10_01", "CD10_02"], "level": "+2", "note": "Hình hộp chữ nhật / Xếp hình lập phương" },
+{ "slot_id": "NTT_S10", "pos": 10, "part_id": "P2_FILL", "rule_id": "NTT_R02", "type": "FILL", "topics": ["CD11", "CD12"], "sub_topics": ["CD11_03", "CD12_01"], "level": "+2", "note": "Nguyên lý Dirichlet / Suy luận logic" },
+{ "slot_id": "NTT_S11", "pos": 11, "part_id": "P3_ESSAY", "rule_id": "NTT_R03", "type": "ESSAY", "topics": ["CD07"], "sub_topics": ["CD07_01", "CD07_04"], "level": "+2", "note": "Tự luận 1: Bài toán chuyển động đều" },
+{ "slot_id": "NTT_S12", "pos": 12, "part_id": "P3_ESSAY", "rule_id": "NTT_R04", "type": "ESSAY", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_02"], "level": "+3", "note": "Tự luận 2: Tỉ số diện tích tam giác / hình thang" }
+]
+},
+{
+"school_code": "TX",
+"school_name": "THCS Thanh Xuân",
+"duration_minutes": 45,
+"total_questions": 16,
+"metadata": {
+"reference_years": "2023-2025",
+"status": "draft_pending_review"
+},
+"slots": [
+{ "slot_id": "TX_S01", "pos": 1, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tính giá trị biểu thức cơ bản" },
+{ "slot_id": "TX_S02", "pos": 2, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD02"], "sub_topics": ["CD02_01"], "level": "0", "note": "Gỡ điểm: Tìm x cơ bản" },
+{ "slot_id": "TX_S03", "pos": 3, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_04"], "level": "0", "note": "Gỡ điểm: Đổi đơn vị đo đại lượng" },
+{ "slot_id": "TX_S04", "pos": 4, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD05"], "sub_topics": ["CD05_01"], "level": "0", "note": "Gỡ điểm: Tỉ số phần trăm cơ bản" },
+{ "slot_id": "TX_S05", "pos": 5, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD08"], "sub_topics": ["CD08_00"], "level": "0", "note": "Gỡ điểm: Diện tích tam giác / hình thang cơ bản" },
+{ "slot_id": "TX_S06", "pos": 6, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD13"], "sub_topics": ["CD13_01", "CD13_03"], "level": "0", "note": "Gỡ điểm: Biểu đồ quạt tròn / Xác suất thực nghiệm" },
+{ "slot_id": "TX_S07", "pos": 7, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD01"], "sub_topics": ["CD01_02"], "level": "+1", "note": "Dấu hiệu chia hết kết hợp" },
+{ "slot_id": "TX_S08", "pos": 8, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD03"], "sub_topics": ["CD03_03"], "level": "+1", "note": "Bài toán tính tuổi / Hiệu không đổi" },
+{ "slot_id": "TX_S09", "pos": 9, "part_id": "P1_MCQ", "rule_id": "TX_R01", "type": "MCQ", "topics": ["CD10"], "sub_topics": ["CD10_01"], "level": "+1", "note": "Thể tích hình lập phương / hình hộp chữ nhật" },
+{ "slot_id": "TX_S10", "pos": 10, "part_id": "P2_FILL", "rule_id": "TX_R02", "type": "FILL", "topics": ["CD01"], "sub_topics": ["CD01_01"], "level": "+1", "note": "Cấu tạo số thập phân (dịch dấu phẩy)" },
+{ "slot_id": "TX_S11", "pos": 11, "part_id": "P2_FILL", "rule_id": "TX_R02", "type": "FILL", "topics": ["CD02"], "sub_topics": ["CD02_02", "CD02_04"], "level": "+2", "note": "Dãy số quy luật / Đánh số trang sách" },
+{ "slot_id": "TX_S12", "pos": 12, "part_id": "P2_FILL", "rule_id": "TX_R02", "type": "FILL", "topics": ["CD05"], "sub_topics": ["CD05_02", "CD05_04"], "level": "+2", "note": "Tỉ số phần trăm tăng giảm / Lãi suất" },
+{ "slot_id": "TX_S13", "pos": 13, "part_id": "P2_FILL", "rule_id": "TX_R02", "type": "FILL", "topics": ["CD09"], "sub_topics": ["CD09_01", "CD09_03"], "level": "+2", "note": "Chu vi diện tích hình tròn / Bánh xe lăn" },
+{ "slot_id": "TX_S14", "pos": 14, "part_id": "P2_FILL", "rule_id": "TX_R02", "type": "FILL", "topics": ["CD11"], "sub_topics": ["CD11_01", "CD11_02"], "level": "+2", "note": "Đếm hình / Quy tắc đếm có điều kiện" },
+{ "slot_id": "TX_S15", "pos": 15, "part_id": "P3_ESSAY", "rule_id": "TX_R03", "type": "ESSAY", "topics": ["CD07"], "sub_topics": ["CD07_01", "CD07_02"], "level": "+2", "note": "Tự luận 1: Bài toán chuyển động đều / dòng nước" },
+{ "slot_id": "TX_S16", "pos": 16, "part_id": "P3_ESSAY", "rule_id": "TX_R04", "type": "ESSAY", "topics": ["CD08"], "sub_topics": ["CD08_01", "CD08_04"], "level": "+3", "note": "Tự luận 2: Tỉ số diện tích tam giác / phần bù diện tích" }
+]
+}
+]
+}

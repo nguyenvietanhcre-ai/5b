@@ -4,13 +4,16 @@ import json
 import os
 import re
 import urllib.request
+import urllib.error
 from pathlib import Path
 
 MODEL = 'gpt-6.2-sol'
 POLICY = 'responses-rubric-v1'
 
 class ProviderError(Exception):
-    pass
+    def __init__(self, message='OpenAI request failed', code='provider_error'):
+        super().__init__(message)
+        self.code = code
 
 def key():
     env_file = os.environ.get('OPENAI_API_KEY_ENV_FILE')
@@ -56,10 +59,25 @@ def transport(payload):
     request = urllib.request.Request('https://api.openai.com/v1/responses',
         data=json.dumps(payload,ensure_ascii=False).encode(), headers=headers, method='POST')
     # Never follow a redirect carrying credentials. Never log provider bodies.
-    with urllib.request.build_opener(NoRedirect).open(request, timeout=45) as response:
-        data=response.read(256_001)
-        if len(data)>256_000: raise ProviderError('size')
-        return json.loads(data)
+    try:
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=45) as response:
+            data=response.read(256_001)
+            if len(data)>256_000: raise ProviderError('size')
+            return json.loads(data)
+    except urllib.error.HTTPError as error:
+        # Provider bodies can contain request data: extract only a known category.
+        code = 'provider_error'
+        try:
+            detail = json.loads(error.read(16000)).get('error', {})
+            if error.code == 429 and (detail.get('code') in ('credit_balance_exhausted','insufficient_quota') or detail.get('type') == 'insufficient_quota'):
+                code = 'api_quota_exhausted'
+            elif error.code == 429:
+                code = 'api_rate_limited'
+            elif error.code == 401:
+                code = 'api_authentication_failed'
+        except (ValueError, TypeError, AttributeError):
+            pass
+        raise ProviderError('OpenAI request failed', code) from error
 
 def response(operation, content, schema, send=None):
     payload={'model':MODEL,'store':False,'service_tier':'default','max_output_tokens':4000,
@@ -84,18 +102,25 @@ def response(operation, content, schema, send=None):
         if any(type(n) is not int or n<0 for n in counts): raise ProviderError('usage')
         return result, {'externalCalls':1,'inputTokens':counts[0],'outputTokens':counts[1],
                         'estimatedCost':round((counts[0]*2+counts[1]*10)/1_000_000,6),'currency':'USD'}
+    except ProviderError:
+        raise
     except Exception as error:
         raise ProviderError('OpenAI request failed or returned invalid data') from error
 
 def transcribe(raw,mime,send=None):
-    result,usage=response('ocr',[{'type':'input_image','image_url':'data:'+mime+';base64,'+base64.b64encode(raw).decode(),'detail':'low'}],OCR_SCHEMA,send)
+    result,usage=response('ocr',[{'type':'input_image','image_url':'data:'+mime+';base64,'+base64.b64encode(raw).decode(),'detail':'high'}],OCR_SCHEMA,send)
     if set(result)!={'text','uncertain'} or not isinstance(result['text'],str) or not 1<=len(result['text'].strip())<=6000 or type(result['uncertain']) is not bool:
         raise ProviderError('ocr shape')
     return {**result,'usage':usage,'provider':'openai'}
 
 def grade(problem,text,send=None):
-    context={'problem':problem['prompt'],'rubric':problem['rubric'],'submission':text}
-    value,usage=response('grade',[{'type':'input_text','text':json.dumps(context,ensure_ascii=False)}],GRADE_SCHEMA,send)
+    context={'problem':problem['prompt'],'rubric':problem['rubric'],'submission':text,'expectedAnswer':problem.get('detail',[]),
+             'gradingNotes':'Chấm đúng thứ tự rubric. Các tiêu chí độc lập; đáp số cuối bỏ sót thì tiêu chí kết luận incorrect dù dòng trước có đủ số. Không suy diễn phần thiếu. Không yêu cầu duy nhất cách giải mẫu.'}
+    content=[{'type':'input_text','text':json.dumps(context,ensure_ascii=False)}]
+    for image in problem.get('contextImages',[]):
+        if not isinstance(image,str) or not image.startswith(('data:image/png;base64,','data:image/jpeg;base64,','data:image/webp;base64,')):raise ProviderError('Invalid pinned diagram')
+        content.append({'type':'input_image','image_url':image,'detail':'high'})
+    value,usage=response('grade',content,GRADE_SCHEMA,send)
     if set(value)!={'summary','criteria'} or not isinstance(value['summary'],str) or not 1<=len(value['summary'])<=2000 or not isinstance(value['criteria'],list) or len(value['criteria'])!=len(problem['rubric']): raise ProviderError('grade shape')
     lines=text.splitlines();marks=[]
     for rule,item in zip(problem['rubric'],value['criteria']):

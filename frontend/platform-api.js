@@ -29,9 +29,9 @@ const PlatformAPI = (() => {
         const app=document.querySelector('#app');
         if(app){
             app.replaceChildren();const section=document.createElement('section');section.className='card card-pad family-locked-shell';
-            const heading=document.createElement('h2');heading.textContent='Ba mẹ xác nhận bằng PIN';
-            const message=document.createElement('p');message.textContent='Góc phụ huynh đã khóa. Nhập PIN để tiếp tục tại trang này.';
-            const button=document.createElement('button');button.className='btn dark';button.textContent='Mở bằng PIN';button.type='button';
+            const heading=document.createElement('h2');heading.textContent='Ba mẹ xác nhận bằng mật khẩu';
+            const message=document.createElement('p');message.textContent='Góc phụ huynh đã khóa. Nhập mật khẩu 5BMath để tiếp tục tại trang này.';
+            const button=document.createElement('button');button.className='btn dark';button.textContent='Mở bằng mật khẩu';button.type='button';
             button.onclick=()=>window.FamilyProfiles?.open({target:'parent',stay:true,onSuccess:()=>location.reload()});
             section.append(heading,message,button);app.append(section);button.click();
         }
@@ -103,10 +103,11 @@ const PlatformAPI = (() => {
         const authMutation = body !== undefined && ['auth/login','auth/register','auth/logout'].includes(path.split('?')[0]);
         const pending = requestSignal(options.signal);
         try {
-            const response = await fetch('/api/v1/' + path, {
+            const target=body!==undefined&&/^exams\/\d+\/answers$/.test(path)?path+'?view=mutation':body===undefined&&path==='session'?'session?view=study':path;
+            const response = await (window.SharedRequests?.fetch||fetch)('/api/v1/' + target, {
                 method:body === undefined ? 'GET' : 'POST', credentials:'same-origin',
-                headers:{...(familyContext?{'X-Family-Context':familyContext}:{}),...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':snapshot.csrf || ''})},
-                body:body === undefined ? undefined : JSON.stringify(body),signal:pending.signal,
+                requestIdentity:sessionRevision+':'+(snapshot.account?.id||'')+':'+(snapshot.csrf||''),headers:{...(familyContext?{'X-Family-Context':familyContext}:{}),...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':snapshot.csrf || ''})},
+                body:body === undefined ? undefined : JSON.stringify(body),signal:pending.signal,keepalive:Boolean(options.keepalive),
             });
             maintenance(response);
             const result = await response.json();
@@ -133,6 +134,30 @@ const PlatformAPI = (() => {
             pending.cleanup();
         }
     }
+    let practiceCatalogue=null;
+    async function bootstrapPractice(retried=false) {
+        const revision=sessionRevision,pending=requestSignal();
+        try {
+            const response=await fetch('/api/v1/practice-bootstrap?view=options',{credentials:'same-origin',cache:'no-store',signal:pending.signal});
+            maintenance(response);
+            const result=await response.json();
+            if(sessionRevision!==revision)throw new DOMException('Hồ sơ đã thay đổi.','AbortError');
+            if(!response.ok){const error=new Error(result.error||'Chưa thể mở Luyện tập.');error.status=response.status;throw error;}
+            await window.FamilyProfiles?.init?.({config:result.config,state:result.family});
+            adoptFamily(result.family);familyBootstrap=Promise.resolve(familyState);
+            snapshot=result.snapshot;
+            if(typeof ThemeManager!=='undefined')ThemeManager.sync(snapshot);
+            practiceCatalogue={account:snapshot.account?.id,csrf:snapshot.csrf,context:familyContext,value:result.practice};
+            return snapshot;
+        } catch(error) {
+            if(error.status===409&&!retried){await window.FamilyProfiles?.init?.();return bootstrapPractice(true);}
+            throw error;
+        } finally {pending.cleanup();}
+    }
+    function takePracticeCatalogue(){
+        const value=practiceCatalogue;practiceCatalogue=null;
+        return value&&value.account===snapshot.account?.id&&value.csrf===snapshot.csrf&&value.context===familyContext?value.value:null;
+    }
     async function refresh({compact=false,view='',initialFamily}={}) {
         // init() has just read this exact context. Explicit refreshes still recheck.
         if(initialFamily && initialFamily===window.FamilyProfiles?.state) {
@@ -143,7 +168,7 @@ const PlatformAPI = (() => {
             snapshot={authenticated:true,familyParent:true,csrf:family.csrf,name:'',account:null,state:{}};
             return snapshot;
         }
-        await request('session'+(compact?'?view=identity':view==='practice'?'?view=practice':''));
+        await request('session'+(/^\/(nang-cap|thanh-toan)\/$/.test(location.pathname)?'?view=plans':compact?'?view=identity':view==='practice'?'?view=practice':view==='study'?'?view=study':''));
         const id=new URLSearchParams(location.search).get('id');
         if(snapshot.authenticated && /^\/(lam-de|ket-qua-thi)\/$/.test(location.pathname) && /^\d+$/.test(id || '')) {
             const result=await request('exams/'+id);
@@ -159,6 +184,6 @@ const PlatformAPI = (() => {
         familyChannel?.postMessage({type:'changed',source:window.FamilyProfiles?.source});invalidateFamily();return result;
     }
     return {enabled,request,prepareFamily,adoptFamily,invalidateFamily,unlockParentHere,get familyContext(){return familyContext;},get familyState(){return familyState;},get snapshot(){return snapshot;},
-        refresh,logout,
+        refresh,logout,bootstrapPractice,takePracticeCatalogue,
         async authenticate(kind, values,{compact=false}={}) { return request('auth/' + kind+(compact?'?view=identity':''),values); }};
 })();

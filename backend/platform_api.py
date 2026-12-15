@@ -148,7 +148,13 @@ def connect(path, write=False):
         with path.connect(write) as db:
             yield db
         return
-    db = sqlite3.connect(path, timeout=15)
+    from .database_concurrency import writer
+    guard=writer(path) if write else None
+    if guard:guard.acquire()
+    try:db = sqlite3.connect(path, timeout=15)
+    except BaseException:
+        if guard:guard.release()
+        raise
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON')
     try:
@@ -161,6 +167,7 @@ def connect(path, write=False):
         raise
     finally:
         db.close()
+        if guard:guard.release()
 
 
 def academic():
@@ -429,8 +436,27 @@ def blocks_text(blocks):
                     if isinstance(b, dict) and b.get('type') in ('text','math'))
 
 
-def exam_view(db, attempt, summary=False):
+def practice_score(earned,total):
+    if not total:return 0
+    return min(9.9,round(earned/total*10,1)) if earned<total else 10.0
+
+
+def exam_list_item(db,attempt,clock,assessment_state=None):
+    from .practice_sessions import project
+    submitted=attempt['status']=='submitted'
+    return {'id':str(attempt['exam_id']),'code':attempt['exam_code'],'title':attempt['title'],
+            'grade':attempt['grade_level'],'submittedAt':attempt['submitted_at'] if submitted else None,
+            'score':practice_score(attempt['earned_points'],attempt['total_points']) if submitted and attempt['total_points'] else None,
+            'summaryOnly':True,**project(clock),**(assessment_state or {})}
+
+
+def exam_view(db, attempt, summary=False, *, annotations=None):
     submitted = attempt['status'] == 'submitted'
+    from .practice_ai import wallet_eligible
+    ai_eligible=wallet_eligible(db,'main',attempt['id'],attempt['student_id'])
+    explanations={str(r['position']):r['explanation'] for r in db.execute('SELECT position,explanation FROM practice_essay_drafts WHERE attempt_id=?',(attempt['id'],))} if ai_eligible else {}
+    from .wallet_essay_uploads import metadata as essay_files
+    attached_files=essay_files(db,attempt['id']) if ai_eligible else []
     from .study_retake import root_id, exists, versions_retakable
     lineage = {'rootExamId':str(root_id(db,attempt['exam_id'])) if exists(db,'study_retakes') else str(attempt['exam_id'])}
     if submitted:
@@ -439,48 +465,81 @@ def exam_view(db, attempt, summary=False):
             and db.execute("SELECT 1 FROM exams WHERE id=? AND status='published'",(int(lineage['rootExamId']),)).fetchone()
             and versions_retakable(db,attempt['exam_id']))
     if summary and submitted:
+        from .practice_ai import history_states
         return {'id':str(attempt['exam_id']),'code':attempt['exam_code'],'title':attempt['title'],
                 'grade':attempt['grade_level'],'submittedAt':attempt['submitted_at'],
-                  'score':round(attempt['earned_points']/attempt['total_points']*10,1),'questions':[],**lineage}
+                  'score':practice_score(attempt['earned_points'],attempt['total_points']),'questions':[],**lineage,**history_states(db,attempt['student_id'],'main').get(str(attempt['exam_id']),{})}
+    if annotations is None:
+        # Reuse only revision-bound public annotations. Drafts, cursor, clock,
+        # shuffled choices and ownership are still read for this request.
+        from .question_annotations import Snapshot
+        annotations=Snapshot(db)
     answers = {str(r['position']):r['answer'] for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?', (attempt['id'],))}
+    pins={r['position']:r for r in db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='practice_exam_items'").fetchone() else {}
     questions = []
-    for row in db.execute('SELECT i.position,i.options_json,v.*,q.question_code,t.title topic_title FROM exam_items i '
+    awarded_points=dict(db.execute('SELECT position,awarded_points FROM exam_answers WHERE attempt_id=?',(attempt['id'],))) if submitted else {}
+    item_rows=db.execute('SELECT i.position,i.max_points AS item_max_points,i.options_json AS exam_options_json,v.*,q.question_code,t.title topic_title FROM exam_items i '
                           'JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id '
-                          'JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position', (attempt['exam_id'],)):
+                          'JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position', (attempt['exam_id'],)).fetchall()
+    visuals={}
+    if attempt['grade_level'] in (1,2) and item_rows:
+        sources=tuple('version:'+str(row['id']) for row in item_rows)
+        visuals=dict(db.execute('SELECT source_key,visual_json FROM learning_question_tags WHERE source_key IN ('+','.join('?' for _ in sources)+')',sources))
+    for row in item_rows:
         prompt = json.loads(row['prompt_json'])
+        rule = json.loads(row['grading_rule_json'])
         # options are immutable per exam, not a client-generated shuffle.
-        options = json.loads(row[1])
+        options = json.loads(row['exam_options_json'])
         question = {'id':str(row['position']),'text':blocks_text(prompt),'prompt':prompt,
                     'topicTitle':row['topic_title']}
         from .answers import response_mode
-        from .practice_catalogue import item_pin
-        pin=item_pin(db,attempt['exam_id'],row['position'])
-        item_mode=pin['response_mode'] if pin else response_mode(json.loads(row['grading_rule_json']),attempt['response_mode'])
+        pin=pins.get(row['position'])
+        item_mode=pin['response_mode'] if pin else response_mode(rule,attempt['response_mode'])
         if pin:question.update(contentKey=pin['content_key'],topicTitle=pin['topic_title'])
+        from .practice_assessment import main_rule,metadata
+        item_mode=main_rule(rule,item_mode)
         question['responseMode']=item_mode
+        question['isEssay']=ai_eligible and item_mode=='essay'
+        question['hasFinalAnswer']=__import__('backend.practice_assessment',fromlist=['has_final_answer']).has_final_answer(rule)
+        if ai_eligible:question['attachments']=[f for f in attached_files if f['position']==row['position']]
+        question['assessment']={'maxPoints':str(rule.get('maxPoints',row['item_max_points'])),'version':'practice-essay-20261210-v1'}
         if item_mode == 'choice':
             question['options'] = options
         else:
-            question['answerKind'] = json.loads(row['grading_rule_json']).get('answerKind', 'auto')
+            question['answerKind'] = rule.get('answerKind', 'auto')
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='mcq_versions'").fetchone():
                 metadata=db.execute('SELECT metadata_json FROM mcq_versions WHERE version_id=?',(row['id'],)).fetchone()
                 guide=json.loads(metadata[0]).get('inputGuide') if metadata else None
                 if guide:question['inputGuide']={k:guide[k] for k in ('instruction','labels','units','separator')}
         if submitted:
             question['questionCode']=row['question_code']
-            rule = json.loads(row['grading_rule_json'])
             steps = json.loads(row['solution_steps_json'])
             question.update(answer=rule['answer'],steps=[blocks_text([b]) for b in steps],
                             solution=steps,thinking=blocks_text(json.loads(row['hints_json'])))
-            awarded = db.execute('SELECT awarded_points FROM exam_answers WHERE attempt_id=? AND position=?', (attempt['id'],row['position'])).fetchone()
-            question['correct'] = bool(awarded[0]) if awarded else False
-        from .curriculum_samples import annotate as annotate_sample
-        annotate_sample(db,row['id'],question,submitted=submitted)
-        from .sgk_free_bank import annotate as annotate_sgk
-        annotate_sgk(db,row['id'],question,submitted=submitted)
+            question['correct'] = bool(awarded_points.get(row['position'],0))
+        if annotations is not None:annotations.apply(row['id'],question,submitted=submitted)
+        else:
+            from .curriculum_samples import annotate as annotate_sample
+            annotate_sample(db,row['id'],question,submitted=submitted)
+            from .sgk_free_bank import annotate as annotate_sgk
+            annotate_sgk(db,row['id'],question,submitted=submitted)
+            from .cdnc_bank import annotate as annotate_cdnc
+            annotate_cdnc(db,row['id'],question,submitted=submitted)
+        native_rule=rule
+        if native_rule.get('nativeGroups'):
+            question['assessment']={'maxPoints':str(row['item_max_points']),'version':'cdnc-groups-20261213-v1'}
+            question['originalQuestionType']=native_rule.get('originalQuestionType','ESSAY' if native_rule.get('essay') else 'FILL')
+            question['webPracticeMode']=native_rule.get('webPracticeMode','short_answer_proxy')
+            if submitted:
+                from .cdnc_answers import answer_text,evaluate
+                question['answer']=answer_text(native_rule)
+                check=evaluate(answers.get(str(row['position']),''),native_rule)
+                question['correct']=check['correct']
+                question['answerGroupResults']=check['groups']
+                question['earnedPoints']=str(awarded_points.get(row['position'],0))
+                if question.get('nativeLesson'):question['lesson']=question['nativeLesson']
         if attempt['grade_level'] in (1,2):
-            from .learning_journey import tag
-            visual=tag(db,'version:'+str(row['id']))['visual_json']
+            visual=visuals.get('version:'+str(row['id']))
             if visual:question['visual']={**json.loads(visual),'examId':attempt['exam_id'],'position':row['position']}
         questions.append(question)
     assets = [dict(r) for r in db.execute('SELECT DISTINCT m.* FROM media_assets m JOIN question_assets a ON a.asset_id=m.id '
@@ -488,7 +547,7 @@ def exam_view(db, attempt, summary=False):
     start = datetime.fromisoformat(attempt['started_at'].replace('Z','+00:00'))
     due = datetime.fromisoformat(attempt['due_at'].replace('Z','+00:00'))
     result = {**lineage,'id':str(attempt['exam_id']),'code':attempt['exam_code'],'title':attempt['title'],
-              'grade':attempt['grade_level'],'responseMode':attempt['response_mode'],'questions':questions,'assets':assets,'answers':answers,
+              'grade':attempt['grade_level'],'responseMode':attempt['response_mode'],'questions':questions,'assets':assets,'answers':answers,'aiEligible':ai_eligible,'explanations':explanations,
               'index':attempt['cursor'],'startedAt':int(start.timestamp()*1000),'expiresAt':int(due.timestamp()*1000)}
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='family_exam_revisions'").fetchone():
         revision = db.execute('SELECT revision FROM family_exam_revisions WHERE attempt_id=?', (attempt['id'],)).fetchone()
@@ -497,41 +556,89 @@ def exam_view(db, attempt, summary=False):
     from .purchased_credits import receipt as purchased_receipt
     purchased=purchased_receipt(db,attempt['student_id'],attempt['exam_id'])
     if purchased:result['purchasedCredits']=purchased
+    from .practice_sessions import projection
+    result.update(projection(db,'main',attempt['exam_id']))
+    if result.get('runState')=='running':result['expiresAt']=result['serverTime']+result['remainingMs']
     if submitted:
         end = datetime.fromisoformat(attempt['submitted_at'].replace('Z','+00:00'))
         result.update(submittedAt=attempt['submitted_at'],correct=attempt['earned_points'],
-                      score=round(attempt['earned_points']/attempt['total_points']*10,1),
+                      score=practice_score(attempt['earned_points'],attempt['total_points']),
                       duration=max(0,int((min(end,due)-start).total_seconds())))
+    if submitted and ai_eligible:result['correct']=sum(q.get('correct')is True for q in questions)
+    if submitted and result.get('totalMs') is not None:result['duration']=max(0,(result['totalMs']-result['remainingMs'])//1000)
+    if submitted:
+        from .practice_ai import attach
+        attach(db,'main',attempt['id'],result)
     return result
+
+
+def exam_mutation(db,attempt):
+    """The runner already owns pinned questions; acknowledge committed draft state."""
+    from .practice_sessions import projection
+    revision=db.execute('SELECT revision FROM family_exam_revisions WHERE attempt_id=?',(attempt['id'],)).fetchone()
+    answers={str(row['position']):row['answer'] for row in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?',(attempt['id'],))}
+    return {'id':str(attempt['exam_id']),'index':attempt['cursor'],'answers':answers,'revision':revision[0] if revision else 0,'mutationOnly':True,**projection(db,'main',attempt['exam_id'])}
 
 
 def submit(db, attempt):
     if attempt['status'] == 'submitted':
         return
-    earned = 0
-    rows = db.execute('SELECT i.position,v.grading_rule_json,d.answer FROM exam_items i '
+    from .practice_sessions import finish
+    finish(db,'main',attempt['exam_id'])
+    from .practice_ai import wallet_eligible
+    weighted=wallet_eligible(db,'main',attempt['id'],attempt['student_id'])
+    earned = 0;total = 0
+    # Pins belong to the whole immutable exam, not a separate schema/read lookup
+    # for every question. Answers and clock still come from this writer snapshot.
+    pins={r['position']:r['response_mode'] for r in db.execute(
+        'SELECT position,response_mode FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='practice_exam_items'").fetchone() else {}
+    answer_rows=[]
+    from .answers import matches, response_mode
+    from .practice_assessment import main_rule,answer_correct,points
+    rows = db.execute('SELECT i.position,i.max_points,v.grading_rule_json,d.answer FROM exam_items i '
                        'JOIN question_versions v ON v.id=i.question_version_id LEFT JOIN exam_draft_answers d '
                        'ON d.attempt_id=? AND d.position=i.position WHERE i.exam_id=? ORDER BY i.position',
                        (attempt['id'],attempt['exam_id'])).fetchall()
     for row in rows:
         answer = row['answer'] or ''
-        from .answers import matches, response_mode
         rule = json.loads(row['grading_rule_json'])
-        from .practice_catalogue import item_pin
-        pin=item_pin(db,attempt['exam_id'],row['position'])
-        mode=pin['response_mode'] if pin else response_mode(rule,attempt['response_mode'])
-        correct = int(matches(answer, rule) if mode == 'typed' else answer == str(rule['answer']))
-        earned += correct
-        db.execute('INSERT INTO exam_answers VALUES (?,?,?,?,?)',
-                   (attempt['id'],attempt['exam_id'],row['position'],packed({'answer':answer}),correct))
+        mode=pins[row['position']] if row['position'] in pins else response_mode(rule,attempt['response_mode'])
+        mode=main_rule(rule,mode)
+        correct = int(answer_correct(rule,answer)) if mode=='essay' else int(matches(answer, rule) if mode == 'typed' else answer == str(rule['answer']))
+        maximum=float(points(rule.get('maxPoints',row['max_points']))or row['max_points'])if weighted else 1
+        ratio=None
+        if rule.get('nativeGroups'):
+            from .cdnc_answers import score_ratio
+            ratio=score_ratio(answer,rule)
+            if weighted:maximum=float(points(row['max_points'])or row['max_points'])
+        award=maximum*(float(ratio) if ratio is not None else correct)
+        total+=maximum;earned+=award
+        answer_rows.append((attempt['id'],attempt['exam_id'],row['position'],packed({'answer':answer}),award))
+    db.executemany('INSERT INTO exam_answers VALUES (?,?,?,?,?)',answer_rows)
     db.execute('UPDATE exam_attempts SET status=\'submitted\',submitted_at=?,earned_points=?,total_points=? WHERE id=?',
-               (stamp(),earned,len(rows),attempt['id']))
+               (stamp(),earned,total,attempt['id']))
+    from .practice_ai import main_enqueue
+    main_enqueue(db,attempt)
 
 
 def create_exam(db, session, body, *, native_db=None, quote_only=False, free_sgk=False):
     from .learning_update import consume, membership
     from . import purchased_credits as credits
     sku=credits.funding(body)
+    if not free_sgk:
+        from .signup_trials import current as active_signup_trial
+        if active_signup_trial(db,session['student_id']):raise APIError('Ưu đãi tài khoản mới chỉ xuất câu và đề từ kho dùng thử tại mục Luyện tập.',403)
+    if not sku and not free_sgk and not quote_only:
+        from .sgk_free_bank import active as sgk_bank_active
+        if sgk_bank_active(db):
+            # Old open tabs cannot bypass the current wallet by calling the old
+            # allocator. SGK has its dedicated free endpoint; history is retained.
+            category=body.get('category') or ('content' if body.get('topic') or body.get('maxWeek') is not None else 'combined')
+            if category=='combined':
+                from .practice_exports import create as wallet_export
+                return wallet_export(db,session,{'kind':'exam_general','count':body.get('count',10),'requestKey':body.get('requestKey')})['exam']
+            raise APIError('Trang luyện tập đã được cập nhật. Em hãy tải lại và chọn SGK hoặc chuyên đề/độ khó trước khi xuất.',409)
     sid=session['student_id']
     selector_fields={'count','difficulty','topic','category','week','maxWeek','school','funding'}
     if sku or quote_only:
@@ -635,7 +742,7 @@ def create_exam(db, session, body, *, native_db=None, quote_only=False, free_sgk
         if purchased['quantity']!=prior['purchased']['quantity']:
             raise QuoteChanged({'purchased':purchased},purchased=True)
     else:
-        if category!='school': consume(db,session,category,key)
+        if category!='school' and not free_sgk: consume(db,session,category,key)
         previous = db.execute('SELECT exam_id FROM exam_attempts WHERE student_id=? ORDER BY id DESC LIMIT 1', (sid,)).fetchone()
         used = {r[0] for r in db.execute('SELECT question_version_id FROM exam_items WHERE exam_id=?', (previous[0],))} if previous else set()
         fresh = [qid for qid in pool if qid not in used]
@@ -660,6 +767,8 @@ def create_exam(db, session, body, *, native_db=None, quote_only=False, free_sgk
     db.execute('INSERT INTO exam_attempts(exam_id,student_id,started_at,due_at,status,request_key) VALUES (?,?,?,?,\'in_progress\',?)',
                (eid,session['student_id'],stamp(),stamp(now()+timedelta(minutes=minutes)),key))
     if sku:credits.debit(db,session,db,sid,eid,body,purchased,question_keys)
+    from .practice_sessions import register
+    register(db,'main',eid,session['student_id'],owned_attempt(db,session,eid)['due_at'],minutes*60000)
     return exam_view(db,owned_attempt(db,session,eid))
 
 
@@ -723,8 +832,20 @@ def vietnam_activity(rows):
     return {day: int(seconds) for day, seconds in totals.items()}
 
 
+def plan_view(db,session):
+    from .learning_update import membership
+    from .signup_trials import snapshot as trial
+    account=db.execute('SELECT id,login_identifier,vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?',(session['account_id'],)).fetchone()
+    result=identity_view(db,session)
+    result['account'].update(membership=membership(db,session),vipExpiresAt=account['vip_expires_at'],vipPlusExpiresAt=account['vip_plus_expires_at'],signupTrial=trial(db,session['student_id']))
+    return result
+
+
+
 def identity_view(db, session):
     from .family_features import companion_remaining
+    from .mascot_unlocks import owned as owned_mascots
+    from .boss_events import badges as boss_badges
     """Small authenticated public-page snapshot; full learning state stays on demand."""
     sid = session['student_id']
     profile = db.execute('SELECT s.full_name,a.login_identifier FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?', (sid,)).fetchone()
@@ -735,15 +856,31 @@ def identity_view(db, session):
     theme = preferences['theme'] if preferences else DEFAULT_THEME
     from .family_accounts import learning_payload
     return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'name':safe_nickname(profile['full_name']),
-            'account':{'id':session['account_id'],'login':profile['login_identifier'],'companionChangesRemaining':companion_remaining(db,sid)},'partial':True,
-            'state':{'birthYear':session['birth_year'],'completed':completed,'companionChangesRemaining':companion_remaining(db,sid),
+            'account':{'id':session['account_id'],'login':profile['login_identifier'],'companionChangesRemaining':companion_remaining(db,sid),'unlockedMascots':owned_mascots(db,sid),'bossBadges':boss_badges(db,sid)},'partial':True,
+            'state':{'birthYear':session['birth_year'],'completed':completed,'companionChangesRemaining':companion_remaining(db,sid),'unlockedMascots':owned_mascots(db,sid),'bossBadges':boss_badges(db,sid),
                      'mascot':mascot_code(companion['name'] if companion else None),
                      'points':companion['xp'] if companion else 0,
                      'theme':theme if theme in LEARNING_THEMES else DEFAULT_THEME}})
 
 
-def state_view(db, session, review=False, read_only=False, personal_provider=None, practice_only=False):
+def published_lessons(db,grade):
+    lessons = []
+    for row in (db.execute("SELECT l.*,t.client_key topic_client FROM lessons l LEFT JOIN topics t ON t.id=l.topic_id WHERE l.grade_id=? AND l.client_key IS NOT NULL AND l.publication_status='published' AND l.week_no<=? ORDER BY l.week_no,l.id",(grade,academic()[1]+1))):
+        from .content_retirement import retired, curriculum_outline_record
+        if retired(db,grade) and not curriculum_outline_record(row):continue
+        lesson = lesson_payload(row)
+        lesson['assets']=[dict(a) for a in db.execute('SELECT m.* FROM media_assets m JOIN lesson_assets a ON a.asset_id=m.id WHERE a.lesson_id=?',(row['id'],))]
+        lessons.append(lesson)
+    from .sgk_free_bank import enrich_lessons
+    enrich_lessons(db,lessons)
+    return lessons
+
+
+def state_view(db, session, review=False, read_only=False, personal_provider=None, practice_only=False, exam_summaries=False):
+    from .signup_trials import snapshot as signup_trial_snapshot
     from .family_features import companion_remaining
+    from .mascot_unlocks import owned as owned_mascots
+    from .boss_events import badges as boss_badges
     from .family_personal import summary as personal_summary
     if not read_only:
         from .family_personal import activate_held
@@ -759,25 +896,26 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     internal = bool(db.execute('SELECT 1 FROM access_entitlements WHERE account_id=? AND starts_at<=? '
                                'AND (ends_at IS NULL OR ends_at>?)',(aid,stamp(),stamp())).fetchone())
     membership = member_label(db,session)
-    lessons = []
-    for row in (db.execute("SELECT l.*,t.client_key topic_client FROM lessons l LEFT JOIN topics t ON t.id=l.topic_id WHERE l.grade_id=? AND l.client_key IS NOT NULL AND l.publication_status='published' AND l.week_no<=? ORDER BY l.week_no,l.id",(grade,academic()[1]+1)) if not practice_only else ()):
-        from .content_retirement import retired, curriculum_outline_record
-        if retired(db,grade) and not curriculum_outline_record(row):continue
-        lesson = lesson_payload(row)
-        lesson['assets']=[dict(a) for a in db.execute('SELECT m.* FROM media_assets m JOIN lesson_assets a ON a.asset_id=m.id WHERE a.lesson_id=?',(row['id'],))]
-        lessons.append(lesson)
-    from .sgk_free_bank import enrich_lessons
-    enrich_lessons(db,lessons)
+    lessons=[]
+    if not practice_only:
+        from .content_retirement import retired
+        from .practice_inventory_cache import get
+        lessons=get(db,('lessons',grade,academic()[1],retired(db,grade)),lambda:published_lessons(db,grade))
     completed = {r['client_key']:{'date':r['first_completed_at'],'grade':r['grade_id']} for r in db.execute(
         'SELECT l.client_key,l.grade_id,p.first_completed_at FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id '
         'WHERE p.student_id=? AND l.client_key IS NOT NULL',(sid,))}
+    from .practice_sessions import paused as practice_paused
     exams = {}
+    clocks={r['attempt_key']:r for r in db.execute("SELECT * FROM practice_sessions_v3 WHERE student_id=? AND provider='main'",(sid,))} if practice_only or exam_summaries else {}
+    from .practice_ai import history_states
+    ai_history=history_states(db,sid,'main')
     for row in db.execute('SELECT a.*,e.title,e.exam_code,e.grade_level,e.response_mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id '
-                          "WHERE a.student_id=? AND (?=0 OR a.status='in_progress') ORDER BY a.id DESC LIMIT 100",(sid,int(practice_only))).fetchall():
-        if not read_only and row['status']=='in_progress' and row['due_at']<=stamp():
+                          "WHERE a.student_id=? AND (a.status='in_progress' OR a.id IN(SELECT id FROM exam_attempts WHERE student_id=? AND status='submitted' ORDER BY id DESC LIMIT 100)) ORDER BY a.id DESC",(sid,sid)).fetchall():
+        if not read_only and row['status']=='in_progress' and row['due_at']<=stamp() and not practice_paused(db,'main',row['exam_id']):
             submit(db,row)
             row = owned_attempt(db,session,row['exam_id'])
-        exams[str(row['exam_id'])] = exam_view(db,row,summary=True)
+            ai_history=history_states(db,sid,'main')
+        exams[str(row['exam_id'])] = exam_list_item(db,row,clocks.get(str(row['exam_id'])),ai_history.get(str(row['exam_id']))) if practice_only or exam_summaries else exam_view(db,row,summary=True)
     active = next((eid for eid,exam in exams.items() if not exam.get('submittedAt')),'')
     companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?',(sid,)).fetchone()
     preferences = db.execute('SELECT * FROM learning_preferences WHERE student_id=?',(sid,)).fetchone()
@@ -803,13 +941,13 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     from .system_settings import settings
     from .family_accounts import learning_payload
     return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'features':settings(db),'arenaDiscipline':arena_discipline(db,sid),'name':safe_nickname(db.execute('SELECT full_name FROM students WHERE id=?',(sid,)).fetchone()[0]),
-            'account':{'id':aid,'login':current['login_identifier'],'membership':membership,'vipExpiresAt':current['vip_expires_at'],'vipPlusExpiresAt':current['vip_plus_expires_at'],'companionChangesRemaining':companion_remaining(db,sid),
+            'account':{'id':aid,'login':current['login_identifier'],'membership':membership,'signupTrial':signup_trial_snapshot(db,sid),'vipExpiresAt':current['vip_expires_at'],'vipPlusExpiresAt':current['vip_plus_expires_at'],'companionChangesRemaining':companion_remaining(db,sid),'unlockedMascots':owned_mascots(db,sid),'bossBadges':boss_badges(db,sid),
                        'notifications':notification_page['rows'],'notificationUnreadCount':notification_page['unreadCount'],
                        'notificationTotal':notification_page['total'],'classes':classes if internal else [],'usage':usage(db,session),
                        'classroomUnread':unread_summary(db,session)},
             'personalSummary': None if practice_only else personal_summary(db,session,personal_provider),
             'questionBankReady': bool(db.execute("SELECT 1 FROM questions q JOIN question_versions v ON v.question_id=q.id JOIN topics t ON t.id=q.topic_id WHERE q.grade_id=? AND v.status='published' AND t.client_key IS NOT NULL LIMIT 1", (grade,)).fetchone()),
-            'lessons':lessons,'state':{'birthYear':session['birth_year'],'companionChangesRemaining':companion_remaining(db,sid),
+            'lessons':lessons,'state':{'birthYear':session['birth_year'],'companionChangesRemaining':companion_remaining(db,sid),'unlockedMascots':owned_mascots(db,sid),'bossBadges':boss_badges(db,sid),
             'grade':grade,'week':academic()[1],
             'mascot':mascot_code(companion['name'] if companion else None),'points':companion['xp'] if companion else 0,
             'theme':theme if theme in LEARNING_THEMES else DEFAULT_THEME,
@@ -981,6 +1119,24 @@ def _settle_arena_results(db, arena):
     return changed
 
 
+def _prune_committed_arena(db,arena):
+    # Finished owner views live in arena_members.result_json. Prune RAM only
+    # after commit; a failed write must retain the compensating room snapshot.
+    try:
+        with arena.lock:
+            candidates={r['id']:r for r in list(arena.rooms.values())+list(arena.retired.values()) if r['status']=='finished'}
+            ids=list(candidates)
+            for start in range(0,len(ids),500):
+                part=ids[start:start+500]
+                done=db.execute('SELECT room_id FROM arena_members WHERE room_id IN ('+','.join('?' for _ in part)+') GROUP BY room_id HAVING count(*)>0 AND sum(result_json IS NULL)=0',part).fetchall()
+                for row in done:
+                    rid=row[0];room=candidates[rid]
+                    arena.rooms.pop(room['code'],None);arena.retired.pop(rid,None)
+    except Exception:
+        import logging
+        logging.exception('Committed room cleanup deferred')
+
+
 def _arena_preflight(db, arena, session, credentials=None):
     # Only an authenticated member's token may renew presence before cleanup.
     arena.handle({'action': 'list', 'grade': 0, 'accountId': session['account_id'], **(credentials or {})})
@@ -990,6 +1146,7 @@ def _arena_preflight(db, arena, session, credentials=None):
         # Finalizing previous matches is independent of the next admission.
         # A rejected admission must not roll back that completed settlement.
         db.commit()
+        if isinstance(db,sqlite3.Connection):_prune_committed_arena(db,arena)
         db.execute('BEGIN IMMEDIATE')
 
 
@@ -1051,7 +1208,8 @@ def arena_request(handler, db, session, body):
             result=_arena_request_locked(handler,db,session,body,snapshot)
             # Native SQLite must commit while the compensating RAM snapshot and
             # Arena lock still exist. Worker storage owns its transaction callback.
-            if isinstance(db,sqlite3.Connection):db.commit()
+            if isinstance(db,sqlite3.Connection):
+                db.commit();_prune_committed_arena(db,arena)
             return result
         except Exception:
             if snapshot:
@@ -1111,7 +1269,7 @@ def _arena_request_locked(handler, db, session, body, snapshot):
         if replayed:return replayed
         admission=(nonce,fingerprint)
         with arena.lock:
-            candidates=list(arena.rooms.values())
+            candidates=[r for r in arena.rooms.values() if r['status']=='waiting']
         eligible=[]
         for candidate in candidates:
             students=[db.execute('SELECT id FROM students WHERE account_id=?',(p['accountId'],)).fetchone() for p in candidate['players'].values()]
@@ -1155,13 +1313,18 @@ def _arena_request_locked(handler, db, session, body, snapshot):
             if not db.execute("SELECT 1 FROM daily_usage WHERE student_id=? AND category='human' AND request_key=?",(session['student_id'],selected['id'])).fetchone():payload['_newPairCharges'].append(session['student_id'])
             consume(db,session,'human',selected['id'])
             payload['_budgetRoomId']=selected['id']
-    pet = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE c.student_id=?',
-                     (session['student_id'],)).fetchone()
-    outcomes = dict(db.execute("SELECT p.outcome,count(*) FROM duel_players p JOIN duels d ON d.id=p.duel_id "
-                              "WHERE p.student_id=? AND d.status='completed' GROUP BY p.outcome", (session['student_id'],)))
-    xp = pet['xp'] if pet else 0
-    payload['stats'] = {'xp':xp, 'level':rank_level(xp), 'wins':outcomes.get('win',0),
-                        'losses':outcomes.get('lose',0), 'mascot':mascot_code(pet['name'] if pet else None)}
+    if entering:
+        # Arena stores these trusted display stats when the player enters.
+        # Existing-room actions never consume them; avoid rescanning all prior
+        # results while holding the writer on each state/answer/next request.
+        pet = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE c.student_id=?',
+                         (session['student_id'],)).fetchone()
+        outcomes = dict(db.execute("SELECT p.outcome,count(*) FROM duel_players p JOIN duels d ON d.id=p.duel_id "
+                                  "WHERE p.student_id=? AND d.status='completed' GROUP BY p.outcome", (session['student_id'],)))
+        xp = pet['xp'] if pet else 0
+        payload['stats'] = {'xp':xp, 'level':rank_level(xp), 'wins':outcomes.get('win',0),
+                            'losses':outcomes.get('lose',0), 'mascot':mascot_code(pet['name'] if pet else None)}
+    else:payload.pop('stats',None)
     if action == 'list':
         result = arena.handle({'action': 'list', 'grade': grade, 'accountId': session['account_id'],'sourcePool':payload['sourcePool']})
         return {**result, 'arenaDiscipline': arena_discipline(db, session['student_id'])}
@@ -1206,7 +1369,7 @@ def _arena_request_locked(handler, db, session, body, snapshot):
                 if any(r['id'] in own and r['status']=='waiting' and r['public'] for r in arena.rooms.values()):
                     raise APIError('Em đang có phòng chờ. Hãy quay lại phòng đó hoặc rời phòng trước.')
     from copy import deepcopy
-    snapshot.update(rooms=deepcopy(arena.rooms),retired=deepcopy(arena.retired))
+    snapshot.update(arena.checkpoint())
     try:
         from .question_bank import arena_questions
         result=arena.handle(payload, question_provider=(qa_source.questions if qa_source is not None else lambda g,d,s: arena_questions(db,g,d,s,academic()[1])))
@@ -1238,7 +1401,7 @@ def _arena_request_locked(handler, db, session, body, snapshot):
         else:
             did=member['duel_id']
         if room['status'] in ('playing','preparing'):
-            db.execute('UPDATE duels SET status=\'active\',started_at=coalesce(started_at,?) WHERE id=?',(stamp(),did))
+            db.execute('UPDATE duels SET status=\'active\',started_at=coalesce(started_at,?) WHERE id=? AND (status<>\'active\' OR started_at IS NULL)',(stamp(),did))
         _settle_arena_results(db, arena)
         if result.get('result'):
             cached = db.execute('SELECT result_json FROM arena_members WHERE token_hash=?',
@@ -1275,10 +1438,10 @@ def read_needs_maintenance(handler, path):
                               'WHERE g.student_id=? AND y.label=?',
                               (session['student_id'], f'{year}–{year+1}')).fetchone():
                 return True
-        if state_request and db.execute("SELECT 1 FROM exam_attempts WHERE student_id=? AND status='in_progress' AND due_at<=? LIMIT 1",
+        if state_request and db.execute("SELECT 1 FROM exam_attempts WHERE student_id=? AND status='in_progress' AND due_at<=? AND NOT EXISTS(SELECT 1 FROM practice_sessions_v3 c WHERE c.provider='main' AND c.attempt_key=CAST(exam_attempts.exam_id AS TEXT) AND (c.state='paused' OR c.state='running' AND c.lease_until<strftime('%s','now'))) LIMIT 1",
                                        (session['student_id'], stamp())).fetchone():
             return True
-        if exam_match and db.execute("SELECT 1 FROM exam_attempts WHERE student_id=? AND exam_id=? AND status='in_progress' AND due_at<=?",
+        if exam_match and db.execute("SELECT 1 FROM exam_attempts WHERE student_id=? AND exam_id=? AND status='in_progress' AND due_at<=? AND NOT EXISTS(SELECT 1 FROM practice_sessions_v3 c WHERE c.provider='main' AND c.attempt_key=CAST(exam_attempts.exam_id AS TEXT) AND (c.state='paused' OR c.state='running' AND c.lease_until<strftime('%s','now')))",
                                     (session['student_id'], int(exam_match[1]), stamp())).fetchone():
             return True
         if not state_request:
@@ -1383,13 +1546,56 @@ def dispatch(handler, method, path, body=None):
         else:
             login_proof = prepare_login(handler.server.database_path, body)
     practice_view = path=='/api/v1/session' and method=='GET' and parse_qs(urlsplit(handler.path).query).get('view')==['practice']
+    study_summaries=path=='/api/v1/session' and method=='GET' and parse_qs(urlsplit(handler.path).query).get('view')==['study']
     compact = path in ('/api/v1/auth/login','/api/v1/auth/register','/api/v1/session') and parse_qs(urlsplit(handler.path).query).get('view') == ['identity']
-    write = method == 'POST' or path == '/api/v1/member-entitlements' or path.startswith('/api/v1/learning-journey') or method == 'GET' and not compact and read_needs_maintenance(handler, path)
-    with connect(handler.server.database_path, write) as db:
+    if study_summaries and not getattr(handler.server,'local_pilot',None) and not getattr(handler.server,'free_vip_pilot',None):
+        from .practice_bootstrap import study
+        return study(handler)
+    if method=='GET' and path=='/api/v1/school-exams' and parse_qs(urlsplit(handler.path).query).get('view')==['options']:
+        from .practice_options import school_view
+        return school_view(handler)
+    if method=='POST' and path=='/api/v1/practice-export-check':
+        from .practice_export_check import request as export_check
+        return export_check(handler,body)
+    if method=='GET' and path=='/api/v1/practice-options':
+        from .practice_bootstrap import read_options
+        return read_options(handler)
+    if method=='GET' and path=='/api/v1/practice-bootstrap':
+        from .practice_bootstrap import bootstrap
+        return bootstrap(handler)
+    if method=='GET' and (path=='/api/v1/dictionary-videos' or path.startswith('/api/v1/dictionary-videos/')) and not getattr(handler.server,'free_vip_pilot',None):
+        from .dictionary_videos import read_request
+        return read_request(handler,path)
+    if method=='POST' and path=='/api/v1/practice-exports' and not getattr(handler.server,'free_vip_pilot',None):
+        from .practice_preparation import issue
+        return issue(handler,body)
+    if method=='POST' and re.fullmatch(r'/api/v1/exams/\d+/submit',path) and not getattr(handler.server,'free_vip_pilot',None) and not getattr(handler.server,'local_pilot',None):
+        from .practice_submission import issue
+        return issue(handler,int(path.split('/')[4]),body)
+    if method=='GET' and path=='/api/v1/practice-catalogue' and not getattr(handler.server,'free_vip_pilot',None):
+        from .practice_exports import read_catalogue
+        return read_catalogue(handler)
+    if method=='GET' and re.fullmatch(r'/api/v1/exams/\d+',path) and not getattr(handler.server,'free_vip_pilot',None) and not getattr(handler.server,'local_pilot',None):
+        from .practice_exam_read import read
+        result=read(handler,int(path.split('/')[4]))
+        if result is not None:return result
+    if method=='POST' and path=='/api/v1/arena' and body.get('action') in ('create','quick','join') and not getattr(handler.server,'local_test_games',None):
+        from .game_bank_cache import warm
+        warm(handler)
+    if method=='POST' and path=='/api/v1/arena' and body.get('action')=='state':
+        from .arena_snapshot import read
+        snapshot=read(handler,body)
+        if snapshot is not None:return snapshot
+    write = method == 'POST' or path in ('/api/v1/member-entitlements','/api/v1/practice-catalogue') or path.startswith('/api/v1/learning-journey') or method == 'GET' and not compact and read_needs_maintenance(handler, path)
+    game_database=getattr(handler.server,'game_writes',handler.server.database_path) if path=='/api/v1/arena' and write else handler.server.database_path
+    if write and (path.startswith('/api/v1/practice-sessions/') or re.fullmatch(r'/api/v1/exams/\d+/(?:answers|cursor|submit)',path) or path=='/api/v1/heartbeat'):
+        game_database=getattr(handler.server,'capacity_writes',game_database)
+    with connect(game_database, write) as db:
         session = read_session(handler,db)
         def snapshot(*args, **kwargs):
             kwargs['personal_provider']=getattr(handler.server,'local_pilot',None)
             kwargs['practice_only']=practice_view
+            kwargs['exam_summaries']=study_summaries
             if not getattr(handler.server, 'free_vip_pilot', None):
                 return with_qa_arena_metadata(handler,db,state_view(*args, **kwargs))
             from .free_vip_pilot import snapshot as pilot_snapshot
@@ -1415,15 +1621,39 @@ def dispatch(handler, method, path, body=None):
             return material_download(handler, db, session, path), 200
         if method=='POST' and not hmac.compare_digest(handler.headers.get('X-CSRF-Token',''),session['csrf_token']):
             raise APIError('Phiên đăng nhập cần được tải lại.',403)
+        if method=='POST' and path=='/api/v1/video-exercises':
+            from .system_settings import require_feature
+            require_feature(db,'practice_open')
+            from .video_exercises import create as create_video_exercises
+            return create_video_exercises(handler,db,session,body),200
+        if method=='POST' and path=='/api/v1/video-exercises':
+            from .system_settings import require_feature
+            require_feature(db,'practice_open')
+            from .video_exercises import create as create_video_exercises
+            return create_video_exercises(handler,db,session,body),200
+        if path.startswith('/api/v1/question-feedback/'):
+            from .question_feedback import learner
+            return learner(db,session,method,path,body,urlsplit(handler.path).query),200
+        if method=='GET' and path=='/api/v1/practice-history':
+            from .practice_history import page as history_page
+            query=parse_qs(urlsplit(handler.path).query)
+            return history_page(db,session,query.get('status',['completed'])[0],query.get('cursor',[''])[0]),200
+        if path=='/api/v1/session' and method=='GET' and parse_qs(urlsplit(handler.path).query).get('view')==['plans']:return plan_view(db,session),200
         if path == '/api/v1/learning-journey' or path.startswith('/api/v1/learning-journey/'):
             from .learning_journey import learner
             return learner(db, session, method, path, body), 200
+        if path.startswith('/api/v1/practice-ai/'):
+            from .practice_ai import dispatch as assessment_dispatch
+            return assessment_dispatch(handler,db,session,method,path,body),200
         if path == '/api/v1/ai-feedback' or path.startswith('/api/v1/ai-feedback/'):
             from .ai_feedback import dispatch as ai_dispatch
             return ai_dispatch(handler, db, session, method, path, body), 200
         if path == '/api/v1/context-skinning' or path.startswith('/api/v1/context-skinning/'):
             from .context_skinning import dispatch as context_dispatch
             return context_dispatch(handler, db, session, method, path, body), 200
+        if path.startswith('/api/v1/practice-sessions/'):
+            from .practice_sessions import dispatch as practice_session_dispatch
+            return practice_session_dispatch(db,session,method,path,body),200
         if path == '/api/v1/school-exams' or path.startswith('/api/v1/school-exams/'):
             from .school_exams import dispatch as school_dispatch
             return school_dispatch(handler, db, session, method, path, body), 200
@@ -1448,6 +1678,9 @@ def dispatch(handler, method, path, body=None):
             from .system_settings import require_feature
             require_feature(db, 'practice_open')
             return start_set(db, session, body), 200
+        if path == '/api/v1/dictionary-videos' or path.startswith('/api/v1/dictionary-videos/'):
+            from .dictionary_videos import request as dictionary_video_request
+            return dictionary_video_request(handler, db, session, method, path, body)
         if method == 'GET' and path == '/api/v1/premium':
             from .premium_content import catalogue
             return catalogue(db, session), 200
@@ -1471,6 +1704,17 @@ def dispatch(handler, method, path, body=None):
             grade=grade_for_student(db,session['student_id'],session['birth_year'])
             values['sourceCounts']={k:len(pool(db,grade,k)) for k in ('question_advanced','question_thinking','exam_general')}
             return values,200
+        if method=='POST' and path=='/api/v1/practice-wallet-quote':
+            require_feature(db,'practice_open')
+            from .practice_wallet_quote import quote
+            if set(body)!={'target','criteria'}:raise APIError('Lựa chọn không hợp lệ.')
+            return {'quote':quote(db,session,body['target'],body['criteria'])},200
+        if method=='GET' and path=='/api/v1/practice-catalogue':
+            from .practice_exports import catalogue as practice_catalogue
+            return practice_catalogue(db,session),200
+        if method=='POST' and path=='/api/v1/practice-exports':
+            from .practice_exports import create as practice_export
+            return practice_export(db,session,body),200
         if method=='POST' and path=='/api/v1/member-exports':
             from .member_exports import create as member_export
             return member_export(db,session,body),200
@@ -1529,7 +1773,7 @@ def dispatch(handler, method, path, body=None):
             if retired(db,grade) and not outline:raise APIError('Bài cũ đã ngừng mở mới; tiến độ và lịch sử đã lưu được giữ.',409)
             presentation = json.loads(lesson['presentation_json'])
             preparing = isinstance(presentation, dict) and presentation.get('contentStatus') == 'outline'
-            if preparing and path.endswith('/complete'):raise APIError('Khung bài đang được chuẩn bị; chưa thể đánh dấu hoàn thành.',409)
+            if preparing and presentation.get('learningTrack')!='sgk' and path.endswith('/complete'):raise APIError('Khung bài đang được chuẩn bị; chưa thể đánh dấu hoàn thành.',409)
             db.execute('INSERT INTO learning_preferences(student_id,last_lesson,theme) VALUES (?,?,?) '
                        'ON CONFLICT(student_id) DO UPDATE SET last_lesson=excluded.last_lesson',(session['student_id'],path.split('/')[4],DEFAULT_THEME))
             if path.endswith('/complete'):
@@ -1542,9 +1786,16 @@ def dispatch(handler, method, path, body=None):
         elif method=='POST' and re.fullmatch(r'/api/v1/exams/\d+/retake',path):
             from .study_retake import retake
             return retake(db,session,int(path.split('/')[4]),body),200
+        elif method=='POST' and re.fullmatch(r'/api/v1/exams/\d+/cursor',path):
+            attempt=owned_attempt(db,session,int(path.split('/')[4]));position=body.get('position')
+            if set(body)!={'position'} or type(position) is not int or not 0<=position<db.execute('SELECT count(*) FROM exam_items WHERE exam_id=?',(attempt['exam_id'],)).fetchone()[0]:raise APIError('Vị trí câu không hợp lệ.')
+            if attempt['status']=='submitted':raise APIError('Bài đã nộp.',409)
+            db.execute('UPDATE exam_attempts SET cursor=? WHERE id=?',(position,attempt['id']))
+            return {'index':position},200
         elif re.fullmatch(r'/api/v1/exams/\d+(/answers|/submit)?',path):
             attempt=owned_attempt(db,session,int(path.split('/')[4]))
-            expired=attempt['due_at']<=stamp()
+            from .practice_sessions import paused
+            expired=attempt['due_at']<=stamp() and not paused(db,'main',attempt['exam_id'])
             if method=='POST' and path.endswith('/answers') and attempt['status']!='submitted' and not expired:
                 if 'family_id' in session:
                     revision = db.execute('SELECT revision FROM family_exam_revisions WHERE attempt_id=?', (attempt['id'],)).fetchone()
@@ -1552,18 +1803,32 @@ def dispatch(handler, method, path, body=None):
                     if type(body.get('revision')) is not int or body['revision'] != current_revision:
                         raise APIError('Bài làm vừa được lưu trên thiết bị khác. Hãy tải lại trước khi ghi tiếp.', 409)
                 position,answer=body.get('position'),body.get('answer')
-                if type(position) is not int or not isinstance(answer,str) or len(answer)>500:
+                if type(position) is not int or not isinstance(answer,str) or len(answer)>20000:
                     raise APIError('Câu trả lời không hợp lệ.')
                 item=db.execute('SELECT options_json FROM exam_items WHERE exam_id=? AND position=?',(attempt['exam_id'],position)).fetchone()
                 if not item: raise APIError('Câu hỏi không thuộc bài làm.')
                 from .answers import response_mode
                 rule_row=db.execute('SELECT v.grading_rule_json FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id WHERE i.exam_id=? AND i.position=?',(attempt['exam_id'],position)).fetchone()
-                if response_mode(json.loads(rule_row[0]),attempt['response_mode'])=='choice' and answer not in json.loads(item[0]):
+                from .practice_assessment import main_rule
+                answer_mode=main_rule(json.loads(rule_row[0]),response_mode(json.loads(rule_row[0]),attempt['response_mode']))
+                native_rule=json.loads(rule_row[0])
+                if native_rule.get('nativeGroups'):
+                    from .cdnc_answers import values
+                    try:values(answer,native_rule['nativeGroups'],partial=True)
+                    except ValueError as error:raise APIError(str(error))from error
+                elif answer_mode!='essay' and len(answer)>500:raise APIError('Đáp số tối đa 500 ký tự.')
+                if answer_mode=='choice' and answer not in json.loads(item[0]):
                     raise APIError('Đáp án không nằm trong lựa chọn của câu hỏi.')
+                if 'explanation' in body:
+                    from .practice_ai import wallet_eligible
+                    explanation=body['explanation']
+                    if not wallet_eligible(db,'main',attempt['id'],attempt['student_id']):raise APIError('Chấm tự luận AI chỉ dành cho bài xuất từ ví.',403)
+                    if answer_mode!='essay':raise APIError('Chỉ trình bày bài giải cho câu được gắn loại tự luận.',403)
+                    if not isinstance(explanation,str) or len(explanation)>20000:raise APIError('Phần trình bày tối đa 20.000 ký tự.')
+                    db.execute('INSERT INTO practice_essay_drafts VALUES(?,?,?,?) ON CONFLICT(attempt_id,position)DO UPDATE SET explanation=excluded.explanation,saved_at=excluded.saved_at',(attempt['id'],position,explanation,stamp()))
                 db.execute('INSERT INTO exam_draft_answers VALUES (?,?,?,?,?) ON CONFLICT(attempt_id,position) '
                            'DO UPDATE SET answer=excluded.answer,saved_at=excluded.saved_at',
                            (attempt['id'],attempt['exam_id'],position,answer,stamp()))
-                db.execute('UPDATE exam_attempts SET cursor=? WHERE id=?',(position-1,attempt['id']))
                 if 'family_id' in session:
                     db.execute('INSERT INTO family_exam_revisions(attempt_id,revision) VALUES(?,1) '
                                'ON CONFLICT(attempt_id) DO UPDATE SET revision=revision+1', (attempt['id'],))
@@ -1576,7 +1841,10 @@ def dispatch(handler, method, path, body=None):
                         db.execute('BEGIN IMMEDIATE')
                     attempt=owned_attempt(db,session,attempt['exam_id'])
                 submit(db,attempt)
-            return {'exam':exam_view(db,owned_attempt(db,session,attempt['exam_id']))},200
+            current=owned_attempt(db,session,attempt['exam_id'])
+            if method=='POST' and path.endswith('/answers') and current['status']!='submitted' and parse_qs(urlsplit(handler.path).query).get('view')==['mutation']:
+                return {'exam':exam_mutation(db,current)},200
+            return {'exam':exam_view(db,current)},200
         elif method=='GET' and path=='/api/v1/leaderboard':
             return leaderboard(db,session,parse_qs(urlsplit(handler.path).query)),200
         elif method=='GET' and path=='/api/v1/classes/unread':

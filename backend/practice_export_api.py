@@ -5,11 +5,16 @@ import hmac
 from pathlib import Path
 from . import platform_api as api
 
+_NATIVE_RUNTIME_TOKEN=object()
+
+def configure_native_export(server):
+    """Called only by server-owned runtime setup, including ASGI workers."""
+    server._practice_export_native_runtime=_NATIVE_RUNTIME_TOKEN
+
 def available(handler):
     server=handler.server
-    if getattr(server,'cloud_pdf_enabled',False) is True:
-        return bool(getattr(server,'cloud_learning_provider',None) is getattr(server,'local_pilot',None) and api.same_origin(handler))
-    if not isinstance(server,HTTPServer) or getattr(server,'native_python_backend',False) is not True or getattr(server,'practice_export_enabled',False) is not True:return False
+    trusted=isinstance(server,HTTPServer)or getattr(server,'_practice_export_native_runtime',None)is _NATIVE_RUNTIME_TOKEN
+    if not trusted or getattr(server,'native_python_backend',False) is not True or getattr(server,'practice_export_enabled',False) is not True:return False
     try:
         host=urlsplit('//'+handler.headers.get('Host',''))
         if host.username or host.password or host.path or host.query or host.fragment:return False

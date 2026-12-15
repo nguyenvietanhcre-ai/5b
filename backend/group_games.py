@@ -105,6 +105,7 @@ class GroupGames:
         source_ready = self.source.approved or self.qa_only and self.source.qa_only
         modes = []
         for key, title in MODES.items():
+            if key != 'capture_flag':continue
             enough = sum(q['grade'] == grade and key in q['modes'] for q in self.source.questions) >= TARGET
             modes.append({'key': key, 'title': title, 'mapCount': 10, 'ready': self.enabled() and enough})
         ready = self.enabled() and any(m['ready'] for m in modes)
@@ -116,15 +117,20 @@ class GroupGames:
 
     @staticmethod
     def _save(db, room, now):
+        from .group_question_snapshots import pack
+        payload=pack(room)
+        stored=db.execute('SELECT status,payload_json FROM group_game_rooms WHERE id=?',(room['id'],)).fetchone()
+        if stored and stored['status']==room['status'] and stored['payload_json']==payload:return
         db.execute('UPDATE group_game_rooms SET status=?,payload_json=?,updated_at=? WHERE id=?',
-                   (room['status'], api.packed(room), now, room['id']))
+                   (room['status'],payload,now,room['id']))
 
     @staticmethod
     def _load(db, rid):
         row = db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?', (rid,)).fetchone()
         if not row:
             fail('Phòng không tồn tại.', 404)
-        return json.loads(row['payload_json'])
+        from .group_question_snapshots import hydrate
+        return hydrate(db,json.loads(row['payload_json']))
 
     @staticmethod
     def _member(room, sid):
@@ -245,7 +251,7 @@ class GroupGames:
 
     def _active(self, db, sid, now):
         for row in db.execute("SELECT payload_json FROM group_game_rooms WHERE status IN ('waiting','playing','intermission')").fetchall():
-            room = json.loads(row[0])
+            room = self._load(db,json.loads(row[0])['id'])
             self._tick(db, room, now)
             if room['status'] in ACTIVE and any(p['studentId'] == sid and not p['forfeited'] for p in room['players']):
                 return room
@@ -274,8 +280,11 @@ class GroupGames:
                     'players': [], 'questions': questions, 'deadline': None, 'nextAt': None,
                     'rankings': [], 'winnerId': None, 'endReason': None, 'sourceRevision': self.source.revision,
                     'hostId':sid,'fillAt':now+30000,'hostDecision':False}
+            from .group_question_snapshots import prepare,seal,pack
+            pinned=prepare(db,room)
             db.execute('INSERT INTO group_game_rooms VALUES (?,?,?,?,?,?,?)',
-                       (rid, code, mode, grade, 'waiting', api.packed(room), now))
+                       (rid, code, mode, grade, 'waiting', pack(room), now))
+            if pinned is not None:seal(db,room,pinned)
         else:
             code = body.get('code')
             if not isinstance(code, str) or not re.fullmatch(r'[A-Za-z0-9]{8}', code):
@@ -442,6 +451,9 @@ def leaderboard(db, query):
         ('ORDER BY metric.points DESC,metric.seconds ASC,s.id ASC' if kind == 'boss' else 'ORDER BY metric.points DESC,s.id ASC'), params).fetchall()
     results = [{'rank': n, 'studentId': row['id'], 'name': safe_nickname(row['full_name']),
                 'mascot': api.mascot_code(row['mascot']), 'xp': row['xp'], 'points': row['points']} for n, row in enumerate(rows, 1)]
+    from .boss_events import _decorations
+    import time
+    for item in results:item['bossBadges']=[b for b in _decorations(db,item['studentId'],int(time.time())) if b['active']]
     return {'kind': kind, 'top3': results[:3], 'items': results[3+offset:3+offset+limit],
             'offset': offset, 'limit': limit, 'total': len(results), 'hasMore': 3+offset+limit < len(results),
             'metricNotice': 'Đấu trí chỉ tính các sự kiện điểm có duel_player_id; không suy từ tổng XP linh vật.' if kind == 'duel' else ''}
@@ -449,8 +461,19 @@ def leaderboard(db, query):
 
 def dispatch(handler, method, path, body):
     from . import game_claims as claims
+    if method=='GET' and path==BASE+'/catalogue' and not getattr(handler.server,'local_test_games',None):
+        from .group_snapshot import catalogue
+        return catalogue(handler)
+    if method=='POST' and path in (BASE+'/rooms',BASE+'/join',BASE+'/quick') and not getattr(handler.server,'local_test_games',None):
+        from .game_bank_cache import warm
+        warm(handler)
+    snapshot=re.fullmatch(re.escape(BASE)+r'/rooms/([a-f0-9]{32})',path)
+    if method=='GET' and snapshot and not getattr(handler.server,'local_test_games',None):
+        from .group_snapshot import read
+        result=read(handler,snapshot[1])
+        if result is not None:return result
     # Even state GET advances authoritative timers and may settle a match.
-    with api.connect(handler.server.database_path, True) as db:
+    with api.connect(getattr(handler.server,'game_writes',handler.server.database_path), True) as db:
         session = api.read_session(handler, db)
         if not session:
             fail('Em hãy đăng nhập để tiếp tục.', 401)
@@ -481,7 +504,7 @@ def dispatch(handler, method, path, body):
                 fail('Game không hợp lệ.')
             rooms = []
             for row in db.execute("SELECT payload_json FROM group_game_rooms WHERE mode=? AND grade=? AND status='waiting'", (mode, grade)).fetchall():
-                room = json.loads(row[0]); service._tick(db, room, service.clock()); claims.sync_group(db, room)
+                room = service._load(db,json.loads(row[0])['id']); service._tick(db, room, service.clock()); claims.sync_group(db, room)
                 if (room['status'] == 'waiting' and room.get('public',True) and room.get('playMode','human')=='human'
                         and room.get('sourcePool',claims.pool(handler,db,mode))==claims.pool(handler,db,mode) and room['sourceRevision'] in getattr(service,'accepted_source_revisions',{service.source.revision})
                         and not any(p['studentId'] == session['student_id'] and not p.get('forfeited',False) for p in room['players'])):

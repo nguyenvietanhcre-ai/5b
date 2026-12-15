@@ -72,7 +72,7 @@ def _line(db, row, child):
         return item
     aid = child['account_id']
     account = db.execute('SELECT vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?', (aid,)).fetchone()
-    current = membership(db, {'account_id': aid})
+    current = membership(db, {'account_id': aid},include_trial=False)
     starts = payments.subscription_start(account, terms['plan'], terms['period'], api.stamp())
     action = 'renew' if current == terms['plan'] else 'upgrade' if current == 'VIP' and terms['plan'] == 'VIP+' else 'subscribe'
     item.update(estimatedStartsAt=starts, estimatedEndsAt=add_months(starts, terms['months']), subscriptionAction=action)
@@ -154,17 +154,18 @@ def _product_line(db, row, child, kind, ref, quantity, local_pilot, credit_catal
     return _exam_line(db, child, session, ref)
 
 
-def _catalogue(db, row, local_pilot):
+def _catalogue(db, row, local_pilot, *, student_id=None):
     from .purchased_credits import catalogue
     credit_packs, tuition, exams, balances = [], [], [], {}
     for child in family._children(db, row):
         identity = child['student_id']
+        if student_id is not None and identity!=student_id:continue
         session = family._mapped(db, row, child)
         info = catalogue(db, session, local_pilot)
         balances[str(identity)] = {key: info[key] for key in ('questionsRemaining', 'examsRemaining', 'expiresAt')}
         from .purchased_credits import NEW_KINDS
         credit_packs.extend(_pack_line(child, pack) for pack in info['products'] if pack['eligible'] or pack['sku'] in NEW_KINDS)
-        if membership(db, session) == 'SVip':
+        if membership(db, session,include_trial=False) == 'SVip':
             fees = db.execute("SELECT f.*,c.name FROM class_fees f JOIN online_classes c ON c.id=f.class_id "
                               'JOIN class_enrollments e ON e.class_id=c.id AND e.student_id=f.student_id '
                               "WHERE f.student_id=? AND c.status='active' AND e.left_at IS NULL "
@@ -376,6 +377,9 @@ def _preview(db, row, body, local_pilot):
                                referrerStudentId=pin['referrer'], previousExpiry=dict(dates),
                                monthlyPrice=product(line['plan'], line['period'])['monthlyPrice']))
     items = [entry[2] for entry in entries]
+    from .family_referrals import eligible
+    if items and eligible(db,row['family_id']) and db.execute('SELECT 1 FROM family_referral_links_v4 WHERE invitee_id=?',(row['family_id'],)).fetchone():
+        items[0]['referralReward']={'tier':items[0]['plan'],'months':1}
     product_entries, exam_keys = [], set()
     for line in products:
         child = family._child(db, row, line['student_id'])
@@ -484,6 +488,11 @@ def order_view(db, order):
         item = _item(line['student_id'], 'subscription', 'subscription', stored['plan'], stored['amount'])
         item.update(stored, subscriptionStartsAt=line['subscription_starts_at'],
                     subscriptionEndsAt=line['subscription_ends_at'], fulfillmentStatus=fulfillment)
+        if line['grant_order_id']:
+            reversal=db.execute('SELECT created_at FROM subscription_reversals_v4 WHERE order_id=?',(line['grant_order_id'],)).fetchone()
+            projection=db.execute('SELECT starts_at,ends_at FROM subscription_periods_v4 WHERE order_id=?',(line['grant_order_id'],)).fetchone()
+            if reversal:item.update(fulfillmentStatus='reversed',subscriptionReversedAt=reversal[0])
+            elif projection:item.update(subscriptionStartsAt=projection[0],subscriptionEndsAt=projection[1])
         item.pop('monthlyPrice', None)
         items.append(item)
     for line in products:
@@ -562,7 +571,7 @@ def settlement_problem(db, order):
             continue
         if _legacy_pending(db, line['account_id']) or line['grant_order_id'] is not None:
             return 'purchase_conflict'
-        current = membership(db, {'account_id': line['account_id']})
+        current = membership(db, {'account_id': line['account_id']},include_trial=False)
         if current == 'SVip':
             return 'internal_account'
         if current == 'VIP+' and json.loads(line['item_json'])['plan'] == 'VIP':
@@ -623,6 +632,15 @@ def _find(db, family_id, identity):
 
 def request(db, row, method, action, body, *, local_pilot=None):
     family_id = row['family_id']
+    if (method,action)==('GET','cart/brief'):
+        children={c['student_id']:c for c in family._children(db,row)}
+        items=[_line(db,item,children.get(item['student_id']))for item in _draft_items(db,family_id)]
+        for item in _draft_products(db,family_id):
+            payload=json.loads(item['item_json']);payload['validationPending']=True;items.append(payload)
+        return {'cart':{'revision':_revision(db,family_id),'items':items,'currency':'VND'}}
+    if (method,action)==('GET','cart/summary'):
+        count=db.execute('SELECT count(*)FROM family_cart_items WHERE family_id=?',(family_id,)).fetchone()[0]+db.execute('SELECT count(*)FROM family_cart_product_items WHERE family_id=?',(family_id,)).fetchone()[0]
+        return {'count':count,'revision':_revision(db,family_id)}
     if (method, action) == ('GET', 'cart'):
         return _state(db, row, local_pilot)
     if (method, action) == ('GET', 'cart/catalog'):

@@ -429,6 +429,8 @@ class StaffAccountTests(unittest.TestCase):
         self.assertEqual(state['account']['membership'], 'SVip')
         self.assertEqual(state['account']['classes'], [])
         self.assertEqual(self.admin.call('accounts?q=' + row['login_identifier'])['rows'][0]['points'], 1234)
+        from mascot_visual_fixture import own_all
+        own_all(reopened)
         reopened.call('mascot', {'mascot': 'cat'})
         self.assert_error(409, self.admin, f'accounts/{row["id"]}', {
             'revision': changed['revision'], 'mascot': 'horse', 'points': 2045})

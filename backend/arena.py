@@ -28,6 +28,12 @@ class Arena:
         self.lock = threading.RLock()
         self.random = random.SystemRandom()
 
+    def checkpoint(self):
+        """Copy mutable gameplay state; pinned questions are read-only after admission."""
+        with self.lock:
+            memo={id(room['questions']):room['questions'] for room in list(self.rooms.values())+list(self.retired.values())}
+            return {'rooms':deepcopy(self.rooms,memo),'retired':deepcopy(self.retired,memo)}
+
     def handle(self, payload, question_provider=None):
         with self.lock:
             now = time.time()

@@ -283,7 +283,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     function accountGate() {
         return `${intro('Góc Học Tập 5BMath','Học theo tuần, luyện chuyên đề và chơi cùng Mầm Sách.')}
             <section class="hero-app"><div class="hero-copy"><h2>Gieo một hạt mầm Toán</h2><p>${live ? 'Đăng nhập hoặc tạo tài khoản để lưu tiến độ học theo khối của em.' : 'Đặt tên và năm sinh để thử khu học tập theo khối của em.'}</p><button class="btn orange" data-login type="button">${live ? 'Đăng nhập / Đăng ký' : 'Vào học thử'} ${icon('arrow',17)}</button></div><div class="hero-art">${art('sprout','Mầm Sách đang đọc sách')}</div></section>
-            ${notice(live ? 'Tài khoản và tiến độ được lưu trên hệ thống 5BMath. Học liệu là các bài mẫu tự biên soạn.' : 'Tài khoản trải nghiệm lưu trên trình duyệt này. Học liệu trong khu học tập là các bài mẫu tự biên soạn.')}`;
+            ${notice(live ? 'Tài khoản và tiến độ được lưu trên hệ thống 5BMath.' : 'Tài khoản trải nghiệm lưu trên trình duyệt này.')}`;
     }
 
     function homeworkPanel(...args) { return feature('study').homeworkPanel(...args); }
@@ -496,7 +496,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     }
     const canUse=category=>isPaid()||quota(category).limit===null||quota(category).used<quota(category).limit;
     const arenaScopeLabel=()=> 'Các bài SGK đã học đến tuần '+(PlatformAPI.snapshot.week||1);
-    const arenaSourceNotice=()=>live&&(PlatformAPI.snapshot.arenaQuestionSource?.qaOnly||PlatformAPI.snapshot.arenaQuestionSource?.localTest)?'<p class="learning-notice" data-duel-test-notice role="status">'+(PlatformAPI.snapshot.arenaQuestionSource?.localTest?'Bản thử cục bộ':'Bản QA')+' · Bộ câu test riêng cho Đấu trí · Chưa duyệt học liệu.</p>':'';
+    const arenaSourceNotice=()=>'';
     function setArenaDiscipline(value,serverNow) {
         arenaDiscipline=value;
         const remaining=Number.isFinite(serverNow)?Math.max(0,(Number(value.availableAt)||0)-serverNow):Number.isFinite(value.remainingSeconds)?Math.max(0,value.remainingSeconds)*1000:Math.max(0,(Number(value.availableAt)||0)-arenaNow());
@@ -666,7 +666,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     function resumeArena() {
         if(!learnerBackgroundAllowed())return;
         if(document.hidden||!currentRoute||!host.progress?.name||live&&!PlatformAPI.snapshot.authenticated)return;
-        if(sessionStorage.getItem('5bmath-room'))pollRoom();
+        if(sessionStorage.getItem('5bmath-room'))pollRoom(false);
         else if(currentRoute==='battle'&&currentBattle?.mode==='bot'){
             ensureBotLease().then(ready=>{if(!ready||!currentBattle)return;tickBot();updateBattleTimer(currentBattle);updateBattleVisuals();});
         }
@@ -688,12 +688,22 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         if(battle&&question?.responseMode==='choice')return `<fieldset class="battle-choices"><legend>Chọn đáp án để gửi ngay</legend>${question.options.map((option,i)=>`<label class="answer"><input type="radio" name="battle-choice" value="${escape(option)}" ${value===option?'checked':''}><b>${'ABCD'[i]}.</b><span>${globalThis.SgkMath?SgkMath.text(question.optionDisplay?.[i]??option):escape(question.optionDisplay?.[i]??option)}</span></label>`).join('')}</fieldset>`;
         return `<div class="typed-answer"><label for="${battle?'battle-answer':'exam-answer'}">Đáp án của em</label><input id="${battle?'battle-answer':'exam-answer'}" name="${battle?'battle-answer':'learning-answer'}" type="text" inputmode="${kind==='number'?'decimal':'text'}" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escape(value)}" aria-describedby="${battle?'battle-answer-help':'exam-answer-help'}"><small id="${battle?'battle-answer-help':'exam-answer-help'}">${kind==='ordered'||kind==='unordered'?'Ngăn cách các kết quả bằng dấu ;':'Nhập số, phân số (ví dụ 3/4) hoặc dấu theo yêu cầu. Dùng dấu phẩy hoặc chấm cho phần thập phân.'}</small>${battle?'<button class="btn dark" type="submit">Gửi đáp án</button>':'<span id="answer-save-status" role="status"></span>'}</div>`;
     }
+    const lessonExerciseKeys={};
     const examDrafts=new Map();let draftTimer=null,draftSaving=null;
     function rememberExamAnswer(...args) { return feature('practice').rememberExamAnswer(...args); }
     function updateExamProgress(...args) { return feature('practice').updateExamProgress(...args); }
     function flushExamDrafts(...args) { return feature('practice').flushExamDrafts(...args); }
 
-    function go(route, parameters = {}) {
+    function bindExamInputs(){
+        const examInput=document.querySelector('#exam-answer');
+        if(examInput){const exam=getExam(),q=exam.questions[exam.index||0];examInput.dataset.position=String((exam.index||0)+1);examInput.dataset.questionId=q.id;examInput.oninput=()=>rememberExamAnswer(examInput);}
+        if(currentRoute==='testing')feature('practice').bindNativeAnswers();
+        if(currentRoute==='testing'||currentRoute==='results')feature('practice').bindEssayFiles();
+        const explanationInput=document.querySelector('#exam-explanation');
+        if(explanationInput){const exam=getExam(),q=exam.questions[exam.index||0];explanationInput.dataset.position=String((exam.index||0)+1);explanationInput.dataset.questionId=q.id;explanationInput.oninput=()=>feature('practice').rememberExamExplanation(explanationInput);}
+    }
+    function go(route, parameters = {}, binding) {
+        if(['testing','results'].includes(route)&&host.openPractice)return host.openPractice(href(route,parameters),route,binding);
         location.assign(href(route,parameters));
     }
 
@@ -722,10 +732,16 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         }
     }
 
+    let activityHeartbeat=null,activityHeartbeatOwner='',activityHeartbeatAt=0;
     function recordActivity() {
         if(!learnerBackgroundAllowed()){activityStarted=null;return;}
         if(live){
-            if(host.progress?.name && !document.hidden)PlatformAPI.request('heartbeat',{}).catch(()=>{});
+            const owner=JSON.stringify([PlatformAPI.snapshot.account?.id,PlatformAPI.familyContext]);
+            if(host.progress?.name&&!document.hidden&&(!activityHeartbeat||owner!==activityHeartbeatOwner)&&(owner!==activityHeartbeatOwner||Date.now()-activityHeartbeatAt>=5000)){
+                activityHeartbeatOwner=owner;activityHeartbeatAt=Date.now();
+                const job=PlatformAPI.request('heartbeat',{}).catch(()=>{});activityHeartbeat=job;
+                job.finally(()=>{if(activityHeartbeat===job)activityHeartbeat=null;});
+            }
             activityStarted = document.hidden ? null : Date.now();
             return;
         }
@@ -853,7 +869,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         else body = (route === 'advanced' ? views.lesson(true) : views[route]());
 
         const studyRoutes=['weekly','topics','lesson','advanced','exams','testing','results','lookup'];
-        const studyNav=studyRoutes.includes(route)?`<nav class="student-study-tabs" aria-label="Học & Luyện">${[['weekly','Bài giảng'],['exams','Luyện tập']].map(([key,label])=>`<a href="${href(key)}" ${(['exams','testing','results','lookup'].includes(route)?key==='exams':key==='weekly')?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`:'';
+        const studyNav=studyRoutes.includes(route)&&route!=='testing'?`<nav class="student-study-tabs" aria-label="Học & Luyện">${[['weekly','Bài giảng'],['exams','Luyện tập']].map(([key,label])=>`<a href="${href(key)}" ${(['exams','testing','results','lookup'].includes(route)?key==='exams':key==='weekly')?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`:'';
         const zoomFree=['zoomRegistration','classroom'].includes(route)&&!isPaid();
         if(zoomFree)body=intro('Cá nhân','Xem thông tin hồ sơ và Bạn Đồng Hành của em.')+link('Về Cá nhân','profile','outline');
         return `<div id="learning-app" class="student-shell-content"><div class="app-main"><div class="content">${studyNav}${body}</div></div></div>`;
@@ -876,6 +892,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
 "create-school"(...args){return feature('practice').actions["create-school"](...args);},
 "previous"(...args){return feature('practice').actions["previous"](...args);},
 "next"(...args){return feature('practice').actions["next"](...args);},
+"save-exam"(...args){return feature('practice').actions["save-exam"](...args);},
 "submit-exam"(...args){return feature('practice').actions["submit-exam"](...args);},
 "start-bot"(...args){return feature('arena').actions["start-bot"](...args);},
 "next-battle"(...args){return feature('arena').actions["next-battle"](...args);},
@@ -931,6 +948,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
         if(browser&&live&&window.StudyLibrary?.handles(route)&&host.progress?.name){stopPaymentWatch();clearInterval(interval);StudyLibrary.mount(route).catch(error=>host.toast(error.message));mountNavigation();return;}
         if(browser && live && typeof LocalPilot!=='undefined' && host.progress?.name && LocalPilot.handles(route)){stopPaymentWatch();clearInterval(interval);LocalPilot.mount(route);mountNavigation();return;}
         stopPaymentWatch();
+        if(route==='upgrade')feature('commerce').mountBillingPeriods(document.getElementById('learning-app'));
         clearInterval(interval);
         if (!host.progress?.name){mountNavigation();return;}
         const openingRoomLink=route==='room'&&query('code')&&!sessionStorage.getItem('5bmath-room');
@@ -942,6 +960,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
             const lesson=selectedLesson();
             stopLessonStudy=lessonStudy.mount(document.querySelector('[data-lesson-study]'),{
                 videoLesson:live&&lesson.video?.provider==='bunny'?{provider:'main',lessonKey:lesson.id,revision:lesson.revision,title:lesson.title}:null,
+                onExercise:async()=>{if(lesson.learningTrack!=='sgk'||!live)return;const result=await PlatformAPI.request('practice-exports',{kind:'sgk',count:3,lesson:lesson.id,requestKey:lessonExerciseKeys[lesson.id]??=crypto.randomUUID()});state.exams[result.exam.id]=result.exam;state.activeExam=result.exam.id;go('testing',{id:result.exam.id});},
                 onComplete:async()=>{if(live){await mutate('lessons/'+lesson.id+'/complete');return {completed:true};}await actions.complete();return {completed:true};}
             });
         }
@@ -952,12 +971,13 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
         startNotificationPolling();
         if(route==='rank')loadRank();
         if(route==='classroom')loadClass();
+        if(live)void window.QuestionActions?.refreshNotices();
         if(route==='exams'&&live)loadPurchasedPractice();
         if(route==='payment')loadPayment();
         if(route==='arena')loadPublicRooms();
             if(route==='battleResult'){ArenaAudio.setActive(true);const victory=document.querySelector('.victory');setTimeout(()=>ArenaAudio.effect(victory?'win':'lose'),100);const resultNode=document.querySelector('.battle-result'),fx=mountCelebration(resultNode);setTimeout(()=>{fx?.destroy();celebrationControllers.delete(fx);resultNode?.querySelector('[data-garden-confetti]')?.remove();},3000);}
         ArenaAudio.setActive(['arena','rank'].includes(sections[route]||route));
-        if(live && !document.hidden)PlatformAPI.request('heartbeat',{}).catch(()=>{});
+        if(live)recordActivity();
         if (!document.hidden) activityStarted = Date.now();
         if (['lesson','advanced'].includes(route) && selectedLesson()) {
             state.lastLesson = selectedLesson().id;
@@ -1018,7 +1038,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
             const accountPage=event.target.closest('[data-account-page]');
             let actionLocked=false;
             try {
-                if(examDrafts.size)await flushExamDrafts();
+                if(examDrafts.size&&!questionButton&&!['next','previous'].includes(action?.dataset.learning))await flushExamDrafts();
                 if(mode){setArenaMode(mode.dataset.arenaMode);}
                 else if(challenge){if(challenge.disabled)return;await enterRoom('join',{code:challenge.dataset.challenge});}
                 else if(classButton){
@@ -1037,8 +1057,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
                 else if(accountPage){if(!accountPage.disabled)await loadAccountPage(accountPage.dataset.accountPage,Number(accountPage.dataset.page));}
                 else if(event.target.closest('[data-evolution]')){showEvolution(event.target.closest('[data-evolution]').dataset.evolution);}
                 else if (questionButton) {
-                    getExam().index = Number(questionButton.dataset.question);
-                    save(); refresh();
+                    feature('practice').navigateExam(Number(questionButton.dataset.question));
                 } else if (answer) {
                     if (currentBattle.mode === 'bot') answerBot(answer.dataset.battleAnswer);
                     else { await arenaRequest('answer',{answer:answer.dataset.battleAnswer,index:currentBattle.index}); await pollRoom();if(currentBattle?.feedback?.includes('chưa đúng'))ArenaAudio.effect('wrong'); }
@@ -1054,9 +1073,9 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
             } catch (error) { host.toast(error.message); }
             finally { if(actionLocked&&action.isConnected){delete action.dataset.humanPending;if(!action.hasAttribute('data-game-admission'))action.disabled=false;}updateArenaDiscipline(); }
         };
-        if(currentRoute==='testing'){const exam=getExam();if(exam&&!exam.submittedAt)PracticeScratchpad.mount('main:'+exam.id+':'+((exam.index||0)+1));}
-        const examInput=document.querySelector('#exam-answer');
-        if(examInput){const exam=getExam(),q=exam.questions[exam.index||0];examInput.dataset.position=String((exam.index||0)+1);examInput.dataset.questionId=q.id;examInput.oninput=()=>rememberExamAnswer(examInput);}
+        if(currentRoute==='testing'){const exam=getExam();if(live&&exam&&!exam.submittedAt)window.PracticeSession?.start({provider:'main',id:exam.id,title:exam.title,exam,flush:flushExamDrafts,onRecovered:refresh,persistCursor:()=>feature('practice').persistExamCursor(),recover:draft=>{feature('practice').recoverExamDraft(exam,draft);}});if(exam&&!exam.submittedAt)PracticeScratchpad.mount('main:'+exam.id+':'+((exam.index||0)+1));}
+        if(currentRoute==='results'&&getExam()?.aiAssessment&&window.PracticeAI)PracticeAI.bind(document.querySelector('#learning-app'),getExam(),async()=>{const value=await PlatformAPI.request('exams/'+getExam().id);state.exams[value.exam.id]=value.exam;refresh();});
+        bindExamInputs();
         const battleForm=document.querySelector('#battle-answer-form');
         if(battleForm){
             const input=battleForm.querySelector('input[name="battle-answer"]');
@@ -1074,17 +1093,15 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
             const target = event.target;
             if(target.id==='review-incorrect'){document.querySelectorAll('[data-review-correct]').forEach(el=>el.hidden=target.checked&&el.dataset.reviewCorrect==='true');return;}
             if(target.id==='class-select'){stopPaymentWatch();document.querySelector('#modal')?.close();loadClass();return;}
-            if(target.id==='exam-scope'){document.querySelector('#exam-content-search').value='';document.querySelector('#exam-topic').innerHTML=examOptions(target.value);return;}
+            if(target.id==='exam-scope'&&!document.querySelector('[data-practice-wallet]')){document.querySelector('#exam-content-search').value='';document.querySelector('#exam-topic').innerHTML=examOptions(target.value);return;}
             if (target.name === 'learning-answer' && target.type==='radio') {
                 const exam = getExam();
-                if (Date.now() >= exam.expiresAt) { finishExam(exam); return; }
+                if (exam.runState!=='paused' && Date.now() >= exam.expiresAt) { finishExam(exam); return; }
                 if(live){
-                    const controls=[...document.querySelectorAll('[name=learning-answer], [data-learning=submit-exam], [data-learning=next], [data-learning=previous], [data-question]')];
-                    controls.forEach(control=>control.disabled=true);
-                    try{
-                        const result=await PlatformAPI.request('exams/'+exam.id+'/answers',{position:exam.index+1,answer:target.value,revision:exam.revision??0});
-                        state.exams[exam.id]={...result.exam,index:exam.index};refresh();
-                    }catch(error){host.toast('Chưa lưu được câu trả lời: '+error.message);refresh();}
+                    target.dataset.position=String(exam.index+1);
+                    target.dataset.questionId=exam.questions[exam.index].id;
+                    rememberExamAnswer(target);
+                    // The checked radio is already visible; debounce persistence without replacing DOM.
                     return;
                 }
                 const latest = state.exams[exam.id];
@@ -1108,7 +1125,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
         };
         if(search){filterTopics();search.oninput=e=>{if(e.isComposing)return;clearTimeout(searchDelay);searchDelay=setTimeout(filterTopics,220);};search.oncompositionend=()=>{clearTimeout(searchDelay);searchDelay=setTimeout(filterTopics,220);};}
         const contentSearch=document.querySelector('#exam-content-search');
-        if(contentSearch)contentSearch.oninput=()=>{const select=document.querySelector('#exam-topic'),old=select.value;select.innerHTML=examOptions(document.querySelector('#exam-scope').value,contentSearch.value);if([...select.options].some(o=>o.value===old))select.value=old;};
+        if(contentSearch&&!document.querySelector('[data-practice-wallet]'))contentSearch.oninput=()=>{const select=document.querySelector('#exam-topic'),old=select.value;select.innerHTML=examOptions(document.querySelector('#exam-scope').value,contentSearch.value);if([...select.options].some(o=>o.value===old))select.value=old;};
         const join = document.querySelector('#learning-join-form');
         if (join) join.onsubmit = async event => {
             event.preventDefault();
@@ -1123,7 +1140,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
             try { setBirthYear(new FormData(birthForm).get('birthYear')); refresh(); }
             catch (error) { host.toast(error.message); }
         };
-        if(sessionStorage.getItem('5bmath-room'))pollRoom();
+        if(sessionStorage.getItem('5bmath-room'))pollRoom(false);
         else if(openingRoomLink)openRoomLink(query('code').toUpperCase());
         interval = setInterval(() => {
             if(!learnerBackgroundAllowed()){clearInterval(interval);activityStarted=null;stopNotificationPolling();return;}
@@ -1132,8 +1149,8 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
                 const exam = getExam();
                 if (!exam || exam.submittedAt) return;
                 const timer = document.querySelector('#learning-timer');
-                if (timer) timer.textContent = timeLeft(exam.expiresAt);
-                if (Date.now() >= exam.expiresAt) finishExam(exam);
+                if (timer) window.PracticeLayout.setTime(timer,timeLeft(exam.expiresAt));
+                if (exam.runState!=='paused' && Date.now() >= exam.expiresAt) finishExam(exam);
             }
             if(route==='battle'&&currentBattle){
                 const b=currentBattle;
@@ -1144,7 +1161,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
                     if(Date.now()<(b.readyAt||0))countdown(b.readyAt,Date.now());else{overlay('');tickBot();}
                 }
             }
-            if(sessionStorage.getItem('5bmath-room'))pollRoom();
+            if(sessionStorage.getItem('5bmath-room'))pollRoom(false);
             if(route==='arena'&&++publicRefresh%5===0)loadPublicRooms();
             if (activityStarted && Date.now() - activityStarted >= 60000) recordActivity();
         },500);
@@ -1192,7 +1209,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
 
 
     const featureInstances=new Map();
-    const featureContext={get questionFrame(){return questionFrame;},get PracticeScratchpad(){return PracticeScratchpad;},
+    const featureContext={get bindExamInputs(){return bindExamInputs;},get questionFrame(){return questionFrame;},get PracticeScratchpad(){return PracticeScratchpad;},
 get accountDate(){return accountDate;},
 get accountPageOwner(){return accountPageOwner;},set accountPageOwner(value){accountPageOwner=value;},
 get accountPages(){return accountPages;},

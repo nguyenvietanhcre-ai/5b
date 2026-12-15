@@ -1,0 +1,284 @@
+[
+  {
+    "grade": 1,
+    "code": "L1_CD01",
+    "title": "Số học & Cấu tạo số trong phạm vi 100",
+    "order": 1
+  },
+  {
+    "grade": 1,
+    "code": "L1_CD02",
+    "title": "Phép cộng, trừ không nhớ phạm vi 100",
+    "order": 2
+  },
+  {
+    "grade": 1,
+    "code": "L1_CD03",
+    "title": "Bài toán có lời văn (Nhiều hơn – Ít hơn)",
+    "order": 3
+  },
+  {
+    "grade": 1,
+    "code": "L1_CD04",
+    "title": "Quy luật dãy số & Dãy hình",
+    "order": 4
+  },
+  {
+    "grade": 1,
+    "code": "L1_CD05",
+    "title": "Hình học trực quan (Hình phẳng & Hình khối)",
+    "order": 5
+  },
+  {
+    "grade": 1,
+    "code": "L1_CD06",
+    "title": "Đại lượng & Đo lường (Độ dài – Thời gian)",
+    "order": 6
+  },
+  {
+    "grade": 1,
+    "code": "L1_CD07",
+    "title": "Tư duy Logic, Cân thăng bằng & Suy luận",
+    "order": 7
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD01",
+    "title": "Số học & Cấu tạo số đến 1.000",
+    "order": 1
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD02",
+    "title": "Phép cộng, trừ có nhớ trong phạm vi 1.000",
+    "order": 2
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD03",
+    "title": "Phép nhân, phép chia (Bảng 2 và 5)",
+    "order": 3
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD04",
+    "title": "Bài toán có lời văn điển hình Lớp 2",
+    "order": 4
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD05",
+    "title": "Đại lượng, Đo lường, Tiền Việt Nam & Thời gian",
+    "order": 5
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD06",
+    "title": "Hình học phẳng & Hình khối",
+    "order": 6
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD07",
+    "title": "Dãy số quy luật & Bảng số",
+    "order": 7
+  },
+  {
+    "grade": 2,
+    "code": "L2_CD08",
+    "title": "Tư duy Logic, Trồng cây & Bốc đồ vật",
+    "order": 8
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD01",
+    "title": "Số học & Cấu tạo số đến 100.000",
+    "order": 1
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD02",
+    "title": "Phép nhân, chia trong bảng 2–9 & Phép chia có dư",
+    "order": 2
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD03",
+    "title": "Các phần bằng nhau của đơn vị (1/2 đến 1/9)",
+    "order": 3
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD04",
+    "title": "Bài toán Rút về đơn vị & Tỉ số sơ cấp",
+    "order": 4
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD05",
+    "title": "Giả thiết tạm, Thừa – Thiếu & Tính ngược",
+    "order": 5
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD06",
+    "title": "Hình học phẳng — Chu vi & Diện tích Hình chữ nhật, Hình vuông",
+    "order": 6
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD07",
+    "title": "Đại lượng, Đo lường & Thời gian",
+    "order": 7
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD08",
+    "title": "Dãy số quy luật & Chữ số tận cùng",
+    "order": 8
+  },
+  {
+    "grade": 3,
+    "code": "L3_CD09",
+    "title": "Tổ hợp đếm, Trồng cây & Suy luận Logic",
+    "order": 9
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD01",
+    "title": "Số tự nhiên lớp triệu & Cấu tạo số",
+    "order": 1
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD02",
+    "title": "Bốn phép tính & Tính nhanh biểu thức",
+    "order": 2
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD03",
+    "title": "Trung bình cộng",
+    "order": 3
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD04",
+    "title": "Các bài toán điển hình về Tổng – Hiệu – Tỉ",
+    "order": 4
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD05",
+    "title": "Phân số — So sánh & Tính nhanh phân số",
+    "order": 5
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD06",
+    "title": "Bài toán Phân số có lời văn",
+    "order": 6
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD07",
+    "title": "Giả thiết tạm, Khử & Tính ngược từ cuối",
+    "order": 7
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD08",
+    "title": "Hình học phẳng — Hình bình hành, Hình thoi & Cắt ghép",
+    "order": 8
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD09",
+    "title": "Đại lượng, Đo lường & Thời gian",
+    "order": 9
+  },
+  {
+    "grade": 4,
+    "code": "L4_CD10",
+    "title": "Dãy số, Tổ hợp đếm & Suy luận Logic",
+    "order": 10
+  },
+  {
+    "grade": 5,
+    "code": "CD01",
+    "title": "Cấu tạo số & Chia hết",
+    "order": 1
+  },
+  {
+    "grade": 5,
+    "code": "CD02",
+    "title": "Dãy số, Biểu thức & Tìm x",
+    "order": 2
+  },
+  {
+    "grade": 5,
+    "code": "CD03",
+    "title": "Tỉ số & Hai hiệu số",
+    "order": 3
+  },
+  {
+    "grade": 5,
+    "code": "CD04",
+    "title": "Giả thiết tạm, Khử & Tính ngược",
+    "order": 4
+  },
+  {
+    "grade": 5,
+    "code": "CD05",
+    "title": "Tỉ số phần trăm & Toán Thực tế",
+    "order": 5
+  },
+  {
+    "grade": 5,
+    "code": "CD06",
+    "title": "Công việc chung & Vòi nước",
+    "order": 6
+  },
+  {
+    "grade": 5,
+    "code": "CD07",
+    "title": "Chuyển động đều",
+    "order": 7
+  },
+  {
+    "grade": 5,
+    "code": "CD08",
+    "title": "Hình học phẳng & Tỉ số diện tích",
+    "order": 8
+  },
+  {
+    "grade": 5,
+    "code": "CD09",
+    "title": "Hình tròn & Hình quạt",
+    "order": 9
+  },
+  {
+    "grade": 5,
+    "code": "CD10",
+    "title": "Hình học không gian",
+    "order": 10
+  },
+  {
+    "grade": 5,
+    "code": "CD11",
+    "title": "Tổ hợp, Đếm hình & Dirichlet",
+    "order": 11
+  },
+  {
+    "grade": 5,
+    "code": "CD12",
+    "title": "Logic, Bất biến & Trò chơi",
+    "order": 12
+  },
+  {
+    "grade": 5,
+    "code": "CD13",
+    "title": "Thống kê & Xác suất (GDPT 2018)",
+    "order": 13
+  }
+]

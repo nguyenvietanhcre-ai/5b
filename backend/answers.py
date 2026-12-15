@@ -31,6 +31,10 @@ def scalar_equal(actual, expected, kind='auto'):
 
 
 def matches(actual, rule):
+    if rule.get('nativeGroups'):
+        from .cdnc_answers import evaluate
+        result=evaluate(actual,rule)
+        return bool(result and result['correct'])
     if not isinstance(actual, str) or not actual.strip() or len(actual) > MAX_ANSWER:
         return False
     expected = rule.get('answer', '')

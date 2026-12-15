@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS boss_members (
  event_id TEXT NOT NULL REFERENCES boss_events(id), student_id INTEGER NOT NULL,
  grade INTEGER NOT NULL, submitted INTEGER NOT NULL DEFAULT 0, correct INTEGER NOT NULL DEFAULT 0,
  current_id TEXT, current_payload TEXT, current_issued INTEGER, issued INTEGER NOT NULL DEFAULT 0,
+ resolved INTEGER NOT NULL DEFAULT 0, timed_out INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(event_id,student_id));
 CREATE TABLE IF NOT EXISTS boss_issued (
  event_id TEXT NOT NULL, student_id INTEGER NOT NULL, question_id TEXT NOT NULL,
@@ -38,7 +39,7 @@ def install(db):
 
 
 def slots(day):
-    """Proposed schedule, Vietnam local time. Values remain configuration draft."""
+    """Approved schedule, Vietnam local time."""
     weekday = day.weekday()
     windows = [('toi', 19, 30, 20 if weekday < 5 else 30)]
     if weekday >= 5:
@@ -79,9 +80,14 @@ def validate_bank(questions, *, qa=False):
 def ensure_event(db, event, hp, bank_revision):
     if type(hp) is not int or hp < 1:
         raise ValueError('Boss HP must be positive')
-    db.execute('INSERT OR IGNORE INTO boss_events(id,boss,day,slot,opens_at,closes_at,max_hp,hp,status,bank_revision) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    db.execute('INSERT OR IGNORE INTO boss_events(id,boss,day,slot,opens_at,closes_at,max_hp,hp,status,bank_revision,deck_mode) VALUES (?,?,?,?,?,?,?,?,?,?,1)',
                (event['id'], event['boss'], event['day'], event['slot'], event['opens_at'], event['closes_at'], hp, hp, 'open',bank_revision))
     stored = db.execute('SELECT * FROM boss_events WHERE id=?', (event['id'],)).fetchone()
+    if stored and all(stored[k]==event[k] for k in ('boss','day','slot','opens_at','closes_at')) and stored['max_hp']==3 and hp==100:
+        if stored['status']=='open' and stored['hp']>0:
+            db.execute("UPDATE boss_events SET max_hp=100,hp=hp+97 WHERE id=?AND max_hp=3 AND status='open' AND hp>0",(event['id'],))
+            stored=db.execute('SELECT *FROM boss_events WHERE id=?',(event['id'],)).fetchone()
+        else:return stored
     if not stored or any(stored[k] != event[k] for k in ('boss','day','slot','opens_at','closes_at')) or stored['max_hp'] != hp:
         raise ValueError('Event identity already bound to different settings')
     return stored
@@ -100,6 +106,10 @@ def join(db, event_id, student_id, grade, now):
 
 
 def issue(db, event_id, student_id, bank, now):
+    mode=db.execute('SELECT * FROM boss_events WHERE id=?',(event_id,)).fetchone()
+    if mode and 'deck_mode' in mode.keys() and mode['deck_mode']==1:
+        from .boss_decks import issue as fixed_issue
+        return fixed_issue(db,event_id,student_id,now)
     event = db.execute('SELECT status,opens_at,closes_at FROM boss_events WHERE id=?', (event_id,)).fetchone()
     if not event or event['status'] != 'open' or not event['opens_at'] <= now < event['closes_at']:
         return None
@@ -152,6 +162,8 @@ def answer(db, event_id, student_id, request_id, question_id, value, now, grade_
     db.execute('INSERT INTO boss_answers VALUES (?,?,?,?,?,?,?)', (event_id, student_id, request_id, question_id, answer_hash, int(correct), damage))
     db.execute('UPDATE boss_members SET submitted=submitted+1,correct=correct+?,answer_seconds=answer_seconds+?,current_id=NULL,current_payload=NULL,current_issued=NULL WHERE event_id=? AND student_id=?',
                (damage, max(0, now-m['current_issued']), event_id, student_id))
+    if 'resolved' in m.keys():
+        db.execute('UPDATE boss_members SET resolved=resolved+1 WHERE event_id=? AND student_id=?',(event_id,student_id))
     if damage:
         db.execute("UPDATE boss_events SET hp=hp-1,status=CASE WHEN hp=1 THEN 'defeated' ELSE status END,final_student=CASE WHEN hp=1 THEN ? ELSE final_student END WHERE id=? AND hp>0", (student_id, event_id))
     return {'correct': bool(correct), 'damage': damage, 'replayed': False}

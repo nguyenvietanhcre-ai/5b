@@ -1,4 +1,7 @@
 .family-page{--family-content-width:1040px;--family-content-inset:28px;min-height:100vh;color:var(--ink);background:var(--cream)}
+body.family-first-child .family-header,body.family-first-child .family-footer,body.family-first-child .family-intro,body.family-first-child .app-bottom-nav,body.family-first-child [data-family-guest-trial]{display:none!important}
+body.family-first-child .family-shell{display:block;max-width:580px;margin:clamp(24px,8vh,80px) auto;padding:0 18px}
+body.family-first-child .family-panel{width:100%}
 .family-header,.family-footer{max-width:1200px;margin:auto;padding:18px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px}.family-header img{display:block;max-width:100%;object-fit:contain}.family-page a{color:var(--green);text-underline-offset:4px}.family-shell{max-width:1100px;margin:30px auto 50px;padding:0 28px;display:grid;grid-template-columns:.85fr 1.15fr;gap:60px;align-items:start}.family-intro{padding-top:26px}.family-intro h1{font-size:clamp(30px,4vw,46px);line-height:1.2;margin:12px 0 20px}.family-intro p{line-height:1.7}.family-eyebrow{font-size:12px;letter-spacing:.1em;font-weight:800;color:var(--green)}.family-mascot{width:230px;max-width:80%;aspect-ratio:1;background:url('/mascots.webp') left center/200% 100% no-repeat;margin:20px auto}.family-tip{padding:16px 20px;border-radius:18px;background:var(--mint)}.family-panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:clamp(20px,3vw,34px);min-width:0}.family-panel h2{font-size:25px;margin:0 0 12px}.family-panel h3{font-size:18px;margin:20px 0 12px}.family-panel p{line-height:1.6}.family-status{margin-bottom:16px;font-size:14px;line-height:1.6}.family-status:empty{display:none}.family-status[data-error="true"]{background:#fff1e8;border-left:4px solid #a04418;padding:12px;border-radius:8px;color:#792d16}.family-tabs,.family-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.family-page button{border-color:var(--green);background:var(--green);color:var(--paper);max-width:100%}.family-page button.secondary{background:transparent;color:var(--green)}.family-page button.danger{background:#9e3526;border-color:#9e3526}.family-page input:focus-visible,.family-page select:focus-visible,.family-page a:focus-visible{outline:3px solid var(--orange);outline-offset:3px}.family-form{display:grid;gap:16px}.family-field{display:grid;gap:7px;font-weight:600}.family-field input,.family-field select{width:100%;min-width:0;font:inherit;font-weight:400;padding:12px;border:1px solid var(--edge);border-radius:12px;background:#fff;color:var(--ink);min-height:46px}.family-check{display:flex;gap:10px;align-items:flex-start;line-height:1.6;font-size:14px}.family-check input{width:20px;height:20px;flex:none;margin-top:3px;accent-color:var(--green)}.family-help{font-size:13px;color:var(--muted)}.family-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0}.family-page .family-child{display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--cream);color:var(--ink);border-color:var(--line);padding:20px 12px;overflow-wrap:anywhere;text-align:center}.family-child-icon{font-size:38px;width:68px;height:68px;display:grid;place-items:center;background:var(--mint);border-radius:50%}.family-page .family-child:hover{border-color:var(--green);background:var(--mint)}.family-divider{border:0;border-top:1px solid var(--line);margin:24px 0}.family-device{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.family-device p{margin:4px 0}.family-footer{font-size:13px;color:var(--muted)}.family-badge{font-size:12px;border-radius:20px;background:var(--mint);padding:4px 9px;display:inline-block}.family-panel fieldset{border:1px solid var(--line);border-radius:14px;padding:15px;margin:0;display:grid;gap:14px}.family-panel legend{padding:0 7px;font-weight:700}
 @media(max-width:760px){.family-shell{grid-template-columns:1fr;gap:20px;padding:0 18px;margin-top:12px;max-width:600px}.family-intro{padding-top:0}.family-intro h1{margin-bottom:12px}.family-mascot{display:none}.family-tip{margin-bottom:0}.family-header,.family-footer{padding:14px 18px}.family-header img{width:146px}.family-footer{flex-wrap:wrap}.family-panel{padding:22px 18px}.family-intro p{margin-top:8px;margin-bottom:10px}}
 .family-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
@@ -75,3 +78,57 @@
 
 .family-page .family-overview-actions{justify-content:center}
 .family-page .family-overview-actions>button{width:min(100%,420px);min-height:48px;padding:13px 32px;flex:none;font-size:16px}
+
+/* Authentication and parent-owned referral rewards. */
+.family-auth .family-shell{display:block;max-width:560px;margin:clamp(18px,5vh,60px) auto;padding-inline:18px}
+.family-auth .family-intro{display:none}
+.family-auth .family-panel{padding:clamp(18px,4vw,30px);border-radius:28px}
+.family-auth-brand{text-align:center;background:var(--mint);border-radius:22px;padding:14px;margin-bottom:20px}
+.family-auth-brand img{display:block;object-fit:contain;margin:auto;max-width:100%}
+.family-auth-brand p{margin:8px 0 0;font-size:14px}
+.family-auth .family-tabs{display:flex;flex-wrap:nowrap;background:var(--cream);border-radius:16px;padding:5px;gap:5px}
+.family-auth .family-tabs button{flex:1;border:0;border-radius:12px;min-width:0}
+.family-auth .family-tabs button.secondary{background:transparent;color:var(--ink)}
+.family-auth .family-form>button[type=submit]{width:100%;min-height:50px;border-radius:14px}
+.family-password-wrap{position:relative;display:block}
+.family-password-wrap input{padding-right:68px}
+.family-page .family-password-toggle{position:absolute;right:4px;top:4px;min-height:38px;padding:5px 10px;border:0;background:transparent;color:var(--green);border-radius:10px}
+.family-rewards{border-block:1px solid var(--line);margin-top:24px;padding-block:8px 20px;overflow-wrap:anywhere}
+.family-referral-code{font-size:20px;letter-spacing:.08em;user-select:all}
+.family-reward-list{display:grid;gap:12px;margin-top:20px}
+.family-reward-card{border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;background:var(--cream);min-width:0}
+.family-reward-card h4{margin:0 0 8px;font-size:19px}
+.family-reward-card button{margin:8px 6px 0 0}
+.family-reward-card select{font:inherit;font-size:16px;min-height:46px;max-width:100%;padding:10px;border:1px solid var(--edge);border-radius:12px;background:var(--paper);color:var(--ink)}
+.family-reward-confirmation:empty{display:none}
+.family-notice{padding:14px 0;border-bottom:1px solid var(--line)}
+.family-notice[data-read=false]{border-left:4px solid var(--green);padding-left:12px}
+.family-auth input{font-size:16px}
+.family-auth #family-view>a{display:inline-block;margin:6px 14px 6px 0}
+.family-auth .family-form{gap:14px}
+.family-auth-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:420px){.family-auth .family-shell{padding-inline:12px}.family-auth .family-tabs button{padding-inline:8px}.family-reward-card{padding:12px}.family-rewards .family-actions{gap:8px}}
+
+/* Minimal authentication chrome; profile/parent screens keep their full shell. */
+body.family-auth{padding:0!important;min-height:100dvh}
+body.family-auth .family-header{display:flex!important;max-width:none;min-height:76px;padding:12px clamp(18px,4vw,42px);margin:0;justify-content:flex-start;background:transparent}
+body.family-auth .family-header>:not(:first-child){display:none!important}
+body.family-auth .family-header>a:first-child img{width:clamp(116px,15vw,158px);height:auto}
+body.family-auth :is(.family-footer,.website-footer,[data-website-footer],.site-footer,.app-bottom-nav,.contact-dock,.family-intro){display:none!important}
+body.family-auth .family-shell{max-width:500px;margin:clamp(10px,5vh,52px) auto 32px;padding:0 16px}
+body.family-auth .family-panel{padding:clamp(20px,4vw,30px);border-radius:26px}
+.family-auth .family-auth-brand{margin:0 0 20px;padding:16px;background:var(--mint)}
+.family-auth .family-auth-brand img{width:160px;height:64px}
+.family-auth #family-view>h2{margin:0 0 14px;text-align:center}
+.family-auth .family-auth-field{position:relative;gap:0}
+.family-auth .family-auth-field>span:not(.family-password-wrap){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.family-auth .family-auth-field input{min-height:52px;font-size:16px;padding:13px 15px;background:var(--cream)}
+.family-auth .family-auth-field input::placeholder{color:var(--muted);opacity:1;font-weight:550}
+.family-auth .family-password-wrap input{padding-right:66px}
+.family-auth .family-password-toggle{top:6px;right:5px}
+.family-auth .family-auth-terms{font-size:12px;line-height:1.6;margin:0;color:var(--muted)}
+.family-auth .family-auth-back{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:18px;text-align:center}
+.family-auth .family-auth-back .family-text-button{text-align:center;min-height:44px}
+@media(max-height:540px){body.family-auth .family-shell{margin-top:4px}.family-auth .family-auth-brand{padding:10px;margin-bottom:12px}}
+
+.family-google-signup{display:grid;gap:12px;text-align:center;margin-top:18px}.family-google-signup>span{color:#586e64}.family-google-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;background:#fff!important;color:#203A32!important;border:1px solid #82998e!important}.family-google-mark{display:block;flex:none;width:20px;height:20px}.family-google-button:focus-visible{outline:3px solid #FFBE73;outline-offset:3px}

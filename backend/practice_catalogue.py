@@ -244,6 +244,8 @@ class Practice:
         else:
             wallet.debit(db,session,a,eid)
         db.execute("INSERT INTO exam_attempts(exam_id,student_id,started_at,due_at,status,request_key) VALUES (?,?,?,?,'in_progress',?)",(eid,sid,api.stamp(),api.stamp(api.now()+timedelta(minutes=30)),key))
+        from .practice_sessions import register
+        register(db,'main',eid,sid,api.owned_attempt(db,session,eid)['due_at'],1800000)
         db.execute('INSERT INTO practice_requests VALUES (?,?,?,?)',(sid,key,payload,eid))
         # Existing owner/history and replay machinery recognizes the original request too.
         db.execute('INSERT INTO pilot_requests VALUES (?,?,?,?)',(sid,key,payload,eid))

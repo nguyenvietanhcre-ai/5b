@@ -350,3 +350,15 @@ body.staff-mode .staff-receipt-reason { font-size:12px; line-height:1.6; margin-
     .staff-receipt-pagination .staff-actions { display:flex; width:100%; flex-wrap:wrap; }
     .staff-receipt-pagination .btn { flex:1 1 120px; }
 }
+
+body.staff-auth{padding:0!important;min-height:100dvh}
+.staff-auth :is(.site-header,.site-footer,.website-footer,[data-website-footer],.app-bottom-nav,.contact-dock){display:none!important}
+.staff-auth-header{padding:12px clamp(18px,4vw,42px);min-height:76px;display:flex;align-items:center}
+.staff-auth-header img{display:block;width:clamp(116px,15vw,158px);height:auto}
+.staff-auth .staff-login{display:block;min-height:0;max-width:500px;margin:clamp(10px,5vh,52px) auto 32px;padding:0 16px}
+.staff-auth .staff-login-card{padding:clamp(20px,4vw,30px)}
+.staff-auth-brand{background:var(--mint);border-radius:22px;padding:16px;margin-bottom:20px}
+.staff-auth-brand img{display:block;object-fit:contain;margin:auto;width:160px;height:64px}
+.staff-auth .staff-login-card h1{text-align:center;font-size:25px;margin-bottom:20px}
+.staff-auth .staff-field>span:not(.password-control){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.staff-auth .staff-field input{font-size:16px;min-height:52px;background:var(--cream)}

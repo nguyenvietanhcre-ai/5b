@@ -14,7 +14,17 @@ def unlimited_games():
     return os.environ.get('MAM_TOAN_UNLIMITED_GAMES') == '1'
 
 
-def membership(db, session):
+def membership(db, session, *, include_trial=True):
+    # Only immutable per-request read snapshots expose this memo. Writers and
+    # fresh principal rechecks always evaluate current entitlements normally.
+    memo=getattr(db,'request_memberships',None)
+    if memo is None:return _membership(db,session,include_trial=include_trial)
+    key=(session['account_id'],include_trial)
+    if key not in memo:memo[key]=_membership(db,session,include_trial=include_trial)
+    return memo[key]
+
+
+def _membership(db, session, *, include_trial=True):
     aid = session['account_id']
     if db.execute('SELECT 1 FROM access_entitlements WHERE account_id=? AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)',
                   (aid, stamp(), stamp())).fetchone():
@@ -25,7 +35,9 @@ def membership(db, session):
     if (plus and plus > stamp()) or bonus == 'VIP+':
         return 'VIP+'
     expiry = db.execute('SELECT vip_expires_at FROM accounts WHERE id=?', (aid,)).fetchone()[0]
-    return 'VIP' if (expiry and expiry > stamp()) or bonus == 'VIP' else 'Free'
+    if (expiry and expiry > stamp()) or bonus == 'VIP':return 'VIP'
+    from .signup_trials import by_account
+    return 'VIP+' if include_trial and by_account(db,aid) else 'Free'
 
 
 def usage(db, session):

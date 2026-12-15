@@ -1,0 +1,165 @@
+{
+  "schema_version": "2.1",
+  "status": "draft_pending_review",
+  "description": "Thang điểm, pipeline chuẩn hóa đáp số và quy tắc chấm tự động cho 10 trường THCS C2 CLC Hà Nội",
+  "normalization_pipeline": [
+    {
+      "step": 1,
+      "action": "trim_outer_whitespace_and_lowercase",
+      "detail": "Xóa khoảng trắng ở hai đầu chuỗi và chuyển toàn bộ về chữ thường, giữ nguyên khoảng trắng bên trong chuỗi."
+    },
+    {
+      "step": 2,
+      "action": "extract_and_validate_unit",
+      "detail": "Tách hậu tố đơn vị đo (cm, m, km, cm2, cm², m3, lít, giờ, phút, %, đồng...). Nếu đề bài đã ghi sẵn đơn vị ở ô trả lời thì bỏ qua hậu tố đơn vị của học sinh; nếu đề bài yêu cầu kèm đơn vị thì bắt buộc đối chiếu đơn vị chuẩn (tuyệt đối không xóa đơn vị để tránh chấm nhầm 2 m thành 2 cm)."
+    },
+    {
+      "step": 3,
+      "action": "parse_compound_time_and_mixed_numbers",
+      "detail": "Phân tích biểu thức thời gian phức hợp (ví dụ: '1 giờ 30 phút' -> 90 phút hoặc 1.5 giờ) và hỗn số có khoảng trắng giữa phần nguyên và phân số (ví dụ: '1 1/2' -> 1 + 1/2 = 1.5) TRƯỚC KHI thu gọn khoảng trắng."
+    },
+    {
+      "step": 4,
+      "action": "normalize_decimal_and_fraction",
+      "detail": "Chuyển dấu phẩy thập phân ',' thành dấu chấm '.', thu gọn khoảng trắng quanh dấu gạch chéo '/', quy đổi phân số a/b và số thập phân hữu hạn về cùng giá trị số học."
+    },
+    {
+      "step": 5,
+      "action": "evaluate_multi_value_answers",
+      "detail": "Tách các đáp số ngăn cách bởi dấu ';', ',', 'và', 'hoặc'. Kiểm tra khớp đủ số lượng nghiệm yêu cầu (unordered set match trừ khi đề yêu cầu theo thứ tự)."
+    },
+    {
+      "step": 6,
+      "action": "numeric_comparison_with_tolerance",
+      "detail": "So sánh giá trị số học chính xác (exact match) với phân số/số thập phân hữu hạn; áp dụng sai số cho phép mặc định 0.01 đối với các câu có yêu cầu làm tròn."
+    }
+  ],
+  "edge_case_policies": {
+    "fill_incomplete_multi_answer": "0_points_if_missing_any_required_value",
+    "true_false_blank_sub_item": "treated_as_incorrect_0_points",
+    "essay_grading_workflow": "pending_teacher_review",
+    "essay_sub_part_matching": "question_bank_sub_parts_must_match_rubric_sub_question_weights_count"
+  },
+  "rubrics": [
+    {
+      "school_code": "AMS",
+      "school_name": "THCS Hà Nội - Amsterdam",
+      "max_score": 10.0,
+      "scoring_rules": [
+        { "rule_id": "AMS_R01", "part_id": "P1_FILL", "questions": "1-12", "type": "FILL", "points_per_question": 0.5, "total_part_points": 6.0, "grading_mode": "auto_pipeline_exact" },
+        { "rule_id": "AMS_R02", "part_id": "P2_ESSAY", "questions": "13", "type": "ESSAY", "points_per_question": 1.0, "total_part_points": 1.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [0.5, 0.5] },
+        { "rule_id": "AMS_R03", "part_id": "P2_ESSAY", "questions": "14", "type": "ESSAY", "points_per_question": 1.5, "total_part_points": 1.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [0.75, 0.75] },
+        { "rule_id": "AMS_R04", "part_id": "P2_ESSAY", "questions": "15", "type": "ESSAY", "points_per_question": 1.5, "total_part_points": 1.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [0.75, 0.75] }
+      ]
+    },
+    {
+      "school_code": "ARC_NC",
+      "school_name": "THCS Archimedes (Vòng Nâng cao)",
+      "max_score": 20.0,
+      "scoring_rules": [
+        { "rule_id": "ARC_R01", "part_id": "P1_FILL", "questions": "1-10", "type": "FILL", "points_per_question": 1.0, "total_part_points": 10.0, "grading_mode": "auto_pipeline_exact" },
+        { "rule_id": "ARC_R02", "part_id": "P2_ESSAY", "questions": "11", "type": "ESSAY", "points_per_question": 2.5, "total_part_points": 2.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.5] },
+        { "rule_id": "ARC_R03", "part_id": "P2_ESSAY", "questions": "12", "type": "ESSAY", "points_per_question": 2.5, "total_part_points": 2.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.5] },
+        { "rule_id": "ARC_R04", "part_id": "P2_ESSAY", "questions": "13", "type": "ESSAY", "points_per_question": 2.5, "total_part_points": 2.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.5] },
+        { "rule_id": "ARC_R05", "part_id": "P2_ESSAY", "questions": "14", "type": "ESSAY", "points_per_question": 2.5, "total_part_points": 2.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.5] }
+      ]
+    },
+    {
+      "school_code": "CG",
+      "school_name": "THCS Cầu Giấy",
+      "max_score": 10.0,
+      "scoring_rules": [
+        { "rule_id": "CG_R01", "part_id": "P1_MCQ", "questions": "1-4", "type": "MCQ", "points_per_question": 0.75, "total_part_points": 3.0, "grading_mode": "auto_exact_option" },
+        { "rule_id": "CG_R02", "part_id": "P2_FILL", "questions": "5-8", "type": "FILL", "points_per_question": 0.75, "total_part_points": 3.0, "grading_mode": "auto_pipeline_exact" },
+        { "rule_id": "CG_R03", "part_id": "P3_ESSAY", "questions": "9", "type": "ESSAY", "points_per_question": 2.0, "total_part_points": 2.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.0] },
+        { "rule_id": "CG_R04", "part_id": "P3_ESSAY", "questions": "10", "type": "ESSAY", "points_per_question": 2.0, "total_part_points": 2.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.0] }
+      ]
+    },
+    {
+      "school_code": "CNN",
+      "school_name": "THCS Ngoại ngữ (UMS)",
+      "max_score": 10.0,
+      "scoring_rules": [
+        { "rule_id": "CNN_R01", "part_id": "P1_MCQ", "questions": "1-5", "type": "MCQ", "points_per_question": 1.0, "total_part_points": 5.0, "grading_mode": "auto_exact_option" },
+        { "rule_id": "CNN_R02", "part_id": "P2_ESSAY", "questions": "6", "type": "ESSAY", "points_per_question": 2.5, "total_part_points": 2.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.5] },
+        { "rule_id": "CNN_R03", "part_id": "P2_ESSAY", "questions": "7", "type": "ESSAY", "points_per_question": 2.5, "total_part_points": 2.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.5] }
+      ]
+    },
+    {
+      "school_code": "LTV",
+      "school_name": "THCS Lương Thế Vinh",
+      "max_score": 10.0,
+      "scoring_rules": [
+        { "rule_id": "LTV_R01", "part_id": "P1_FILL", "questions": "1-20", "type": "FILL", "points_per_question": 0.5, "total_part_points": 10.0, "grading_mode": "auto_pipeline_exact" }
+      ]
+    },
+    {
+      "school_code": "MC",
+      "school_name": "THCS Marie Curie",
+      "max_score": 10.0,
+      "scoring_rules": [
+        { "rule_id": "MC_R01", "part_id": "P1_MCQ", "questions": "1-40", "type": "MCQ", "points_per_question": 0.25, "total_part_points": 10.0, "grading_mode": "auto_exact_option" }
+      ]
+    },
+    {
+      "school_code": "NTL",
+      "school_name": "THCS Nam Từ Liêm",
+      "max_score": 10.0,
+      "scoring_rules": [
+        { "rule_id": "NTL_R01", "part_id": "P1_MCQ", "questions": "1-8", "type": "MCQ", "points_per_question": 0.5, "total_part_points": 4.0, "grading_mode": "auto_exact_option" },
+        {
+          "rule_id": "NTL_R02",
+          "part_id": "P1_TF",
+          "questions": "9-10",
+          "type": "TRUE_FALSE",
+          "points_per_question": 1.0,
+          "total_part_points": 2.0,
+          "grading_mode": "auto_tf_progressive",
+          "sub_rules": {
+            "0_correct": 0.0,
+            "1_correct": 0.1,
+            "2_correct": 0.25,
+            "3_correct": 0.5,
+            "4_correct": 1.0
+          }
+        },
+        { "rule_id": "NTL_R03", "part_id": "P2_ESSAY", "questions": "11", "type": "ESSAY", "points_per_question": 1.5, "total_part_points": 1.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [0.75, 0.75] },
+        { "rule_id": "NTL_R04", "part_id": "P2_ESSAY", "questions": "12", "type": "ESSAY", "points_per_question": 1.5, "total_part_points": 1.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [0.5, 0.5, 0.5] },
+        { "rule_id": "NTL_R05", "part_id": "P2_ESSAY", "questions": "13", "type": "ESSAY", "points_per_question": 1.0, "total_part_points": 1.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0] }
+      ]
+    },
+    {
+      "school_code": "NSHN",
+      "school_name": "THCS Ngôi Sao Hà Nội",
+      "max_score": 100.0,
+      "scoring_rules": [
+        { "rule_id": "NSHN_R01", "part_id": "P1_FILL", "questions": "1-10", "type": "FILL", "points_per_question": 6.0, "total_part_points": 60.0, "grading_mode": "auto_pipeline_exact" },
+        { "rule_id": "NSHN_R02", "part_id": "P2_ESSAY", "questions": "11", "type": "ESSAY", "points_per_question": 12.0, "total_part_points": 12.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [6.0, 6.0] },
+        { "rule_id": "NSHN_R03", "part_id": "P2_ESSAY", "questions": "12", "type": "ESSAY", "points_per_question": 13.0, "total_part_points": 13.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [6.0, 7.0] },
+        { "rule_id": "NSHN_R04", "part_id": "P2_ESSAY", "questions": "13", "type": "ESSAY", "points_per_question": 15.0, "total_part_points": 15.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [5.0, 5.0, 5.0] }
+      ]
+    },
+    {
+      "school_code": "NTT",
+      "school_name": "THCS & THPT Nguyễn Tất Thành",
+      "max_score": 10.0,
+      "scoring_rules": [
+        { "rule_id": "NTT_R01", "part_id": "P1_MCQ", "questions": "1-6", "type": "MCQ", "points_per_question": 0.5, "total_part_points": 3.0, "grading_mode": "auto_exact_option" },
+        { "rule_id": "NTT_R02", "part_id": "P2_FILL", "questions": "7-10", "type": "FILL", "points_per_question": 0.75, "total_part_points": 3.0, "grading_mode": "auto_pipeline_exact" },
+{ "rule_id": "NTT_R03", "part_id": "P3_ESSAY", "questions": "11", "type": "ESSAY", "points_per_question": 2.0, "total_part_points": 2.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.0] },
+{ "rule_id": "NTT_R04", "part_id": "P3_ESSAY", "questions": "12", "type": "ESSAY", "points_per_question": 2.0, "total_part_points": 2.0, "grading_mode": "pending_teacher_review", "sub_question_weights": [1.0, 1.0] }
+]
+},
+{
+"school_code": "TX",
+"school_name": "THCS Thanh Xuân",
+"max_score": 10.0,
+"scoring_rules": [
+{ "rule_id": "TX_R01", "part_id": "P1_MCQ", "questions": "1-9", "type": "MCQ", "points_per_question": 0.5, "total_part_points": 4.5, "grading_mode": "auto_exact_option" },
+{ "rule_id": "TX_R02", "part_id": "P2_FILL", "questions": "10-14", "type": "FILL", "points_per_question": 0.5, "total_part_points": 2.5, "grading_mode": "auto_pipeline_exact" },
+{ "rule_id": "TX_R03", "part_id": "P3_ESSAY", "questions": "15", "type": "ESSAY", "points_per_question": 1.5, "total_part_points": 1.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [0.75, 0.75] },
+{ "rule_id": "TX_R04", "part_id": "P3_ESSAY", "questions": "16", "type": "ESSAY", "points_per_question": 1.5, "total_part_points": 1.5, "grading_mode": "pending_teacher_review", "sub_question_weights": [0.75, 0.75] }
+]
+}
+]
+}

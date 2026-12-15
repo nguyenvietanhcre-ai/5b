@@ -16,6 +16,8 @@ import transfer
 import clean_release
 import core_import
 import release_audit
+import delta_release
+import auth_mail_bridge
 from release_bridge import website_request,bunny_transport,bunny_lifecycle,install_release,require_complete
 
 
@@ -47,6 +49,7 @@ def configure(env):
     os.environ['MAM_TOAN_CLEAN_LIBRARY'] = getattr(env,'MAM_TOAN_CLEAN_LIBRARY','0')
     os.environ['MAM_TOAN_CURRICULUM_SAMPLES'] = getattr(env,'MAM_TOAN_CURRICULUM_SAMPLES','0')
     os.environ['MAM_TOAN_RESET_BASE_URL'] = env.PUBLIC_ORIGIN
+    auth_mail_bridge.configure(env)
     bunny=getattr(env,'BUNNY_STREAM_CONFIG_JSON',None)
     if bunny is not None:os.environ['BUNNY_STREAM_CONFIG_JSON']=bunny
     for name in ('BANK_ID', 'BANK_ACCOUNT', 'BANK_NAME', 'SEPAY_ENABLED', 'SEPAY_WEBHOOK_SECRET'):
@@ -110,6 +113,8 @@ class SchoolBackend(DurableObject):
         if str(self.ctx.id) != str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
             return
         configure(self.env)
+        delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
+        if delta_id and not delta_release.ready(self.database,delta_id):return
         if getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready():
             return
         release_id=getattr(self.env,'RELEASE_ID','')
@@ -127,6 +132,7 @@ class SchoolBackend(DurableObject):
                 import time
                 _settle_due(db,int(time.time()))
         self.database.run(expire)
+        auth_mail_bridge.mail_tick(self.database)
         self.trial_alarm_scheduled=False
         await self.schedule_trial_cleanup()
 
@@ -138,8 +144,25 @@ class SchoolBackend(DurableObject):
             if path.startswith('/__ops/'):
                 transfer.authorize(self.env, request.headers, importing=method == 'POST')
                 release_id=getattr(self.env,'RELEASE_ID','')
+                if path.startswith('/__ops/delta-') and (delta_release.MANIFEST is None or getattr(self.env,'RELEASE_DELTA_ID','')!=delta_release.MANIFEST['id']):
+                    raise APIError('This tenant is not locked for the staged release.',409)
                 if path == '/__ops/core-progress' and method == 'GET':
                     payload=core_import.progress(self.database)
+                elif path == '/__ops/delta-state' and method == 'GET':
+                    payload=delta_release.state(self.database)
+                elif path == '/__ops/delta-begin' and method == 'POST':
+                    payload=delta_release.begin(self.database)
+                elif path == '/__ops/delta-segment' and method == 'POST':
+                    payload=delta_release.apply(self.database,await bounded_body(request,3*1024*1024))
+                elif path == '/__ops/delta-audit' and method == 'GET':
+                    from urllib.parse import parse_qs
+                    names=parse_qs(urlsplit(request.url).query).get('table',[])
+                    if len(names)!=1:raise APIError('One release table is required.')
+                    payload=delta_release.audit(self.database,names[0])
+                elif path == '/__ops/delta-finalize' and method == 'POST':
+                    payload=delta_release.finalize(self.database)
+                elif path == '/__ops/delta-archive' and method == 'POST':
+                    payload=delta_release.archive(self.database,json.loads(await bounded_body(request,2*1024*1024)))
                 elif path == '/__ops/core-audit' and method == 'GET':
                     from urllib.parse import parse_qs
                     names=parse_qs(urlsplit(request.url).query).get('table',[])
@@ -213,6 +236,8 @@ class SchoolBackend(DurableObject):
             if release_id and path!='/api/health' and not recovery and not release_audit.is_open(self.database,release_id):
                 return Response('Bản cập nhật đang được kiểm tra. Vui lòng quay lại sau ít phút.',status=503,headers={'Cache-Control':'no-store','Retry-After':'30','X-5BMath-Maintenance':'1'})
             pending_import = (getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready()) or (getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.table_names(self.database))
+            delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
+            if delta_id and not delta_release.ready(self.database,delta_id):pending_import=True
             if path == '/api/health' and method == 'GET':
                 return Response.json({'status': 'ok', 'ready': not pending_import and (not release_id or release_audit.is_open(self.database,release_id)),
                                       'backend': 'python-durable-object-sqlite'}, headers={'Cache-Control': 'no-store'})
@@ -267,6 +292,8 @@ class SchoolBackend(DurableObject):
             handler.server.cloud_paid_credits_enabled = self.learning is not None
             handler.server.bunny_stream_transport = bunny_transport
             handler.server.bunny_upload_lifecycle = bunny_lifecycle
+            handler.server.google_flow_lifecycle = auth_mail_bridge.google_lifecycle
+            handler.command=method
             handler.server.native_python_backend = True
             handler.server.clean_library = True
             handler.server.group_games = self.sgk_games
@@ -274,7 +301,13 @@ class SchoolBackend(DurableObject):
             handler.server.real_accounts = True
             handler.server.family_registration_enabled = getattr(self.env,'QA_LEGACY_CONTRACT','0')!='1'
             handler.server.website_readiness_enabled = getattr(self.env,'QA_LEGACY_CONTRACT','0')!='1'
-            if path.startswith('/api/family/'):
+            if method=='GET' and path=='/api/family/google/callback':
+                from backend.family_google import callback as google_callback
+                handler.respond=lambda status,body,content_type:None
+                def callback():
+                    google_callback(handler)
+                    return {},303
+            elif path.startswith('/api/family/'):
                 from backend.family_accounts import request as family_request
                 callback=lambda:family_request(handler,method,path,body)
             elif path.startswith('/api/trial/'):
@@ -304,6 +337,9 @@ class SchoolBackend(DurableObject):
                 from backend.platform_api import dispatch
                 callback = lambda: dispatch(handler, method, path, body)
             payload, status = self.database.run(callback)
+            if path=='/api/family/password/reset/request' and method=='POST' and status<400:
+                import time
+                await self.ctx.storage.setAlarm(int(time.time()*1000)+1000)
             if isinstance(payload,dict) and 'authenticated' in payload:payload['localPilotEnabled']=self.learning is not None
             response_headers = {**handler.api_headers, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
             if isinstance(payload,dict) and isinstance(payload.get('_lesson_binary'),bytes):

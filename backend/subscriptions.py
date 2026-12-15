@@ -17,9 +17,10 @@ def add_months(start,months):
 
 def active_annual_cycle(db,session):
     current=api.stamp()
-    row=db.execute("SELECT id,subscription_plan,subscription_starts_at,subscription_ends_at FROM payment_orders "
-        "WHERE account_id=? AND status='paid' AND purchase_type='subscription' AND kind='vip' AND fee_id IS NULL "
-        "AND subscription_period='year' AND vip_months=12 AND subscription_starts_at<=? AND subscription_ends_at>? "
-        "ORDER BY CASE subscription_plan WHEN 'VIP+' THEN 0 ELSE 1 END,subscription_starts_at DESC,id DESC LIMIT 1",
+    row=db.execute("SELECT p.id,p.subscription_plan,coalesce(c.starts_at,p.subscription_starts_at),coalesce(c.ends_at,p.subscription_ends_at) FROM payment_orders p "
+        "LEFT JOIN subscription_periods_v4 c ON c.order_id=p.id WHERE p.account_id=? AND p.status='paid' AND p.purchase_type='subscription' AND p.kind='vip' AND p.fee_id IS NULL "
+        "AND NOT EXISTS(SELECT 1 FROM subscription_reversals_v4 v WHERE v.order_id=p.id) AND p.subscription_period='year' AND p.vip_months=12 "
+        "AND coalesce(c.starts_at,p.subscription_starts_at)<=? AND coalesce(c.ends_at,p.subscription_ends_at)>? "
+        "ORDER BY CASE p.subscription_plan WHEN 'VIP+' THEN 0 ELSE 1 END,p.subscription_starts_at DESC,p.id DESC LIMIT 1",
         (session['account_id'],current,current)).fetchone()
-    return {'start':row['subscription_starts_at'],'end':row['subscription_ends_at'],'limit':3600,'dailyLimit':30,'period':'year'} if row else None
+    return {'start':row[2],'end':row[3],'limit':3600,'dailyLimit':30,'period':'year'} if row else None

@@ -102,3 +102,52 @@ def render_questions(paper,read_file):
         canvas.setFont('5BSchool',8);canvas.drawString(36,22,'5BMath • Bản luyện sắp xếp từ đề nguồn');canvas.drawRightString(559,22,str(doc.page))
     out=io.BytesIO();SimpleDocTemplate(out,pagesize=(595.28,841.89),rightMargin=36,leftMargin=36,topMargin=30,bottomMargin=36,title='5BMath — Đề luyện — '+paper['title'],author='5BMath').build(story,onFirstPage=footer,onLaterPages=footer)
     return out.getvalue()
+
+
+@_locked
+def render_common(paper,read_file,*,include_solutions=False,summary_only=False):
+    """Use the same 5BMath page, fonts, watermark and codes as native practice."""
+    import base64,hashlib
+    from .practice_pdf import render_pdf
+    from .solution_presentation import lines
+    questions=[]
+    for q in paper['questions']:
+        if summary_only:
+            from .official_paper_access import restrict
+            q=restrict(dict(q))
+        if q.get('isBankQuestion') and q.get('nativeLesson'):
+            assets={}
+            for diagram in [*q.get('nativeDiagrams',[]),*q.get('nativeSolutionDiagrams',[])]:
+                url=diagram.get('dataUrl',diagram.get('src',''));mime,data=url.split(';base64,',1)
+                assets[diagram['sha256']]={'mime':mime.removeprefix('data:'),'data':data}
+            from .cdnc_bank import sanitize
+            payload={'topicTitle':'','prompt':q.get('nativePrompt',q['prompt']),'text':q['problem'],'assets':assets,'responseMode':q.get('responseMode','typed'),'options':q.get('options',[]),'answer':q['answer'],'thinking':[],'steps':[],'lesson':q['nativeLesson'],'nativeSummary':q.get('nativeSummary'),'answerFields':sanitize(q.get('answerFields',[])),'answerGroups':sanitize(q.get('nativeGroups',[])),'pdfLayout':q.get('pdfLayout',{}),'originalQuestionType':q.get('questionType')}
+            questions.append({'code':q['id'],'payload':payload});continue
+        assets={};prompt=[]
+        source_note='CẦN ĐỐI CHIẾU NGUỒN — Câu này không chấm tự động.' if q.get('status','solved')!='solved' else ''
+        if source_note and q.get('source',{}).get('sourceNote'):source_note+=' '+q['source']['sourceNote']
+        if source_note:prompt.append({'type':'text','text':source_note})
+        correction=q.get('source',{}).get('editorialCorrection')
+        if correction:prompt.append({'type':'text','text':'Bản biên tập: '+correction})
+        clarification=q.get('source',{}).get('userClarification')
+        if clarification and not q.get('nativeSource'):
+            import re
+            clarification=re.sub(r'^\d{4}-\d{2}-\d{2}:\s*','',clarification).replace('Người dùng xác nhận đề quy định','Đề quy định')
+            prompt.append({'type':'text','text':clarification})
+        for block in q.get('prompt',[]):
+            if block.get('type')=='source-image':
+                raw=read_file(block['name']);sha=hashlib.sha256(raw).hexdigest()
+                assets[sha]={'mime':'image/png','data':base64.b64encode(raw).decode()}
+                prompt.append({'type':'media','sha256':sha,'alt':'Nguồn đề · '+q.get('originalLabel',q['label'])})
+            else:prompt.append(block)
+        for diagram in q.get('nativeDiagrams',[]):
+            mime,data=diagram['dataUrl'].split(';base64,',1);sha=diagram['sha256'];assets[sha]={'mime':mime.removeprefix('data:'),'data':data};prompt.append({'type':'media','sha256':sha,'alt':diagram['alt']})
+        def blocks(values):return [{'type':'text','text':part} for value in values for part in lines(value)]
+        lesson={'sections':[
+            {'key':'thinking','title':'Định hướng tư duy','blocks':blocks([q.get('method','')])},
+            {'key':'key','title':'Điểm mấu chốt','blocks':blocks([source_note,q.get('answerInstruction') or 'Đối chiếu các đại lượng và đơn vị của đề trước khi tính.'])},
+            {'key':'detail','title':'Bài giải chi tiết','blocks':blocks(without_retry(q.get('steps',[])))}]}
+        if summary_only:lesson={'solutionMode':'summary','overview':[],'sections':[{'key':'summary','title':'Giải tóm tắt','blocks':blocks(q['steps'])}]}
+        payload={'topicTitle':'','prompt':prompt,'text':q['problem'],'assets':assets,'responseMode':q.get('responseMode','typed'),'options':q.get('options',[]),'answer':q.get('answer',''),'thinking':[],'steps':blocks(without_retry(q.get('steps',[]))),'lesson':lesson}
+        questions.append({'code':q['id'],'payload':payload})
+    return render_pdf({'title':paper['title'],'examCode':paper['id'],'grade':5,'questions':questions,'solutionMode':'summary'if summary_only else'detail'},include_solutions=include_solutions,frontend=Path(__file__).resolve().parents[1]/'frontend')

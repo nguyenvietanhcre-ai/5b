@@ -15,13 +15,22 @@ async function layout(role,route,label){await p.goto(B+route);await p.waitForFun
 await layout(null,'/','home');await layout('guest','/hoc-theo-tuan/','guest-study');assert.equal(await p.locator('.app-bottom-tab').count(),4);
 for(const route of ['/backend/curriculum-samples.json','/.git/config','/docs/PROJECT_MEMORY.md'])assert.equal((await c.request.get(B+route)).status(),404);
 const cfg=await(await c.request.get(B+'/api/family/config')).json(),email='browser-'+crypto.randomBytes(7).toString('hex')+'@example.test',password=crypto.randomBytes(18).toString('hex');const legalConsent={accepted:true,version:cfg.legalVersion,name:'Phụ huynh QA',contact:email,role:'parent'};
-await family('register',{email,password,requestKey:crypto.randomUUID(),legalConsent});await family('parent/pin/setup',{pin:'654321'});const kid=await family('children/add',{name:'Mầm lớp 5',grade:5,birthYear:2016,mascot:'cat',noPin:true,requestKey:crypto.randomUUID(),legalConsent});
+await family('register',{email,password,requestKey:crypto.randomUUID(),legalConsent});await family('parent/unlock',{password});const kid=await family('children/add',{name:'Mầm lớp 5',grade:5,birthYear:2016,mascot:'sprout',noPin:true,requestKey:crypto.randomUUID(),legalConsent});
 await layout('parent','/gia-dinh/','parent-family');assert(await p.getByRole('link',{name:/Giỏ hàng/}).isVisible());
 await family('select',{childId:kid.addedChildId});await layout('child','/hoc-theo-tuan/','child-study');await layout('child','/thi-thu/','child-practice');await layout('child','/dau-tri/','child-games');await layout('child','/tai-khoan/','child-profile');
+const bank=await(await c.request.get(B+'/api/v1/free-sgk/catalogue?grade=5')).json();
+if(bank.enabled){
+ const state=await(await c.request.get(B+'/api/family/state')).json(),headers={Origin:B,'X-CSRF-Token':state.csrf,'X-Family-Context':state.context};
+ const created=await c.request.post(B+'/api/v1/free-sgk/exams',{headers,data:{topic:bank.topics.find(t=>t.count>=3).id,difficulty:0,count:3,requestKey:crypto.randomUUID()}});
+ const body=await created.json();assert.equal(created.status(),200,JSON.stringify(body));assert.equal(body.exam.questions.length,3);
+ const submitted=await c.request.post(B+'/api/v1/exams/'+body.exam.id+'/submit',{headers,data:{}});const reviewed=await submitted.json();assert.equal(submitted.status(),200,JSON.stringify(reviewed));assert(reviewed.exam.submittedAt);assert.equal(typeof reviewed.exam.score,'number');
+ const replay=await c.request.post(B+'/api/v1/exams/'+body.exam.id+'/submit',{headers,data:{}});assert.equal(replay.status(),200);assert.equal((await replay.json()).exam.score,reviewed.exam.score);
+ cases.push({flow:'private SGK create, submit and replay',questions:3,paidAiCalls:0});
+}
 const scripts=await p.evaluate(()=>typeof RuntimeAssets==='object'?RuntimeAssets.inspect().scripts:[]);assert.equal(new Set(scripts).size,scripts.length);
 await layout(null,'/trai-nghiem/','trial');
 await family('logout',{});await p.goto(B+'/gia-dinh/');
-await p.getByLabel('Email của ba mẹ').fill(email);await p.getByLabel('Mật khẩu 5BMath',{exact:true}).fill(password);
+await p.getByLabel('Email hoặc tên đăng nhập').fill(email);await p.getByLabel('Mật khẩu 5BMath',{exact:true}).fill(password);
 const loggedIn=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/family/login'&&r.request().method()==='POST');
 await p.locator('form').getByRole('button',{name:'Đăng nhập',exact:true}).click();
 const loginResponse=await loggedIn;assert.equal(loginResponse.status(),200);assert.equal((await loginResponse.json()).authenticated,true);

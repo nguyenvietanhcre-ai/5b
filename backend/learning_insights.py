@@ -49,8 +49,8 @@ def focused_plan(skills,tasks):
 
 def _tag(db,key):
     if not exists(db,'learning_question_tags'):return {}
-    row=db.execute('SELECT * FROM learning_question_tags WHERE source_key=?',(key,)).fetchone()
-    return dict(row) if row else {}
+    from .learning_journey import tag
+    return tag(db,key)
 
 
 def _item(db,key,topic_key,topic_title,difficulty,mode,maximum):
@@ -82,9 +82,9 @@ def topic_identity(provider,grade,client_key,topic_id):
     return 'curriculum:'+str(grade)+':'+client_key if client_key else provider+'-topic:'+str(topic_id)
 
 
-def _exam_entries(db,sid,provider='main',tags_db=None):
+def _exam_entries(db,sid,provider='main',tags_db=None,after=None,before=None):
     rows=[]
-    for a in db.execute("SELECT a.*,e.title,e.grade_level,e.mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND a.status='submitted' ORDER BY a.id DESC LIMIT 200",(sid,)):
+    for a in db.execute("SELECT a.*,e.title,e.grade_level,e.mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND a.status='submitted' AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?) ORDER BY a.id DESC LIMIT ?",(sid,after,after,before,before,-1 if after or before else 200)):
         retry=exists(db,'study_retakes') and bool(db.execute('SELECT 1 FROM study_retakes WHERE exam_id=?',(a['exam_id'],)).fetchone())
         items=[];assisted=[]
         for q in db.execute('SELECT v.id,v.difficulty,i.max_points,q.topic_id,t.title,t.client_key FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(a['exam_id'],)):
@@ -101,14 +101,14 @@ def _exam_entries(db,sid,provider='main',tags_db=None):
     return rows
 
 
-def progress_entries(handler,db,sid):
-    entries=_exam_entries(db,sid)
+def progress_entries(handler,db,sid,after=None,before=None):
+    entries=_exam_entries(db,sid,after=after,before=before)
     provider=getattr(handler.server,'local_pilot',None)
     if provider:
         with api.connect(provider.path) as native:
             row=native.execute('SELECT pilot_student_id FROM local_principals WHERE main_student_id=?',(sid,)).fetchone()
-            if row:entries.extend(_exam_entries(native,row[0],'pilot',db))
-    for a in db.execute('SELECT a.*,a.rowid sequence,e.title,e.grade,e.kind,e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.submitted_at IS NOT NULL ORDER BY a.rowid DESC LIMIT 200',(sid,)):
+            if row:entries.extend(_exam_entries(native,row[0],'pilot',db,after,before))
+    for a in db.execute('SELECT a.*,a.rowid sequence,e.title,e.grade,e.kind,e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.submitted_at IS NOT NULL AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?) ORDER BY a.rowid DESC LIMIT ?',(sid,after,after,before,before,-1 if after or before else 200)):
         spec=json.loads(a['snapshot_json']);items=[]
         for q in spec['questions']:
             t=_tag(db,q['sourceKey']);topics=[]
@@ -125,7 +125,7 @@ def progress_entries(handler,db,sid):
                               'visual' if a['assistance'] else 'none',items,spec.get('equivalenceKey',''),a['sequence']))
     if exists(db,'school_exam_attempts'):
         from .school_exams import visible
-        for a in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL ORDER BY created_at DESC LIMIT 200',(sid,)):
+        for a in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL AND (? IS NULL OR submitted_at>=?) AND (? IS NULL OR submitted_at<?) ORDER BY created_at DESC LIMIT ?',(sid,after,after,before,before,-1 if after or before else 200)):
             p=json.loads(a['snapshot']);v=visible(a,db);items=[]
             for q in p['questions']:
                 items.append(_item(db,'school:'+q['id'],'','',q.get('difficulty'),q.get('responseMode'),1))

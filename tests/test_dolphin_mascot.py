@@ -26,7 +26,11 @@ class DolphinMascotTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.directory.cleanup()
 
-    user = platform_tests.PlatformTests.user
+    def user(self,*args,**kwargs):
+        result=platform_tests.PlatformTests.user(self,*args,**kwargs)
+        from mascot_visual_fixture import own_all
+        own_all(result[0])
+        return result
 
     def test_dolphin_selection_persists_and_authenticated_choice_reaches_arena(self):
         dolphin, initial, login, password = self.user()

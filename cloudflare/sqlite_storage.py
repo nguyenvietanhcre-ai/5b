@@ -74,6 +74,11 @@ class Cursor:
         self.index = len(self.rows)
         return rows
 
+    def fetchmany(self, size=1):
+        rows = self.rows[self.index:self.index+size]
+        self.index += len(rows)
+        return rows
+
     def __iter__(self):
         while (row := self.fetchone()) is not None:
             yield row
@@ -133,20 +138,30 @@ def bind_parameters(statement, parameters):
 class Connection:
     def __init__(self, database):
         self.database = database
+        self._query_only = False
+        self._read_transaction = False
 
     @property
     def in_transaction(self):
         scope=REQUEST_SCOPE.get()
-        return bool(scope and scope.transaction)
+        return self._read_transaction or bool(scope and scope.transaction)
 
     def execute(self, statement, parameters=()):
         clean = re.sub(r'\A\s*(?:--[^\n]*\n\s*)*', '', statement).strip()
         command = clean.split(None, 1)[0].upper().rstrip(';') if clean else ''
         scope = REQUEST_SCOPE.get()
+        if re.match(r'(?is)^PRAGMA\s+query_only\b',clean):
+            if '=' in clean:self._query_only=clean.split('=',1)[1].strip().rstrip(';').upper() in ('1','ON','TRUE')
+            return Cursor(['query_only'],[(int(self._query_only),)])
         if command in ('BEGIN', 'SAVEPOINT'):
+            if self._query_only:
+                self._read_transaction=True
+                return Cursor()
             if not scope or not scope.transaction:
                 raise NeedsTransaction()
             return Cursor()
+        if self._query_only and command not in ('SELECT','WITH','EXPLAIN','PRAGMA'):
+            raise sqlite3.OperationalError('attempt to write a readonly database')
         if command in ('COMMIT', 'END'):
             self.commit()
             return Cursor()
@@ -160,7 +175,7 @@ class Connection:
         # Durable Object SQL has no temporary database. This migration's
         # constraint probe is created and dropped in the same transaction;
         # retain its CHECK enforcement in the main database instead.
-        sql = re.sub(r'(?i)\bCREATE\s+TEMP\s+TABLE\s+(?=(?:native_learning_)?mascot_rank_fk_check\b)',
+        sql = re.sub(r'(?i)\bCREATE\s+TEMP\s+TABLE\s+(?=(?:(?:native_learning_)?mascot_rank_fk_check|member_bank_levels_v1_saved|cdnc_question_versions_v1_saved)\b)',
                      'CREATE TABLE ', sql)
         try:
             cursor = self.database.storage.sql.exec(sql, *values)
@@ -179,6 +194,10 @@ class Connection:
     def school_source_file(self,name,sha256):
         from clean_release import source_file
         return source_file(self.database,name,sha256)
+
+    def public_inventory_key(self,grade):
+        revision=self.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
+        return ('durable-object',id(self.database),revision[0],revision[1],grade) if revision else None
 
     def executemany(self, statement, parameters):
         result = Cursor(rowcount=0)
@@ -210,6 +229,9 @@ class Connection:
             raise NeedsExternal(key,lambda:platform_api.verify_password(password,credential))
 
     def rollback(self):
+        if self._read_transaction or self._query_only:
+            self._read_transaction=False
+            return
         raise sqlite3.OperationalError('Rollback is owned by the transaction callback')
 
     def close(self):

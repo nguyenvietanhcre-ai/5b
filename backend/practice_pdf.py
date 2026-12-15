@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape
 from . import platform_api as api
 
 def ordered_questions(questions):
-    return sorted(questions,key=lambda item: {'choice':0,'typed':1}.get(item['payload']['responseMode'],2))
+    return list(questions)
 
 def render_pdf(document,*,include_solutions,frontend):
     from .solution_presentation import without_retry, lesson as present_lesson
@@ -41,13 +41,55 @@ def render_pdf(document,*,include_solutions,frontend):
     section=ParagraphStyle('Section',parent=qhead,fontSize=11,leading=17,spaceBefore=10,spaceAfter=7,backColor=pale,borderColor=colors.HexColor('#E5D8B9'),borderWidth=.4,borderPadding=5)
     answer_style=ParagraphStyle('Answer',parent=body,fontName='5BPrintBold',fontSize=11,leading=17,backColor=colors.HexColor('#EDF5E9'),borderColor=colors.HexColor('#AEC8AA'),borderWidth=.5,borderPadding=6,spaceBefore=7,spaceAfter=10,keepWithNext=True)
     code_style=ParagraphStyle('Code',parent=small,keepWithNext=True,spaceAfter=7)
+    solution_note=ParagraphStyle('SolutionNote',parent=small,keepWithNext=True)
     story=[]
     def para(text,style=body):return Paragraph(escape(str(text)).replace('\n','<br/>'),style)
     def inline(value):
-        if isinstance(value,list):return ''.join(inline(x) for x in value)
+        if isinstance(value,list):
+            result=''
+            for item in value:
+                # MathML visually separates a whole number from its stacked
+                # fraction. Preserve that boundary in the text PDF fallback.
+                if isinstance(item,dict) and item.get('type')=='math' and re.match(r'\\(?:d?frac)\{',item.get('latex','')) and re.search(r'\d$',result):result+=' '
+                result+=inline(item)
+            return result
         if isinstance(value,(str,int,float)):return escape(str(value)).replace('\n','<br/>')
         if not isinstance(value,dict):return ''
-        if value.get('type') in ('text','math'):return escape(str(value.get('text',value.get('latex','')))).replace('\n','<br/>')
+        if value.get('type') in ('text','math'):
+            text=value.get('text',value.get('latex',''))
+            if value.get('type')=='math' and value.get('latex'):
+                # Re-derive display text for old snapshots too; never rewrite
+                # saved answers or source content merely to print a mixed number.
+                from .school_native_text import formula
+                try:
+                    from xml.etree import ElementTree
+                    math=formula(value['latex']);text=math['text'];root=ElementTree.fromstring(math['mathml'])
+                    def tag(node):return node.tag.rsplit('}',1)[-1]
+                    supported={'math','mrow','mi','mn','mo','mtext','msup','msub','msubsup','mfrac','msqrt','mfenced'}
+                    def atom(node):
+                        children=list(node)
+                        return tag(node)in ('mi','mn')or tag(node)in ('math','mrow')and len(children)==1 and atom(children[0])
+                    def math_inline(node):
+                        kind=tag(node);children=list(node)
+                        if kind in ('mi','mn','mo','mtext'):return escape(''.join(node.itertext()))
+                        parts=[math_inline(child)for child in children]
+                        if kind=='msup'and len(parts)==2:return parts[0]+'<super>'+parts[1]+'</super>'
+                        if kind=='msub'and len(parts)==2:return parts[0]+'<sub>'+parts[1]+'</sub>'
+                        if kind=='msubsup'and len(parts)==3:return parts[0]+'<sub>'+parts[1]+'</sub><super>'+parts[2]+'</super>'
+                        if kind=='mfrac'and len(parts)==2:return '/'.join(part if atom(child)else'('+part+')'for child,part in zip(children,parts))
+                        if kind=='msqrt':return '√('+''.join(parts)+')'
+                        if kind=='mfenced':return escape(node.get('open','('))+''.join(parts)+escape(node.get('close',')'))
+                        joined=''
+                        for index,(child,part)in enumerate(zip(children,parts)):
+                            if tag(child)=='mfrac'and index:
+                                previous=children[index-1];label=''.join(previous.itertext()).strip()
+                                if tag(previous)=='mn'and re.fullmatch(r'\d+',label):joined+=' '
+                                elif tag(previous)=='mo'and label in (':','÷','/'):part='('+part+')'
+                            joined+=part
+                        return joined
+                    if all(tag(node)in supported for node in root.iter()):return math_inline(root)
+                except ValueError:pass
+            return escape(str(text)).replace('\n','<br/>')
         tag=value.get('tag');content=inline(value.get('children',[]))
         if tag in ('strong','b'):return '<b>'+content+'</b>'
         if tag in ('em','i'):return '<i>'+content+'</i>'
@@ -81,8 +123,36 @@ def render_pdf(document,*,include_solutions,frontend):
     def rich(value,assets):
         if value is None:return []
         if isinstance(value,list):
-            result=[]
-            for v in value:result.extend(rich(v,assets))
+            result=[];run=[]
+            def is_inline(node):
+                return isinstance(node,(str,int,float))or isinstance(node,dict)and(node.get('type')in ('text','math')or node.get('tag')in ('strong','b','em','i','span','br'))and not has_visual(node)
+            def has_math(node):
+                if isinstance(node,list):return any(has_math(child)for child in node)
+                return isinstance(node,dict)and(node.get('type')=='math'or any(has_math(child)for child in node.get('children',[])))
+            def flush():
+                if not run:return
+                if not has_math(run):
+                    for node in run:result.extend(rich(node,assets))
+                else:
+                    # Flat native AST siblings compose one source paragraph;
+                    # fragments never become independent display paragraphs.
+                    paragraph=[]
+                    def emit():
+                        if text_only(paragraph).strip():result.append(prose(list(paragraph)))
+                        paragraph.clear()
+                    for node in run:
+                        text=node.get('text','')if isinstance(node,dict)and node.get('type')=='text'else str(node)if isinstance(node,(str,int,float))else None
+                        if text is None:paragraph.append(node);continue
+                        text=text.replace('\r\n','\n').replace('\r','\n')
+                        for part in re.split(r'(\n[ \t]*\n+)',text):
+                            if re.fullmatch(r'\n[ \t]*\n+',part or ''):emit()
+                            elif part:paragraph.append({'type':'text','text':part})
+                    emit()
+                run.clear()
+            for v in value:
+                if is_inline(v):run.append(v)
+                else:flush();result.extend(rich(v,assets))
+            flush()
             return result
         if isinstance(value,(str,int,float)):return [prose(value)]
         if not isinstance(value,dict):return []
@@ -95,7 +165,10 @@ def render_pdf(document,*,include_solutions,frontend):
             key='legacy:'+str(value.get('assetId',value.get('asset_id',value.get('id',''))));asset=assets.get(key)
             if not asset:raise api.APIError('Thiếu hình câu hỏi để in.',503)
             return media(asset,value.get('alt',asset.get('alt','')))
-        if kind in ('text','math'):return [prose(value)]
+        if kind=='text':
+            from .solution_presentation import lines
+            return [prose({'type':'text','text':part}) for part in (lines(value.get('text','')) if not question_mode else [value.get('text','')]) if part]
+        if kind=='math':return [prose(value)]
         children=value.get('children',[])
         if tag=='table':
             def rows(nodes):
@@ -147,12 +220,25 @@ def render_pdf(document,*,include_solutions,frontend):
         question_mode=False
         if q['responseMode']=='choice':
             for index,option in enumerate(q['options']):story.append(para(chr(65+index)+'. '+option))
+        elif q.get('answerFields'):
+            for field in q['answerFields']:
+                options=field.get('options',[])
+                choices=' / '.join(str(o.get('label',o.get('value','')))if isinstance(o,dict)else str(o)for o in options)
+                story.append(para((field.get('label')or 'Đáp số')+': '+('Chọn: '+choices if field.get('kind')=='select'else '................................')+(' '+field['unit']if field.get('unit')else '')))
+            layout=q.get('pdfLayout')or {};lines=layout.get('answer_lines',4)
+            lines=max(0,min(24,lines if type(lines)is int else 4))
+            if lines:story.append(para('Bài giải:',section))
+            for _ in range(lines):story.extend([Spacer(1,5),para('.....................................................................................................................')])
+            if layout.get('require_drawing_box'):story.extend([para('Hình vẽ:',section),Spacer(1,75)])
         else:story.extend([para('Bài làm: ........................................................................................................'),Spacer(1,12),para('.....................................................................................................................')])
         story[question_start:]=[KeepTogether(story[question_start:])]
     if include_solutions:
-        story.extend([PageBreak(),para('Lời giải chi tiết',heading),para('Phần này được tải khi em chủ động chọn Có lời giải. Không thay đổi bài làm đang lưu.',small)])
+        story.extend([PageBreak(),para('Giải tóm tắt'if document.get('solutionMode')=='summary'else'Lời giải chi tiết',heading),para('Lời giải để ôn tập và đối chiếu.',solution_note)])
         for n,item in enumerate(document['questions'],1):
-            q=item['payload'];story.extend([para('Câu '+str(n)+' · '+item['code'],qhead),para('Đáp án: '+str(q['answer']),answer_style)])
+            solution_start=len(story)
+            q=item['payload'];answer=str(q['answer']).strip()
+            if not re.match(r'^(?:Đáp\s*(?:án|số)|Kết\s*quả)\s*[:：]',answer,re.I):answer='Đáp án: '+answer
+            story.extend([para('Câu '+str(n)+' · '+item['code'],qhead),para(answer,answer_style)])
             lesson=present_lesson(q.get('lesson'))
             if lesson:
                 opening=rich(lesson.get('overview',[]),q['assets'])
@@ -164,6 +250,8 @@ def render_pdf(document,*,include_solutions,frontend):
             else:
                 if q['thinking']:story.append(para('Gợi ý đã lưu',section));story.extend(rich(without_retry(q['thinking']),q['assets']))
                 story.append(para('Các bước giải đã lưu',section));story.extend(rich(without_retry(q['steps']),q['assets']))
+            # Keep headings with their first content, while long reference
+            # solutions split naturally instead of leaving a title-only page.
     buf=io.BytesIO();doc=SimpleDocTemplate(buf,pagesize=A4,rightMargin=36,leftMargin=36,topMargin=83,bottomMargin=64,title='5BMath - '+document['title'],author='5BMath',subject='Phiếu luyện tập có mã tra cứu phiên bản',pageCompression=1)
     doc.build(story,onFirstPage=page,onLaterPages=page)
     return buf.getvalue()

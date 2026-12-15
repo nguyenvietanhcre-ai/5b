@@ -17,6 +17,7 @@ const PracticeScratchpad=(()=>{
    entries.set(key,{note:cache?copy(cache):blank(),revision:Number(cache?.serverRevision)||0,dirty:Boolean(cache?.pending),legacy:Boolean(cache&&!Object.hasOwn(cache,'serverRevision')),ready:!online,saving:null,loading:null,pending:null,conflict:null,error:false,notify:()=>{}});
   }
   const entry=entries.get(key),panel=el.querySelector('.scratch-panel'),toggle=el.querySelector('[data-scratch-toggle]'),canvas=el.querySelector('canvas'),ctx=canvas.getContext('2d'),text=el.querySelector('textarea'),color=el.querySelector('[data-scratch-color]'),status=el.querySelector('[data-scratch-status]'),retry=el.querySelector('[data-scratch-retry]'),remote=el.querySelector('[data-scratch-remote]'),local=el.querySelector('[data-scratch-local]');let stroke=null,pointer=null,timer=null,disposed=false;
+  const nav=document.querySelector('.practice-question-navigation');if(nav&&toggle){nav.insertBefore(toggle,nav.lastElementChild);el.dataset.scratchInline='true';}
   const cache=()=>{try{localStorage.setItem(key,JSON.stringify({...pack(entry.note),serverRevision:entry.revision,pending:entry.dirty,updatedAt:Date.now()}));return true;}catch{return false;}};
   const call=async(body,keepalive=false)=>{
    if(PlatformAPI.snapshot.account?.id!==owner||(PlatformAPI.familyContext||'')!==familyContext)throw new Error('Tài khoản đã thay đổi.');

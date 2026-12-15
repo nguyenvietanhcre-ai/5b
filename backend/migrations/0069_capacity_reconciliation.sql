@@ -1,0 +1,22 @@
+-- Reconciliation markers do not replace the immutable wallet ledger.
+CREATE TABLE entitlement_input_revisions_v3(account_id INTEGER PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE entitlement_policy_revision_v3(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL);
+INSERT INTO entitlement_policy_revision_v3 VALUES(1,0);
+CREATE TABLE entitlement_sync_state_v3(student_id INTEGER PRIMARY KEY REFERENCES students(id),account_id INTEGER NOT NULL,inputs_revision INTEGER NOT NULL,policy_revision INTEGER NOT NULL,next_due_at TEXT NOT NULL);
+CREATE TRIGGER entitlement_inputs_accounts_insert AFTER INSERT ON accounts BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(NEW.id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_accounts_update AFTER UPDATE ON accounts WHEN OLD.vip_expires_at IS NOT NEW.vip_expires_at OR OLD.vip_plus_expires_at IS NOT NEW.vip_plus_expires_at BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(NEW.id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_accounts_delete AFTER DELETE ON accounts BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(OLD.id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_payment_orders_insert AFTER INSERT ON payment_orders BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(NEW.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_payment_orders_update AFTER UPDATE ON payment_orders BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(NEW.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_payment_orders_previous AFTER UPDATE ON payment_orders WHEN OLD.account_id IS NOT NEW.account_id BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(OLD.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_payment_orders_delete AFTER DELETE ON payment_orders BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(OLD.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_access_entitlements_insert AFTER INSERT ON access_entitlements BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(NEW.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_access_entitlements_update AFTER UPDATE ON access_entitlements BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(NEW.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_access_entitlements_previous AFTER UPDATE ON access_entitlements WHEN OLD.account_id IS NOT NEW.account_id BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(OLD.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_inputs_access_entitlements_delete AFTER DELETE ON access_entitlements BEGIN INSERT INTO entitlement_input_revisions_v3 VALUES(OLD.account_id,1) ON CONFLICT(account_id) DO UPDATE SET revision=revision+1; END;
+CREATE TRIGGER entitlement_policy_membership_epoch_v1_insert AFTER INSERT ON membership_epoch_v1 BEGIN UPDATE entitlement_policy_revision_v3 SET revision=revision+1 WHERE id=1; END;
+CREATE TRIGGER entitlement_policy_membership_epoch_v1_update AFTER UPDATE ON membership_epoch_v1 BEGIN UPDATE entitlement_policy_revision_v3 SET revision=revision+1 WHERE id=1; END;
+CREATE TRIGGER entitlement_policy_membership_epoch_v1_delete AFTER DELETE ON membership_epoch_v1 BEGIN UPDATE entitlement_policy_revision_v3 SET revision=revision+1 WHERE id=1; END;
+CREATE TRIGGER entitlement_policy_mascot_unlock_policy_v2_insert AFTER INSERT ON mascot_unlock_policy_v2 BEGIN UPDATE entitlement_policy_revision_v3 SET revision=revision+1 WHERE id=1; END;
+CREATE TRIGGER entitlement_policy_mascot_unlock_policy_v2_update AFTER UPDATE ON mascot_unlock_policy_v2 BEGIN UPDATE entitlement_policy_revision_v3 SET revision=revision+1 WHERE id=1; END;
+CREATE TRIGGER entitlement_policy_mascot_unlock_policy_v2_delete AFTER DELETE ON mascot_unlock_policy_v2 BEGIN UPDATE entitlement_policy_revision_v3 SET revision=revision+1 WHERE id=1; END;

@@ -47,7 +47,10 @@ def public(handler,db,row):
     if value.get('code'):result['code']=value['code']
     result['serverTime']=now(handler)
     if row['game']=='boss':
-        event=db.execute('SELECT status,closes_at FROM boss_events WHERE id=?',(row['room_id'],)).fetchone()
+        event=db.execute('SELECT status,closes_at,deck_mode FROM boss_events WHERE id=?',(row['room_id'],)).fetchone()
+        if event and event['deck_mode']:
+            accessible=bool(db.execute('SELECT 1 FROM boss_decks d JOIN boss_members m ON m.event_id=d.event_id AND m.grade=d.grade WHERE d.event_id=? AND m.student_id=?',(row['room_id'],row['student_id'])).fetchone())
+            result['sourceAvailable']=accessible
         result['roomStatus']='playing' if event and event['status']=='open' and now(handler)<event['closes_at']*1000 else 'finished'
     elif row['game']!='duel':
         from .group_games import WAITING_MS
@@ -87,9 +90,10 @@ def sync_group(db,room):
         if room['status'] not in ACTIVE or player is None or player['forfeited']:_close(db,row,'left' if player and player['forfeited'] else 'finished')
 
 def sync_duel(db,arena):
-    for row in db.execute("SELECT * FROM game_claims WHERE game='duel' AND play_mode='human'").fetchall():
-        record=db.execute('SELECT d.status FROM duels d JOIN arena_members m ON m.duel_id=d.id WHERE m.room_id=? AND m.student_id=?',(row['room_id'],row['student_id'])).fetchone()
-        if not record or record[0] not in ('waiting','active'):_close(db,row)
+    rows=db.execute("SELECT c.* FROM game_claims c WHERE c.game='duel' AND c.play_mode='human' "
+                    "AND NOT EXISTS(SELECT 1 FROM duels d JOIN arena_members m ON m.duel_id=d.id "
+                    "WHERE m.room_id=c.room_id AND m.student_id=c.student_id AND d.status IN ('waiting','active'))").fetchall()
+    for row in rows:_close(db,row)
 
 def _group_service(handler):
     runtime=getattr(handler.server,'local_test_games',None)
@@ -119,7 +123,7 @@ def current(handler,db,session):
     service=_group_service(handler)
     rows=db.execute("SELECT payload_json FROM group_game_rooms WHERE status IN ('waiting','playing','intermission') AND EXISTS(SELECT 1 FROM json_each(payload_json,'$.players') WHERE json_extract(value,'$.studentId')=? AND json_extract(value,'$.forfeited')=0)",(sid,)).fetchall()
     for record in rows:
-        room=json.loads(record[0]);service._tick(db,room,service.clock());sync_group(db,room)
+        room=service._load(db,json.loads(record[0])['id']);service._tick(db,room,service.clock());sync_group(db,room)
         player=next((p for p in room['players'] if p['studentId']==sid),None)
         if room['status'] in ACTIVE and player and not player['forfeited']:
             legacy.append((room['mode'],room.get('playMode','human'),room['id'],room.get('sourcePool',pool(handler,db,room['mode'])),
@@ -203,16 +207,16 @@ def group_admission(handler,db,session,service,body,action,grade):
     if action=='quick':
         choices=[]
         for record in db.execute("SELECT payload_json FROM group_game_rooms WHERE mode=? AND grade=? AND status='waiting'",(mode,grade)).fetchall():
-            room=json.loads(record[0]);service._tick(db,room,service.clock());sync_group(db,room)
+            room=service._load(db,json.loads(record[0])['id']);service._tick(db,room,service.clock());sync_group(db,room)
             if (room['status']=='waiting' and room.get('public',True) and room.get('playMode','human')=='human' and sum(not p.get('isBot') for p in room['players'])<5
                     and room.get('sourcePool',source)==source and room['sourceRevision'] in getattr(service,'accepted_source_revisions',{service.source.revision})
                     and occupants_available(handler,db,mode,room['id'],[p['studentId'] for p in room['players']])):choices.append(room)
         candidate=min(choices,key=lambda room:(room['createdAt'],room['id'])) if choices else None
     elif action=='join':
         code=body.get('code');record=db.execute('SELECT payload_json FROM group_game_rooms WHERE code=?',((code.upper() if isinstance(code,str) else ''),)).fetchone()
-        if record:candidate=json.loads(record[0]);service._tick(db,candidate,service.clock());sync_group(db,candidate)
-    if mode=='capture_flag' or candidate and candidate.get('mode')=='capture_flag':
-        raise api.APIError('Cướp Cờ đã nhường chỗ cho Boss chung. Em có thể chọn Đua Thú hoặc Boss chung.',410)
+        if record:candidate=service._load(db,json.loads(record[0])['id']);service._tick(db,candidate,service.clock());sync_group(db,candidate)
+    if mode=='animal_race' or candidate and candidate.get('mode')=='animal_race':
+        raise api.APIError('Đua Thú đã được thay bằng Cướp Cờ. Em hãy chọn Cướp Cờ để tạo trận mới.',410)
     if candidate:
         if candidate.get('sourcePool',source)!=source:raise api.APIError('Nguồn phòng không mở ở địa chỉ truy cập này.',403)
         if not occupants_available(handler,db,candidate['mode'],candidate['id'],[p['studentId'] for p in candidate['players']]):raise api.APIError('Phòng đang có phiên người chơi cần được khép lại trước.',409)

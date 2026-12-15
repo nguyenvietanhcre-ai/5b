@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sqlite3
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as StandardThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, parse_qs, quote
@@ -13,6 +14,13 @@ from .database import count_published_exams, demo_samples, initialize
 from .arena import Arena, ArenaError
 from .platform_api import APIError, dispatch, initialize_catalog
 from .staff_api import dispatch as staff_dispatch
+from .dictionary_videos import Stream as DictionaryVideoStream
+
+@lru_cache(maxsize=32)
+def static_bytes(path,mtime,size):
+    body=Path(path).read_bytes()
+    return body,'"'+hashlib.sha256(body).hexdigest()+'"'
+
 
 class ThreadingHTTPServer(StandardThreadingHTTPServer):
     # Browsers fetch the game scripts/art concurrently; retain pending sockets
@@ -59,8 +67,10 @@ WEBSITE_PAGES = {**{'/'+slug+'/':'legal/'+slug+'/index.html' for slug in
     '/kiem-tra-ca-nhan/':'learning-journey/student.html',
     '/quan-tri/hanh-trinh/':'learning-journey/staff.html'}
 WEBSITE_PAGES['/demo-cau-hoi-free/'] = 'free-sgk-demo/index.html'
+WEBSITE_PAGES['/bao-cao-tuan/'] = 'weekly-reports/index.html'
+WEBSITE_PAGES['/quan-tri/email/'] = 'email-center/index.html'
 WEBSITE_PAGES['/ngan-hang-toan-sgk/'] = 'free-sgk-bank/index.html'
-WEBSITE_CUTOVER_STATE = Path(__file__).resolve().parent/'website-cutover-state.json'
+WEBSITE_CUTOVER_STATE = Path(os.environ.get('MAM_TOAN_CUTOVER_STATE',str(Path(__file__).resolve().parent/'website-cutover-state.json')))
 
 def website_cutover_frozen():
     if not WEBSITE_CUTOVER_STATE.exists():return False
@@ -71,14 +81,18 @@ def website_html(body):
     if b'</body>' not in body:return body
     if b'family-profiles.js' not in body:
         body=body.replace(b'<head>',b'<head><link rel="stylesheet" href="/family-profiles.css"><script src="/family-profiles.js" defer></script>',1)
+    if b'shared-requests.js' not in body:
+        body=body.replace(b'<head>',b'<head><script src="/shared-requests.js" defer></script>',1)
     if b'website-shell.css' not in body:
         body=body.replace(b'</head>',b'<link rel="stylesheet" href="/website-shell.css"></head>',1)
     if b'learning-journey.js' not in body:
         body=body.replace(b'</head>',b'<link rel="stylesheet" href="/learning-journey.css"><script src="/visual-manipulatives.js" defer></script><script src="/learning-journey.js" defer></script></head>',1)
+    if b'practice-ai.js' not in body:
+        body=body.replace(b'</head>',b'<script src="/practice-ai.js" defer></script></head>',1)
     if b'app-shell.js' not in body:
         body=body.replace(b'</head>',b'<link rel="stylesheet" href="/app-shell.css"><script src="/app-shell.js" defer></script></head>',1)
     if b'legal-footer' not in body and b'data-website-footer' not in body:
-        footer='<div class="website-footer" data-website-footer><nav aria-label="Thông tin dịch vụ"><a href="/phap-ly/">Thông tin pháp lý</a><a href="/lien-he/">Liên hệ</a><a href="/dieu-khoan/">Điều khoản</a><a href="/bao-ve-du-lieu/">Bảo vệ dữ liệu</a><a href="/thanh-toan-va-cung-cap/">Thanh toán và cung cấp</a><a href="/huy-va-hoan-tien/">Hủy và hoàn tiền</a><a href="/khieu-nai/">Khiếu nại</a><a href="/ho-tro/">Hỗ trợ và đơn hàng</a></nav><p>Bản thử nghiệm trên localhost · Chính sách chờ chủ quản duyệt. Thông tin chủ quản xem tại trang Liên hệ.</p></div>'.encode()
+        footer='<div class="website-footer" data-website-footer><nav aria-label="Thông tin dịch vụ"><a href="/phap-ly/">Thông tin pháp lý</a><a href="/lien-he/">Liên hệ</a><a href="/dieu-khoan/">Điều khoản</a><a href="/bao-ve-du-lieu/">Bảo vệ dữ liệu</a><a href="/thanh-toan-va-cung-cap/">Thanh toán và cung cấp</a><a href="/huy-va-hoan-tien/">Hủy và hoàn tiền</a><a href="/khieu-nai/">Khiếu nại</a><a href="/ho-tro/">Hỗ trợ và đơn hàng</a></nav></div>'.encode()
         if b'data-page="staff-admin"' in body:
             footer=footer.replace(b'</nav>', '<a href="/quan-tri/website/">Quản trị thông tin và hỗ trợ</a></nav>'.encode(),1)
         body=body.replace(b'</body>',footer+b'</body>',1)
@@ -136,7 +150,7 @@ class Handler(BaseHTTPRequestHandler):
             status=200
         elif visibility.exempt(self.command,route):return False
         else:
-            try:hidden=visibility.read(self.server.database_path)['hidden'] if hasattr(self.server,'database_path') else False
+            try:hidden=visibility.read(getattr(self.server,'capacity_reads',None) or (getattr(self.server,'game_reads',self.server.database_path) if route.startswith(('/api/v1/boss/','/api/v1/games/live','/api/v1/group-games/','/api/v1/arena')) else self.server.database_path))['hidden'] if hasattr(self.server,'database_path') else False
             except (sqlite3.Error,ValueError,APIError):hidden=True
             if not hidden:
                 if route=='/api/site-visibility/check':self.respond(204,b'','text/plain');return True
@@ -152,6 +166,12 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith('/api/') and route!='/api/health' and website_cutover_frozen():
             self.api_headers={'Retry-After':'2'}
             self.json_response(503,{'error':'Bản cập nhật cục bộ đang được xác minh. Vui lòng thử lại sau giây lát.'});return
+        if route=='/api/v1/games/live':
+            try:
+                from .game_live import serve
+                serve(self)
+            except APIError as error:self.json_response(error.status,{'error':str(error)})
+            return
         if route in WEBSITE_PAGES:
             body=website_html((FRONTEND/WEBSITE_PAGES[route]).read_bytes())
             if b'data-legal=' in body:
@@ -170,6 +190,12 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith('/api/staff/question-access'):
             from .question_access import dispatch as access_dispatch
             if access_dispatch(self,self.server.database_path):return
+        if route == '/api/family/google/callback':
+            if self.command != 'GET':self.json_response(405, {'error':'Method not allowed'})
+            else:
+                from .family_google import callback
+                callback(self)
+            return
         if route.startswith(('/api/family/', '/api/trial/')):
             self.platform_request('GET',route);return
         if route.startswith('/api/website/'):
@@ -209,8 +235,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 mime = {".js":"text/javascript", ".css":"text/css", ".html":"text/html",
                         ".svg":"image/svg+xml", ".webp":"image/webp", ".png":"image/png", ".json":"application/json", ".webmanifest":"application/manifest+json",
-                        ".txt":"text/plain", ".xml":"application/xml"}[file.suffix]
-                body = file.read_bytes()
+                        ".txt":"text/plain", ".xml":"application/xml", ".woff2":"font/woff2"}[file.suffix]
+                stat=file.stat()
+                body,asset_etag=static_bytes(str(file),stat.st_mtime_ns,stat.st_size)
                 if file.suffix == '.html' and page != 'entrance' and not prerendered:
                     body = body.replace(b'<html lang="vi"', b'<html lang="vi" data-backend="database"', 1)
                 if page and page != "entrance" and not prerendered:
@@ -222,12 +249,15 @@ class Handler(BaseHTTPRequestHandler):
                     if page in PRIVATE_PAGES:
                         body = body.replace(b"</head>", b'    <meta name="robots" content="noindex">\n</head>', 1)
                 if file.suffix == '.html':body=website_html(body)
-                etag = '"' + hashlib.sha256(body).hexdigest() + '"'
+                etag = asset_etag if file.suffix!='.html' else '"'+hashlib.sha256(body).hexdigest()+'"'
                 cache = 'no-store' if page in PRIVATE_PAGES else 'public, max-age=0, must-revalidate'
+                if file.suffix=='.woff2' and re.fullmatch(r'/fonts/be-vietnam-pro-[0-9a-f]{16}\.woff2',route):cache='public, max-age=31536000, immutable'
+                if file.suffix in ('.webp','.png') and parse_qs(url.query).get('v')==[etag.strip(chr(34))[:16]]:
+                    cache='public, max-age=31536000, immutable'
                 if cache != 'no-store' and self.headers.get('If-None-Match') == etag:
                     self.respond(304, b'', mime, cache, etag)
                 else:
-                    self.respond(200, body, mime if file.suffix in ('.webp', '.png') else mime + '; charset=utf-8', cache, etag)
+                    self.respond(200, body, mime if file.suffix in ('.webp', '.png', '.woff2') else mime + '; charset=utf-8', cache, etag)
             except OSError:
                 self.json_response(500, {"error":"Frontend unavailable"})
         elif route + "/" in PAGES:
@@ -258,6 +288,9 @@ class Handler(BaseHTTPRequestHandler):
         if endpoint.startswith('/api/local-pilot/'):
             self.local_pilot_request('POST',endpoint)
             return
+        if endpoint == '/api/webhooks/resend':
+            from .mail_webhook import handle
+            handle(self);return
         if endpoint == '/api/webhooks/sepay':
             self.sepay_request()
             return
@@ -382,11 +415,13 @@ class Handler(BaseHTTPRequestHandler):
                 if endpoint.startswith('/api/v1/learning-journey/'):limit=1024*1024
                 if re.fullmatch(r'/api/v1/learning-journey/attempts/[a-f0-9]{32}/files',endpoint):limit=3*1024*1024
                 if lesson_upload:limit = 8 * 1024 * 1024
-                if school_image_upload:limit=3*1024*1024
+                if school_image_upload or re.fullmatch(r'/api/v1/practice-ai/exams/\d+/files',endpoint):limit=3*1024*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',endpoint):limit=512*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',endpoint):limit=1048576+2048
                 if re.fullmatch(r'/api/v1/exams/\d+/scratch',endpoint):limit=1048576+2048
                 if endpoint=='/api/v1/ai-feedback/attempts':limit=3*1024*1024
+                if re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/repair',endpoint):limit=3*1024*1024
+                if re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/confirm',endpoint) or re.fullmatch(r'/api/v1/exams/\d+/answers',endpoint):limit=128*1024
                 if re.fullmatch(r'/api/v1/classes/\d+/assignments/\d+/submissions', endpoint):
                     limit = 4 * ((10 * 1024 * 1024 + 2) // 3) + 2048
                 if not 0 < length <= limit:
@@ -423,7 +458,9 @@ class Handler(BaseHTTPRequestHandler):
             self.log_error('Database operation failed for %s', safe_log_route(endpoint))
             self.json_response(503, {'error': 'Chưa thể lưu dữ liệu. Em hãy thử lại.'})
         else:
-            if isinstance(payload, dict) and isinstance(payload.get('_lesson_binary'), bytes):
+            if isinstance(payload, DictionaryVideoStream):
+                payload.send(self)
+            elif isinstance(payload, dict) and isinstance(payload.get('_lesson_binary'), bytes):
                 self.api_headers['Content-Disposition'] = "attachment; filename=\"lesson-material.pdf\"; filename*=UTF-8''" + quote(payload['filename'], safe='')
                 self.api_headers['Content-Security-Policy'] = "sandbox; default-src 'none'"
                 self.respond(status, payload['_lesson_binary'], payload['mime'], cache_control='private, no-store')
@@ -437,23 +474,11 @@ class Handler(BaseHTTPRequestHandler):
         super().setup()
         self.connection.settimeout(10)
 
-def main():
-    parser = argparse.ArgumentParser(description="Run Mam Toan Python demo")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--database", type=Path, default=os.environ.get("MAM_TOAN_DATABASE", DEFAULT_DATABASE))
-    args = parser.parse_args()
-    initialize(args.database)
-    initialize_catalog(args.database)
-    from .platform_api import connect as school_connect
-    from .school_catalogue import initialize as initialize_school_catalogue
-    with school_connect(args.database, True) as school_db:
-        initialize_school_catalogue(school_db)
-    # A cold arena page can request many CSS/JS files at once.
-    # Keep local browser bursts queued instead of refusing core scripts.
-    ThreadingHTTPServer.request_queue_size = 128
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
+def configure_runtime(server,args):
     server.database_path = args.database
+    from .game_read_pool import GameReadPool,GameWritePool
+    server.game_reads=GameReadPool(args.database)
+    server.game_writes=GameWritePool(args.database)
     server.review_upgrades = os.environ.get('MAM_TOAN_REVIEW_UPGRADES') == '1'
     server.arena = ARENA
     server.real_accounts = True
@@ -480,21 +505,58 @@ def main():
     from .sgk_free_bank import attach_server
     attach_server(server)
     server.daemon_threads = True
+    from .practice_export_api import configure_native_export
+    configure_native_export(server)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run Mam Toan Python demo")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--database", type=Path, default=os.environ.get("MAM_TOAN_DATABASE", DEFAULT_DATABASE))
+    args = parser.parse_args()
+    initialize(args.database)
+    initialize_catalog(args.database)
+    from .platform_api import connect as school_connect
+    from .school_catalogue import initialize as initialize_school_catalogue
+    with school_connect(args.database, True) as school_db:
+        initialize_school_catalogue(school_db)
+    if os.environ.get('MAM_TOAN_ASGI','1')!='0':
+        from .asgi_server import run
+        run(args)
+        return
+    # A cold arena page can request many CSS/JS files at once.
+    # Keep local browser bursts queued instead of refusing core scripts.
+    ThreadingHTTPServer.request_queue_size = 128
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    configure_runtime(server,args)
     from .trial_experience import start_cleanup_worker
     trial_worker,trial_stop=start_cleanup_worker(args.database,interval_seconds=60,frozen=website_cutover_frozen)
     from .boss_events import start_cleanup_worker as start_boss_cleanup
     boss_worker,boss_stop=start_boss_cleanup(args.database,frozen=website_cutover_frozen)
+    from .practice_ai import start_worker as start_ai_worker
+    ai_worker,ai_stop=start_ai_worker(args.database,frozen=website_cutover_frozen)
+    from .mail_delivery import start_worker as start_mail_worker
+    mail_worker,mail_stop=start_mail_worker(args.database,frozen=website_cutover_frozen,runtime=server)
+    from .public_metadata import start_worker as start_metadata_worker
+    metadata_worker,metadata_stop=start_metadata_worker(args.database,frozen=website_cutover_frozen)
     print(f"Mam Toan (Python): http://{args.host}:{server.server_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        metadata_stop.set();metadata_worker.join(timeout=2)
+        mail_stop.set();mail_worker.join(timeout=20)
+        ai_stop.set();ai_worker.join(timeout=2)
         trial_stop.set()
         trial_worker.join(timeout=2)
         boss_stop.set()
         boss_worker.join(timeout=2)
+        if hasattr(server,'game_live_hub'):server.game_live_hub.stop.set();server.game_live_hub.worker.join(timeout=2)
         server.server_close()
+        server.game_reads.close()
+        server.game_writes.close()
 
 if __name__ == "__main__":
     main()

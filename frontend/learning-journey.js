@@ -83,6 +83,7 @@
    const actions=node('div',undefined,'journey-actions');
    if(task.id.endsWith(':practice'))actions.append(btn('Xem bài cần chữa',()=>proof(task.attemptKey)));
    else if(task.id.endsWith(':learn')&&task.href)actions.append(link('Mở bài học nền',task.href));
+   else if(task.followupReference){actions.append(link('Luyện cùng dạng','/thi-thu/?followup='+encodeURIComponent(JSON.stringify(task.followupReference))));box.append(node('p','Mở bằng hồ sơ học sinh để chọn số câu và xác nhận ví.','j-subtitle'));}
    else box.append(node('p','Con vào Luyện tập trong hồ sơ học sinh, chọn đúng chuyên đề này. Điểm lần đầu của bài mới sẽ được ghi vào Sổ tiến bộ.','j-subtitle'));
    const complete=btn('Đã hoàn thành bước này',async()=>{message.textContent='Đang lưu…';const result=await req({childId:child.id,taskId:task.id,state:'done'});if(!validParent(context))return;data=result;message.textContent='Đã lưu. Chuyển sang việc tiếp theo.';render();},true);actions.append(complete);box.append(actions);body.append(box);
    if(targets.length>1){const choose=node('details',undefined,'j-focus-switch');choose.append(node('summary','Đổi mục tiêu · '+targets.length+' chuyên đề cần ôn'));const select=input(choose,'Chọn một mục tiêu','select');for(const t of targets)option(select,t.title,t.skillId);select.value=focusSkill;select.onchange=()=>{focusSkill=select.value;render();};body.append(choose);}

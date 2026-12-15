@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from .platform_api import APIError, stamp
 
-VERSION = '2026-11-17-draft1'
+VERSION = '2026-12-10-v1'
 SLUGS = ('dieu-khoan', 'bao-ve-du-lieu', 'thanh-toan-va-cung-cap', 'huy-va-hoan-tien', 'khieu-nai')
 
 def validate_consent(body):
@@ -43,5 +43,5 @@ def public_info(db):
         'businessName':'legal_name','taxId':'tax_code','registrationNumber':'registration_number','representative':'representative','address':'address',
         'supportEmail':'email','supportPhone':'phone','privacyEmail':'email','complaintEmail':'email'}.items()}
     return {**business, **aliases, 'version': VERSION, 'draft': True,
-            'notice':'Bản thử nghiệm trên localhost; chính sách chờ chủ quản duyệt.',
+            'notice':'',
             'documents': {slug:'/'+slug+'/' for slug in SLUGS}}

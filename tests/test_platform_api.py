@@ -111,6 +111,8 @@ class PlatformTests(unittest.TestCase):
             second={r[0] for r in db.execute('SELECT question_version_id FROM exam_items WHERE exam_id=?',(later['id'],))}
             self.assertFalse(first & second)
             db.execute('UPDATE exam_attempts SET started_at=\'2020-01-01T00:00:00Z\',due_at=\'2020-01-01T00:30:00Z\' WHERE exam_id=?',(later['id'],))
+            # Force a running clock to expire; paused drafts intentionally ignore due_at.
+            db.execute("UPDATE practice_sessions_v3 SET state='running',remaining_ms=0,checkpoint_at=?,lease_until=? WHERE provider='main' AND attempt_key=?",(time.time()-1,time.time()+30,later['id']))
         expired=client.call('exams/'+later['id']+'/answers',{'position':1,'answer':'123'})['exam']
         self.assertEqual(expired['score'],0)
         self.assertEqual(expired['answers'],{})
@@ -229,6 +231,8 @@ class PlatformTests(unittest.TestCase):
 
     def test_rabbit_companion_persists_and_reaches_opponent_and_leaderboard(self):
         client,_,login,password=self.user()
+        from mascot_visual_fixture import own_all
+        own_all(client)
         selected=client.call('mascot',{'mascot':'rabbit'})
         self.assertEqual(selected['state']['mascot'],'rabbit')
         other=Client(self.server)
@@ -248,6 +252,8 @@ class PlatformTests(unittest.TestCase):
 
     def test_dog_companion_persists_and_reaches_opponent_and_leaderboard(self):
         client,_,login,password=self.user()
+        from mascot_visual_fixture import own_all
+        own_all(client)
         selected=client.call('mascot',{'mascot':'dog'})
         self.assertEqual(selected['state']['mascot'],'dog')
         other=Client(self.server)

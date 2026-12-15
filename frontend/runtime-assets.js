@@ -13,6 +13,7 @@ const RuntimeAssets = (() => {
         "learning-content.js",
         "arena-audio.js",
         "game-session.js",
+        "practice-session.js",
         "game-allowance.js",
         "game-allowance.css",
         "learning.js",
@@ -102,13 +103,30 @@ const RuntimeAssets = (() => {
         "bunny-player.js",
         "question-frame.js",
         "practice-scratchpad.js",
+        "practice-ai.js",
         "learning-modules/study.js",
         "learning-modules/practice.js",
         "learning-modules/profile.js",
         "learning-modules/commerce.js",
         "learning-modules/classroom.js",
         "learning-modules/arena.js",
-        "sgk-math.js"
+        "sgk-math.js",
+        "fonts/be-vietnam-pro-dc085e2fba3414e5.woff2",
+        "fonts/be-vietnam-pro-f7a2811e471c2973.woff2",
+        "fonts/be-vietnam-pro-03d1b589cff172e1.woff2",
+        "fonts/be-vietnam-pro-86341610cbe907ee.woff2",
+        "fonts/be-vietnam-pro-947d592eb7676914.woff2",
+        "fonts/be-vietnam-pro-b621f77d35f77702.woff2",
+        "fonts/be-vietnam-pro-97658c6f9a384f29.woff2",
+        "fonts/be-vietnam-pro-20cc75daeaaaa0fa.woff2",
+        "fonts/be-vietnam-pro-9503dec2a7c532c8.woff2",
+        "fonts/be-vietnam-pro-4f58af2d1c3e28a9.woff2",
+        "fonts/be-vietnam-pro-33d57e5bd840b039.woff2",
+        "fonts/be-vietnam-pro-a193dd87699bd2e1.woff2",
+        "fonts/be-vietnam-pro-26b241d1d5f489c8.woff2",
+        "fonts/be-vietnam-pro-85a2008e6d5f2381.woff2",
+        "fonts/be-vietnam-pro-7c5d0871188c0933.woff2",
+        "fonts/BeVietnamPro-OFL.txt"
     ],
     "groups": {
         "learning": {
@@ -119,11 +137,13 @@ const RuntimeAssets = (() => {
                 "learning-content.js",
                 "arena-audio.js",
                 "game-session.js",
+                "practice-session.js",
                 "game-allowance.js",
                 "solution-format.js",
                 "question-frame.js",
                 "learning.js",
                 "practice-scratchpad.js",
+                "practice-ai.js",
                 "bunny-player.js",
                 "lesson-study.js",
                 "local-pilot.js",
@@ -163,6 +183,8 @@ const RuntimeAssets = (() => {
         },
         "staff": {
             "scripts": [
+                "solution-format.js",
+                "question-feedback-staff.js",
                 "vendor/tus.min.js",
                 "bunny-upload.js",
                 "lesson-editor.js",
@@ -171,11 +193,14 @@ const RuntimeAssets = (() => {
             ],
             "styles": [
                 "staff.css",
-                "staff-catalogue.css"
+                "staff-catalogue.css",
+                "question-actions.css",
+                "solution-format.css"
             ]
         },
         "learningCore": {
             "scripts": [
+                "question-actions.js",
                 "sgk-math.js",
                 "ui-controls.js",
                 "arena-art/badge-mascots/data.js",
@@ -183,6 +208,7 @@ const RuntimeAssets = (() => {
                 "learning-content.js",
                 "arena-audio.js",
                 "game-session.js",
+                "practice-session.js",
                 "game-allowance.js",
                 "solution-format.js",
                 "question-frame.js",
@@ -192,12 +218,14 @@ const RuntimeAssets = (() => {
                 "learning.css",
                 "game-session.css",
                 "game-allowance.css",
-                "solution-format.css"
+                "solution-format.css",
+                "question-actions.css"
             ]
         },
         "learningStudy": {
             "scripts": [
                 "practice-scratchpad.js",
+                "practice-ai.js",
                 "bunny-player.js",
                 "lesson-study.js",
                 "local-pilot.js",
@@ -214,6 +242,7 @@ const RuntimeAssets = (() => {
             "scripts": [
                 "family-cart.js",
                 "practice-scratchpad.js",
+                "practice-ai.js",
                 "local-pilot.js",
                 "practice-layout.js",
                 "practice-export.js",
@@ -229,6 +258,7 @@ const RuntimeAssets = (() => {
             "scripts": [
                 "family-cart.js",
                 "practice-scratchpad.js",
+                "practice-ai.js",
                 "local-pilot.js",
                 "learning-modules/profile.js"
             ],

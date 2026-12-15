@@ -7,7 +7,9 @@ assert(content.matches('2;1/2','0,5;2','unordered'));assert(!content.matches('2;
 assert(!content.matches('0.5','0,5','text'));assert(content.matches(' < ','<'));
 // Exercise the actual bot state machine with a deterministic clock and schedule.
 const source=fs.readFileSync('frontend/learning-modules/arena.js','utf8');
-const slice=source.slice(source.indexOf('function settleBotAttack('),source.indexOf('async function nextBot()'));
+const start=source.indexOf('function settleBotAttack('),end=source.indexOf('async function nextBot()');
+assert(start>=0&&end>start,'Bot functions must be loaded from the current arena module');
+const slice=source.slice(start,end);
 let now=1000;
 const sandbox={Date:{now:()=>now},currentBattle:null,content,ArenaAudio:{effect(){}},persistBot(){},updateBattleVisuals(){},nextBot(){},recordBotAttack(b,attacker){b.lastAttack={attacker};},isCorrect:(q,a)=>content.matches(a,q.answer)};
 sandbox.ctx=sandbox;sandbox.botAdvancing=false;

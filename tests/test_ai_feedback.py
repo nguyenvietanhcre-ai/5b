@@ -16,7 +16,9 @@ class AIFeedbackTests(unittest.TestCase):
     def test_all_fixture_solutions_and_rubric_totals(self):
         for problem in ai.PROBLEMS.values():
             result=ai.mock_feedback(problem,problem['sample'])
-            self.assertEqual(result['score'],10,problem['key']);self.assertEqual(result['usage']['externalCalls'],0)
+            if problem.get('sharedTest'):self.assertIsNone(result['score'])
+            else:self.assertEqual(result['score'],10,problem['key'])
+            self.assertEqual(result['usage']['externalCalls'],0)
             self.assertEqual([s['title'] for s in result['sections']],['Định hướng tư duy','Điểm mấu chốt','Bài giải chi tiết'])
             self.assertEqual(sum(x['points'] for x in problem['rubric']),10)
             self.assertNotIn('Em thử vận dụng',str(result))

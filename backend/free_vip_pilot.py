@@ -260,5 +260,7 @@ def create_exam(db, session, body, config, *, quote_only=False):
     if allocation:wallet_qa.debit(db,session,allocation,eid)
     db.execute("INSERT INTO exam_attempts(exam_id,student_id,started_at,due_at,status,request_key) VALUES (?,?,?,?,'in_progress',?)",
                (eid,session['student_id'],api.stamp(),api.stamp(api.now()+timedelta(minutes=30)),key))
+    from .practice_sessions import register
+    register(db,'main',eid,session['student_id'],api.owned_attempt(db,session,eid)['due_at'],1800000)
     db.execute('INSERT INTO pilot_requests VALUES (?,?,?,?)',(session['student_id'],key,digest,eid))
     return api.exam_view(db,api.owned_attempt(db,session,eid))

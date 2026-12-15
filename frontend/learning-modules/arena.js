@@ -1,7 +1,7 @@
 /* arena: extracted behavior; state and cross-feature services supplied explicitly. */
 (function(global){'use strict';
 function create(ctx){
-let botAdvancing=false;
+let botAdvancing=false,roomEpoch=0,roomRefresh=false,roomMutations=0;
 function liveRank() {
         return `${ctx.intro('Bảng xếp hạng','Cùng học, cùng tiến bộ trên 5BMath.')}<div class="toolbar rank-tools"><div class="tabs">${[['battle','Linh vật'],['activity','Chăm chỉ']].map(([type,title])=>`<button type="button" data-rank="${type}" class="${ctx.rankType===type?'selected':''}" aria-pressed="${ctx.rankType===type}">${title}</button>`).join('')}</div><div class="actions">${ctx.field('Phạm vi','rank-scope',[['all','Tất cả'],['grade','Lớp '+ctx.grade()],...(ctx.isInternal()?[['class','Lớp Zoom']]:[])],ctx.rankScope)}${ctx.field('Thời gian','rank-period',[['all','Tất cả'],['day','Hôm nay'],['week','Tuần này'],['month','Tháng này']],ctx.rankPeriod)}</div></div><div class="card leaderboard" id="live-rank" role="status">Đang tải bảng xếp hạng…</div>`;
     }
@@ -389,6 +389,8 @@ function finishBattle(result) {
     }
 
 async function arenaRequest(action, values = {}, options) {
+        const mutation=!['state','list'].includes(action);if(mutation){roomEpoch++;roomMutations++;}
+        try{
         const session = JSON.parse(sessionStorage.getItem('5bmath-room') || 'null') || {};
         if(ctx.live){
             try{const send=requestKey=>PlatformAPI.request('arena',{action,...session,...values,...(requestKey?{requestKey}:{})},options);const result=['quick','create','join'].includes(action)?await window.GameSession.admit('duel-'+action,values,send):await send();if(Object.hasOwn(result,'gameClaim'))window.GameSession?.accept(result.gameClaim);ctx.receiveArenaDiscipline(result);return result;}
@@ -407,6 +409,7 @@ async function arenaRequest(action, values = {}, options) {
         ctx.receiveArenaDiscipline(result);
         if (!response.ok) throw new Error(result.error || 'Máy chủ đấu trí chưa sẵn sàng. Em có thể luyện với bot.');
         return result;
+        }finally{if(mutation){roomEpoch++;roomMutations--;if(roomRefresh&&!ctx.polling)void pollRoom(true);}}
     }
 
 function roomSettings() {
@@ -502,10 +505,13 @@ function roomPopup() {
         if(window.GameSession?.current)window.GameSession.show(window.GameSession.current);
     }
 
-async function pollRoom() {
-        if(ctx.polling||!sessionStorage.getItem('5bmath-room'))return;ctx.polling=true;
+if(typeof document!=='undefined')document.addEventListener('5bmath-game-change',event=>{if((event.detail?.resume||event.detail?.game==='duel')&&sessionStorage.getItem('5bmath-room'))pollRoom(true);});
+async function pollRoom(force=true) {
+        if(document.hidden||!sessionStorage.getItem('5bmath-room'))return;
+        if(ctx.polling||roomMutations){roomRefresh=roomRefresh||force;return;}
+        if(!force&&window.GameSession?.liveReady?.('duel',window.GameSession?.current?.roomId))return;ctx.polling=true;roomRefresh=false;const epoch=roomEpoch,credentials=sessionStorage.getItem('5bmath-room');
         try{
-            const result=await arenaRequest('state');window.GameSession?.setRoomView?.({id:result.id,code:result.code,mode:'duel',status:result.status});ctx.serverOffset=(result.serverNow||Date.now())-Date.now();
+            const result=await arenaRequest('state');if(credentials!==sessionStorage.getItem('5bmath-room'))return;if(epoch!==roomEpoch){roomRefresh=true;return;}window.GameSession?.setRoomView?.({id:result.id||result.battle?.id||result.result?.id||window.GameSession?.current?.roomId,code:result.code,mode:'duel',status:result.status});ctx.serverOffset=(result.serverNow||Date.now())-Date.now();
             if(result.status==='cancelled'){
                 overlay('');sessionStorage.removeItem('5bmath-room');document.querySelector('#waiting-popup')?.remove();ctx.host.toast('Phòng đã hủy hoặc hết thời gian chờ.');ctx.go('arena');
             }else if(result.status==='finished'){
@@ -537,7 +543,7 @@ async function pollRoom() {
                 }else roomPopup(result.code);
             }
         }catch(e){ctx.host.toast(e.message);if(/hết hạn|không thuộc|không hợp lệ/.test(e.message)){sessionStorage.removeItem('5bmath-room');overlay('');document.querySelector('#waiting-popup')?.remove();ctx.currentBattle=null;if(ctx.currentRoute==='battle'||ctx.currentRoute==='room')ctx.go('arena');}}
-        finally{ctx.polling=false;}
+        finally{ctx.polling=false;if(roomRefresh&&!roomMutations){roomRefresh=false;void pollRoom(true);}}
     }
 
 function recordBotAttack(battle,attacker) {
@@ -850,7 +856,7 @@ battleResult() {
             <section class="result-band sage battle-result ${win&&!unfinished?'victory':lose?'defeat':''}"><div class="score-circle"><strong>${result.points>0?'+':''}${result.points}</strong><small>Kinh nghiệm</small></div><div><h2>${resultTitle}</h2><p>${result.correct} câu đúng · ${Math.max(0,result.rounds-result.correct)} câu chưa đúng · ${result.rounds} câu đã chơi</p>${interruptionNote}${ctx.link('Chơi tiếp','arena')}</div><div class="result-pet">${ctx.art(ctx.state.mascot,ctx.petName())}</div>${win&&!unfinished?ctx.celebrationMarkup({seed:'battle:'+result.id,className:'confetti'}):''}</section>${ctx.disciplinePanel()}
             ${ctx.heading('Xem lại câu hỏi')}<label class="review-filter"><input type="checkbox" id="review-incorrect"> Chỉ xem câu chưa đúng</label><div class="solution-list">${(result.review||[]).map((item,i)=>`<article class="card card-pad" data-review-correct="${Boolean(item.correct)}"><div class="split"><b>Câu ${i+1}. ${ctx.escape(item.text)}</b>${ctx.badge(item.correct?'Đúng':'Cần xem lại',item.correct?'sage':'peach')}</div><p>Em chọn: ${ctx.escape(item.myAnswer??'Chưa trả lời')}</p><details class="hint"><summary>Xem cách giải</summary>${ctx.solutionView.answer(item.answer,'Đáp án')}<ol>${ctx.solutionView.withoutExtension(item.steps||[]).map(step=>'<li>'+ctx.solutionView.text(step)+'</li>').join('')}</ol></details></article>`).join('')||'<p>Chưa có câu hỏi để xem lại.</p>'}</div>`;
         },
-rank() { return ctx.groupGames.tabs('rank')+ctx.intro('Bảng xếp hạng','Linh vật · Đấu trí · Cướp Cờ · Đua Thú')+'<section class="card card-pad"><p>Đăng nhập trên máy chủ để xem kết quả thật của bốn bảng xếp hạng.</p></section>'; }
+rank() { return ctx.groupGames.tabs('rank')+ctx.intro('Bảng xếp hạng','Linh vật · Đấu trí · Boss chung · Cướp Cờ')+'<section class="card card-pad"><p>Đăng nhập trên máy chủ để xem kết quả thật của bốn bảng xếp hạng.</p></section>'; }
 };
 const actions = {
 'start-bot':trigger=>startBot(trigger),

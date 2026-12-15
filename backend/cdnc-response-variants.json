@@ -1,0 +1,813 @@
+{
+  "schema_version": 1,
+  "authorization": "user_authorized_response_variants",
+  "independent_teacher_review": "pending",
+  "cores": [
+    {
+      "core_id": "CD05_02_CM08_N20261210_L2",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "170",
+              "values": [
+                "170"
+              ],
+              "rationale": "120% × 75% = 90%; số đầu là 323 : 190 × 100 = 170."
+            },
+            {
+              "id": "opt2",
+              "text": "153",
+              "values": [
+                "153"
+              ],
+              "rationale": "Tính đúng số cuối 170 × 90% = 153 nhưng trả lời nhầm đại lượng."
+            },
+            {
+              "id": "opt3",
+              "text": "161,5",
+              "values": [
+                "161,5"
+              ],
+              "rationale": "Coi tăng rồi giảm triệt tiêu và lấy 323 : 2 = 161,5."
+            },
+            {
+              "id": "opt4",
+              "text": "340",
+              "values": [
+                "340"
+              ],
+              "rationale": "Gộp sai hai lần thay đổi thành giảm 5%, rồi coi 323 là số cuối: 323 : 95 × 100 = 340."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD04_03_N20261203_Cau_01",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "25",
+              "values": [
+                "25"
+              ],
+              "rationale": "Tính ngược đúng: (17 × 4 + 7) : 3 = 25."
+            },
+            {
+              "id": "opt2",
+              "text": "61/3",
+              "values": [
+                "61/3"
+              ],
+              "rationale": "Đảo sai phép trừ: (17 × 4 − 7) : 3 = 61/3."
+            },
+            {
+              "id": "opt3",
+              "text": "211",
+              "values": [
+                "211"
+              ],
+              "rationale": "Không đảo đúng thứ tự: 17 × 4 × 3 + 7 = 211."
+            },
+            {
+              "id": "opt4",
+              "text": "10/3",
+              "values": [
+                "10/3"
+              ],
+              "rationale": "Bỏ qua bước chia 4 trong đề: (17 − 7) : 3 = 10/3."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD08_04_Q20261212_N04",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+2",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "7 cm²",
+              "values": [
+                "7"
+              ],
+              "rationale": "Tam giác lớn có 16 đơn vị diện tích; bỏ ba góc, mỗi góc 3 đơn vị: 16 − 9 = 7."
+            },
+            {
+              "id": "opt2",
+              "text": "13 cm²",
+              "values": [
+                "13"
+              ],
+              "rationale": "Chỉ bớt một trong ba tam giác góc: 16 − 3 = 13."
+            },
+            {
+              "id": "opt3",
+              "text": "9 cm²",
+              "values": [
+                "9"
+              ],
+              "rationale": "Cộng ba góc 3 + 3 + 3 = 9 rồi nhầm phần bỏ đi thành phần cần tìm."
+            },
+            {
+              "id": "opt4",
+              "text": "4 cm²",
+              "values": [
+                "4"
+              ],
+              "rationale": "Lấy số khoảng lưới trên một cạnh là 4 làm diện tích, bỏ qua đếm ô và phần bù."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD01_02_N20261203_Cau_01",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "648",
+              "values": [
+                "648"
+              ],
+              "rationale": "648 chia hết cho 8 và tổng chữ số 18 chia hết cho 9."
+            },
+            {
+              "id": "opt2",
+              "text": "624",
+              "values": [
+                "624"
+              ],
+              "rationale": "624 chia hết cho 8 nhưng tổng chữ số 12 không chia hết cho 9."
+            },
+            {
+              "id": "opt3",
+              "text": "640",
+              "values": [
+                "640"
+              ],
+              "rationale": "640 chia hết cho 8 nhưng tổng chữ số 10 không chia hết cho 9."
+            },
+            {
+              "id": "opt4",
+              "text": "656",
+              "values": [
+                "656"
+              ],
+              "rationale": "656 chia hết cho 8 nhưng tổng chữ số 17 không chia hết cho 9."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD02_05_N20261203_Cau_05",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "121/243",
+              "values": [
+                "121",
+                "243"
+              ],
+              "rationale": "3S − S = 1 − 1/243 = 242/243; chia hai được 121/243."
+            },
+            {
+              "id": "opt2",
+              "text": "242/243",
+              "values": [
+                "242",
+                "243"
+              ],
+              "rationale": "Quên chia hai sau khi tìm được 2S = 242/243."
+            },
+            {
+              "id": "opt3",
+              "text": "242/729",
+              "values": [
+                "242",
+                "729"
+              ],
+              "rationale": "Chia cho ba thay vì chia hai: (242/243) : 3 = 242/729."
+            },
+            {
+              "id": "opt4",
+              "text": "122/243",
+              "values": [
+                "122",
+                "243"
+              ],
+              "rationale": "Đổi sai dấu số hạng cuối: (1 + 1/243) : 2 = 122/243."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD03_03_N20261203_Cau_05",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "7 năm",
+              "values": [
+                "7"
+              ],
+              "rationale": "Tuổi em hiện nay 33; lúc chị gấp đôi em, em 26 tuổi; đã qua 33 − 26 = 7 năm."
+            },
+            {
+              "id": "opt2",
+              "text": "33 năm",
+              "values": [
+                "33"
+              ],
+              "rationale": "Trả lời tuổi em hiện nay (92 − 26) : 2 = 33 thay vì số năm đã qua."
+            },
+            {
+              "id": "opt3",
+              "text": "13 năm",
+              "values": [
+                "13"
+              ],
+              "rationale": "Lấy hiệu tuổi chia hai: 26 : 2 = 13, nhầm quan hệ gấp đôi."
+            },
+            {
+              "id": "opt4",
+              "text": "20 năm",
+              "values": [
+                "20"
+              ],
+              "rationale": "Tính tuổi em đúng là 33 nhưng lấy 33 − 26 : 2 = 20, coi tuổi em ở mốc gấp đôi bằng nửa hiệu."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD04_01_CM04_N20261210_L1",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "22",
+              "values": [
+                "22"
+              ],
+              "rationale": "Tổng ban đầu 80; đổi cộng thành trừ giảm hai lần số đó: (80 − 36) : 2 = 22."
+            },
+            {
+              "id": "opt2",
+              "text": "44",
+              "values": [
+                "44"
+              ],
+              "rationale": "Lấy toàn bộ độ giảm 80 − 36 = 44 mà quên chia hai."
+            },
+            {
+              "id": "opt3",
+              "text": "18",
+              "values": [
+                "18"
+              ],
+              "rationale": "Thử đổi dấu trước 18: 80 − 2 × 18 = 44, không đối chiếu kết quả phải là 36."
+            },
+            {
+              "id": "opt4",
+              "text": "26",
+              "values": [
+                "26"
+              ],
+              "rationale": "Thử đổi dấu trước 26: 80 − 2 × 26 = 28, không đối chiếu kết quả phải là 36."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD08_00_N20261203_Cau_01",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "98 m",
+              "values": [
+                "98"
+              ],
+              "rationale": "Chiều dài 588 : 21 = 28; chu vi (28 + 21) × 2 = 98 m."
+            },
+            {
+              "id": "opt2",
+              "text": "49 m",
+              "values": [
+                "49"
+              ],
+              "rationale": "Tìm đúng chiều dài nhưng quên nhân đôi tổng hai cạnh: 28 + 21 = 49."
+            },
+            {
+              "id": "opt3",
+              "text": "56 m",
+              "values": [
+                "56"
+              ],
+              "rationale": "Chỉ nhân đôi chiều dài 28 × 2 = 56, bỏ hai cạnh rộng."
+            },
+            {
+              "id": "opt4",
+              "text": "1176 m",
+              "values": [
+                "1176"
+              ],
+              "rationale": "Nhầm diện tích với nửa chu vi rồi nhân đôi: 588 × 2 = 1176."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD07_03_Q20261211_13",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "168 m",
+              "values": [
+                "168"
+              ],
+              "rationale": "Hiệu thời gian 82 − 12 = 70 giây; vận tốc 980 : 70 = 14; chiều dài 14 × 12 = 168 m."
+            },
+            {
+              "id": "opt2",
+              "text": "5880/41 m",
+              "values": [
+                "5880/41"
+              ],
+              "rationale": "Lấy 980 chia cho cả 82 giây thay vì hiệu 70 giây, rồi nhân12: 980 × 12 : 82 = 5880/41 m."
+            },
+            {
+              "id": "opt3",
+              "text": "1148 m",
+              "values": [
+                "1148"
+              ],
+              "rationale": "Cộng chiều dài cầu vào chiều dài tàu: 980 + 168 = 1148 m."
+            },
+            {
+              "id": "opt4",
+              "text": "14 m",
+              "values": [
+                "14"
+              ],
+              "rationale": "Tính được vận tốc 14 m/giây nhưng bỏ nhân 12, trả nhầm 14 m."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD11_03_N20261203_Cau_04",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "4 bạn",
+              "values": [
+                "4"
+              ],
+              "rationale": "Nếu mỗi tháng tối đa3bạn chỉ có36bạn; 38bạn bảo đảm một tháng ít nhất4bạn, và phân bố4,4,3,…,3 không có tháng5bạn."
+            },
+            {
+              "id": "opt2",
+              "text": "3 bạn",
+              "values": [
+                "3"
+              ],
+              "rationale": "Lấy phần nguyên của 38 : 12 = 3 dư2 và không tăng lên một đơn vị."
+            },
+            {
+              "id": "opt3",
+              "text": "5 bạn",
+              "values": [
+                "5"
+              ],
+              "rationale": "Lấy thương3 cộng số dư2 thành5; số dư không phải số người phải thêm vào một tháng."
+            },
+            {
+              "id": "opt4",
+              "text": "2 bạn",
+              "values": [
+                "2"
+              ],
+              "rationale": "Lấy số dư2 của phép chia38 : 12 làm mức bảo đảm."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD03_01_Q20261211_N17",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "520",
+              "values": [
+                "520"
+              ],
+              "rationale": "Hiệu8phần bằng416 nên một phần52; tổng10phần bằng520."
+            },
+            {
+              "id": "opt2",
+              "text": "468",
+              "values": [
+                "468"
+              ],
+              "rationale": "Tìm đúng số lớn468 nhưng quên cộng số bé52."
+            },
+            {
+              "id": "opt3",
+              "text": "52",
+              "values": [
+                "52"
+              ],
+              "rationale": "Tìm đúng số bé52 nhưng trả nhầm thành tổng."
+            },
+            {
+              "id": "opt4",
+              "text": "4160/9",
+              "values": [
+                "4160/9"
+              ],
+              "rationale": "Coi416là9phần thay vì8phần, rồi nhân10: 416 : 9 × 10 = 4160/9."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD07_01_Q20261211_01",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "136 km",
+              "values": [
+                "136"
+              ],
+              "rationale": "Hiệu quãng đường24km; thời gian24 : 12 = 2giờ; tổng quãng đường68 × 2 = 136km."
+            },
+            {
+              "id": "opt2",
+              "text": "68 km",
+              "values": [
+                "68"
+              ],
+              "rationale": "Nhầm khoảng cách12km từ trung điểm là hiệu hai quãng đường: 12 : 12 × 68 = 68km."
+            },
+            {
+              "id": "opt3",
+              "text": "24 km",
+              "values": [
+                "24"
+              ],
+              "rationale": "Lấy 2 × 12 = 24km là hiệu quãng đường rồi trả nhầm độ dàiAB."
+            },
+            {
+              "id": "opt4",
+              "text": "816 km",
+              "values": [
+                "816"
+              ],
+              "rationale": "Lấy tổng vận tốc68nhân thẳng khoảng cách12 mà không tìm thời gian: 68 × 12 = 816."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD10_01_N20261211_CM08_01",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "64 cm³",
+              "values": [
+                "64"
+              ],
+              "rationale": "Hai mặt có diện tích32nên một mặt16; cạnh4; thể tích4 × 4 × 4 = 64cm³."
+            },
+            {
+              "id": "opt2",
+              "text": "16 cm³",
+              "values": [
+                "16"
+              ],
+              "rationale": "Tìm đúng diện tích một mặt16 nhưng trả lời nhầm thành thể tích."
+            },
+            {
+              "id": "opt3",
+              "text": "96 cm³",
+              "values": [
+                "96"
+              ],
+              "rationale": "Tính diện tích toàn phần6 × 16 = 96rồi nhầm thành thể tích."
+            },
+            {
+              "id": "opt4",
+              "text": "512 cm³",
+              "values": [
+                "512"
+              ],
+              "rationale": "Lấy32 : 4 = 8làm cạnh rồi tính8³=512, nhầm hiệu hai mặt với diện tích xung quanh."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD11_01_UV04",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+2",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "14 ô",
+              "values": [
+                "14"
+              ],
+              "rationale": "Đường chéo qua14đường kẻ trong, trừ1giao điểm bị tính hai lần rồi cộng1ô đầu:14 − 1 + 1 = 14ô."
+            },
+            {
+              "id": "opt2",
+              "text": "15 ô",
+              "values": [
+                "15"
+              ],
+              "rationale": "Tính14lần vượt đường kẻ rồi cộng1ô đầu, không trừ lần đi đúng giao điểm."
+            },
+            {
+              "id": "opt3",
+              "text": "16 ô",
+              "values": [
+                "16"
+              ],
+              "rationale": "Dùng6 + 10 = 16mà không xử lý đường biên và điểm gặp đường kẻ."
+            },
+            {
+              "id": "opt4",
+              "text": "60 ô",
+              "values": [
+                "60"
+              ],
+              "rationale": "Lấy toàn bộ số ô6 × 10 = 60thay vì chỉ các ô có phần trong bị đường chéo đi qua."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "core_id": "CD13_01_CM20261211_02",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "mcq-v1",
+          "type": "MCQ",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked core calculation, full answer vector, uniqueness and three explicit error paths; independent teacher review pending.",
+          "correct_option_id": "opt1",
+          "options": [
+            {
+              "id": "opt1",
+              "text": "126 học sinh",
+              "values": [
+                "126"
+              ],
+              "rationale": "A chiếm20%và có72em; tổng360em; B chiếm35%nên có126em."
+            },
+            {
+              "id": "opt2",
+              "text": "72 học sinh",
+              "values": [
+                "72"
+              ],
+              "rationale": "Nhầm số học sinh nhómA là số học sinh nhómB."
+            },
+            {
+              "id": "opt3",
+              "text": "25,2 học sinh",
+              "values": [
+                "25.2"
+              ],
+              "rationale": "Lấy35%của riêng72em thay vì35%của tổng:72 × 35%=25,2."
+            },
+            {
+              "id": "opt4",
+              "text": "162 học sinh",
+              "values": [
+                "162"
+              ],
+              "rationale": "Tính số học sinh nhómC45% × 360 = 162rồi trả nhầm nhómB."
+            }
+          ]
+        },
+        {
+          "id": "tf-v1",
+          "type": "TRUE_FALSE",
+          "level": "+1",
+          "status": "ready",
+          "review_note": "Assistant checked four non-duplicate mathematical claims from source data/solution; independent teacher review pending.",
+          "statements": [
+            {
+              "id": "a",
+              "text": "Tổng số học sinh của ba nhóm là 360 em.",
+              "correct": true,
+              "rationale": "72 em ứng với20%; 72 : 20 × 100 = 360."
+            },
+            {
+              "id": "b",
+              "text": "Nhóm B có 126 học sinh.",
+              "correct": true,
+              "rationale": "35%của360là126học sinh."
+            },
+            {
+              "id": "c",
+              "text": "Nhóm C chiếm 35% tổng số học sinh.",
+              "correct": false,
+              "rationale": "C chiếm100% −20% −35% =45%."
+            },
+            {
+              "id": "d",
+              "text": "Nhóm B nhiều hơn nhóm A 35 học sinh.",
+              "correct": false,
+              "rationale": "B nhiều hơnA là126 −72 =54học sinh."
+            }
+          ],
+          "pdf_layout": {
+            "show_inline_box": false,
+            "answer_lines": 4,
+            "require_drawing_box": false
+          }
+        }
+      ]
+    },
+    {
+      "core_id": "CD10_02_N20261211_CM03_B01_01",
+      "default_variant_id": "source",
+      "variants": [
+        {
+          "id": "tf-v1",
+          "type": "TRUE_FALSE",
+          "level": "+2",
+          "status": "ready",
+          "review_note": "Assistant checked four non-duplicate mathematical claims from source data/solution; independent teacher review pending.",
+          "statements": [
+            {
+              "id": "a",
+              "text": "Mỗi khối lập phương nhỏ có thể tích 8000 cm³.",
+              "correct": true,
+              "rationale": "20 ×20 ×20 =8000cm³."
+            },
+            {
+              "id": "b",
+              "text": "Lớp dưới cùng của mô hình có 36 khối nhỏ.",
+              "correct": false,
+              "rationale": "Lớp thứ6có1+2+3+4+5+6=21khối, không phải6×6."
+            },
+            {
+              "id": "c",
+              "text": "Mô hình có tất cả 56 khối lập phương nhỏ.",
+              "correct": true,
+              "rationale": "Tổng sáu lớp1+3+6+10+15+21=56khối."
+            },
+            {
+              "id": "d",
+              "text": "Thể tích mô hình là 168000 cm³.",
+              "correct": false,
+              "rationale": "168000=21×8000chỉ là lớp đáy; toàn mô hình56×8000=448000cm³."
+            }
+          ],
+          "pdf_layout": {
+            "show_inline_box": false,
+            "answer_lines": 4,
+            "require_drawing_box": false
+          }
+        }
+      ]
+    }
+  ]
+}

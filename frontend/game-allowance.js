@@ -1,7 +1,7 @@
 (function (global) {
     'use strict';
 
-    const names = {duel:'Đấu trí', boss:'Boss chung', animal_race:'Đua Thú'};
+    const names = {duel:'Đấu trí', boss:'Boss chung', capture_flag:'Cướp Cờ'};
     const labels = {
         loading:'Đang kiểm tra lượt chơi. Em chờ một chút nhé.',
         error:'Chưa xem được số lượt chơi. Em có thể thử lại.',

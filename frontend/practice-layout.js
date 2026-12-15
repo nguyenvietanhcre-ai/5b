@@ -19,5 +19,11 @@
     addEventListener('resize',queue);window.visualViewport?.addEventListener('resize',queue);measure();
     stop=()=>{observer.disconnect();cancelAnimationFrame(frame);removeEventListener('resize',queue);window.visualViewport?.removeEventListener('resize',queue);};
   }
-  window.PracticeLayout={mount,unmount};
+  function setTime(node,value){
+    if(!node)return;let text=node.querySelector('[data-practice-time-value]');
+    if(!text){const icon=node.querySelector('svg')||document.createElementNS('http://www.w3.org/2000/svg','svg');if(!icon.hasAttribute('viewBox')){icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('width','16');icon.setAttribute('height','16');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','2');icon.setAttribute('aria-hidden','true');icon.innerHTML='<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>';}
+      text=document.createElement('span');text.dataset.practiceTimeValue='';node.replaceChildren(icon,text);}
+    text.textContent=value;
+  }
+  window.PracticeLayout={mount,unmount,setTime};
 })();

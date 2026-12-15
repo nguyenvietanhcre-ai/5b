@@ -45,7 +45,10 @@ Thumbs.db
 /cloudflare/wrangler.production-local.jsonc
 
 /backend/school-exam-data/
+/backend/.dictionary-video-local/
+/cloudflare/delta-manifest.json
 /backend/sgk-*-pack.json
+/backend/sgk-lesson-supplement-v1.json
 /cloudflare/clean-source-manifest.json
 /cloudflare/core-manifest.json
 /content/lesson-library-clean/

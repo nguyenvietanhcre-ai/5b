@@ -27,7 +27,11 @@ class StarfishMascotTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.directory.cleanup()
 
-    user = platform_tests.PlatformTests.user
+    def user(self,*args,**kwargs):
+        result=platform_tests.PlatformTests.user(self,*args,**kwargs)
+        from mascot_visual_fixture import own_all
+        own_all(result[0])
+        return result
 
     def test_saved_starfish_survives_login_and_is_seen_by_both_arena_players(self):
         owner, initial, login, password = self.user()

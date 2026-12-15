@@ -27,9 +27,8 @@ def owned(db,sid,id):
     r=db.execute('SELECT * FROM school_exam_attempts WHERE id=? AND student_id=?',(id,sid)).fetchone()
     if not r:raise api.APIError('Không tìm thấy bài của em.',404)
     return r
-def pinned_file(p,name,db=None):
-    expected=p.get('fileHashes',{}).get(name)
-    raw=db.school_source_file(name,expected) if hasattr(db,'school_source_file') else (D/name).read_bytes()
+def pinned_file(p,name):
+    raw=(D/name).read_bytes()
     if hashlib.sha256(raw).hexdigest()!=p.get('fileHashes',{}).get(name):raise api.APIError('Tệp của phiên bản đề này cần được khôi phục; chưa thể tải bản khác thay thế.',503)
     return raw
 def visible(row,db=None):
@@ -41,29 +40,66 @@ def visible(row,db=None):
     cursor=db.execute('SELECT position FROM school_exam_cursors WHERE attempt_id=?',(row['id'],)).fetchone() if db is not None else None
     result['index']=cursor[0] if cursor else 0
     attachments=uploads.metadata(db,row['id']) if db is not None else []
+    from .practice_assessment import school_paper,free_school_paper
+    from .practice_ai import wallet_eligible
+    p=school_paper(p) if db is not None and wallet_eligible(db,'school',row['id'],row['student_id']) else free_school_paper(p)
     qs=[];correct=0;graded=0
     expected=['5','15011','4','864','2/7','15','20','30']
     for i,q in enumerate(p['questions']):
         mode=q.get('responseMode') or ('essay' if p['kind']=='official' and i>=8 else 'choice' if q.get('options') else 'typed')
         item={'id':q.get('id',p['id']+'-legacy-'+str(i+1)),'revision':q.get('revision',1),'label':q['label'],'options':q.get('options',[]),'problem':q['problem'],
+              'assessment':q.get('assessment',{}),
               'prompt':q.get('prompt',[{'type':'text','text':q['problem']}]),'responseMode':mode,
               'attachments':[a for a in attachments if a['position']==i],
               'unit':q.get('unit') or (['tấn','cm³','cm','cm²','','phút','viên bi đỏ','m'][i] if p['id']=='cg-2025' and i<8 else ''),
               'sourceImages':[b['name'] for b in q.get('prompt',[]) if b['type']=='source-image'],
-              'sourceStatus':q.get('status','solved'),'missingSource':q.get('source',{}).get('missingSource',False),'sourceNote':q.get('source',{}).get('sourceNote',''),'questionClarification':q.get('source',{}).get('userClarification','')}
+              'sourceStatus':q.get('status','solved'),'missingSource':q.get('source',{}).get('missingSource',False),'sourceNote':q.get('source',{}).get('sourceNote',''),'questionClarification':q.get('source',{}).get('userClarification',''),'editorialNote':q.get('source',{}).get('editorialCorrection','')}
+        if q.get('nativeSource'):item.update(nativePrompt=q['nativePrompt'],nativeDiagrams=q.get('nativeDiagrams',[]),nativeSource=q['nativeSource'])
         if q.get('answerFields') is not None:
             item.update(originalLabel=q['originalLabel'],originalPosition=q['originalPosition'],difficulty=q['difficulty'],difficultyLabel=q['difficultyLabel'],section=q['section'],requiresExplanation=q['requiresExplanation'],answerInstruction=q['answerInstruction'],answerValues=catalogue.response_values(q,answers[i]),answerFields=[{k:f[k] for k in ('id','label','kind','unit')} for f in q['answerFields']])
+        if q.get('sourceVersionId') and p.get('cdncBank'):
+            from .cdnc_bank import annotate
+            explanation_fields=[f for f in item.get('answerFields',[])if f['kind']=='explanation']
+            annotate(db,q['sourceVersionId'],item,submitted=submitted)
+            if item.get('answerFields')is not None:item['answerFields'].extend(explanation_fields)
+            item['responseMode']=mode
+            item['isBankQuestion']=True
+            item['canSubmitExplanation']=bool(mode=='essay'and wallet_eligible(db,'school',row['id'],row['student_id']))
         if submitted:
             auto=mode!='essay' and q.get('grading',{}).get('mode')!='manual'
             if q.get('answerFields') is not None:ok,details=catalogue.response_result(q,answers[i]);item['answerChecks']=details
             else:
                 value=q['grading'].get('expected') if q.get('grading') else q['answer'] if p['kind']=='simulation' else expected[i] if i<8 else None
                 ok=norm(answers[i])==norm(value) if auto else None
+            if mode=='essay'and wallet_eligible(db,'school',row['id'],row['student_id']):
+                from .practice_assessment import school_answer_state
+                direct,text=school_answer_state(q,answers[i])
+                if direct or not text and not item['attachments']:ok=direct;auto=True
             correct+=int(ok is True);graded+=int(auto)
-            item.update(correct=ok,answer=q['answer'],method=clean_text(q['method']),steps=without_retry(q['steps']),rationales=q.get('rationales',[]))
+            item.update(correct=ok,answer=q['answer'],method=clean_text(q['method']),steps=[part for step in without_retry(q['steps']) for part in __import__('backend.solution_presentation',fromlist=['lines']).lines(step)],rationales=q.get('rationales',[]))
         qs.append(item)
     result['questions']=qs
     if submitted:result.update(correct=correct,graded=graded,ungraded=len(qs)-graded)
+    if submitted and p.get('cdncBank')and any(q.get('scoringRule')for q in p['questions']):
+        from .cdnc_variants import school_points
+        earned=[school_points(q,a)for q,a in zip(p['questions'],answers)]
+        for item,value in zip(qs,earned):item['earnedPoints']=str(value)if value is not None else None
+        result.update(score=float(sum(v for v in earned if v is not None)),maxScore=p['maxScore'],scorePending=any(v is None for v in earned))
+    from .practice_sessions import projection
+    if db is not None:result.update(projection(db,'school',row['id']))
+    if result.get('runState')=='running':
+        from datetime import datetime,timezone
+        result['dueAt']=datetime.fromtimestamp((result['serverTime']+result['remainingMs'])/1000,timezone.utc).isoformat().replace('+00:00','Z')
+    if db is not None and submitted:
+        from .practice_ai import attach
+        attach(db,'school',row['id'],result)
+    from .official_paper_access import summary_only,restrict
+    if submitted and summary_only(db,row['student_id'],p):
+        for item in result['questions']:restrict(item)
+        result['solutionMode']='summary'
+    if submitted:
+        from .practice_review import school_score,school_root
+        result.update(reviewScore=school_score(result),canRetake=True,rootExamId=school_root(db,row['id']) if db is not None else row['id'])
     return result
 def dispatch(handler,db,session,method,path,body):
     if getattr(handler.server,'native_python_backend',False) is not True:raise api.APIError('Không tìm thấy.',404)
@@ -72,10 +108,24 @@ def dispatch(handler,db,session,method,path,body):
     sid=session['student_id']
     if not sid:raise api.APIError('Hãy chọn hồ sơ con.',403)
     from .learning_update import membership
-    if membership(db,session) not in ('VIP+','SVip'):raise api.APIError('Đề theo trường dành cho VIP+.',403)
     grade,_=api.ensure_grade(db,sid,session['birth_year'])
-    if grade!=5:raise api.APIError('Đề theo trường dành cho khối 5.',403)
     base='/api/v1/school-exams'
+    match=re.fullmatch(base+r'/attempts/([a-f0-9]{32})/retake',path)
+    if match and method=='POST':
+        from .practice_review import school_retake
+        return school_retake(db,session,match[1],body)
+    match=re.fullmatch(base+r'/attempts/([a-f0-9]{32})/retake',path)
+    if match and method=='POST':
+        from .practice_review import school_retake
+        return school_retake(db,session,match[1],body)
+    if path==base+'/bank-status' and method=='GET':
+        if grade!=5:raise api.APIError('Đề theo trường dành cho khối 5.',403)
+        from .cdnc_school import status
+        return status(db,sid)
+    if path==base+'/bank-start' and method=='POST':
+        if grade!=5:raise api.APIError('Đề theo trường dành cho khối 5.',403)
+        from .cdnc_school import start
+        return start(db,session,body)
     if method=='GET' and path==base:
         schools={}
         for p in catalogue.load(db):
@@ -86,21 +136,34 @@ def dispatch(handler,db,session,method,path,body):
             info=completeness(p);year=str(p['year']);available=s['availability'].get(year)
             if available is None or info['completeSource'] or (info['exportableSource'] and not available['exportableSource']):s['availability'][year]=info
         for s in schools.values():s['years'].sort(reverse=True)
-        return {'schools':sorted(schools.values(),key=lambda s:(s['id']!='cau-giay',s['name'])),
+        from .practice_ai import history_states
+        ai_history=history_states(db,sid,'school')
+        from .practice_schools import project
+        return {'schools':project(list(schools.values())),
           'profile':json.loads((D/'profile.json').read_text(encoding='utf-8')),
-          'history':[{'id':r['id'],'title':json.loads(r['snapshot'])['title'],'submitted':bool(r['submitted_at'])} for r in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 30',(sid,))]}
+          'history':[{'id':r['id'],'title':json.loads(r['snapshot'])['title'],'submitted':bool(r['submitted_at']),**ai_history.get(r['id'],{})} for r in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 30',(sid,))]}
     m=re.fullmatch(base+r'/attempts/([a-f0-9]{32})/media/([a-z0-9-]+\.png)',path)
     if m and method=='GET':
         p=json.loads(owned(db,sid,m[1])['snapshot'])
         if m[2] not in p['pages']:raise api.APIError('Không tìm thấy.',404)
-        return {'_binary':pinned_file(p,m[2],db),'contentType':'image/png','disposition':'inline'}
+        return {'_binary':pinned_file(p,m[2]),'contentType':'image/png','disposition':'inline'}
     if method=='POST' and path==base+'/start':
+        body=dict(body);confirmation=body.pop('walletConfirmation',None)
         if set(body)!={'school','kind','year','requestKey'} or not isinstance(body['school'],str) or body['kind'] not in ('official','simulation') or not isinstance(body['requestKey'],str) or not re.fullmatch(r'[\w-]{8,80}',body['requestKey']):raise api.APIError('Yêu cầu không hợp lệ.')
+        if body['kind']!='official' and grade!=5:raise api.APIError('Đề theo trường dành cho khối 5.',403)
         key=body['requestKey'];r=db.execute('SELECT a.* FROM school_exam_attempts a JOIN school_exam_requests k ON k.attempt_id=a.id WHERE k.student_id=? AND k.request_key=?',(sid,key)).fetchone()
         if r:
             old=json.loads(r['snapshot'])
-            if old['kind']!=body['kind'] or old['year']!=body['year'] or old.get('school','cau-giay')!=body['school']:raise api.APIError('Yêu cầu đã dùng cho đề khác.',409)
+            from .practice_schools import find
+            former=find(old.get('school','cau-giay'));requested=find(body['school'])
+            same=former[0]==requested[0]if former and requested else old.get('school','cau-giay')==body['school']
+            if old['kind']!=body['kind'] or old['year']!=body['year'] or not same:raise api.APIError('Yêu cầu đã dùng cho đề khác.',409)
             return {'exam':visible(r,db)}
+        from .practice_schools import require
+        scope=require(body['school']);body['school']=scope[1]
+        from .signup_trials import current
+        if body['kind']!='official' and current(db,sid):raise api.APIError('Ưu đãi tài khoản mới chỉ xuất đề từ kho dùng thử tại mục Luyện tập.',403)
+        if body['kind']!='official' and membership(db,session)=='Free':raise api.APIError('Đề C2 CLC dành cho gói VIP trở lên.',403)
         if (body['kind']=='official' and type(body['year']) is not int) or (body['kind']=='simulation' and body['year'] is not None):raise api.APIError('Năm chưa có đề chính thức được mở.',404)
         candidates=[p for p in catalogue.load(db) if p['kind']==body['kind'] and p['school']==body['school'] and p['year']==body['year']]
         if not candidates:raise api.APIError('Năm chưa có đề chính thức được mở.',404)
@@ -111,15 +174,24 @@ def dispatch(handler,db,session,method,path,body):
         pending=db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NULL ORDER BY created_at DESC',(sid,)).fetchall()
         for r in pending:
             previous=json.loads(r['snapshot'])
-            if previous['kind']==body['kind'] and previous.get('school','cau-giay')==body['school'] and previous['year']==body['year'] and completeness(previous)['exportableSource'] and previous.get('presentation',{}).get('version')==catalogue.learning_manifest()['version']:
+            if previous['kind']==body['kind'] and previous.get('school','cau-giay')==body['school'] and previous['year']==body['year'] and completeness(previous)['exportableSource'] and previous.get('presentation',{}).get('version')==catalogue.presentation_version():
                 db.execute('INSERT INTO school_exam_requests VALUES (?,?,?)',(sid,key,r['id']))
                 return {'exam':visible(r,db)}
         last=db.execute('SELECT paper_id FROM school_exam_attempts WHERE student_id=? AND paper_id IN ('+','.join('?' for p in candidates)+') ORDER BY created_at DESC,id DESC LIMIT 1',(sid,*[p['id'] for p in candidates])).fetchone()
         fresh=[p for p in candidates if not last or p['id']!=last[0]]
         p=catalogue.learning_paper(secrets.choice(fresh or candidates));identity=secrets.token_hex(16);start=api.now()
+        p['schoolName']=scope[3]
         from .member_exports import debit
-        debit(db,sid,'exam_school','school:'+key,1)
+        wallet=None if body['kind']=='official' else 'exam_school'
+        if wallet:debit(db,sid,wallet,'school:'+key,1)
+        p['practiceWallet']=wallet
+        if wallet:
+            from .practice_assessment import school_paper
+            p=school_paper(p)
+        p['title']=('Đề chính thức' if body['kind']=='official' else 'Luyện trường')+' - '+p.get('schoolName',p['school'])+(' - '+str(p['year']) if body['kind']=='official' else '')+' - '+p['id']+'-'+identity[:6].upper()
         db.execute('INSERT INTO school_exam_attempts(id,student_id,request_key,paper_id,snapshot,answers,created_at,due_at) VALUES (?,?,?,?,?,?,?,?)',(identity,sid,key,p['id'],api.packed(p),api.packed(['']*len(p['questions'])),api.stamp(start),api.stamp(start+timedelta(minutes=p['duration']))))
+        from .practice_sessions import register
+        register(db,'school',identity,sid,api.stamp(start+timedelta(minutes=p['duration'])),p['duration']*60000)
         db.execute('INSERT INTO school_exam_requests VALUES (?,?,?)',(sid,key,identity))
         return {'exam':visible(owned(db,sid,identity),db)}
     m=re.fullmatch(base+r'/attempts/([a-f0-9]{32})(?:/attachments(?:/([a-f0-9]{32})(/remove)?)?)',path)
@@ -133,6 +205,7 @@ def dispatch(handler,db,session,method,path,body):
     m=re.fullmatch(base+r'/attempts/([a-f0-9]{32})(?:/(save|submit|pdf|pdf-solutions|answers|cursor|scratch))?',path)
     if not m:raise api.APIError('Không tìm thấy.',404)
     r=owned(db,sid,m[1]);action=m[2]
+    if grade!=5 and json.loads(r['snapshot'])['kind']!='official':raise api.APIError('Đề theo trường dành cho khối 5.',403)
     if method=='GET' and not action:return {'exam':visible(r,db)}
     if action=='scratch':
         from .school_scratchpads import access
@@ -144,13 +217,9 @@ def dispatch(handler,db,session,method,path,body):
     if method=='GET' and action in ('pdf','pdf-solutions'):
         p=json.loads(r['snapshot']);suffix='-solutions' if action=='pdf-solutions' else ''
         if not completeness(p)['exportableSource']:raise api.APIError('Bài này lưu theo bản nguồn chưa đủ câu. Hãy chọn lại Trường → Năm để mở bản đầy đủ; bài làm cũ vẫn được giữ.',409)
-        raw=pinned_file(p,p.get('sourcePdf',p['id']+'.pdf'),db)
-        if p.get('presentation'):
-            from .school_solution_pdf import render_questions
-            raw=render_questions(p,lambda name:pinned_file(p,name,db))
-        if suffix:
-            from .school_solution_pdf import render
-            raw=render(p,raw)
+        from .school_solution_pdf import render_common
+        from .official_paper_access import summary_only
+        raw=render_common(p,lambda name:pinned_file(p,name),include_solutions=bool(suffix),summary_only=summary_only(db,sid,p))
         return {'_binary':raw,'contentType':'application/pdf','disposition':'attachment; filename="5BMath-'+p['id']+suffix+'.pdf"'}
     if method=='POST' and action=='answers':
         if set(body)!={'position','answer','revision'} or type(body['position']) is not int or not isinstance(body['answer'],str):raise api.APIError('Câu hỏi không hợp lệ.')
@@ -160,7 +229,9 @@ def dispatch(handler,db,session,method,path,body):
         answers[position]=body['answer'];body={'answers':answers,'revision':body['revision']};action='save'
     if method=='POST' and action in ('save','submit'):
         if set(body)!={'answers','revision'} or type(body['revision']) is not int or not isinstance(body['answers'],list):raise api.APIError('Dữ liệu bài làm không hợp lệ.')
-        p=json.loads(r['snapshot']);answers=body['answers']
+        from .practice_assessment import school_paper,free_school_paper
+        from .practice_ai import wallet_eligible
+        p=school_paper(json.loads(r['snapshot'])) if wallet_eligible(db,'school',r['id'],sid) else free_school_paper(json.loads(r['snapshot']));answers=body['answers']
         if len(answers)!=len(p['questions']) or any(not isinstance(a,str) or len(a)>(catalogue.response_limit(q) if q.get('answerFields') is not None else 20000 if q.get('responseMode')=='essay' or p['kind']=='official' and i>=8 else 2000) for i,(a,q) in enumerate(zip(answers,p['questions']))):raise api.APIError('Đáp án quá dài hoặc thiếu câu.')
         for a,q in zip(answers,p['questions']):
             if q.get('answerFields') is not None:catalogue.response_values(q,a)
@@ -169,11 +240,16 @@ def dispatch(handler,db,session,method,path,body):
             if action=='submit' and json.loads(r['answers'])==answers:return {'exam':visible(r,db)}
             raise api.APIError('Bài đã nộp.',409)
         if body['revision']!=r['revision']:raise api.APIError('Bài được sửa ở cửa sổ khác. Hãy tải lại trước khi sửa tiếp.',409)
-        if api.stamp()>r['due_at']:
+        from .practice_sessions import expired,finish
+        if expired(db,'school',r['id'],r['due_at']):
             # Preserve last saved answers, close without accepting late edits.
             db.execute('UPDATE school_exam_attempts SET submitted_at=?,revision=revision+1 WHERE id=?',(api.stamp(),r['id']))
         else:
             saved=db.execute('UPDATE school_exam_attempts SET answers=?,revision=revision+1,submitted_at=? WHERE id=? AND revision=? AND submitted_at IS NULL',(api.packed(answers),api.stamp() if action=='submit' else None,r['id'],body['revision']))
             if saved.rowcount!=1:raise api.APIError('Bài đã được thay đổi. Hãy tải lại.',409)
+        if action=='submit' or owned(db,sid,r['id'])['submitted_at']:
+            finish(db,'school',r['id'])
+            from .practice_ai import school_enqueue
+            school_enqueue(db,owned(db,sid,r['id']))
         return {'exam':visible(owned(db,sid,r['id']),db)}
     raise api.APIError('Phương thức không hợp lệ.',405)

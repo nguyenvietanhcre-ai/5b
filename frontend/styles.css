@@ -1,4 +1,140 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+/* Be Vietnam Pro: same weights/subsets, self-hosted under SIL OFL. */
+/* vietnamese */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-dc085e2fba3414e5.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-f7a2811e471c2973.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-03d1b589cff172e1.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-86341610cbe907ee.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-947d592eb7676914.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-b621f77d35f77702.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-97658c6f9a384f29.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-20cc75daeaaaa0fa.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-9503dec2a7c532c8.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-4f58af2d1c3e28a9.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-33d57e5bd840b039.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-a193dd87699bd2e1.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-26b241d1d5f489c8.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-85a2008e6d5f2381.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(fonts/be-vietnam-pro-7c5d0871188c0933.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 
 .page-loader { display:none; }
 .page-loading .page-loader {
@@ -541,3 +677,26 @@ dialog::backdrop { background: #203a3280; }
 .practice-question-text p+p,.group-question-content p+p{margin-top:.6rem}
 .answer>span,.sgk-choice>span,.group-choices label>span{min-width:0;line-height:1.7;overflow-wrap:anywhere}
 .sgk-question .solution-diagram-figure,.group-question-content .solution-diagram-figure{max-width:760px}
+/* Wallet practice and complete boss awards. */
+.practice-wallet-cards{align-items:start}.practice-wallet-cards>section{min-width:0}.practice-wallet{padding:12px;border-radius:12px;background:#edf3e9;color:var(--green,#1f6248);font-weight:700;overflow-wrap:anywhere}.practice-wallet-cards .field{display:grid;gap:7px;margin:14px 0}.practice-wallet-cards input,.practice-wallet-cards select{width:100%;max-width:100%;min-width:0}.practice-wallet-cards select{white-space:normal}.practice-levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border:1px solid #c5d5bf;border-radius:14px;margin:14px 0}.practice-levels[hidden],#practice-official-fields[hidden]{display:none}.practice-levels legend{padding:0 5px;font-weight:700}.practice-levels .btn{display:flex;flex-direction:column;gap:3px;min-height:56px;min-width:0}.practice-levels .btn small{font-size:12px}.practice-levels p{grid-column:1/-1;margin:4px 0;font-size:12px}.practice-levels [aria-pressed=true]{box-shadow:inset 0 0 0 2px #1f6248;background:#edf3e9}.practice-wallet-cards [aria-disabled=true]{opacity:.56;cursor:not-allowed}.practice-wallet-cards>section>.btn{width:100%;min-height:48px}.practice-quote{min-height:48px;font-size:13px;overflow-wrap:anywhere}.practice-lock-hint{position:fixed;z-index:10000;max-width:min(320px,calc(100vw - 16px));padding:10px 13px;border-radius:12px;background:#203a32;color:#fff9ed;font-size:13px;line-height:1.5;box-shadow:0 5px 18px #203a3233;pointer-events:none}.boss-badge-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;max-width:100%;min-width:0}.boss-badge-strip img,body.learning-mode .boss-badge-strip img{display:block;flex:0 0 auto;width:38px;height:38px;max-width:100%;object-fit:contain;aspect-ratio:1;background:none;border:0;border-radius:0}.garden-podium .boss-badge-strip img{width:27px;height:27px}.personal-identity>.boss-badge-strip{flex-basis:100%;justify-content:flex-start}.group-board-row .boss-badge-strip{justify-content:flex-start}.boss-decor-item>img,body.learning-mode .boss-decor-item>img{width:min(100%,150px);height:150px;object-fit:contain;aspect-ratio:auto}.practice-wallet-cards [aria-disabled=true]:focus-visible{outline:3px solid #ffbe73;outline-offset:3px}
+@media(max-width:720px){.practice-wallet-cards{grid-template-columns:1fr}.practice-wallet-cards>section{width:100%}.boss-badge-strip img,body.learning-mode .boss-badge-strip img{width:32px;height:32px}}
+
+/* 04/12: ten evolution forms, consistent plans and practice controls. */
+.pet-evolution-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:20px 0}
+.pet-evolution-grid .pet-evolution-form{display:flex;flex-direction:column;align-items:center;margin:0;padding:8px;background:var(--cream,#FFF9ED);border-radius:16px;min-width:0}
+.pet-evolution-form .mascot-portrait,.pet-evolution-form img{width:100%;height:145px;object-fit:contain;max-width:100%}
+.pet-evolution-form figcaption{font-weight:700;margin-top:8px}
+.practice-wallet-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:20px}
+.practice-wallet-cards>section{display:flex;flex-direction:column;gap:12px;border-top:5px solid #1F6248}
+.practice-wallet-cards>section h2,.practice-wallet-cards>section p{margin:0}
+.practice-levels{display:flex;flex-wrap:wrap;gap:10px;border:0;padding:0}
+.practice-levels legend{margin-bottom:8px;font-weight:700}.practice-levels .btn{flex:1;min-height:48px}
+.practice-levels .btn[aria-pressed="true"]{background:#1F6248;color:white;border:3px solid #FFBE73;box-shadow:0 0 0 2px #1F6248}
+.subscription-plans>.plan{order:0!important}.subscription-plans{align-items:stretch}
+.lesson-sgk-meta{display:grid;gap:12px}.lesson-sgk-meta div{display:grid;grid-template-columns:130px 1fr;gap:14px}.lesson-sgk-meta dt{font-weight:700}.lesson-sgk-meta dd{margin:0}
+@media(max-width:650px){.pet-evolution-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pet-evolution-form img{height:125px}.practice-wallet-cards{grid-template-columns:1fr}.lesson-sgk-meta div{grid-template-columns:1fr;gap:3px}}
+
+img[src*="/boss-decor/"]{mix-blend-mode:multiply;object-fit:contain!important;aspect-ratio:auto!important}
+.practice-leave-dialog{border:2px solid #1F6248;border-radius:24px;background:#FFF9ED;color:#203A32;padding:28px;width:min(480px,calc(100vw - 32px))}
+.practice-leave-dialog::backdrop{background:rgba(17,44,33,.65)}
+.study-solution-paragraph{line-height:1.8;margin:8px 0}.school-detail>p{white-space:pre-line;line-height:1.8}

@@ -30,7 +30,7 @@ def safe_error_report(error):
             category = 'cpu_limit'
             break
         current = current.__cause__ or current.__context__
-    frames = traceback.extract_tb(error.__traceback__, limit=8)
+    frames = traceback.extract_tb(error.__traceback__)[-8:]
     return {'event': '5bmath_backend_error', 'category': category, 'errorType': type(error).__name__,
             'frames': [{'file': PurePath(frame.filename).name, 'function': frame.name, 'line': frame.lineno} for frame in frames]}
 
@@ -83,7 +83,7 @@ def install():
     original_hash = platform_api.password_hash
     original_verify = platform_api.verify_password
     original_limit = platform_api.limit_auth
-    original_pin_hash=family_accounts._hash_pin
+    original_pin_hash=getattr(family_accounts,'_hash_pin',None)
 
     def cached_pin_hash(value,parent=False):
         scope=REQUEST_SCOPE.get();key=('family-pin-hash',value,parent)
@@ -101,6 +101,9 @@ def install():
             return original_hash(password)
         key = ('hash', password)
         if key not in scope.crypto:
+            if scope.transaction:
+                from sqlite_storage import NeedsExternal
+                raise NeedsExternal(key,lambda:original_hash(password))
             scope.crypto[key] = original_hash(password)
         return scope.crypto[key]
 
@@ -111,7 +114,8 @@ def install():
         key = ('verify', password, credential)
         if key not in scope.crypto:
             if scope.transaction:
-                raise platform_api.APIError('Thông tin đăng nhập vừa thay đổi. Hãy đăng nhập lại.', 401)
+                from sqlite_storage import NeedsExternal
+                raise NeedsExternal(key,lambda:original_verify(password,credential))
             scope.crypto[key] = original_verify(password, credential)
         return scope.crypto[key]
 
@@ -126,4 +130,4 @@ def install():
     platform_api.password_hash = staff_api.password_hash = cached_hash
     platform_api.verify_password = staff_api.verify_password = cached_verify
     platform_api.limit_auth = staff_api.limit_auth = limited_once
-    family_accounts._hash_pin=cached_pin_hash
+    if original_pin_hash is not None:family_accounts._hash_pin=cached_pin_hash

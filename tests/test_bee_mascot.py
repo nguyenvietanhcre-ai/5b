@@ -27,7 +27,11 @@ class BeeMascotTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.directory.cleanup()
 
-    user = platform_tests.PlatformTests.user
+    def user(self,*args,**kwargs):
+        result=platform_tests.PlatformTests.user(self,*args,**kwargs)
+        from mascot_visual_fixture import own_all
+        own_all(result[0])
+        return result
 
     def test_bee_selection_survives_login_and_opponent_room_state(self):
         bee, initial, login, password = self.user()

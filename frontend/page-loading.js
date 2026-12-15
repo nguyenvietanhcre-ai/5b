@@ -14,7 +14,7 @@
         if(finished)return;
         finished=true;
         clearTimeout(timer);
-        timer=setTimeout(hide,Math.max(0,500-(performance.now()-started)));
+        hide();
     };
     window.PageLoading={finish};
     // A failed script or an unavailable API must never leave a permanent cover.

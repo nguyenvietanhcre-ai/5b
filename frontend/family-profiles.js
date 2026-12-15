@@ -36,15 +36,17 @@
     return img;
   }
   function destination(s = state) {
-    if (!s.authenticated || s.onboarding?.needsParentPin || s.onboarding?.needsChild || !s.children?.length) return '/gia-dinh/';
+    if (!s.authenticated || s.onboarding?.needsPassword) return '/gia-dinh/';
+    if (isParent(s) && s.scope === 'parent_full') return '/gia-dinh/?view=parent';
+    if (s.onboarding?.needsChild || !s.children?.length) return '/gia-dinh/';
     return isParent(s) ? '/gia-dinh/?view=parent' : profileOf(s).type === 'child' ? '/tai-khoan/' : '/gia-dinh/';
   }
   function renderHost(host) {
-    const signature = JSON.stringify([Boolean(state.authenticated),profileOf(),state.children?.map(child => [child.id,child.nickname,child.name,child.avatarUrl,child.mascotCode])]);
+    const signature = JSON.stringify([Boolean(state.authenticated),Boolean(state.onboarding?.needsPassword),profileOf(),state.children?.map(child => [child.id,child.nickname,child.name,child.avatarUrl,child.mascotCode])]);
     if (host.dataset.familyProfileSignature === signature) return;
     host.dataset.familyProfileSignature = signature;
-    host.replaceChildren(); host.hidden = !state.authenticated;
-    if (!state.authenticated) return;
+    host.replaceChildren(); host.hidden = !state.authenticated || Boolean(state.onboarding?.needsPassword);
+    if (!state.authenticated || state.onboarding?.needsPassword) return;
     const profile = profileOf(), b = el('button', undefined, 'family-profile-trigger'); b.type = 'button';
     const label = isParent() ? (host.classList.contains('app-bottom-profile')?'Phụ huynh':'Góc Phụ Huynh') : profile.type === 'profiles' ? 'Chọn hồ sơ' : childOf(profile)?.nickname || childOf(profile)?.name || 'Góc Học Tập';
     b.setAttribute('aria-haspopup','dialog'); b.setAttribute('aria-label', label + ' — Chuyển hồ sơ');
@@ -70,7 +72,7 @@
     close(); emit('family-access-invalidated',{reason,state});
   }
   function request(action, data, {signal, expectedContext}={}) {
-    const cancel=data===undefined&&(['cart','cart/catalog','parent/game-limits'].includes(action)||/^children\/game-limits\?childId=\d+$/.test(action))?signal:undefined;
+    const cancel=data===undefined?signal:undefined;
     const next=requestQueue.then(() => {
       if (typeof expectedContext === 'string' && state.context !== expectedContext) {
         const error = new Error('Hồ sơ đã thay đổi. Vui lòng mở lại hồ sơ.');
@@ -79,7 +81,7 @@
       }
       return performRequest(action,data,cancel);
     });
-    requestQueue=next.catch(() => {}); return next;
+    if(data!==undefined||action==='state')requestQueue=next.catch(() => {}); return next;
   }
   async function performRequest(action, data, signal) {
     if(signal?.aborted)throw signal.reason;
@@ -89,7 +91,7 @@
     const cancel=()=>controller.abort(signal.reason);
     signal?.addEventListener('abort',cancel,{once:true});
     try {
-      const response = await fetch('/api/family/' + action,{method:data === undefined ? 'GET' : 'POST',credentials:'same-origin',cache:'no-store',headers,body:data === undefined ? undefined : JSON.stringify(data),signal:controller.signal});
+      const response = await (window.SharedRequests?.fetch||fetch)('/api/family/' + action,{requestIdentity:revision+':'+state.context,method:data === undefined ? 'GET' : 'POST',credentials:'same-origin',cache:'no-store',headers,body:data === undefined ? undefined : JSON.stringify(data),signal:controller.signal});
       let result; try { result=await response.json(); } catch { throw new Error('Máy chủ chưa sẵn sàng. Vui lòng thử lại.'); }
       if(signal?.aborted)throw signal.reason;
       if (started !== revision) { const e = new Error('Hồ sơ đã thay đổi. Vui lòng mở lại hồ sơ.'); e.familyAccessChanged = true; throw e; }
@@ -101,7 +103,7 @@
       }
       if (action === 'config') { config = result; return result; }
       const before = state; if (action === 'state' && result && typeof result === 'object') beforeRead.set(result,before); accept(result);
-      if (data !== undefined && (before.context !== state.context || ['register','login','logout','devices/logout-all','password'].includes(action))) channel?.postMessage({type:'changed',source});
+      if (data !== undefined && (before.context !== state.context || ['register','login','logout','devices/logout-all','password','password/setup','password/reset/confirm'].includes(action))) channel?.postMessage({type:'changed',source});
       return result;
     } catch (error) {
       if(signal?.aborted)throw signal.reason;
@@ -138,7 +140,7 @@
     const x = el('button','×','family-profile-close'); x.type='button'; x.setAttribute('aria-label','Đóng chọn hồ sơ'); x.onclick = close; head.append(h,x); dialog.append(head);
   }
   function picker() {
-    selected = null; header('Mình dùng hồ sơ nào?'); dialog.append(el('p','Chọn hồ sơ của mình. Hồ sơ có PIN sẽ yêu cầu xác nhận.','family-profile-help'));
+    selected = null; header('Mình dùng hồ sơ nào?'); dialog.append(el('p','Chọn hồ sơ của con để vào học. Góc Phụ Huynh được bảo vệ bằng mật khẩu.','family-profile-help'));
     const grid = el('div',undefined,'family-profile-grid');
     const profiles = [...(!state.device?.childOnly ? [{type:'parent'}] : []),...(state.children || []).map(child => ({type:'child',childId:child.id}))];
     const active=profileOf();
@@ -148,7 +150,7 @@
       b.append(avatar(profile),el('strong',profile.type==='parent'?'Góc Phụ Huynh':child?.nickname||child?.name||'Con'));
       if(child)b.append(el('span','Lớp '+child.grade));
       if(current){b.disabled=true;b.classList.add('is-current');b.setAttribute('aria-current','true');b.setAttribute('aria-label',(profile.type==='parent'?'Góc Phụ Huynh':child?.nickname||child?.name||'Con')+' — hồ sơ đang mở');}
-      else b.onclick=()=>pinForm(profile);
+      else b.onclick=()=>passwordForm(profile);
       grid.append(b);
     });
     dialog.append(grid); (dialog.querySelector('.family-profile-choice:not(:disabled)')||dialog.querySelector('.family-profile-close'))?.focus();
@@ -162,26 +164,26 @@
     }catch(error){
       if(!dialog.open)return;
       header('Chưa thể mở hồ sơ');dialog.append(el('p',error.message,'family-profile-error'));
-      const retry=el('button','Thử lại');retry.type='button';retry.onclick=async()=>{try{await refresh();if(dialog.open)pinForm(profile);}catch(e){dialog.querySelector('.family-profile-error').textContent=e.message;}};
-      const back=el('button','Chọn hồ sơ khác','family-profile-back');back.type='button';back.onclick=picker;dialog.append(retry,back);retry.focus();
+      const retry=el('button','Thử lại','btn dark');retry.type='button';retry.onclick=async()=>{try{await refresh();if(dialog.open)passwordForm(profile);}catch(e){dialog.querySelector('.family-profile-error').textContent=e.message;}};
+      const back=el('button','Chọn hồ sơ khác','btn outline secondary family-profile-back');back.type='button';back.onclick=picker;dialog.append(retry,back);retry.focus();
     }
   }
-  function pinForm(profile) {
+  function passwordForm(profile) {
     selected = profile; const parent = profile.type === 'parent', child = childOf(profile);
     header(parent ? 'Mở Góc Phụ Huynh' : 'Mở góc học của ' + (child?.nickname || child?.name || 'con'));
-    if (parent && !state.parentPinSet) { dialog.append(el('p','Ba mẹ cần thiết lập PIN phụ huynh trước.')); const go = el('a','Thiết lập PIN phụ huynh'); go.href='/gia-dinh/'; dialog.append(go); go.focus(); return; }
-    if (!parent && child && !child.pinSet) return selectWithoutPin(profile);
-    const form = el('form',undefined,'family-profile-pin-form'), label = el('label'), input = el('input');
-    label.append(el('span',parent ? 'PIN phụ huynh · 6 số' : 'PIN của con')); input.type='password'; input.name='pin'; input.inputMode='numeric'; input.autocomplete='off'; input.required=true; input.maxLength=6; input.pattern=parent ? '[0-9]{6}' : '[0-9]{4,6}'; label.append(input);
-    const help = el('p',parent ? 'PIN mở các chức năng quản lý của ba mẹ.' : 'Dùng PIN riêng của hồ sơ này.','family-profile-help');
+    if (!parent && child) return selectWithoutPin(profile);
+    if (!state.parentPasswordSet) {dialog.append(el('p','Ba mẹ cần thiết lập mật khẩu 5BMath qua liên kết xác nhận email. Không nhập mật khẩu Google.'));const go=el('a','Thiết lập mật khẩu 5BMath','btn dark');go.href='/gia-dinh/?mode=forgot';dialog.append(go);go.focus();return;}
+    const form=el('form',undefined,'family-profile-pin-form'),label=el('label'),input=el('input');
+    label.append(el('span','Mật khẩu 5BMath'));input.type='password';input.name='password';input.autocomplete='current-password';input.required=true;input.maxLength=128;label.append(input);
+    const help=el('p','Nhập mật khẩu tài khoản để mở các chức năng quản lý của ba mẹ.','family-profile-help');
     const error = el('p',undefined,'family-profile-error'); error.setAttribute('role','alert');
-    const submit = el('button',parent ? 'Mở Góc Phụ Huynh' : 'Vào góc học'); submit.type='submit';
-    const back = el('button','Chọn hồ sơ khác','family-profile-back'); back.type='button'; back.onclick=picker;
-    form.append(label,help,error,submit,back); dialog.append(form);
+    const submit = el('button',parent ? 'Mở Góc Phụ Huynh' : 'Vào góc học','btn dark'); submit.type='submit';
+    const back = el('button','Chọn hồ sơ khác','btn outline secondary family-profile-back'); back.type='button'; back.onclick=picker;
+    const actions=el('div',undefined,'family-profile-pin-actions');actions.append(submit,back);form.append(label,help,error,actions); dialog.append(form);
     let submitting = false;
     form.onsubmit=async event => { event.preventDefault(); if (submitting || !form.reportValidity()) return; submitting=true; submit.disabled=true; error.textContent='';
       try {
-        const previous = state, result = await request(parent ? 'parent/unlock' : 'select', parent ? {pin:input.value} : {childId:child.id,pin:input.value});
+        const previous = state, result = await request(parent ? 'parent/unlock' : 'select', parent ? {password:input.value} : {childId:child.id});
         const callback = afterUnlock; input.value=''; close(); emit('family-profile-changed',{state,previous});
         if (callback) await callback(result); else navigate(destination());
       } catch (e) { if (form.isConnected) { error.textContent=e.message; input.select(); input.focus(); } }
@@ -190,9 +192,10 @@
   }
   function open(options = {}) {
     if (!state.authenticated) { navigate('/gia-dinh/'); return; }
+    if (state.onboarding?.needsPassword) {close();navigate('/gia-dinh/');return;}
     ensureDialog(); opener = document.activeElement; afterUnlock = options.onSuccess || (options.stay ? () => {} : null);
     if (!dialog.open) dialog.showModal();
-    if (options.target === 'parent') pinForm({type:'parent'}); else if (options.target?.type) pinForm(options.target); else picker();
+    if (options.target === 'parent') passwordForm({type:'parent'}); else if (options.target?.type) passwordForm(options.target); else picker();
   }
   async function initialize(options = {}) {
     if (options.navigate) navigate=options.navigate;

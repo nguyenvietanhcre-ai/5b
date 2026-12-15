@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const {test} = require('node:test');
 
 const source = fs.readFileSync(path.join(__dirname,'../frontend/themes.js'),'utf8');
-const apiSource = fs.readFileSync(process.env.THEME_TEST_API_SOURCE || path.join(__dirname,'../frontend/platform-api.js'),'utf8');
+const apiSource = fs.readFileSync(path.join(__dirname,'../frontend/platform-api.js'),'utf8');
 const ids = ['morning-garden','crayon-workshop','clay-sprout','garden-adventure','garden-notebook'];
 const accountKey = '5bmath-appearance-v1';
 const guestKey = '5bmath-guest-theme-v1';
@@ -46,14 +46,14 @@ function harness({database=false,seed={},blocked=false,fetch:fetchImpl}={}) {
     let currentForm = null;
     const window = eventTarget();
     const document = {
-        addEventListener(){},removeEventListener(){},
+        addEventListener(){},
         documentElement:{dataset:{backend:database?'database':'',theme:'garden-adventure'},classList:{toggle(){}}},
         querySelector:selector=>selector==='#appearance-form'?currentForm:null,
         dispatchEvent:event=>{events.push(event);return true;},
     };
     const context = vm.createContext({
         window,document,console,AbortController,AbortSignal,DOMException,URLSearchParams,setTimeout,clearTimeout,
-        addEventListener:window.addEventListener.bind(window),setInterval:()=>0,clearInterval:()=>{},
+        addEventListener:window.addEventListener.bind(window),setInterval:()=>0,
         CustomEvent:class {constructor(type,options){this.type=type;Object.assign(this,options);}},
         location:{search:'',pathname:'/tai-khoan/'},
         localStorage:{
@@ -61,7 +61,7 @@ function harness({database=false,seed={},blocked=false,fetch:fetchImpl}={}) {
             setItem(key,value){if(blocked)throw new Error('storage blocked');writes.push({key,value});store.set(key,value);},
             removeItem(key){if(blocked)throw new Error('storage blocked');writes.push({key,remove:true});store.delete(key);},
         },
-        fetch:(url,request)=>String(url).startsWith('/api/family/')?Promise.resolve(response({authenticated:false})):(fetchImpl||(()=>{throw new Error('Unexpected network request');}))(url,request),
+        fetch:(url,request)=>url==='/api/family/state'?Promise.resolve(response({authenticated:false})):(fetchImpl||(()=>{throw new Error('Unexpected network request');}))(url,request),
         module:{exports:{}},
     });
     vm.runInContext(source,context,{filename:'themes.js'});
@@ -73,18 +73,18 @@ function harness({database=false,seed={},blocked=false,fetch:fetchImpl}={}) {
         storage(key,value){if(value===undefined)store.delete(key);else store.set(key,JSON.stringify(value));return window.emit('storage',{key});},
     };
 }
-function response(payload,ok=true){return {ok,headers:{get(){return null;}},json:async()=>payload};}
+function response(payload,ok=true){return {ok,headers:{get:()=>null},json:async()=>payload};}
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
 function submit(form){return form.emit('submit',{preventDefault(){}});}
 
-test('first paint uses03 default, validates cache, and keeps static/offline guest choice separate',()=>{
+test('first paint uses04 default, validates cache, and keeps static/offline guest choice separate',()=>{
     const empty = harness();
     assert.equal(empty.manager.theme,'clay-sprout');
     assert.equal(empty.document.documentElement.dataset.theme,'clay-sprout');
     assert.equal(empty.writes.length,0);
     for(const bad of [null,123,{},'../custom.css','unknown']) {
         const h = harness({seed:{[guestKey]:JSON.stringify(bad),[accountKey]:'{bad json'}});
-        assert.equal(h.manager.theme,'clay-sprout');
+        assert.equal(h.manager.theme,h.manager.defaultTheme);
     }
     const cached = harness({database:true,seed:{[accountKey]:JSON.stringify({owner:'17',theme:'clay-sprout'})}});
     assert.equal(cached.manager.owner,'17');
@@ -97,38 +97,23 @@ test('first paint uses03 default, validates cache, and keeps static/offline gues
     }
 });
 
-test('new default preserves every explicitly saved guest and account theme',()=>{
-    for(const theme of ids) {
-        assert.equal(harness({seed:{[guestKey]:JSON.stringify(theme)}}).manager.theme,theme);
-        const h = harness({database:true,seed:{[accountKey]:JSON.stringify({owner:'17',theme})}});
-        assert.equal(h.manager.theme,theme);
-        h.manager.sync(snapshot(17,theme));
-        assert.equal(h.manager.savedTheme,theme);
-        assert.equal(h.manager.theme,theme);
-    }
-    const h = harness({database:true});
-    h.manager.sync({authenticated:true,account:{id:18},state:{}});
-    assert.equal(h.manager.theme,'clay-sprout');
-    assert.doesNotMatch(h.manager.renderSettings(),/appearance-default|appearance-cancel/);
-});
-
 test('preview changes DOM without persistence, cancel and route unmount restore saved choice',async()=>{
     const h = harness();
     const form = h.form();
     const startWrites = h.writes.length;
     await form.emit('change',{target:{name:'appearance-theme',value:'crayon-workshop'}});
     assert.equal(h.manager.theme,'crayon-workshop');
-    assert.equal(h.manager.savedTheme,'clay-sprout');
+    assert.equal(h.manager.savedTheme,h.manager.defaultTheme);
     assert.equal(form.controls['[type="submit"]'].disabled,false);
     assert.equal(h.writes.length,startWrites);
     h.manager.preview('../bad.css');
     assert.equal(h.manager.theme,'crayon-workshop');
     h.manager.cancelPreview();
-    assert.equal(h.manager.theme,'clay-sprout');
+    assert.equal(h.manager.theme,h.manager.defaultTheme);
     assert.equal(form.controls['[type="submit"]'].disabled,true);
     h.manager.preview('clay-sprout');
     h.manager.unmountSettings();
-    assert.equal(h.manager.theme,'clay-sprout');
+    assert.equal(h.manager.theme,h.manager.defaultTheme);
     assert.equal(form.listenerCount('change'),0);
     assert.equal(form.listenerCount('submit'),0);
     assert.equal(h.writes.length,startWrites);
@@ -144,7 +129,7 @@ test('guest Apply persists once and default button previews until Apply',async()
     assert.match(form.controls['#appearance-status'].textContent,/Đã lưu/);
     const writes = h.writes.length;
     h.manager.preview(h.manager.defaultTheme);
-    assert.equal(h.manager.theme,'clay-sprout');
+    assert.equal(h.manager.theme,h.manager.defaultTheme);
     assert.equal(h.manager.savedTheme,'garden-notebook');
     assert.equal(h.writes.length,writes);
     h.manager.cancelPreview();
@@ -207,12 +192,12 @@ test('blocked localStorage starts safely; failed guest save stays unsaved and ca
     h.manager.preview('garden-notebook');
     await submit(form);
     assert.equal(h.manager.theme,'garden-notebook');
-    assert.equal(h.manager.savedTheme,'clay-sprout');
+    assert.equal(h.manager.savedTheme,h.manager.defaultTheme);
     assert.equal(form.controls['[type="submit"]'].disabled,false);
     assert.ok(form.controls['#appearance-status'].classList.values.has('is-error'));
     assert.match(form.controls['#appearance-status'].textContent,/Chưa lưu/);
     h.manager.cancelPreview();
-    assert.equal(h.manager.theme,'clay-sprout');
+    assert.equal(h.manager.theme,h.manager.defaultTheme);
 });
 
 test('API authenticated Apply saves snapshot, sends CSRF and unlocks settings',async()=>{

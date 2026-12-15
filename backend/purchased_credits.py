@@ -214,9 +214,22 @@ def main_inventory(db, session, grade):
     from .question_bank import published_version_ids
     if retired(db, grade):
         return 0, 0
-    counts = [len(published_version_ids(db, grade, level, session=session, purpose='practice'))
-              for level in (1, 2, 3, 4)]
-    return sum(counts), max(counts, default=0)
+    # The projection contains public source eligibility, never a learner's
+    # rights. Resolve live tier and owned exceptions in this exact snapshot.
+    from .public_metadata import lookup,legacy_stock
+    from .practice_inventory_cache import get
+    facts=lookup(db,('legacy-stock',grade))
+    if facts is None:facts=get(db,('legacy-stock',grade),lambda:legacy_stock(db,grade))
+    from .learning_update import membership
+    role=membership(db,session);role='VIP+'if role=='SVip'else role
+    owned={r[0]for r in db.execute('SELECT DISTINCT i.question_version_id FROM exam_items i JOIN exam_attempts a ON a.exam_id=i.exam_id WHERE a.student_id=?',(session['student_id'],))}
+    chosen={}
+    for vid,qid,revision,level,roles,ownable in facts:
+        if role in roles or ownable and vid in owned:
+            key=(level,qid)
+            if key not in chosen or revision>chosen[key][0]:chosen[key]=(revision,vid)
+    counts=[sum(1 for level,qid in chosen if level==n)for n in (1,2,3,4)]
+    return sum(counts),max(counts,default=0)
 
 
 def catalogue(db, session, local_pilot=None, *, native_db=None):
@@ -247,6 +260,11 @@ def catalogue(db, session, local_pilot=None, *, native_db=None):
     no_source = 'Hiện chưa đủ câu hợp lệ trong kho để dùng gói này.'
     no_store = 'Kho luyện tập hoặc số dư đã mua hiện chưa sẵn sàng.'
     options = [1, 2, 3, 5, 10] if pilot else [3, 10]
+    from .public_metadata import lookup,stock
+    source_stock=lookup(db,('store-stock',grade))
+    if source_stock is None:
+        from .practice_inventory_cache import get
+        source_stock=get(db,('store-stock',grade),lambda:stock(db,grade))
     products = []
     for sku, pack in PACKS.items():
         if sku in NEW_KINDS:
@@ -254,10 +272,7 @@ def catalogue(db, session, local_pilot=None, *, native_db=None):
             from .member_exports import pool
             tier=membership(db,session);kind=NEW_KINDS[sku]
             permitted=tier in ('VIP','VIP+','SVip') and (kind not in ('question_thinking','exam_school') or tier in ('VIP+','SVip')) and (kind!='exam_school' or grade==5)
-            size=len(pool(db,grade,kind)) if kind!='exam_school' else 0
-            if kind=='exam_school' and grade==5:
-                from .school_catalogue import load,source_completeness
-                size=sum(1 for p in load(db) if source_completeness(p)['exportableSource'])
+            size=source_stock[kind]
             ready=size>=(1 if kind=='exam_school' else 10)
             products.append({**pack,'grade':grade,'provider':'membership-v1','eligible':bool(available and permitted and ready),
                              'eligibleCounts':[10] if ready else [],'scopeLabel':'Theo quy ước Nhận biết · Cơ bản · Vận dụng · Nâng cao · Tư duy',

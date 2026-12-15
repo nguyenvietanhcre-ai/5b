@@ -5,14 +5,26 @@ from backend import boss_core, boss_events
 
 
 class BossRoundClockTests(unittest.TestCase):
-    def test_five_minute_rotation_keeps_thirty_minute_event_window(self):
-        for now in (0, 299, 300, 599, 600, 86399):
-            current, following = boss_events._window(now)
-            self.assertLessEqual(current['opens_at'], now)
-            self.assertGreater(following['opens_at'], now)
-            self.assertEqual(following['opens_at'] - current['opens_at'], 300)
-            self.assertEqual(current['closes_at'] - current['opens_at'], 1800)
-        self.assertEqual(len({boss_events._window(i * 300)[0]['boss'] for i in range(7)}), 7)
+    def test_approved_schedule_boundaries_and_no_five_minute_rotation(self):
+        from datetime import datetime,timedelta
+        for day in (14,19,20):
+            date=datetime(2026,12,day,tzinfo=boss_core.VN).date()
+            slots=boss_core.slots(date)
+            self.assertEqual(len(slots),1 if day==14 else 2)
+            for slot in slots:
+                start,end=slot['opens_at'],slot['closes_at']
+                self.assertIsNone(boss_events._window(start-1)[0])
+                self.assertEqual(boss_events._window(start)[0]['id'],slot['id'])
+                self.assertEqual(boss_events._window(start+301)[0]['id'],slot['id'])
+                self.assertEqual(boss_events._window(end-1)[0]['id'],slot['id'])
+                current,next_slot=boss_events._window(end)
+                self.assertIsNone(current)
+                self.assertGreater(next_slot['opens_at'],end)
+                self.assertEqual(end-start,1200 if day==14 else 1800)
+        midnight=int(datetime(2026,12,20,0,0,tzinfo=boss_core.VN).timestamp())
+        current,following=boss_events._window(midnight)
+        self.assertIsNone(current)
+        self.assertEqual(datetime.fromtimestamp(following['opens_at'],boss_core.VN).hour,9)
 
     def test_cannot_answer_during_three_second_feedback_and_replay_is_safe(self):
         db = sqlite3.connect(':memory:')

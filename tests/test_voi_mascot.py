@@ -50,6 +50,8 @@ class VoiIntegrationTests(unittest.TestCase):
                        'birthYear':academic()[0]-10})
             second.call('auth/register', {'login':'friend-'+secrets.token_hex(6),
                         'password':secrets.token_urlsafe(20), 'name':'Bạn cùng chơi', 'birthYear':academic()[0]-10})
+            from mascot_visual_fixture import own_all
+            own_all(first)
             selected = first.call('mascot', {'mascot':'voi'})
             self.assertEqual(selected['state']['mascot'], 'voi')
             self.assertEqual(selected['state']['points'], 0)

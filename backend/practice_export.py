@@ -53,9 +53,16 @@ def snapshot_item(db,attempt,row,provider,frontend):
     if exists(db,'practice_exam_items'):pin=db.execute('SELECT * FROM practice_exam_items WHERE exam_id=? AND position=?',(attempt['exam_id'],row['position'])).fetchone()
     mode=pin['response_mode'] if pin else response_mode(rule,attempt['response_mode'])
     payload={'provider':provider,'versionId':row['id'],'revision':row['revision'],'questionKey':row['question_code'],'grade':attempt['grade_level'],'topicTitle':pin['topic_title'] if pin else row['topic_title'],'prompt':prompt,'text':api.blocks_text(prompt),'responseMode':mode,'options':json.loads(row['options_json']) if mode=='choice' else [],'answer':rule.get('answer',''),'steps':steps,'thinking':hints,'lesson':None,'assets':{}}
+    from .cdnc_bank import info as cdnc_info,annotate as cdnc_annotate,export_lesson as cdnc_lesson,export_asset as cdnc_asset
+    native=cdnc_info(db,row['id'])
+    if native is not None:
+        from .cdnc_answers import answer_text
+        public={};cdnc_annotate(db,row['id'],public,submitted=False)
+        payload.update({k:public[k]for k in ('answerFields','answerGroups','webPracticeMode','originalQuestionType')if k in public})
+        payload.update(answer=answer_text(rule),pdfLayout=native.get('pdfLayout',{}),nativeSummary=native.get('summary',native.get('nativeSummary','')),lesson=cdnc_lesson(db,row['id']))
     if exists(db,'local_lesson_pins'):
         lesson=db.execute('SELECT v.payload_json FROM local_lesson_pins p JOIN local_lesson_versions v ON v.content_key=p.content_key AND v.revision=p.lesson_revision WHERE p.version_id=?',(row['id'],)).fetchone()
-        if lesson:payload['lesson']=json.loads(lesson[0])
+        if lesson and payload['lesson']is None:payload['lesson']=json.loads(lesson[0])
     from .curriculum_samples import export_lesson,export_asset
     if payload['lesson'] is None:payload['lesson']=export_lesson(db,row['id'])
     from .sgk_free_bank import info as sgk_info,export_lesson as sgk_lesson,export_asset as sgk_asset
@@ -64,12 +71,14 @@ def snapshot_item(db,attempt,row,provider,frontend):
         payload['lesson']=sgk_lesson(db,row['id'])
         meta=json.loads(sgk['metadata_json'])
         prompt[:]=[{'tag':'p','children':__import__('backend.sgk_free_bank',fromlist=['math_blocks']).math_blocks(line)} for line in meta.get('promptLines',[api.blocks_text(prompt)])]
-        payload['options']=meta.get('optionDisplay',payload['options'])
+        from .sgk_free_bank import aligned_option_display
+        payload['options']=aligned_option_display(meta,payload['options'])
         if sgk['image_sha']:prompt.append({'type':'media','sha256':sgk['image_sha'],'alt':'Hình minh họa theo dữ kiện câu hỏi'})
     for sha in media_keys([prompt,steps,hints,payload['lesson']]):
         asset=db.execute('SELECT mime,payload FROM local_lesson_assets WHERE sha256=?',(sha,)).fetchone() if exists(db,'local_lesson_assets') else None
         if not asset:asset=export_asset(db,row['id'],sha)
         if not asset:asset=sgk_asset(db,row['id'],sha)
+        if not asset:asset=cdnc_asset(db,row['id'],sha)
         if not asset:raise api.APIError('Thiếu hình của đúng phiên bản câu hỏi; chưa thể tạo PDF đầy đủ.',503)
         payload['assets'][sha]={'mime':asset['mime'],'data':base64.b64encode(bytes(asset['payload'])).decode()}
     # Legacy media is read only from the allowlisted frontend tree, never URL fetched.
@@ -101,12 +110,14 @@ def can_read(db,session,row):
 
 def safe_question(payload,code,solutions=False):
     value={key:payload[key] for key in ['provider','revision','grade','topicTitle','text','prompt','responseMode','options']}
+    value.update({key:payload[key]for key in ('answerFields','answerGroups','webPracticeMode','originalQuestionType','pdfLayout')if key in payload})
     # Assets that occur only in solutions must not leak through a default lookup.
     visible=media_keys(payload['prompt'])|legacy_refs(payload['prompt']);value['assets']={k:v for k,v in payload['assets'].items() if k in visible or v.get('url') in visible}
     value['code']=code
     if solutions:
         from .solution_presentation import without_retry,lesson
         value.update(answer=payload['answer'],steps=without_retry(payload['steps']),thinking=without_retry(payload['thinking']),lesson=lesson(payload['lesson']),assets=payload['assets'])
+        if payload.get('nativeSummary'):value['nativeSummary']=payload['nativeSummary']
     return value
 
 def lookup(db,session,code,*,solutions=False):

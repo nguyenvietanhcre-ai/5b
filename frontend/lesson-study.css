@@ -37,3 +37,7 @@
 .lesson-sample-solution>summary:focus-visible{outline:3px solid var(--green,#1f6248);outline-offset:3px;border-radius:4px}
 @media(max-width:640px){.lesson-study-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lesson-study-actions>.lesson-study-material{grid-column:1/-1}.lesson-study-video-empty{padding:16px}.lesson-study-video-heading h2{font-size:20px}}
 @media(max-width:360px){.lesson-study-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the two video actions together on narrow screens. */
+.lesson-study-primary-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lesson-study-primary-actions>.btn{min-width:0;margin-top:0!important;padding-inline:10px}
