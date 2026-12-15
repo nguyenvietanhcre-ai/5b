@@ -13,7 +13,7 @@ from test_family_referrals_v4 import FamilyClient
 
 class SignupTrialTests(unittest.TestCase):
  def setUp(self):
-  root=Path('/qa/test-databases');root.mkdir(exist_ok=True)
+  root=Path('/qa/test-databases')if Path('/qa').exists()else Path(__file__).resolve().parents[1]/'work/test-databases';root.mkdir(parents=True,exist_ok=True)
   self.tmp=tempfile.TemporaryDirectory(dir=root);self.addCleanup(self.tmp.cleanup);self.path=Path(self.tmp.name)/'trial.sqlite3'
   initialize(self.path);api.seed_catalog(self.path)
   self.server=SimpleNamespace(database_path=self.path,arena=Arena(),review_upgrades=False,native_python_backend=True)
