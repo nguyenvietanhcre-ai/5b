@@ -16,6 +16,15 @@ class ProcessRecoveryTests(unittest.TestCase):
     def test_concurrent_worker_failures_replace_once_and_never_replay_uncertain_writes(self):
         async def run():
             app=self.app('sql_workers');old=app.sql_workers;created=[];executed=[]
+            # Every concurrent request must reach the failed pool before it is
+            # replaced. Immediate failures race with task scheduling on 3.13.
+            pending=[]
+            def fail_together(fn,*args):
+                future=concurrent.futures.Future();pending.append(future)
+                if len(pending)==20:
+                    for item in pending:item.set_exception(BrokenProcessPool('Injected shared worker loss'))
+                return future
+            old.submit=fail_together
             def factory(*args):
                 pool=concurrent.futures.ThreadPoolExecutor(max_workers=1);created.append(pool);return pool
             def operation():executed.append(1);return 42

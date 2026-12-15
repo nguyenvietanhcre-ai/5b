@@ -54,7 +54,8 @@ if (target !== 'python') {
 const core = ['app.js', 'nickname-policy.js', 'platform-api.js', 'themes.js', 'themes.css',
     'styles.css', '5bmath-logo.svg', '5bmath-icon.svg', 'demo-rectangle.svg',
     'mascots.webp', 'admissions.js', 'admissions.css'];
-for (const asset of new Set([...core, ...manifest.files])) {
+const grouped=Object.values(manifest.groups||{}).flatMap(group=>[...(group.scripts||[]),...(group.styles||[])]);
+for (const asset of new Set([...core, ...manifest.files, ...grouped])) {
     const source = path.resolve(frontend, asset);
     if (!source.startsWith(frontend + path.sep)) throw new Error('Invalid public asset: ' + asset);
     fs.mkdirSync(path.dirname(path.join(output, asset)), {recursive: true});
