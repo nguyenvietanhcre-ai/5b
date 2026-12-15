@@ -134,11 +134,9 @@ def records(db):
 def version_tag(db,key):
  if not key.startswith('version:')or not key[8:].isdigit():return None
  if not db.execute("SELECT 1 FROM sqlite_master WHERE name='cdnc_question_versions_v1'").fetchone():return None
- from .practice_inventory_cache import get
  import json
- def load():
-  result={}
-  for vid,core,topic,level,text in db.execute("SELECT version_id,source_question_id,sub_topic_code,practice_level,json_extract(raw_json,'$.stem_markdown') FROM cdnc_question_versions_v1"):
-   value=native(topic,text or'');result['version:'+str(vid)]={'canonical_key':'cdnc-core:'+core,'skills_json':json.dumps(sorted(value['skills'])),'equivalence_key':'','difficulty':level,'visual_json':None}
-  return result
- return get(db,('native-skill-tags',REVISION),load).get(key)
+ row=db.execute("SELECT source_question_id,sub_topic_code,practice_level,json_extract(raw_json,'$.stem_markdown') FROM cdnc_question_versions_v1 WHERE version_id=?",(int(key[8:]),)).fetchone()
+ if row is None:return None
+ core,topic,level,text=row
+ value=native(topic,text or'')
+ return {'canonical_key':'cdnc-core:'+core,'skills_json':json.dumps(sorted(value['skills'])),'equivalence_key':'','difficulty':level,'visual_json':None}

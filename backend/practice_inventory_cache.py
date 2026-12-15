@@ -31,12 +31,16 @@ def _key(db,grade,*,allow_writer=False):
 _build_locks={}
 
 def get(db,grade,build):
-    key=_key(db,grade)
+    key=_key(db,grade,allow_writer=True)
     if key is None:return build()
+    readonly=bool(db.execute('PRAGMA query_only').fetchone()[0])
     with _lock:
         encoded=_cache.get(key)
         if encoded is not None:_cache.move_to_end(key)
-        gate=_build_locks.setdefault(key,RLock()) if encoded is None else None
+        gate=_build_locks.setdefault(key,RLock()) if encoded is None and readonly else None
+    # Writers may reuse only a committed projection for their exact source
+    # revision. They must never publish uncommitted content into this cache.
+    if not readonly:return json.loads(encoded) if encoded is not None else build()
     if encoded is None:
         with gate:
             with _lock:encoded=_cache.get(key)

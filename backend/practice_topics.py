@@ -34,7 +34,7 @@ def group_key(grade,code):
 
 def choose(db,versions,count):
     if not versions:return []
-    rows={r[0]:(r[1],r[2])for r in db.execute('SELECT m.version_id,t.client_key,m.practice_level FROM member_bank_levels_v1 m JOIN question_versions v ON v.id=m.version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id')}
+    rows={r[0]:(r[1],r[2])for r in db.execute('SELECT m.version_id,t.client_key,m.practice_level FROM json_each(?) selected JOIN member_bank_levels_v1 m ON m.version_id=selected.value JOIN question_versions v ON v.id=m.version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id',(json.dumps(list(versions)),))}
     from .learning_identity import keys_many
     identity=keys_many(db,versions);rng=secrets.SystemRandom();buckets={}
     for vid in versions:

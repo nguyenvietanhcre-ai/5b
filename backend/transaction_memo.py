@@ -1,0 +1,126 @@
+"""Bounded SELECT reuse within one connection's current SQL transaction.
+
+Never shared between requests, principals or connections. Every possible write
+and transaction boundary invalidates all entries before executing the statement.
+Autocommit reads remain live; volatile SQL and large results are not cached.
+"""
+import re
+from collections import OrderedDict
+from collections.abc import Mapping
+from .read_memo import Rows
+
+VOLATILE = re.compile(r'\b(random|randomblob|changes|total_changes|last_insert_rowid|datetime|julianday|unixepoch|strftime|timediff|current_timestamp|current_date|current_time|date|time)\b', re.I)
+
+
+class PrefixRows:
+    def __init__(self, prefix, cursor):
+        self.prefix = iter(prefix)
+        self.cursor = cursor
+        self.description = cursor.description
+        self.rowcount = cursor.rowcount
+        self.lastrowid = cursor.lastrowid
+
+    def fetchone(self):
+        row = next(self.prefix, None)
+        return self.cursor.fetchone() if row is None else row
+
+    def fetchmany(self, size=1):
+        rows = []
+        for _ in range(size):
+            row = self.fetchone()
+            if row is None: break
+            rows.append(row)
+        return rows
+
+    def fetchall(self):
+        return list(self.prefix) + self.cursor.fetchall()
+
+    def __iter__(self):
+        while (row := self.fetchone()) is not None:
+            yield row
+
+
+class TransactionMemo:
+    MAX_ROWS = 128
+    MAX_ENTRY = 256 * 1024
+    MAX_BYTES = 1024 * 1024
+    MAX_ENTRIES = 512
+
+    def __init__(self, db):
+        self.db = db
+        self.cache = OrderedDict()
+        self.size = 0
+        self.stats = {'hits': 0, 'reads': 0, 'invalidations': 0}
+        self.revision = None
+
+    def __getattr__(self, name):
+        return getattr(self.db, name)
+
+    @property
+    def raw_connection(self):
+        return self.db
+
+    def invalidate(self):
+        self.cache.clear()
+        self.size = 0
+        self.stats['invalidations'] += 1
+
+    def execute(self, sql, parameters=()):
+        clean = sql.lstrip()
+        select = clean.upper().startswith('SELECT ')
+        if not select:
+            # Read-only PRAGMAs are observations, not transaction boundaries.
+            pragma_read = clean.upper().startswith('PRAGMA ') and '=' not in clean
+            if not pragma_read: self.invalidate()
+            return self.db.execute(sql, parameters)
+        if not self.db.in_transaction or VOLATILE.search(sql):
+            return self.db.execute(sql, parameters)
+        revision = getattr(self.db, 'transaction_revision', None)
+        if revision is None: revision = getattr(self.db, 'total_changes', None)
+        if revision != self.revision:
+            self.invalidate()
+            self.revision = revision
+        try:
+            args = tuple((k, type(v), v) for k,v in sorted(parameters.items())) if isinstance(parameters, Mapping) else tuple((type(v),v) for v in parameters)
+            key = (sql, args)
+            hash(key)
+        except TypeError:
+            return self.db.execute(sql, parameters)
+        if key in self.cache:
+            self.stats['hits'] += 1
+            self.cache.move_to_end(key)
+            rows, description, _ = self.cache[key]
+            return Rows(rows, description)
+        self.stats['reads'] += 1
+        cursor = self.db.execute(sql, parameters)
+        rows = tuple(cursor.fetchmany(self.MAX_ROWS + 1))
+        if len(rows) > self.MAX_ROWS:
+            return PrefixRows(rows, cursor)
+        size = len(sql) + sum(sum(len(v) if isinstance(v, (str, bytes)) else 8 for v in row) for row in rows)
+        if size <= self.MAX_ENTRY:
+            self.cache[key] = (rows, cursor.description, size)
+            self.size += size
+            while self.size > self.MAX_BYTES or len(self.cache) > self.MAX_ENTRIES:
+                _, (_, _, old) = self.cache.popitem(last=False)
+                self.size -= old
+        return Rows(rows, cursor.description)
+
+    def executemany(self, sql, parameters):
+        self.invalidate()
+        return self.db.executemany(sql, parameters)
+
+    def executescript(self, sql):
+        self.invalidate()
+        return self.db.executescript(sql)
+
+    def commit(self):
+        self.invalidate()
+        return self.db.commit()
+
+    def rollback(self):
+        self.invalidate()
+        return self.db.rollback()
+
+    def close(self):
+        self.invalidate()
+        return self.db.close()

@@ -144,9 +144,10 @@ def mascot_code(name):
 
 @contextmanager
 def connect(path, write=False):
+    from .transaction_memo import TransactionMemo
     if hasattr(path, 'connect'):
         with path.connect(write) as db:
-            yield db
+            yield TransactionMemo(db)
         return
     from .database_concurrency import writer
     guard=writer(path) if write else None
@@ -160,7 +161,7 @@ def connect(path, write=False):
     try:
         if write:
             db.execute('BEGIN IMMEDIATE')
-        yield db
+        yield TransactionMemo(db)
         db.commit()
     except BaseException:
         db.rollback()
@@ -1146,7 +1147,7 @@ def _arena_preflight(db, arena, session, credentials=None):
         # Finalizing previous matches is independent of the next admission.
         # A rejected admission must not roll back that completed settlement.
         db.commit()
-        if isinstance(db,sqlite3.Connection):_prune_committed_arena(db,arena)
+        if isinstance(getattr(db,'raw_connection',db),sqlite3.Connection):_prune_committed_arena(db,arena)
         db.execute('BEGIN IMMEDIATE')
 
 
@@ -1208,7 +1209,7 @@ def arena_request(handler, db, session, body):
             result=_arena_request_locked(handler,db,session,body,snapshot)
             # Native SQLite must commit while the compensating RAM snapshot and
             # Arena lock still exist. Worker storage owns its transaction callback.
-            if isinstance(db,sqlite3.Connection):
+            if isinstance(getattr(db,'raw_connection',db),sqlite3.Connection):
                 db.commit();_prune_committed_arena(db,arena)
             return result
         except Exception:

@@ -147,7 +147,7 @@ def save_tag(db, body):
 def evidence(db, sid, source, attempt, earned, maximum, first, assistance, equivalence, finished, href, skills=None):
     for identity in (json.loads(tag(db, source)['skills_json']) if skills is None else skills):
         if db.execute('SELECT 1 FROM learning_skills WHERE id=?', (identity,)).fetchone():
-            db.execute('INSERT INTO learning_evidence VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,attempt_key,source_key,skill_id) DO UPDATE SET earned=excluded.earned,maximum=excluded.maximum,first_attempt=excluded.first_attempt,assistance=excluded.assistance',
+            db.execute('INSERT INTO learning_evidence VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,attempt_key,source_key,skill_id) DO UPDATE SET earned=excluded.earned,maximum=excluded.maximum,first_attempt=excluded.first_attempt,assistance=excluded.assistance WHERE learning_evidence.earned IS NOT excluded.earned OR learning_evidence.maximum IS NOT excluded.maximum OR learning_evidence.first_attempt IS NOT excluded.first_attempt OR learning_evidence.assistance IS NOT excluded.assistance',
                        (sid, source, attempt, identity, earned, maximum, int(first), assistance, equivalence, finished, href))
 
 

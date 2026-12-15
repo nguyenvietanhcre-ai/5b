@@ -34,6 +34,7 @@ class RequestScope:
     crypto: dict = field(default_factory=dict)
     auth_limited: bool = False
     transaction: bool = False
+    sql_generation: int = 0
 
 
 REQUEST_SCOPE = contextvars.ContextVar('fivebmath_request_scope', default=None)
@@ -142,6 +143,11 @@ class Connection:
         self._read_transaction = False
 
     @property
+    def transaction_revision(self):
+        scope=REQUEST_SCOPE.get()
+        return (id(scope),scope.sql_generation) if scope else None
+
+    @property
     def in_transaction(self):
         scope=REQUEST_SCOPE.get()
         return self._read_transaction or bool(scope and scope.transaction)
@@ -150,6 +156,8 @@ class Connection:
         clean = re.sub(r'\A\s*(?:--[^\n]*\n\s*)*', '', statement).strip()
         command = clean.split(None, 1)[0].upper().rstrip(';') if clean else ''
         scope = REQUEST_SCOPE.get()
+        if scope and command not in ('SELECT','EXPLAIN') and not (command=='PRAGMA'and'='not in clean):
+            scope.sql_generation+=1
         if re.match(r'(?is)^PRAGMA\s+query_only\b',clean):
             if '=' in clean:self._query_only=clean.split('=',1)[1].strip().rstrip(';').upper() in ('1','ON','TRUE')
             return Cursor(['query_only'],[(int(self._query_only),)])

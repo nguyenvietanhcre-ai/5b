@@ -1,0 +1,167 @@
+{
+  "admin_catalogue.py:41aedcb6da7a72a16a41": {
+    "file": "admin_catalogue.py",
+    "query": "SELECT slug,title,archived FROM video_series ORDER BY position,slug",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "admin_native.py:227f92087649e9f5c382": {
+    "file": "admin_native.py",
+    "query": "SELECT DISTINCT lesson_key FROM knowledge_lessons ORDER BY lesson_key",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "admin_native.py:20bfb467312335c344fd": {
+    "file": "admin_native.py",
+    "query": "SELECT count(DISTINCT lesson_key) FROM knowledge_lessons",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "admin_native.py:e50e6a9a09f74c7c6321": {
+    "file": "admin_native.py",
+    "query": "SELECT count(*) FROM staff_knowledge_drafts",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "bunny_stream.py:e464e14677a5b6279856": {
+    "file": "bunny_stream.py",
+    "query": "SELECT count(*) FROM bunny_stream_uploads",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "cdnc_bank.py:0ea3f3c66032ee5fe251": {
+    "file": "cdnc_bank.py",
+    "query": "SELECT version_id FROM cdnc_question_versions_v1 ORDER BY version_id",
+    "purpose": "Explicit command-line validation, not a learner request."
+  },
+  "cdnc_variants.py:08ed0d33fab68df9b30a": {
+    "file": "cdnc_variants.py",
+    "query": "SELECT core_id,version_id FROM cdnc_response_defaults_v1",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "database.py:3cb49341953be317e768": {
+    "file": "database.py",
+    "query": "SELECT name FROM schema_migrations",
+    "purpose": "Schema inventory once during startup migration."
+  },
+  "free_vip_pilot.py:00cb8629abda98c3fb59": {
+    "file": "free_vip_pilot.py",
+    "query": "SELECT content_key FROM pilot_content ORDER BY content_key",
+    "purpose": "Local pilot compatibility inventory; not production public allocation."
+  },
+  "knowledge_catalogue.py:57ea76cc7520f8de57f5": {
+    "file": "knowledge_catalogue.py",
+    "query": "SELECT lesson_key,payload_json FROM knowledge_lessons",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "learning_journey.py:6ed6c30e9c91af0ef409": {
+    "file": "learning_journey.py",
+    "query": "SELECT * FROM learning_events ORDER BY created_at DESC",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "learning_journey.py:8c418b31a6c9a280c686": {
+    "file": "learning_journey.py",
+    "query": "SELECT * FROM learning_skills ORDER BY grade,title",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "lesson_library.py:cea4219b10629edff5b8": {
+    "file": "lesson_library.py",
+    "query": "SELECT sha256,content FROM lesson_media",
+    "purpose": "Explicit export/verification of a whole lesson library."
+  },
+  "mail_admin.py:58fc4327c253829de31b": {
+    "file": "mail_admin.py",
+    "query": "SELECT kind,state,count(*) total FROM mail_outbox GROUP BY kind,state",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "mcq_preview.py:2fc04441136a08c07bc9": {
+    "file": "mcq_preview.py",
+    "query": "SELECT content_key,metadata_json FROM mcq_versions",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "platform_api.py:b6965c38bd6c56b5b658": {
+    "file": "platform_api.py",
+    "query": "SELECT label FROM group_games_qa_owner",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "practice_catalogue.py:1adfc006d4af3fefa0a3": {
+    "file": "practice_catalogue.py",
+    "query": "SELECT v.id FROM question_versions v JOIN pilot_content c ON c.question_id=v.question_id",
+    "purpose": "Public revision-bound compatibility projection, checked before principal-specific response."
+  },
+  "practice_exports.py:4f56eae2d9ec7d4dfd93": {
+    "file": "practice_exports.py",
+    "query": "SELECT c.version_id,c.content_sha256 FROM json_each(?) selected JOIN cdnc_question_versions_v1 c ON c.version_id=selected.value",
+    "purpose": "Bounded metadata batch: json_each parameter contains only selected version IDs; indexed joins avoid unrelated bank rows."
+  },
+  "practice_topics.py:43a401476f977a539d00": {
+    "file": "practice_topics.py",
+    "query": "SELECT m.version_id,t.client_key,m.practice_level FROM json_each(?) selected JOIN member_bank_levels_v1 m ON m.version_id=selected.value JOIN question_versions v ON v.id=m.version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id",
+    "purpose": "Bounded metadata batch: json_each parameter contains only selected version IDs; indexed joins avoid unrelated bank rows."
+  },
+  "public_metadata.py:44bb4f5da4eaa948d47a": {
+    "file": "public_metadata.py",
+    "query": "SELECT version_id FROM cdnc_question_versions_v1",
+    "purpose": "Offline revision-bound public projection, not individual item lookup."
+  },
+  "question_access.py:0e03f05729c236571127": {
+    "file": "question_access.py",
+    "query": "SELECT q.grade_id grade,t.title topic,v.difficulty,v.status,COALESCE(a.tier,'unmapped') tier,COALESCE(a.review_status,'unmapped') reviewStatus,count(*) count FROM question_versions v JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id LEFT JOIN question_access_labels a ON a.version_id=v.id GROUP BY q.grade_id,t.id,v.difficulty,v.status,a.tier,a.review_status",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "question_access.py:46437094cd6014800cb9": {
+    "file": "question_access.py",
+    "query": "SELECT count(*) FROM question_access_legacy",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "question_access.py:311640db472dd160abf2": {
+    "file": "question_access.py",
+    "query": "SELECT count(*) FROM question_access_order_pins",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "sgk_free_bank.py:7853a35e617c27d29b7e": {
+    "file": "sgk_free_bank.py",
+    "query": "SELECT version_id FROM sgk_lesson_supplements_v1",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "signup_trials.py:b3a0eabd64f5fff25238": {
+    "file": "signup_trials.py",
+    "query": "SELECT v.id,t.client_key FROM json_each(?) selected JOIN question_versions v ON v.id=selected.value JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id",
+    "purpose": "Bounded metadata batch: json_each parameter contains only selected version IDs; indexed joins avoid unrelated bank rows."
+  },
+  "staff_api.py:94a5b142ae64ea9c3571": {
+    "file": "staff_api.py",
+    "query": "SELECT * FROM staff_users ORDER BY role,full_name",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "staff_api.py:e147e7f4664731861a37": {
+    "file": "staff_api.py",
+    "query": "SELECT id,grade_id,title,client_key FROM topics ORDER BY grade_id,title",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "staff_api.py:9ed54bfec5ee060583a8": {
+    "file": "staff_api.py",
+    "query": "SELECT count(*) FROM staff_audit_log",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "staff_api.py:5c81a3758d80e19f0851": {
+    "file": "staff_api.py",
+    "query": "SELECT id,full_name FROM teachers ORDER BY full_name",
+    "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
+  },
+  "weekly_reports.py:5f2a67d43c730b65f263": {
+    "file": "weekly_reports.py",
+    "query": "SELECT * FROM weekly_batches ORDER BY week DESC",
+    "purpose": "Private batch/admin reporting, currently disabled on public Worker."
+  },
+  "weekly_reports.py:3c8e9fe0ac41f6f394fd": {
+    "file": "weekly_reports.py",
+    "query": "SELECT * FROM weekly_reports ORDER BY family_id,grade DESC",
+    "purpose": "Private batch/admin reporting, currently disabled on public Worker."
+  },
+  "weekly_reports.py:a9b525d91724d1541874": {
+    "file": "weekly_reports.py",
+    "query": "SELECT * FROM weekly_calls ORDER BY created_at DESC",
+    "purpose": "Private batch/admin reporting, currently disabled on public Worker."
+  },
+  "weekly_reports.py:c97c68eb2f8c4d51f402": {
+    "file": "weekly_reports.py",
+    "query": "SELECT * FROM weekly_emails ORDER BY created_at DESC",
+    "purpose": "Private batch/admin reporting, currently disabled on public Worker."
+  }
+}

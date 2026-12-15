@@ -115,8 +115,10 @@ def cleanup(db, at=None):
     # Expiry removes transient state at the next cleanup, without an extra day
     # of retention. Keep packages reference session IDs without a foreign key
     # and claimed histories are independent, so AFK must not erase either.
-    db.execute('DELETE FROM trial_sessions WHERE absolute_expires_at<=? OR '
-               'revoked_at IS NOT NULL OR last_activity_at<=?', (at, at - IDLE))
+    db.execute('DELETE FROM trial_sessions WHERE id IN ('
+               'SELECT id FROM trial_sessions WHERE absolute_expires_at<=? UNION '
+               'SELECT id FROM trial_sessions WHERE revoked_at IS NOT NULL UNION '
+               'SELECT id FROM trial_sessions WHERE last_activity_at<=?)', (at, at - IDLE))
     db.execute('DELETE FROM trial_counters WHERE expires_at<=?', (at,))
     db.execute('DELETE FROM trial_browsers WHERE expires_at<? AND '
                'id NOT IN (SELECT browser_id FROM trial_sessions) AND '

@@ -3,10 +3,14 @@ import json
 from . import platform_api as api
 
 def schools(db):
+    from .practice_inventory_cache import get
+    return get(db,('school-display',1),lambda:_schools(db))
+
+def _schools(db):
     values={}
-    for row in db.execute('SELECT payload_json FROM school_paper_versions p WHERE revision=(SELECT max(revision)FROM school_paper_versions WHERE paper_key=p.paper_key) ORDER BY paper_key'):
-        meta=json.loads(row['payload_json']);school=meta['school'];year=meta.get('year');entry=values.setdefault(school,{'id':school,'name':meta.get('schoolName',school),'years':[]})
-        if meta['kind']=='official'and year not in entry['years']:entry['years'].append(year)
+    for school,name,year,kind in db.execute("SELECT json_extract(payload_json,'$.school'),CASE WHEN json_type(payload_json,'$.schoolName') IS NULL THEN json_extract(payload_json,'$.school') ELSE json_extract(payload_json,'$.schoolName') END,json_extract(payload_json,'$.year'),json_extract(payload_json,'$.kind') FROM school_paper_versions p WHERE revision=(SELECT max(revision)FROM school_paper_versions WHERE paper_key=p.paper_key) ORDER BY paper_key"):
+        entry=values.setdefault(school,{'id':school,'name':name,'years':[]})
+        if kind=='official'and year not in entry['years']:entry['years'].append(year)
     for entry in values.values():entry['years'].sort(reverse=True)
     from .practice_schools import project
     return project(list(values.values()))
@@ -15,11 +19,14 @@ def catalogue(db,session,*,reconcile=False):
     from .member_entitlements import snapshot
     from .practice_topics import groups
     grade=api.grade_for_student(db,session['student_id'],session['birth_year']);values=snapshot(db,session['student_id'],reconcile=reconcile)
-    topics={}
-    for table in ('sgk_free_questions','sgk_editorial_versions'):
-        for key,title in db.execute('SELECT DISTINCT topic_key,json_extract(metadata_json,\'$.topicTitle\') FROM '+table+' WHERE grade=? ORDER BY topic_key',(grade,)):
-            topics[key]={'id':key,'title':title or key}
-    values.update({'validation':'on-action','sgk':{'grade':grade,'free':True,'responseMode':'choice','topics':list(topics.values())},'advancedTopics':[{'id':'group:'+g['code'],'title':g['title']}for g in groups(grade)],'schools':schools(db)})
+    from .practice_inventory_cache import get
+    def display():
+        topics={}
+        for table in ('sgk_free_questions','sgk_editorial_versions'):
+            for key,title in db.execute('SELECT DISTINCT topic_key,json_extract(metadata_json,\'$.topicTitle\') FROM '+table+' WHERE grade=? ORDER BY topic_key',(grade,)):
+                topics[key]={'id':key,'title':title or key}
+        return {'validation':'on-action','sgk':{'grade':grade,'free':True,'responseMode':'choice','topics':list(topics.values())},'advancedTopics':[{'id':'group:'+g['code'],'title':g['title']}for g in groups(grade)],'schools':schools(db)}
+    values.update(get(db,('practice-display',grade),display))
     return values
 
 def school_view(handler):

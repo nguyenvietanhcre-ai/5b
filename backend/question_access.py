@@ -88,9 +88,8 @@ def allowed(db, identity, *, session=None, purpose='practice', public_game=False
     row = version(db, identity)
     if not row or row['status'] != 'published':
         return False
-    from .question_feedback import exclusions
-    blocked,cores=exclusions(db)
-    if identity in blocked or row['question_id']in cores:return False
+    from .question_feedback import withdrawn
+    if withdrawn(db,identity,row['question_id']):return False
     from .cdnc_bank import info as cdnc_info
     native=cdnc_info(db,identity)
     if native is not None:

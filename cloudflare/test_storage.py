@@ -60,6 +60,17 @@ class FakeStorage:
 
 
 class StorageTests(unittest.TestCase):
+    def test_request_memo_observes_writes_from_another_nested_connection(self):
+        from backend.transaction_memo import TransactionMemo
+        def operation():
+            with self.database.connect(True)as raw:
+                left=TransactionMemo(raw)
+                self.assertEqual(left.execute('SELECT count(*) FROM ledger').fetchone()[0],0)
+                with self.database.connect(True)as right:
+                    right.execute("INSERT INTO ledger VALUES(1,'nested')")
+                self.assertEqual(left.execute('SELECT count(*) FROM ledger').fetchone()[0],1)
+        self.database.run(operation)
+
     def test_nested_read_snapshot_never_rolls_back_outer_submission(self):
         def submit():
             with self.database.connect(True) as writer:

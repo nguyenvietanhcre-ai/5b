@@ -58,7 +58,7 @@ def pool(db,student_id,grade,kind,school='',level=None,topic=''):
     result=[row[0]for row in records if digest(version(db,row[0]))==row[1]]
     if topic.startswith(('group:','native:')):
         from .practice_topics import matches
-        records={r[0]:r[1]for r in db.execute('SELECT v.id,t.client_key FROM question_versions v JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id')}
+        records={r[0]:r[1]for r in db.execute('SELECT v.id,t.client_key FROM json_each(?) selected JOIN question_versions v ON v.id=selected.value JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id',(json.dumps(result),))}
         result=[vid for vid in result if matches(grade,topic,records.get(vid,''))];topic=''
     if level or topic:
         result=[vid for vid in result if (not level or db.execute('SELECT 1 FROM member_bank_levels_v1 WHERE version_id=? AND practice_level=?',(vid,level)).fetchone()) and (not topic or db.execute('SELECT 1 FROM question_versions v JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE v.id=? AND t.client_key=?',(vid,topic)).fetchone())]

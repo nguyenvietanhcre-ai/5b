@@ -10,6 +10,12 @@ def exclusions(db):
     rows=db.execute("SELECT source_kind,source_key FROM question_withdrawals_v1 WHERE source_kind IN('native','core')").fetchall()
     return {int(r[1])for r in rows if r[0]=='native'},{int(r[1])for r in rows if r[0]=='core'}
 
+def withdrawn(db,version_id,question_id):
+    """Point checks for one question; bulk selectors can still use exclusions."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='question_withdrawals_v1'").fetchone():return False
+    return bool(db.execute("SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='native' AND source_key=?",(str(version_id),)).fetchone() or
+                db.execute("SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='core' AND source_key=?",(str(question_id),)).fetchone())
+
 def _text(value,maximum=2000):
     if not isinstance(value,str)or not 3<=len(value.strip())<=maximum:raise api.APIError('Hãy nhập nội dung từ 3 đến '+str(maximum)+' ký tự.')
     return value.strip()
