@@ -28,6 +28,9 @@ class SummaryBatchTests(unittest.TestCase):
    db.execute('UPDATE exams SET owner_student_id=NULL WHERE id=?',(attempts[0]['exam_id'],))
    db.execute("UPDATE exams SET status='hidden'WHERE id=?",(attempts[1]['exam_id'],))
    db.execute('INSERT INTO study_retakes VALUES(?,?,?,?,?)',(attempts[2]['exam_id'],attempts[1]['exam_id'],attempts[1]['exam_id'],self.session['student_id'],api.stamp()))
+   from backend.mcq_import import TABLES
+   for statement in TABLES:db.execute(statement)
+   db.execute('INSERT INTO mcq_versions VALUES(?,?,?,?,?,?,?,?,?)',(versions[0],'qa-draft',1,'qa','qa',1,'qa','qa','{"servingStatus":"qa-trial"}'))
    for status in ['published','draft','retired']:
     with self.subTest(status=status):
      db.execute('UPDATE question_versions SET status=?WHERE id=?',(status,versions[0]))

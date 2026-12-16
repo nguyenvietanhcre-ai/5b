@@ -30,6 +30,11 @@ class QuestionSourceBatchTests(unittest.TestCase):
      self.assertEqual(meta.legacy_stock(ReadMemo(db),grade),self.legacy(ReadMemo(db),grade))
  def test_all_point_source_rows_match_existing_cursors_and_remain_transaction_local(self):
   with api.connect(self.path)as db:
+   from backend.mcq_import import TABLES
+   for statement in TABLES:db.execute(statement)
+   vid=db.execute('SELECT id FROM question_versions LIMIT 1').fetchone()[0]
+   db.execute('INSERT INTO mcq_versions VALUES(?,?,?,?,?,?,?,?,?)',(vid,'qa-cursor',1,'qa','qa',1,'qa','qa','{"inputGuide":{"instruction":"QA","labels":[],"units":[],"separator":";"}}'))
+   db.commit()
    db.execute('BEGIN');ids=[r[0]for r in db.execute('SELECT id FROM question_versions')];batch=SourceBatch(db,ids)
    from backend.question_source_batch import SPECS
    for sql,(_,kind)in SPECS.items():
