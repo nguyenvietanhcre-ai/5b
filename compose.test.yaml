@@ -12,6 +12,7 @@ services:
       - /qa:uid=65532,gid=65532
     volumes:
       - ./tests:/app/tests:ro
+      - ./cloudflare:/app/cloudflare:ro
       - ./qa-inputs:/app/qa-inputs:ro
       - ./round8-inputs:/app/round8-inputs:ro
       - ./pilot-inputs:/app/pilot-inputs:ro
