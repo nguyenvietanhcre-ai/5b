@@ -38,29 +38,33 @@ def keys(db, version_id):
     return result
 
 
+# One JSON binding keeps the Cloud parameter limit independent of page size.
+# Small joined pages also bound JS/Python conversion memory on the Worker.
+IDENTITY_PAGE=128
+
 def native_keys(db,versions):
     if not exists(db,'cdnc_question_versions_v1'):return {}
     result={};ids=list(set(versions))
-    for start in range(0,len(ids),70):
-        chunk=ids[start:start+70]
-        # Source families group teaching methods, including distinct active
-        # branches. Only the stable source question ID is a repeat identity.
-        for vid,source_id in db.execute('SELECT version_id,source_question_id FROM cdnc_question_versions_v1 WHERE version_id IN ('+','.join('?'for _ in chunk)+')',chunk):
+    for start in range(0,len(ids),IDENTITY_PAGE):
+        for vid,source_id in db.execute('SELECT version_id,source_question_id FROM cdnc_question_versions_v1 WHERE version_id IN(SELECT value FROM json_each(?))',(json.dumps(ids[start:start+IDENTITY_PAGE]),)):
             if source_id:result[vid]={'cdnc-source:'+source_id}
     return result
 
 
 def keys_many(db,versions):
-    result={};ids=list(set(versions));tagged=exists(db,'learning_question_tags')
-    native=native_keys(db,ids)
-    for start in range(0,len(ids),70):
-        chunk=ids[start:start+70];args=','.join('?' for _ in chunk)
-        tags=dict(db.execute('SELECT source_key,canonical_key FROM learning_question_tags WHERE source_key IN ('+args+')',tuple('version:'+str(vid) for vid in chunk))) if tagged else {}
-        for vid,qid,prompt,raw_rule in db.execute('SELECT id,question_id,prompt_json,grading_rule_json FROM question_versions WHERE id IN ('+args+')',chunk):
+    result={};ids=list(set(versions))
+    if not ids:return result
+    tagged=exists(db,'learning_question_tags');native=exists(db,'cdnc_question_versions_v1')
+    sql='SELECT v.id,v.question_id,v.prompt_json,v.grading_rule_json,'+('t.canonical_key'if tagged else'NULL')+','+('c.source_question_id'if native else'NULL')+' FROM question_versions v'
+    if tagged:sql+=" LEFT JOIN learning_question_tags t ON t.source_key='version:'||CAST(v.id AS TEXT)"
+    if native:sql+=' LEFT JOIN cdnc_question_versions_v1 c ON c.version_id=v.id'
+    sql+=' WHERE v.id IN(SELECT value FROM json_each(?))'
+    for start in range(0,len(ids),IDENTITY_PAGE):
+        for vid,qid,prompt,raw_rule,canonical,source_id in db.execute(sql,(json.dumps(ids[start:start+IDENTITY_PAGE]),)):
             identity={'question:'+str(qid),'prompt:'+digest(normalized_prompt(prompt))};rule=json.loads(raw_rule)
-            if 'version:'+str(vid) in tags:identity.add('canonical:'+tags['version:'+str(vid)])
+            if canonical is not None:identity.add('canonical:'+canonical)
             if rule.get('mathIdentity'):identity.add('core:'+digest(rule['mathIdentity']))
-            identity.update(native.get(vid,()))
+            if source_id:identity.add('cdnc-source:'+source_id)
             result[vid]=frozenset(identity)
     return result
 
