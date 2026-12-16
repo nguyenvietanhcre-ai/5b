@@ -64,6 +64,8 @@ class SchoolBackend(DurableObject):
         self.ctx, self.env = ctx, env
         self.arena = Arena()
         self.database = StorageDatabase(ctx.storage, self.arena)
+        import bounded_public_metadata
+        bounded_public_metadata.install()
         self.sgk_games = None
         self.ready = False
         self.clean_sealed = False

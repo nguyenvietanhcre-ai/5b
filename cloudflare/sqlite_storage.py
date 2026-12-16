@@ -166,6 +166,8 @@ class Connection:
         return self._read_transaction or bool(scope and scope.transaction)
 
     def execute(self, statement, parameters=()):
+        from bounded_public_metadata import cache_parameters
+        parameters=cache_parameters(statement,parameters)
         clean = re.sub(r'\A\s*(?:--[^\n]*\n\s*)*', '', statement).strip()
         command = clean.split(None, 1)[0].upper().rstrip(';') if clean else ''
         scope = REQUEST_SCOPE.get()
