@@ -30,6 +30,12 @@ class BoundedSGKTests(unittest.TestCase):
   self.db.execute("INSERT INTO sgk_editorial_versions SELECT content_key,2,edition,grade,'draft',version_id,metadata_json,image_sha,pin_sha256,source_level,topic_key FROM sgk_editorial_versions WHERE version_id=10")
   with patch('backend.question_feedback.exclusions',return_value=(set(),set())):
    self.assertEqual(len(bounded.compact_rows(self.db,3)),229);self.assertEqual(bounded.compact_rows(self.db,4),[])
+ def test_one_pass_pin_pages_do_not_accumulate_in_the_request_memo(self):
+  from backend.read_memo import ReadMemo
+  from backend.transaction_memo import TransactionMemo
+  self.db.execute('PRAGMA query_only=ON');memo=ReadMemo(TransactionMemo(self.db))
+  with patch('backend.question_feedback.exclusions',return_value=(set(),set())):self.assertEqual(len(bounded.compact_rows(memo,3)),230)
+  self.assertFalse(any('SELECT s.*'in k[0]for k in memo.cache));self.assertFalse(any('SELECT s.*'in k[0]for k in memo.db.cache))
  def test_only_sgk_cache_tags_are_versioned_and_old_rows_are_preserved(self):
   storage=FakeStorage();self.addCleanup(storage.db.close);db=StorageDatabase(storage)
   storage.db.execute('CREATE TABLE public_metadata_snapshots_v1(tag TEXT,payload_json TEXT)');storage.db.execute('INSERT INTO public_metadata_snapshots_v1 VALUES(?,?)',('["sgk-rows",3]','old-derived-cache'))

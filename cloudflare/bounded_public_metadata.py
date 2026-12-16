@@ -33,9 +33,16 @@ def compact_rows(db,grade,level=None,topic=''):
     if topic:sql+=' AND s.topic_key=?';args.append(topic)
     columns=','.join(('q.'if k in('grade_id','topic_id')else'v.')+k+' AS pin_'+k for k in PIN_KEYS)
     sql=sql.replace('SELECT s.*','SELECT s.*,'+columns,1).replace(' WHERE s.grade=?',' JOIN questions q ON q.id=v.question_id WHERE s.grade=?',1)
+    # Each page is read once in the same transaction. Keeping all of them in
+    # the request SELECT memo would retain the very duplicate fields removed
+    # below and defeat the memory bound.
+    from backend.read_memo import ReadMemo
+    from backend.transaction_memo import TransactionMemo
+    reader=db
+    while isinstance(reader,(ReadMemo,TransactionMemo)):reader=reader.db
     pin_columns={'pin_'+k for k in PIN_KEYS};result=[];last=None
     while True:
-        page=list(db.execute(sql+(' AND s.content_key>?'if last is not None else'')+' ORDER BY s.content_key LIMIT '+str(PAGE_SIZE),args+([last]if last is not None else[])))
+        page=list(reader.execute(sql+(' AND s.content_key>?'if last is not None else'')+' ORDER BY s.content_key LIMIT '+str(PAGE_SIZE),args+([last]if last is not None else[])))
         if not page:break
         for row in page:
             if json.loads(row['metadata_json'])['stem'].strip()and bank.content_pin({k:row['pin_'+k]for k in PIN_KEYS},row['metadata_json'],row['image_sha'])==row['pin_sha256']:
