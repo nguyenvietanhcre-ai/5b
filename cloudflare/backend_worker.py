@@ -16,6 +16,7 @@ import transfer
 import clean_release
 import core_import
 import release_audit
+import bounded_release_audit
 import delta_release
 import auth_mail_bridge
 from release_bridge import website_request,bunny_transport,bunny_lifecycle,install_release,require_complete
@@ -244,11 +245,23 @@ class SchoolBackend(DurableObject):
                         payload['sources'].append({'name':name,'bytes':len(raw),'sha256':file['sha256']})
                 elif path == '/__ops/source-progress' and method == 'GET':
                     payload={'chunks':[dict(r) for r in self.database.storage.sql.exec('SELECT name,part,sha256 FROM school_source_chunks')] if clean_release.exists(self.database) else []}
+                elif path=='/__ops/sql-release-baseline' and method=='POST':
+                    payload=json.loads(await bounded_body(request,4096))
+                    if not release_id or payload!={'releaseId':release_id}:raise APIError('Release identity mismatch.',409)
+                    if getattr(self.env,'NATIVE_LEARNING_ENABLED','false')!='false':raise APIError('Unexpected native learning configuration.',409)
+                    delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
+                    if not self.clean_is_ready()or not delta_id or not self.delta_is_ready(delta_id):raise APIError('Existing source seals are incomplete.',409)
+                    bookmark=None
+                    if not release_audit.get(self.database,release_id):
+                        try:bookmark=await self.ctx.storage.getCurrentBookmark()
+                        except Exception as error:
+                            if not any(message in str(error).lower()for message in('not implemented','not supported','local mode')):raise
+                    payload=bounded_release_audit.begin(self.database,release_id,bookmark)
                 elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-finalize') and method=='POST':
                     payload=json.loads(await bounded_body(request,4096))
                     expected={'releaseId','grade'}if path.endswith('-prepare')else{'releaseId'}
                     if not isinstance(payload,dict)or set(payload)!=expected or not release_id or payload['releaseId']!=release_id:raise APIError('Release identity mismatch.',409)
-                    if not release_audit.get(self.database,release_id):raise APIError('Record the tenant baseline before migration.',409)
+                    bounded_release_audit.require_complete(self.database,release_id)
                     if getattr(self.env,'NATIVE_LEARNING_ENABLED','false')!='false':raise APIError('Unexpected native learning configuration.',409)
                     delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
                     if not self.clean_is_ready()or not delta_id or not self.delta_is_ready(delta_id):raise APIError('Existing source seals are incomplete.',409)
@@ -270,10 +283,10 @@ class SchoolBackend(DurableObject):
                                 return db.execute('SELECT count(DISTINCT student_id)FROM student_journey_dirty').fetchone()[0]
                         payload={'remainingLearners':self.database.transaction(prepare_one_learner).get('result')}
                     elif path.endswith('-source'):payload=release_audit.verify_source_batch(self.database,release_id)
-                    elif path.endswith('-finalize'):payload=release_audit.finalize(self.database,release_id,exact_business=True)
+                    elif path.endswith('-finalize'):payload=bounded_release_audit.finalize(self.database,release_id)
                     else:payload={'migrated':True,'releaseId':release_id}
                 elif path=='/__ops/sql-release-audit' and method=='GET':
-                    payload=release_audit.compare(self.database,release_id,exact_business=True)
+                    payload=bounded_release_audit.compare(self.database,release_id)
                 elif path == '/__ops/release-begin' and method == 'POST':
                     raw=await bounded_body(request,4096)
                     if json.loads(raw)!={'releaseId':release_id}:raise APIError('Release identity mismatch.',409)
