@@ -479,11 +479,6 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
         return {'id':str(attempt['exam_id']),'code':attempt['exam_code'],'title':attempt['title'],
                 'grade':attempt['grade_level'],'submittedAt':attempt['submitted_at'],
                   'score':practice_score(attempt['earned_points'],attempt['total_points']),'questions':[],**lineage,**history_states(db,attempt['student_id'],'main').get(str(attempt['exam_id']),{})}
-    if annotations is None:
-        # Reuse only revision-bound public annotations. Drafts, cursor, clock,
-        # shuffled choices and ownership are still read for this request.
-        from .question_annotations import Snapshot
-        annotations=Snapshot(db)
     answers = {str(r['position']):r['answer'] for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?', (attempt['id'],))}
     pins={r['position']:r for r in db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if schema_probe(db,'practice_exam_items','table').fetchone() else {}
     questions = []
@@ -491,6 +486,10 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
     item_rows=db.execute('SELECT i.position,i.max_points AS item_max_points,i.options_json AS exam_options_json,v.*,q.question_code,t.title topic_title FROM exam_items i '
                           'JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id '
                           'JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position', (attempt['exam_id'],)).fetchall()
+    if annotations is None:
+        from .question_annotations import Snapshot
+        annotations=Snapshot(db,[r['id']for r in item_rows])
+    input_guides=None
     visuals={}
     if attempt['grade_level'] in (1,2) and item_rows:
         sources=tuple('version:'+str(row['id']) for row in item_rows)
@@ -517,10 +516,12 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
             question['options'] = options
         else:
             question['answerKind'] = rule.get('answerKind', 'auto')
-            if schema_probe(db,'mcq_versions').fetchone():
-                metadata=db.execute('SELECT metadata_json FROM mcq_versions WHERE version_id=?',(row['id'],)).fetchone()
-                guide=json.loads(metadata[0]).get('inputGuide') if metadata else None
-                if guide:question['inputGuide']={k:guide[k] for k in ('instruction','labels','units','separator')}
+            if input_guides is None:
+                input_guides={}
+                if schema_probe(db,'mcq_versions').fetchone():
+                    input_guides={r['version_id']:json.loads(r['metadata_json']).get('inputGuide')for r in db.execute('SELECT version_id,metadata_json FROM mcq_versions WHERE version_id IN(SELECT value FROM json_each(?))',(json.dumps([r['id']for r in item_rows]),))}
+            guide=input_guides.get(row['id'])
+            if guide:question['inputGuide']={k:guide[k] for k in ('instruction','labels','units','separator')}
         if submitted:
             question['questionCode']=row['question_code']
             steps = json.loads(row['solution_steps_json'])
@@ -927,13 +928,17 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     clocks={r['attempt_key']:r for r in db.execute("SELECT * FROM practice_sessions_v3 WHERE student_id=? AND provider='main'",(sid,))} if practice_only or exam_summaries else {}
     from .practice_ai import history_states
     ai_history=history_states(db,sid,'main')
-    for row in db.execute('SELECT a.*,e.title,e.exam_code,e.grade_level,e.response_mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id '
-                          "WHERE a.student_id=? AND (a.status='in_progress' OR a.id IN(SELECT id FROM exam_attempts WHERE student_id=? AND status='submitted' ORDER BY id DESC LIMIT 100)) ORDER BY a.id DESC",(sid,sid)).fetchall():
+    attempts=db.execute('SELECT a.*,e.title,e.exam_code,e.grade_level,e.response_mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id '
+                          "WHERE a.student_id=? AND (a.status='in_progress' OR a.id IN(SELECT id FROM exam_attempts WHERE student_id=? AND status='submitted' ORDER BY id DESC LIMIT 100)) ORDER BY a.id DESC",(sid,sid)).fetchall()
+    from .exam_summary_batch import SummaryBatch
+    summaries=SummaryBatch(db,attempts,ai_history)if not(practice_only or exam_summaries)else None
+    for row in attempts:
         if not read_only and row['status']=='in_progress' and row['due_at']<=stamp() and not practice_paused(db,'main',row['exam_id']):
             submit(db,row)
             row = owned_attempt(db,session,row['exam_id'])
             ai_history=history_states(db,sid,'main')
-        exams[str(row['exam_id'])] = exam_list_item(db,row,clocks.get(str(row['exam_id'])),ai_history.get(str(row['exam_id']))) if practice_only or exam_summaries else exam_view(db,row,summary=True)
+            if summaries:summaries.history=ai_history
+        exams[str(row['exam_id'])] = exam_list_item(db,row,clocks.get(str(row['exam_id'])),ai_history.get(str(row['exam_id']))) if practice_only or exam_summaries else summaries.view(row)if row['status']=='submitted'and row['exam_id']in summaries.lineage else exam_view(db,row,summary=True)
     active = next((eid for eid,exam in exams.items() if not exam.get('submittedAt')),'')
     companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?',(sid,)).fetchone()
     preferences = db.execute('SELECT * FROM learning_preferences WHERE student_id=?',(sid,)).fetchone()
@@ -965,7 +970,7 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
                        'notifications':notification_page['rows'],'notificationUnreadCount':notification_page['unreadCount'],
                        'notificationTotal':notification_page['total'],'classes':classes if internal else [],'usage':usage(db,session),
                        'classroomUnread':unread_summary(db,session)},
-            'personalSummary': None if practice_only else personal_summary(db,session,personal_provider),
+            'personalSummary': None if practice_only else personal_summary(db,session,personal_provider,grade=grade),
             'questionBankReady': bool(db.execute("SELECT 1 FROM questions q JOIN question_versions v ON v.question_id=q.id JOIN topics t ON t.id=q.topic_id WHERE q.grade_id=? AND v.status='published' AND t.client_key IS NOT NULL LIMIT 1", (grade,)).fetchone()),
             'lessons':lessons,'state':{'birthYear':session['birth_year'],'companionChangesRemaining':companion_remaining(db,sid),'unlockedMascots':owned_mascots(db,sid),'bossBadges':boss_badges(db,sid),
             'grade':grade,'week':academic()[1],
@@ -1812,7 +1817,7 @@ def dispatch(handler, method, path, body=None):
                     first=db.execute('SELECT first_completed_at FROM lesson_progress WHERE student_id=? AND lesson_id=?',(session['student_id'],lesson['id'])).fetchone()[0]
                     completed[lesson['client_key']]={'date':first,'grade':lesson['grade_id']}
                 from .family_personal import summary as personal_summary
-                return {'learningPatch':{'owner':session['account_id'],'state':{'lastLesson':lesson['client_key'],'completed':completed},'personalSummary':personal_summary(db,session,getattr(handler.server,'local_pilot',None))}},200
+                return {'learningPatch':{'owner':session['account_id'],'state':{'lastLesson':lesson['client_key'],'completed':completed},'personalSummary':personal_summary(db,session,getattr(handler.server,'local_pilot',None),grade=grade)}},200
         elif method=='POST' and path=='/api/v1/exams':
             return {'exam':pilot_exam(db,session,body,pilot) if pilot else create_exam(db,session,body)},200
         elif re.fullmatch(r'/api/v1/exams/\d+/scratch',path):

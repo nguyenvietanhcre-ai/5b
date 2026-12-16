@@ -122,9 +122,9 @@ def collapse(db,items,provider):
         r['canRetake']=bool(versions)and all(allowed[(v['id'],v['status'])]for v in versions)
     return sorted(result,key=lambda r:(r['startedAt'],int(r['id'])),reverse=True)
 
-def continuation(db,session,provider=None):
+def continuation(db,session,provider=None,*,grade=None):
     from .practice_catalogue import history
-    lessons=[];exams=[];sid=session['student_id'];grade=api.grade_for_student(db,sid,session['birth_year'])
+    lessons=[];exams=[];sid=session['student_id'];grade=api.grade_for_student(db,sid,session['birth_year'])if grade is None else grade
     row=db.execute("SELECT l.client_key,l.title FROM learning_preferences p JOIN lessons l ON l.client_key=p.last_lesson WHERE p.student_id=? AND l.grade_id=? AND l.publication_status='published' AND NOT EXISTS(SELECT 1 FROM lesson_progress x WHERE x.student_id=p.student_id AND x.lesson_id=l.id)",(sid,grade)).fetchone()
     if row:lessons.append(('',{'kind':'lesson','provider':'main','lessonKey':row['client_key'],'title':row['title'],'href':'/bai-giang/?id='+quote(row['client_key'])}))
     own_history=history(db,sid,'main');grade_ids={r[0]for r in db.execute('SELECT exam_id FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND e.grade_level=?',(sid,grade))}

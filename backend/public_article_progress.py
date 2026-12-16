@@ -19,6 +19,16 @@ def mark(db,sid,key):
     first=json.loads(value)[key]
     return {'date':min(first,old[0])if old else first,'grade':5}
 
+def study_counts(db,sid):
+    # Scalar aggregates share one owned read without loading answer/history rows.
+    completed="""(SELECT count(*)FROM lesson_progress WHERE student_id=?) + coalesce((SELECT count(*)FROM learning_preferences p,json_each(p.public_articles_json)j WHERE p.student_id=?AND j.key IN('public-decimal','public-percent')AND j.type='text'AND NOT EXISTS(SELECT 1 FROM lesson_progress lp JOIN lessons l ON l.id=lp.lesson_id WHERE lp.student_id=p.student_id AND l.client_key=j.key)),0)"""
+    totals=""",(SELECT count(*)FROM exam_attempts WHERE student_id=?AND status='submitted'),(SELECT count(*)FROM exam_answers a JOIN exam_attempts e ON e.id=a.attempt_id WHERE e.student_id=?AND e.status='submitted'AND trim(COALESCE(json_extract(a.response_json,'$.answer'),''))<>'')"""
+    try:row=db.execute('SELECT '+completed+totals,(sid,sid,sid,sid)).fetchone()
+    except sqlite3.OperationalError as error:
+        if 'no such column'not in str(error)or'public_articles_json'not in str(error):raise
+        row=db.execute('SELECT (SELECT count(*)FROM lesson_progress WHERE student_id=?)'+totals,(sid,sid,sid)).fetchone()
+    return dict(zip(('completedLessons','submittedExams','answeredQuestions'),row))
+
 def completed_count(db,sid):
     sql="""SELECT (SELECT count(*)FROM lesson_progress WHERE student_id=?) + coalesce((SELECT count(*)FROM learning_preferences p,json_each(p.public_articles_json)j WHERE p.student_id=?AND j.key IN('public-decimal','public-percent')AND j.type='text'AND NOT EXISTS(SELECT 1 FROM lesson_progress lp JOIN lessons l ON l.id=lp.lesson_id WHERE lp.student_id=p.student_id AND l.client_key=j.key)),0)"""
     try:return db.execute(sql,(sid,sid)).fetchone()[0]

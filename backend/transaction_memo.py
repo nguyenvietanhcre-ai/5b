@@ -54,7 +54,10 @@ class TransactionMemo:
         self.revision = None
         self.learning_changed = False
         self.learning_policy_changed = False
-        self.defer_learning_flush = False
+        # Dirty rows are durable in the same transaction. Map reads refresh on
+        # demand; bounded workers drain the queue without charging unrelated
+        # writes for a complete projection rebuild.
+        self.defer_learning_flush = True
 
     def __getattr__(self, name):
         return getattr(self.db, name)

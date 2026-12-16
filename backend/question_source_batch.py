@@ -10,10 +10,12 @@ VERSION='SELECT v.*,q.grade_id,q.topic_id,q.question_code,t.title topic FROM que
 SPECS={
  VERSION:('v.id','versions'),
  'SELECT * FROM cdnc_question_versions_v1 WHERE version_id=?':('version_id','versions'),
+ 'SELECT source_sha256 FROM cdnc_question_versions_v1 WHERE version_id=?':('version_id','versions'),
  'SELECT * FROM sgk_lesson_supplements_v1 WHERE version_id=?':('version_id','versions'),
  'SELECT s.* FROM sgk_editorial_versions s JOIN sgk_editorial_batches b ON b.revision=s.edition WHERE s.version_id=? AND b.active=1':('s.version_id','versions'),
  'SELECT s.* FROM sgk_free_questions s JOIN sgk_free_batches b ON b.revision=s.batch_revision WHERE s.version_id=? AND b.active=1':('s.version_id','versions'),
  "SELECT s.* FROM curriculum_sample_versions s JOIN curriculum_sample_batches b ON b.batch_id=s.batch_id WHERE s.version_id=? AND b.status='active'":('s.version_id','versions'),
+ 'SELECT metadata_json FROM mcq_versions WHERE version_id=?':('version_id','versions'),
  'SELECT * FROM question_access_labels WHERE version_id=?':('version_id','versions'),
  'SELECT pin_json FROM question_access_legacy WHERE version_id=?':('version_id','versions'),
  "SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='native' AND source_key=?":('source_key','native'),

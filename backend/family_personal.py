@@ -76,13 +76,9 @@ def settle_referral(db, order):
     return None
 
 
-def summary(db, session, provider=None):
+def summary(db, session, provider=None,*,grade=None):
     sid=session['student_id']
-    def study(store, identity):
-        from .public_article_progress import completed_count
-        return {'completedLessons':completed_count(store,identity),
-                'submittedExams':store.execute("SELECT count(*) FROM exam_attempts WHERE student_id=? AND status='submitted'",(identity,)).fetchone()[0],
-                'answeredQuestions':store.execute("SELECT count(*) FROM exam_answers a JOIN exam_attempts e ON e.id=a.attempt_id WHERE e.student_id=? AND e.status='submitted' AND trim(COALESCE(json_extract(a.response_json,'$.answer'),''))<>''",(identity,)).fetchone()[0]}
+    from .public_article_progress import study_counts as study
     counts=study(db,sid)
     if provider:
         with api.connect(provider.path) as pilot:
@@ -106,7 +102,7 @@ def summary(db, session, provider=None):
             games[key]+=1
     games['total']=sum(games[k] for k in ('wins','losses','draws'))
     from .study_retake import continuation
-    return {'continueStudy':continuation(db,session,provider),'study':counts,'games':games}
+    return {'continueStudy':continuation(db,session,provider,grade=grade),'study':counts,'games':games}
 
 def safe_notices(db, session, read_ids=None):
     from .learning_update import membership

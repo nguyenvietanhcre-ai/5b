@@ -45,11 +45,21 @@ class StudentSkillSummaryTests(unittest.TestCase):
 
     def test_stable_reads_are_bounded_and_do_not_write_evidence_or_summary(self):
         self.proof()
+        self.value()  # First map read consumes the durable dirty queue.
         with api.connect(self.path,True)as db:
             sql=[];raw=db.raw_connection;raw.set_trace_callback(sql.append);before=raw.total_changes
             value=summary.read(self.handler,db,1,5)
             self.assertEqual(raw.total_changes,before);self.assertLessEqual(len(sql),8)
             self.assertTrue(value['tasks']);self.assertEqual(value['skills'][0]['independentCount'],1)
+
+    def test_evidence_write_queues_projection_without_inline_rebuild_and_map_is_fresh(self):
+        with api.connect(self.path)as db:
+            before=db.execute('SELECT revision FROM student_journey_state WHERE student_id=1').fetchone()[0]
+        self.proof()
+        with api.connect(self.path)as db:
+            self.assertEqual(db.execute('SELECT revision FROM student_journey_state WHERE student_id=1').fetchone()[0],before)
+            self.assertGreater(db.execute('SELECT count(*)FROM student_journey_dirty WHERE student_id=1').fetchone()[0],0)
+        self.assertEqual(self.value()['skills'][0]['independentCount'],1)
 
     def test_grade_switch_rebuilds_only_derived_skills_and_retains_old_evidence(self):
         self.proof();previous=self.value();proof=previous['skills'][0]['evidence']
