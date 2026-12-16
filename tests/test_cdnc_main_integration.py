@@ -112,8 +112,15 @@ class CDNCMainIntegration(unittest.TestCase):
             self.assertEqual({q['familyId']for q in entries},{'qa-shared-method'})
             self.assertEqual({q['sourceIndexMetadata']['branch_id']for q in entries},{'branch-a','branch-b'})
             self.assertEqual(practice_exports.available_counts(db,5,sid)['kindCounts']['question_advanced']['topics']['CD04_02'],2)
-            common={vid:{'cdnc-source:shared-qa-revision-identity'}for vid in ids}
-            with patch.object(learning_identity,'native_keys',return_value=common):
+            # Supply the identity service contract without depending on its
+            # internal SQL/helper layout or editing immutable source revisions.
+            original_keys_many=learning_identity.keys_many
+            def shared_source(connection,versions):
+                result=original_keys_many(connection,versions)
+                for vid in ids:
+                    if vid in result:result[vid]=frozenset(result[vid])|{'cdnc-source:shared-qa-revision-identity'}
+                return result
+            with patch.object(learning_identity,'keys_many',side_effect=shared_source):
                 self.assertEqual(practice_exports.available_counts(db,5,sid)['kindCounts']['question_advanced']['topics']['CD04_02'],1)
                 self.assertEqual(practice_exports.available_counts(db,5,sid)['levelCounts']['+1']['topics']['CD04_02'],1)
         c.call('practice-exports',{'kind':'question_advanced','level':'+1','count':1,'topic':'CD04_02','requestKey':secrets.token_hex(10)})
