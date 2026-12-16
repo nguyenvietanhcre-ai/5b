@@ -1,0 +1,10 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../frontend/learning-journey.js'),'utf8');
+const sandbox={window:{}};vm.runInNewContext(source.slice(0,source.indexOf(' const node='))+'})(window);',sandbox);
+const apply=sandbox.window.JourneyTaskPatch;
+const skills=[{id:'a',title:'A',score:20,independentCount:2}],tasks=[{id:'a:x:learn',skillId:'a',state:'todo',needsContent:true},{id:'a:x:practice',skillId:'a',state:'todo'},{id:'a:x:check',skillId:'a',state:'todo'}];
+let value=apply({skills,tasks,revision:1},{task:{id:'a:x:practice',state:'done'},revision:2});
+assert.equal(value.focusedPlan.focus.current.id,'a:x:check');assert.equal(value.focusedPlan.focus.total,2);assert.equal(tasks[1].state,'todo');assert.equal(value.revision,2);
+value=apply(value,{task:{id:'a:x:check',state:'done'},revision:3});assert.equal(value.focusedPlan.remaining,0);
+value=apply(value,{task:{id:'a:x:practice',state:'todo'},revision:4});assert.equal(value.focusedPlan.remaining,1);
+console.log('Journey task patch state, replay and next-step parity PASS');

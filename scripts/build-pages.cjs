@@ -98,14 +98,21 @@ ${installedAppIdentity}
 `);
 
 if (['cloudflare', 'cloudflare-live'].includes(target)) {
+    const publicAssetPrefixes=['/arena-art/','/theme-art/','/print-art/','/learning-modules/'];
+    const publicAssetFiles=fs.readdirSync(output,{withFileTypes:true}).filter(item=>item.isFile()&&!item.name.startsWith('_')&&/\.(js|css|svg|png|webp|jpe?g|gif|ico|woff2?|ttf|webmanifest|json)$/.test(item.name)).map(item=>'/'+item.name).sort();
+    const priority=['/app.js','/styles.css','/themes.js','/themes.css','/page-loading.js','/app-shell.js','/shared-requests.js','/platform-api.js','/family-app.js','/learning.js','/learning.css'];
+    const routedAssets=[...new Set([...priority.filter(name=>publicAssetFiles.includes(name)),...publicAssetFiles])];
+    const staticExclusions=[...publicAssetPrefixes.map(prefix=>prefix+'*'),...routedAssets].slice(0,99);
     const worker = fs.readFileSync(path.join(__dirname, 'pages-worker.mjs'), 'utf8')
         .replace('const liveBackend = false; // BUILD_LIVE_BACKEND','const liveBackend = '+String(target==='cloudflare-live')+'; // BUILD_LIVE_BACKEND')
+        .replace('new Set([]); // BUILD_PUBLIC_ASSET_FILES','new Set('+JSON.stringify(publicAssetFiles)+'); // BUILD_PUBLIC_ASSET_FILES')
+        .replace('const publicAssetPrefixes = []; // BUILD_PUBLIC_ASSET_PREFIXES','const publicAssetPrefixes = '+JSON.stringify(publicAssetPrefixes)+'; // BUILD_PUBLIC_ASSET_PREFIXES')
         .replace("'__DEMO_REPORT_SQL__'", JSON.stringify(fs.readFileSync(path.join(frontend, '../backend/demo-report.sql'), 'utf8')));
     fs.writeFileSync(path.join(output, '_worker.js'), worker);
     fs.writeFileSync(path.join(output, '_routes.json'),
         JSON.stringify({ version: 1, include: target === 'cloudflare-live'
             ? ['/*']
-            : ['/api/database-demo', '/api/database-demo/*'], exclude: [] }));
+            : ['/api/database-demo', '/api/database-demo/*'], exclude: target==='cloudflare-live'?staticExclusions:[] }));
 }
 if (target !== 'github') {
     fs.writeFileSync(path.join(output, 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: ' + site + 'sitemap.xml\n');

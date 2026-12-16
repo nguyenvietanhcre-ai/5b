@@ -1,4 +1,5 @@
 """Owned review scores, exact school retakes and lightweight history projections."""
+from .schema_capabilities import schema_probe
 import json,secrets
 from datetime import timedelta
 from . import platform_api as api
@@ -28,7 +29,7 @@ def main_perfect(db,sid,eid):
     from .study_retake import root_id
     root=root_id(db,eid)
     rows=db.execute("SELECT a.* FROM exam_attempts a LEFT JOIN study_retakes r ON r.exam_id=a.exam_id WHERE a.student_id=?AND a.status='submitted'AND COALESCE(r.root_exam_id,a.exam_id)=?",(sid,root)).fetchall()
-    has_ai=db.execute("SELECT 1 FROM sqlite_master WHERE name='practice_ai_jobs'").fetchone()
+    has_ai=schema_probe(db,'practice_ai_jobs').fetchone()
     for r in rows:
         if r['total_points']and r['earned_points']>=r['total_points']:
             if not has_ai or not db.execute("SELECT 1 FROM practice_ai_jobs WHERE provider='main'AND attempt_id=?",(str(r['id']),)).fetchone():return True

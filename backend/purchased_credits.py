@@ -3,6 +3,7 @@
 The main store owns grants and serializes paid creates across both stores.
 Each attempt and its debit are committed together in the store that owns it.
 """
+from .schema_capabilities import schema_probe
 from datetime import timedelta
 import hashlib
 import json
@@ -43,7 +44,7 @@ def digest(value):
 
 
 def enabled(db):
-    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='purchased_credit_grants'").fetchone())
+    return bool(schema_probe(db,'purchased_credit_grants','table').fetchone())
 
 
 def funding(body):

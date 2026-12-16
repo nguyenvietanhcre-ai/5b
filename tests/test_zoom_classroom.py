@@ -84,6 +84,45 @@ class ZoomClassroomTests(unittest.TestCase):
         self.assertEqual(other_view['personal_comment'], '')
         self.assertEqual(other_view['assignments'][0]['comment'], '')
 
+    def test_student_batch_matches_legacy_rows_across_chunk_boundary(self):
+        from backend.class_records import populate_student
+        from backend.zoom_classroom import submission_metadata
+        other, _, foreign = support.StaffTests.student(self)
+        with connect(self.path,True) as db:
+            ids=[]
+            for i in range(73):
+                sid=db.execute('INSERT INTO class_sessions(class_id,title,starts_at) VALUES(?,?,?)',(self.group['id'],'Batch '+str(i),'2026-11-12T12:00:00Z')).lastrowid;ids.append(sid)
+                aid=db.execute('INSERT INTO class_assignments(session_id,title) VALUES(?,?)',(sid,'Homework')).lastrowid
+                for student in (self.sid,foreign):
+                    db.execute('INSERT INTO class_session_comments VALUES(?,?,?)',(sid,student,'private '+str(student)))
+                    db.execute('INSERT INTO class_assignment_comments VALUES(?,?,?)',(aid,student,'score '+str(student)))
+                    db.execute("INSERT INTO class_attendance VALUES(?,?,'charged')",(sid,student))
+                    db.execute('INSERT INTO class_scores VALUES(?,?,?)',(aid,student,i%11))
+                    for version in (1,2):db.execute('INSERT INTO class_submissions(assignment_id,student_id,filename,mime_type,size,content,digest,submitted_at) VALUES(?,?,?,?,?,?,?,?)',(aid,student,'v'+str(version)+'.pdf','application/pdf',1,b'x','fixture','2026-11-12T12:00:00Z'))
+            source=[{'id':sid}for sid in ids];expected=[]
+            for row in source:
+                sid=row['id'];item=dict(row)
+                item['personal_comment']=db.execute('SELECT comment FROM class_session_comments WHERE session_id=? AND student_id=?',(sid,self.sid)).fetchone()[0]
+                item['attendance_status']=db.execute('SELECT status FROM class_attendance WHERE session_id=? AND student_id=?',(sid,self.sid)).fetchone()[0]
+                item['assignments']=[dict(r)for r in db.execute("SELECT a.*,s.score,coalesce(c.comment,'') comment FROM class_assignments a LEFT JOIN class_scores s ON s.assignment_id=a.id AND s.student_id=? LEFT JOIN class_assignment_comments c ON c.assignment_id=a.id AND c.student_id=? WHERE a.session_id=? ORDER BY a.id",(self.sid,self.sid,sid))]
+                for a in item['assignments']:a['submission']=submission_metadata(db.execute('SELECT * FROM class_submissions WHERE assignment_id=? AND student_id=? ORDER BY id DESC LIMIT 1',(a['id'],self.sid)).fetchone())
+                expected.append(item)
+            class Count:
+                calls=0
+                def execute(self,*args):self.calls+=1;return db.execute(*args)
+            counter=Count();populate_student(counter,source,self.sid)
+            self.assertEqual(source,expected)
+            self.assertEqual(counter.calls,6)
+            populate_student(counter,[],self.sid);self.assertEqual(counter.calls,6)
+
+    def test_class_ranking_keeps_current_roster_and_assignment_scope(self):
+        assignment=self.assignment();self.records(scores=[{'studentId':self.sid,'assignmentId':assignment['id'],'score':8.5}])
+        other,_,foreign=support.StaffTests.student(self)
+        self.admin.call(f'classes/{self.group["id"]}/enroll',{'action':'enroll','studentId':foreign})
+        with connect(self.path,True)as db:db.execute('INSERT INTO class_scores VALUES(?,?,?)',(assignment['id'],foreign,9.5))
+        rows=self.student_client.call(f'classes/{self.group["id"]}/ranking?assignment={assignment["id"]}')['rows']
+        self.assertEqual([r['value']for r in rows],[9.5,8.5]);self.assertEqual([r['mine']for r in rows],[False,True])
+
     def test_bad_records_rollback_and_revisions_prevent_stale_overwrite(self):
         assignment = self.assignment()
         revision = self.detail['sessions'][0]['revision']

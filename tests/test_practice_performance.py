@@ -48,8 +48,24 @@ class InventoryCacheTests(unittest.TestCase):
   with self.read(second) as db:self.assertEqual(cache.get(db,5,lambda:{'grade':99})['grade'],99)
  def test_inventory_cache_invalidation_triggers_cover_every_content_table(self):
   with api.connect(self.path) as db:
-   triggers=db.execute("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'practice_inventory_%'").fetchone()[0]
-   self.assertEqual(triggers,39)
+   triggers=[dict(r)for r in db.execute("SELECT tbl_name,sql FROM sqlite_master WHERE type='trigger' AND name LIKE 'practice_inventory_%'")]
+   tables={'questions','question_versions','topics','lessons','sgk_free_batches','sgk_free_questions','sgk_editorial_batches','sgk_editorial_versions','sgk_editorial_patches','member_bank_levels_v1','school_paper_versions','school_paper_items','school_question_versions','lesson_assets','media_assets','sgk_free_assets'}
+   for table in tables:
+    sql=' '.join(r['sql'].upper()for r in triggers if r['tbl_name']==table)
+    for operation in ('INSERT','UPDATE','DELETE'):self.assertIn('AFTER '+operation+' ON '+table.upper(),sql)
+
+ def test_linked_media_changes_invalidate_cache_and_rollback_keeps_old_value(self):
+  calls=[]
+  def build():calls.append(1);return {'generation':len(calls)}
+  with self.read()as db:cache.get(db,('lessons',5),build)
+  with api.connect(self.path,True)as db:
+   media=db.execute("INSERT INTO media_assets(storage_key,url,mime_type,width,height,byte_size,alt_text)VALUES('qa-media','/qa.svg','image/svg+xml',1,1,1,'QA')").lastrowid
+   lesson=db.execute('SELECT min(id)FROM lessons').fetchone()[0];db.execute('INSERT INTO lesson_assets VALUES(?,?)',(lesson,media))
+  with self.read()as db:self.assertEqual(cache.get(db,('lessons',5),build)['generation'],2)
+  with api.connect(self.path,True)as db:db.execute('DELETE FROM lesson_assets WHERE lesson_id=?AND asset_id=?',(lesson,media));db.rollback()
+  with self.read()as db:self.assertEqual(cache.get(db,('lessons',5),build)['generation'],2)
+  with api.connect(self.path,True)as db:db.execute("UPDATE media_assets SET alt_text='changed' WHERE id=?",(media,))
+  with self.read()as db:self.assertEqual(cache.get(db,('lessons',5),build)['generation'],3)
 
 class PracticeSummaryTests(unittest.TestCase):
  def setUp(self):fixtures.PracticeUnlockTests.setUp(self)

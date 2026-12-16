@@ -52,6 +52,9 @@ class TransactionMemo:
         self.size = 0
         self.stats = {'hits': 0, 'reads': 0, 'invalidations': 0}
         self.revision = None
+        self.learning_changed = False
+        self.learning_policy_changed = False
+        self.defer_learning_flush = False
 
     def __getattr__(self, name):
         return getattr(self.db, name)
@@ -66,6 +69,9 @@ class TransactionMemo:
         self.stats['invalidations'] += 1
 
     def execute(self, sql, parameters=()):
+        from .student_skill_summary import observes,policy_change
+        if observes(sql):self.learning_changed=True
+        if policy_change(sql):self.learning_policy_changed=True
         clean = sql.lstrip()
         select = clean.upper().startswith('SELECT ')
         if not select:
@@ -106,10 +112,15 @@ class TransactionMemo:
         return Rows(rows, cursor.description)
 
     def executemany(self, sql, parameters):
+        from .student_skill_summary import observes,policy_change
+        if observes(sql):self.learning_changed=True
+        if policy_change(sql):self.learning_policy_changed=True
         self.invalidate()
         return self.db.executemany(sql, parameters)
 
     def executescript(self, sql):
+        self.learning_changed=True
+        self.learning_policy_changed=True
         self.invalidate()
         return self.db.executescript(sql)
 

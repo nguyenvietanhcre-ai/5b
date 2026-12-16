@@ -245,8 +245,10 @@ class StorageTests(unittest.TestCase):
 
         self.database.run(write)
         restored = StorageDatabase(self.storage, Arena())
+        before = len(self.storage.writes)
         restored.restore_arena()
         self.assertEqual(restored.arena.rooms['answered']['players']['token']['answers'], {0: 'A', 1: 'B'})
+        self.assertFalse(any('sqlite_master' in sql.lower() for sql in self.storage.writes[before:]))
 
     def test_operator_import_flag_and_numeric_validation(self):
         env = SimpleNamespace(OPERATOR_TOKEN='x' * 32, TRANSFER_ENABLED='false')

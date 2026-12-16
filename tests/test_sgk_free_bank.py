@@ -27,6 +27,15 @@ class FreeSgkBankTests(unittest.TestCase):
  def learner(self,grade):
   self.client.call('auth/register',{'login':'sgk-'+secrets.token_hex(6),'password':secrets.token_urlsafe(20),'name':'Bạn Toán','birthYear':api.academic()[0]-grade-5})
   return self.client
+ def test_batched_public_legacy_stock_matches_existing_policy_for_entire_grade(self):
+  from backend import public_metadata
+  from backend.read_memo import ReadMemo
+  from test_question_source_batch import QuestionSourceBatchTests
+  with api.connect(self.path)as db:
+   db.execute('PRAGMA query_only=ON');db.execute('BEGIN');queries=[];db.set_trace_callback(queries.append)
+   actual=public_metadata.legacy_stock(ReadMemo(db),5);db.set_trace_callback(None)
+   self.assertLess(len(queries),60)
+   self.assertEqual(actual,QuestionSourceBatchTests.legacy(self,ReadMemo(db),5))
  def test_import_complete_idempotent_and_checksums(self):
   self.assertEqual(self.receipt,{'sourceRows':5595,'canonicalMcq':5295,'ready':5294,'pending':1,'aliases':300,'assets':297})
   self.assertTrue(bank.import_pack(self.path,self.package,self.sha)['alreadyImported'])
@@ -45,6 +54,16 @@ class FreeSgkBankTests(unittest.TestCase):
   with self.assertRaises(api.APIError):self.client.call('free-sgk/check',{'id':'sgk-free-g4-r1062','answer':'3'})
   q=self.client.call('free-sgk/questions?grade=1')['questions'][0]
   result=self.client.call('free-sgk/check',{'id':q['id'],'answer':q['options'][0]});self.assertEqual(result['review']['solutionMode'],'summary')
+
+ def test_batched_illustrations_match_individuals_and_fail_on_missing_asset(self):
+  with api.connect(self.path)as db:
+   rows=[r for r in bank.rows(db,5)if r['image_sha']][:8];self.assertTrue(rows)
+   expected=[bank.public_question(db,r,True)for r in rows]
+   statements=[];db.set_trace_callback(statements.append)
+   assets=bank.load_assets(db,rows);actual=[bank.public_question(db,r,True,assets)for r in rows]
+   db.set_trace_callback(None)
+   self.assertEqual(actual,expected);self.assertEqual(len(statements),1)
+   with self.assertRaises(api.APIError):bank.public_question(db,rows[0],assets={})
  def test_permissions_pin_and_withdrawal_across_consumers(self):
   self.learner(1)
   with api.connect(self.path,True) as db:

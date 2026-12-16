@@ -57,7 +57,8 @@ def _item(db,key,topic_key,topic_title,difficulty,mode,maximum):
     tagged=_tag(db,key);skills=json.loads(tagged.get('skills_json','[]'))
     topics=[]
     for sid in skills:
-        row=db.execute('SELECT title FROM learning_skills WHERE id=?',(sid,)).fetchone()
+        known=getattr(db,'journey_skill_titles',None)
+        row=(known[sid],)if known is not None and sid in known else None if known is not None else db.execute('SELECT title FROM learning_skills WHERE id=?',(sid,)).fetchone()
         if row:topics.append((sid,row[0]))
     if not topics and topic_key:topics=[(topic_key,topic_title)]
     return {'topics':topics,'difficulty':difficulty,'mode':mode,'maximum':maximum,
@@ -82,9 +83,11 @@ def topic_identity(provider,grade,client_key,topic_id):
     return 'curriculum:'+str(grade)+':'+client_key if client_key else provider+'-topic:'+str(topic_id)
 
 
-def _exam_entries(db,sid,provider='main',tags_db=None,after=None,before=None):
+def _exam_entries(db,sid,provider='main',tags_db=None,after=None,before=None,exam_id=None):
     rows=[]
-    for a in db.execute("SELECT a.*,e.title,e.grade_level,e.mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND a.status='submitted' AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?) ORDER BY a.id DESC LIMIT ?",(sid,after,after,before,before,-1 if after or before else 200)):
+    condition=' AND a.exam_id=?'if exam_id is not None else''
+    params=(sid,after,after,before,before)+((exam_id,)if exam_id is not None else())+(-1 if after or before else 200,)
+    for a in db.execute("SELECT a.*,e.title,e.grade_level,e.mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND a.status='submitted' AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?)"+condition+" ORDER BY a.id DESC LIMIT ?",params):
         retry=exists(db,'study_retakes') and bool(db.execute('SELECT 1 FROM study_retakes WHERE exam_id=?',(a['exam_id'],)).fetchone())
         items=[];assisted=[]
         for q in db.execute('SELECT v.id,v.difficulty,i.max_points,q.topic_id,t.title,t.client_key FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(a['exam_id'],)):
@@ -101,19 +104,23 @@ def _exam_entries(db,sid,provider='main',tags_db=None,after=None,before=None):
     return rows
 
 
-def progress_entries(handler,db,sid,after=None,before=None):
-    entries=_exam_entries(db,sid,after=after,before=before)
+def progress_entries(handler,db,sid,after=None,before=None,reference=None):
+    entries=_exam_entries(db,sid,after=after,before=before,exam_id=reference[1]if reference else None)if not reference or reference[0]=='main'else[]
     provider=getattr(handler.server,'local_pilot',None)
-    if provider:
+    if provider and (not reference or reference[0]=='pilot'):
         with api.connect(provider.path) as native:
             row=native.execute('SELECT pilot_student_id FROM local_principals WHERE main_student_id=?',(sid,)).fetchone()
             if row:entries.extend(_exam_entries(native,row[0],'pilot',db,after,before))
-    for a in db.execute('SELECT a.*,a.rowid sequence,e.title,e.grade,e.kind,e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.submitted_at IS NOT NULL AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?) ORDER BY a.rowid DESC LIMIT ?',(sid,after,after,before,before,-1 if after or before else 200)):
+    condition=' AND a.id=?'if reference else''
+    params=(sid,after,after,before,before)+((reference[1],)if reference else())+(-1 if after or before else 200,)
+    event_rows=db.execute('SELECT a.*,a.rowid sequence,e.title,e.grade,e.kind,e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.submitted_at IS NOT NULL AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?)'+condition+' ORDER BY a.rowid DESC LIMIT ?',params)if not reference or reference[0]=='event'else[]
+    for a in event_rows:
         spec=json.loads(a['snapshot_json']);items=[]
         for q in spec['questions']:
             t=_tag(db,q['sourceKey']);topics=[]
             for key in q['skills']:
-                s=db.execute('SELECT title FROM learning_skills WHERE id=?',(key,)).fetchone()
+                known=getattr(db,'journey_skill_titles',None)
+                s=(known[key],)if known is not None and key in known else None if known is not None else db.execute('SELECT title FROM learning_skills WHERE id=?',(key,)).fetchone()
                 if s:topics.append((key,s[0]))
             items.append({'topics':topics,'difficulty':q.get('difficulty') or t.get('difficulty') or None,
                           'mode':q['mode'],'maximum':sum(r['maxPoints'] for r in q['rubric']),
@@ -123,9 +130,10 @@ def progress_entries(handler,db,sid,after=None,before=None):
         entries.append(_entry('event:'+a['id'],a['title'],kind,label,a['grade'],a['submitted_at'],
                               round(a['earned']/a['maximum']*10,2) if published else None,a['first_attempt'],
                               'visual' if a['assistance'] else 'none',items,spec.get('equivalenceKey',''),a['sequence']))
-    if exists(db,'school_exam_attempts'):
+    if (not reference or reference[0]=='school')and exists(db,'school_exam_attempts'):
         from .school_exams import visible
-        for a in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL AND (? IS NULL OR submitted_at>=?) AND (? IS NULL OR submitted_at<?) ORDER BY created_at DESC LIMIT ?',(sid,after,after,before,before,-1 if after or before else 200)):
+        school_condition=' AND id=?'if reference else''
+        for a in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL AND (? IS NULL OR submitted_at>=?) AND (? IS NULL OR submitted_at<?)'+school_condition+' ORDER BY created_at DESC LIMIT ?',params):
             p=json.loads(a['snapshot']);v=visible(a,db);items=[]
             for q in p['questions']:
                 items.append(_item(db,'school:'+q['id'],'','',q.get('difficulty'),q.get('responseMode'),1))

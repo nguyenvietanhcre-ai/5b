@@ -4,6 +4,7 @@ Legacy compatibility is not a content review or a tier assignment. Activation of
 the classified selector is an integration decision after every runtime source
 has been inventoried and its game pools checked on a database copy.
 """
+from .schema_capabilities import schema_probe
 import hashlib
 import hmac
 import json
@@ -61,7 +62,7 @@ def snapshot_seed_versions(db, identities):
     # upgrading it. Do not create future tables or rights in that schema:
     # migration0035 will capture the published baseline during the upgrade.
     # Selectors still require policy/allowlist tables; this is no access fallback.
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='question_access_legacy'").fetchone():
+    if not schema_probe(db,'question_access_legacy','table').fetchone():
         return
     if db.execute("SELECT 1 FROM system_settings WHERE name='private_question_bank'").fetchone():
         return

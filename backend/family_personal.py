@@ -79,7 +79,8 @@ def settle_referral(db, order):
 def summary(db, session, provider=None):
     sid=session['student_id']
     def study(store, identity):
-        return {'completedLessons':store.execute('SELECT count(*) FROM lesson_progress WHERE student_id=?',(identity,)).fetchone()[0],
+        from .public_article_progress import completed_count
+        return {'completedLessons':completed_count(store,identity),
                 'submittedExams':store.execute("SELECT count(*) FROM exam_attempts WHERE student_id=? AND status='submitted'",(identity,)).fetchone()[0],
                 'answeredQuestions':store.execute("SELECT count(*) FROM exam_answers a JOIN exam_attempts e ON e.id=a.attempt_id WHERE e.student_id=? AND e.status='submitted' AND trim(COALESCE(json_extract(a.response_json,'$.answer'),''))<>''",(identity,)).fetchone()[0]}
     counts=study(db,sid)

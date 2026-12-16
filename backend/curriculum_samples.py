@@ -4,6 +4,7 @@ This module never seeds a database on startup. The registry authorizes use as
 samples and explicitly retains teacher_review=pending. Existing wallet, owner,
 CSRF, quota, immutable exam and purchased-credit paths remain authoritative.
 """
+from .schema_capabilities import schema_probe
 import base64
 from collections import Counter
 from contextlib import contextmanager
@@ -33,7 +34,7 @@ CREATE TABLE IF NOT EXISTS curriculum_sample_assets(sha256 TEXT PRIMARY KEY,svg 
 
 
 def exists(db):
-    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='curriculum_sample_versions'").fetchone())
+    return bool(schema_probe(db,'curriculum_sample_versions','table').fetchone())
 
 
 def packed(value):
@@ -441,7 +442,7 @@ def main():
     if actual!=args.expected_sha256:raise ValueError('Package hash differs from reviewed manifest')
     if not args.database.is_file():raise ValueError('Existing, explicitly selected database required')
     with api.connect(args.database,True) as db:
-        is_pilot=bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='pilot_environment'").fetchone())
+        is_pilot=bool(schema_probe(db,'pilot_environment').fetchone())
         if is_pilot!=(args.scope=='native'):raise ValueError('Database scope does not match requested target')
         result=install(db,package,pilot=is_pilot)
         if db.execute('PRAGMA foreign_key_check').fetchall():raise ValueError('Foreign-key check failed')

@@ -1,4 +1,5 @@
 """Private, immutable SQL catalogue for school paper/question revisions."""
+from .schema_capabilities import schema_probe
 import hashlib,json
 from pathlib import Path
 from . import platform_api as api
@@ -30,11 +31,16 @@ def initialize(db):
             db.execute('INSERT INTO school_paper_items VALUES (?,?,?)',(identity,position,q['id']))
 def load(db):
     blocked=set()
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='question_withdrawals_v1'").fetchone():blocked={r[0]for r in db.execute("SELECT source_key FROM question_withdrawals_v1 WHERE source_kind='school'")}
+    if schema_probe(db,'question_withdrawals_v1').fetchone():blocked={r[0]for r in db.execute("SELECT source_key FROM question_withdrawals_v1 WHERE source_kind='school'")}
     result=[]
-    for row in db.execute('SELECT * FROM school_paper_versions p WHERE revision=(SELECT max(revision) FROM school_paper_versions WHERE paper_key=p.paper_key) ORDER BY paper_key'):
+    papers=db.execute('SELECT * FROM school_paper_versions p WHERE revision=(SELECT max(revision) FROM school_paper_versions WHERE paper_key=p.paper_key) ORDER BY paper_key').fetchall()
+    questions={}
+    if papers:
+        for q in db.execute('SELECT i.paper_version_id,q.* FROM school_paper_items i JOIN school_question_versions q ON q.id=i.question_version_id WHERE i.paper_version_id IN(SELECT value FROM json_each(?)) ORDER BY i.paper_version_id,i.position',(api.packed([r['id']for r in papers]),)):
+            questions.setdefault(q['paper_version_id'],[]).append(q)
+    for row in papers:
         p=json.loads(row['payload_json']);p['paperVersionId']=row['id'];p['questions']=[]
-        for q in db.execute('SELECT q.* FROM school_paper_items i JOIN school_question_versions q ON q.id=i.question_version_id WHERE i.paper_version_id=? ORDER BY i.position',(row['id'],)):
+        for q in questions.get(row['id'],[]):
             prompt=json.loads(q['prompt_json']);value=json.loads(q['solution_json'])
             value.update(id=q['id'],revision=q['revision'],label=q['label'],prompt=prompt,problem='\n'.join(b['text'] for b in prompt),responseMode=q['response_mode'],options=json.loads(q['options_json']),grading=json.loads(q['grading_json']),source=json.loads(q['source_json']))
             if str(q['id'])+':'+str(q['revision']) in blocked:value['source']['withdrawn']=True

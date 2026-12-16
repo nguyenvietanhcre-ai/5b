@@ -473,7 +473,7 @@ async function start() {
     const privateRoute=entry==='dashboard'||entry.startsWith('learn-')||entry.startsWith('staff-');
     // Download route code while the server checks identity; render only after auth.
     const routeReady=privateRoute?RuntimeAssets.ensureRoute(entry).then(()=>null,error=>error):Promise.resolve(null);
-    if(liveBackend)initialSession=(entry==='learn-exams'?PlatformAPI.bootstrapPractice():Promise.resolve(window.FamilyProfiles?.init?.()).then(initialFamily=>PlatformAPI.refresh({compact:!privateRoute,view:'',initialFamily}))).then(snapshot=>{applyAccount(snapshot);}).catch(error=>{if(error.name!=='AbortError')toast('Chưa thể kiểm tra phiên. Em có thể thử đăng nhập lại.');});
+    if(liveBackend)initialSession=(entry==='learn-exams'?PlatformAPI.bootstrapPractice():Promise.resolve(window.FamilyProfiles?.init?.()).then(initialFamily=>PlatformAPI.refresh({compact:!privateRoute,view:privateRoute?'study':'',initialFamily}))).then(snapshot=>{applyAccount(snapshot);}).catch(error=>{if(error.name!=='AbortError')toast('Chưa thể kiểm tra phiên. Em có thể thử đăng nhập lại.');});
     loadProgress();
     configureLearning();
     modal = $('#modal');

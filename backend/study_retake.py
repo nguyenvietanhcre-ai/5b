@@ -1,4 +1,5 @@
 """Exact owned practice retakes; immutable previous grades, no allocation/debit."""
+from .schema_capabilities import schema_probe
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote
@@ -6,7 +7,7 @@ import secrets
 from . import platform_api as api
 
 def exists(db,table):
-    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name=?",(table,)).fetchone())
+    return bool(schema_probe(db,table).fetchone())
 
 def root_id(db,eid):
     row=db.execute('SELECT root_exam_id FROM study_retakes WHERE exam_id=?',(eid,)).fetchone()
@@ -85,18 +86,40 @@ def annotate(db,session,payload,provider):
 
 def collapse(db,items,provider):
     if not exists(db,'study_retakes'):return items
+    if not items:return []
+    ids=[int(i['id'])for i in items];roots={};published=set();versions_by_exam={}
+    for start in range(0,len(ids),70):
+        chunk=ids[start:start+70];marks=','.join('?'for _ in chunk)
+        roots.update({r[0]:r[1]for r in db.execute('SELECT exam_id,root_exam_id FROM study_retakes WHERE exam_id IN ('+marks+')',chunk)})
+    root_ids=list({roots.get(i,i)for i in ids})
+    for start in range(0,len(root_ids),70):
+        chunk=root_ids[start:start+70]
+        published.update(r[0]for r in db.execute("SELECT id FROM exams WHERE status='published' AND id IN ("+','.join('?'for _ in chunk)+')',chunk))
     grouped={}
     for item in items:
-        root=str(root_id(db,int(item['id'])));grouped.setdefault(root,[]).append(item)
+        root=str(roots.get(int(item['id']),int(item['id'])));grouped.setdefault(root,[]).append(item)
     result=[]
     for root,rows in grouped.items():
         done=sorted((r for r in rows if r['submitted']),key=lambda r:(r.get('submittedAt') or '',int(r['id'])),reverse=True)
         active=sorted((r for r in rows if not r['submitted']),key=lambda r:(r['startedAt'],int(r['id'])),reverse=True)
         shown=dict(done[0] if done else active[0]);shown.update(reference=provider+':'+root,rootExamId=root)
-        shown['canRetake']=bool(shown.get('canRetake') and db.execute("SELECT 1 FROM exams WHERE id=? AND status='published'",(int(root),)).fetchone())
-        shown['canRetake']=shown['canRetake'] and versions_retakable(db,int(shown['id']))
+        shown['canRetake']=bool(shown.get('canRetake') and int(root)in published)
         if active:shown['activeRetakeId']=active[0]['id']
         result.append(shown)
+    checked=[int(r['id'])for r in result if r['canRetake']]
+    for start in range(0,len(checked),70):
+        chunk=checked[start:start+70]
+        for r in db.execute('SELECT i.exam_id,v.id,v.status,v.question_id FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id WHERE i.exam_id IN ('+','.join('?'for _ in chunk)+')',chunk):versions_by_exam.setdefault(r['exam_id'],[]).append(r)
+    from .question_feedback import exclusions
+    from .free_vip_pilot import version_allowed
+    withdrawn_versions,withdrawn_cores=exclusions(db);allowed={}
+    for r in result:
+        if not r['canRetake']:continue
+        versions=versions_by_exam.get(int(r['id']),[])
+        for v in versions:
+            key=(v['id'],v['status'])
+            if key not in allowed:allowed[key]=v['id']not in withdrawn_versions and v['question_id']not in withdrawn_cores and version_allowed(db,v['id'],v['status'])
+        r['canRetake']=bool(versions)and all(allowed[(v['id'],v['status'])]for v in versions)
     return sorted(result,key=lambda r:(r['startedAt'],int(r['id'])),reverse=True)
 
 def continuation(db,session,provider=None):
@@ -104,7 +127,8 @@ def continuation(db,session,provider=None):
     lessons=[];exams=[];sid=session['student_id'];grade=api.grade_for_student(db,sid,session['birth_year'])
     row=db.execute("SELECT l.client_key,l.title FROM learning_preferences p JOIN lessons l ON l.client_key=p.last_lesson WHERE p.student_id=? AND l.grade_id=? AND l.publication_status='published' AND NOT EXISTS(SELECT 1 FROM lesson_progress x WHERE x.student_id=p.student_id AND x.lesson_id=l.id)",(sid,grade)).fetchone()
     if row:lessons.append(('',{'kind':'lesson','provider':'main','lessonKey':row['client_key'],'title':row['title'],'href':'/bai-giang/?id='+quote(row['client_key'])}))
-    exams.extend([item for item in history(db,sid,'main') if db.execute('SELECT 1 FROM exams WHERE id=? AND grade_level=?',(int(item['id']),grade)).fetchone()])
+    own_history=history(db,sid,'main');grade_ids={r[0]for r in db.execute('SELECT exam_id FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND e.grade_level=?',(sid,grade))}
+    exams.extend(item for item in own_history if int(item['id'])in grade_ids)
     if provider and grade==5:
         with api.connect(provider.path) as pilot:
             mapping=pilot.execute('SELECT pilot_student_id FROM local_principals WHERE main_student_id=?',(sid,)).fetchone()

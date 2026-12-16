@@ -1,5 +1,5 @@
-import unittest,secrets
 from pathlib import Path
+import unittest,secrets
 from unittest.mock import patch
 import test_practice_unlocks_v2 as fixtures
 from backend import platform_api as api

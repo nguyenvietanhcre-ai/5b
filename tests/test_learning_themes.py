@@ -133,6 +133,10 @@ class LearningThemeTests(unittest.TestCase):
         with connect(legacy) as db:
             for table in tables:
                 with self.subTest(table=table):
+                    if table in {'source_papers','source_paper_topics'}:
+                        self.assertEqual(rows[table],[])
+                        self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone())
+                        continue
                     selected = ','.join('"' + name + '"' for name in columns[table])
                     actual = [tuple(row) for row in db.execute('SELECT ' + selected + ' FROM "' + table + '"')]
                     if table == 'system_settings':

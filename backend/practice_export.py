@@ -4,6 +4,7 @@ No submission, grading, entitlement allocation, wallet or XP writes occur here.
 PDF libraries are imported lazily by practice_pdf, so Workers can reject PDF
 export before importing native-only dependencies.
 """
+from .schema_capabilities import schema_probe
 import base64,hashlib,json,re
 from pathlib import Path
 from . import platform_api as api
@@ -25,7 +26,7 @@ def initialize(db):
 
 def packed(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
 
-def exists(db,table):return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone())
+def exists(db,table):return bool(schema_probe(db,table,'table').fetchone())
 
 def media_keys(value):
     if isinstance(value,list):return set().union(*(media_keys(x) for x in value)) if value else set()

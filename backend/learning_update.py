@@ -29,12 +29,14 @@ def _membership(db, session, *, include_trial=True):
     if db.execute('SELECT 1 FROM access_entitlements WHERE account_id=? AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)',
                   (aid, stamp(), stamp())).fetchone():
         return 'SVip'
-    plus = db.execute('SELECT vip_plus_expires_at FROM accounts WHERE id=?', (aid,)).fetchone()[0]
+    account = db.execute('SELECT vip_plus_expires_at,vip_expires_at FROM accounts WHERE id=?', (aid,)).fetchone()
+    if not account:raise APIError('Tài khoản không còn hoạt động.',401)
+    plus,expiry=account
+    if plus and plus>stamp():return 'VIP+'
     from .family_personal import bonus_tier
     bonus = bonus_tier(db,aid)
     if (plus and plus > stamp()) or bonus == 'VIP+':
         return 'VIP+'
-    expiry = db.execute('SELECT vip_expires_at FROM accounts WHERE id=?', (aid,)).fetchone()[0]
     if (expiry and expiry > stamp()) or bonus == 'VIP':return 'VIP'
     from .signup_trials import by_account
     return 'VIP+' if include_trial and by_account(db,aid) else 'Free'
@@ -80,7 +82,7 @@ def local_date(value):
 
 
 def classroom(db, session, class_id, query):
-    from .zoom_classroom import notice_snapshot, submission_metadata
+    from .zoom_classroom import notice_snapshot
     info = enrolled(db, session, class_id)
     start, end = (query.get(k, [''])[0] for k in ('from', 'to'))
     try:
@@ -94,25 +96,13 @@ def classroom(db, session, class_id, query):
     month_scores, cycle_scores = defaultdict(list), defaultdict(list)
     anchor = datetime.fromisoformat(db.execute('SELECT instruction_starts_on FROM academic_years WHERE id=?', (info['academic_year_id'],)).fetchone()[0]).date()
     assignments = []
+    calendar_by_month=defaultdict(list)
+    from .class_records import populate_student
+    populate_student(db,sessions,session['student_id'])
     for lesson in sessions:
         date = local_date(lesson['starts_at'])
         lesson['date'] = date.isoformat()
-        personal = db.execute('SELECT comment FROM class_session_comments WHERE session_id=? AND student_id=?',
-                              (lesson['id'], session['student_id'])).fetchone()
-        attendance = db.execute('SELECT status FROM class_attendance WHERE session_id=? AND student_id=?',
-                                (lesson['id'], session['student_id'])).fetchone()
-        lesson['personal_comment'] = personal[0] if personal else ''
-        lesson['attendance_status'] = attendance[0] if attendance else None
-        lesson['assignments'] = [dict(r) for r in db.execute('SELECT a.*,s.score,coalesce(c.comment,\'\') comment FROM class_assignments a '
-            'LEFT JOIN class_scores s ON s.assignment_id=a.id AND s.student_id=? '
-            'LEFT JOIN class_assignment_comments c ON c.assignment_id=a.id AND c.student_id=? '
-            'WHERE a.session_id=? ORDER BY a.id',
-            (session['student_id'], session['student_id'], lesson['id']))]
-        for assignment in lesson['assignments']:
-            submitted = db.execute('SELECT id,assignment_id,student_id,filename,mime_type,size,submitted_at '
-                                   'FROM class_submissions WHERE assignment_id=? AND student_id=? ORDER BY id DESC LIMIT 1',
-                                   (assignment['id'], session['student_id'])).fetchone()
-            assignment['submission'] = submission_metadata(submitted) if submitted else None
+        calendar_by_month[date.strftime('%Y-%m')].append({'id':lesson['id'],'title':lesson['title'],'startsAt':lesson['starts_at'],'date':lesson['date'],'status':lesson['attendance_status']})
         lesson['complete'] = bool(lesson['assignments']) and all(a['score'] is not None for a in lesson['assignments'])
         assignments.extend(lesson['assignments'])
         for a in lesson['assignments']:
@@ -123,7 +113,8 @@ def classroom(db, session, class_id, query):
     fees = []
     from .tuition import fee_detail
     for r in db.execute('SELECT * FROM class_fees WHERE class_id=? AND student_id=? ORDER BY month DESC', (class_id, session['student_id'])):
-        fees.append(fee_detail(db,r))
+        calendar=sorted(calendar_by_month[r['month']],key=lambda r:(r['startsAt'],r['id']))
+        fees.append(fee_detail(db,r,calendar=calendar))
     return {'class': info, 'sessions': [s for s in sessions if (not start or s['date'] >= start) and (not end or s['date'] <= end)],
             'months': [{'month': m, 'average': round(sum(v)/len(v), 2)} for m, v in sorted(month_scores.items())],
             'cycles': [{'index': c, 'from': (anchor+timedelta(days=c*14)).isoformat(),
@@ -145,11 +136,11 @@ def class_ranking(db, session, class_id, query):
     if index is not None and not 0 <= index <= 30: raise APIError('Chu kỳ không hợp lệ.')
     students = db.execute('SELECT s.id,s.full_name FROM students s JOIN class_enrollments e ON e.student_id=s.id WHERE e.class_id=? AND e.left_at IS NULL', (class_id,)).fetchall()
     rows = []
+    scores_by_student=defaultdict(list)
+    for r in db.execute('SELECT x.student_id,x.score,s.starts_at,a.id FROM class_scores x JOIN class_assignments a ON a.id=x.assignment_id JOIN class_sessions s ON s.id=a.session_id JOIN class_enrollments e ON e.student_id=x.student_id AND e.class_id=s.class_id AND e.left_at IS NULL WHERE s.class_id=?'+(' AND a.id=?' if assignment else ''), (class_id,assignment) if assignment else (class_id,)):
+        if str(r['id'])==assignment if assignment else max(0,(local_date(r['starts_at'])-anchor).days//14)==index:scores_by_student[r['student_id']].append(r['score'])
     for student in students:
-        scores = [r['score'] for r in db.execute('SELECT x.score,s.starts_at,a.id FROM class_scores x '
-                  'JOIN class_assignments a ON a.id=x.assignment_id JOIN class_sessions s ON s.id=a.session_id '
-                  'WHERE x.student_id=? AND s.class_id=?', (student['id'], class_id))
-                  if (str(r['id']) == assignment if assignment else max(0, (local_date(r['starts_at'])-anchor).days//14) == index)]
+        scores = scores_by_student[student['id']]
         rows.append({'name': safe_nickname(student['full_name']), 'mine': student['id'] == session['student_id'], 'value': round(sum(scores)/len(scores), 2) if scores else None})
     rows.sort(key=lambda r: -(r['value'] if r['value'] is not None else -1))
     previous, rank = object(), 0

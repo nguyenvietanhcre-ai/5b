@@ -1,4 +1,5 @@
 """One registration offer, bound to the first child and an explicit separate bank."""
+from .schema_capabilities import schema_probe
 import json
 from datetime import datetime,timedelta
 from . import platform_api as api
@@ -7,7 +8,7 @@ ALLOWANCES={'question_advanced':5,'question_thinking':3,'exam_general':1,'exam_s
 POLICY='family-signup-vip-plus-20261213-v1'
 
 def installed(db):
-    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='family_signup_trials_v1'").fetchone())
+    return bool(schema_probe(db,'family_signup_trials_v1').fetchone())
 
 def register(db,family_id):
     if not installed(db):return
@@ -41,7 +42,7 @@ def snapshot(db,student_id):
     row=current(db,student_id)
     if not row:return None
     caps=json.loads(row['allowances_json']);used=dict(db.execute('SELECT kind,sum(quantity)FROM signup_trial_issues_v1 WHERE family_id=?GROUP BY kind',(row['family_id'],)))
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='question_feedback_notices_v1'").fetchone():
+    if schema_probe(db,'question_feedback_notices_v1').fetchone():
         for kind,count in db.execute('SELECT wallet_kind,count(*)FROM question_feedback_notices_v1 WHERE student_id=?AND refund_source=?AND claimed_at IS NOT NULL GROUP BY wallet_kind',(student_id,'trial:'+str(row['family_id']))):used[kind]=max(0,used.get(kind,0)-count)
     return {'active':True,'tier':'VIP+','startsAt':row['starts_at'],'endsAt':row['ends_at'],'sourceScope':'signup-trial-only','policyVersion':row['policy_version'],'balances':{kind:{'granted':count,'used':used.get(kind,0),'remaining':max(0,count-used.get(kind,0))}for kind,count in caps.items()}}
 

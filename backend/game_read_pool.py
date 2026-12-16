@@ -28,16 +28,17 @@ class GameReadPool:
                 db=sqlite3.connect(self.path.resolve().as_uri()+'?mode=rw',uri=True,timeout=15,check_same_thread=False)
                 db.row_factory=sqlite3.Row
                 db.execute('PRAGMA foreign_keys=ON')
+                if self.read_only:db.execute('PRAGMA query_only=ON')
             try:
                 if self.read_only:
-                    db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
+                    db.execute('BEGIN')
                 yield db
                 db.commit()
             except BaseException:
                 db.rollback()
                 raise
             finally:
-                db.rollback();db.execute('PRAGMA query_only=OFF')
+                db.rollback()
                 with self.lock:
                     if self.closed:db.close()
                     else:self.idle.put(db)

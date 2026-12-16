@@ -1,4 +1,5 @@
 """Role-scoped staff tools for classes, content and platform administration."""
+from .schema_capabilities import schema_probe
 import hashlib
 import hmac
 import json
@@ -147,12 +148,8 @@ def class_detail(db, user, identity):
         student['full_name'] = safe_nickname(student['full_name'])
     sessions = [dict(row) for row in db.execute(
         'SELECT * FROM class_sessions WHERE class_id=? ORDER BY starts_at DESC,id DESC LIMIT 150', (identity,))]
-    for item in sessions:
-        item['assignments'] = [dict(row) for row in db.execute(
-            'SELECT * FROM class_assignments WHERE session_id=? ORDER BY id', (item['id'],))]
-        item['attendance'] = attendance_rows(db, item['id'])
-        item['scores'] = score_rows(db, item['id'])
-        item['submissions'] = session_submissions(db, item['id'])
+    from .class_records import populate
+    populate(db,sessions)
     fees = [dict(row) for row in db.execute(
         'SELECT f.*,s.full_name FROM class_fees f JOIN students s ON s.id=f.student_id '
         'WHERE f.class_id=? ORDER BY f.month DESC,s.full_name LIMIT 500', (identity,))]
@@ -374,7 +371,7 @@ def accounts(db, handler):
     year = academic()[0]
     grade_sql = ('min(5,max(1,?+coalesce((SELECT fc.declared_grade-fc.grade_academic_year '
                  'FROM family_children fc WHERE fc.student_id=s.id),-a.birth_year-5)))'
-                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='family_children'").fetchone()
+                 if schema_probe(db,'family_children').fetchone()
                  else 'min(5,max(1,?-a.birth_year-5))')
     clause = ('WHERE (?=0 OR '+grade_sql+'=?) '
               'AND (instr(lower(s.full_name),lower(?))>0 OR instr(lower(a.login_identifier),lower(?))>0) '
@@ -886,7 +883,7 @@ def save_question(db, user, body):
 
 
 def payment_list(db, handler):
-    from .family_cart import order_view as family_order_view
+    from .family_cart import order_views as family_order_views
     search, _, page = page_query(handler)
     if parse_qs(urlsplit(handler.path).query).get('referrer', [''])[0].strip():
         raise APIError('Chức năng này đã ngừng sử dụng.', 410)
@@ -919,14 +916,15 @@ def payment_list(db, handler):
     for row in rows:
         row['full_name'] = safe_nickname(row['full_name'])
     by_id = {row['id']: row for row in rows}
+    family_ids=[key['id']for key in keys if key['family_order']]
+    family_orders=[dict(r)for r in db.execute('SELECT o.*,f.email FROM family_cart_orders o JOIN family_accounts f ON f.id=o.family_id WHERE o.id IN(SELECT value FROM json_each(?))',(packed(family_ids),))]if family_ids else[]
+    family_by_id={o['id']:(o,view)for o,view in zip(family_orders,family_order_views(db,family_orders))}
     result = []
     for key in keys:
         if not key['family_order']:
             result.append(by_id[key['id']])
             continue
-        order = db.execute('SELECT o.*,f.email FROM family_cart_orders o JOIN family_accounts f ON f.id=o.family_id '
-                           'WHERE o.id=?', (key['id'],)).fetchone()
-        public = family_order_view(db, order)
+        order,public=family_by_id[key['id']]
         result.append({**{field: public[field] for field in ('id', 'reference', 'amount', 'status', 'created_at', 'paid_at',
                                                                'fulfillmentStatus', 'receivedAmount', 'reviewReason',
                                                                'checkoutBlocked', 'items')},

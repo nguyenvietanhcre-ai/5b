@@ -3,6 +3,7 @@
 The account rows behind children are compatibility identities, never adult login
 identities. No existing account is linked, rewritten, reset or granted rights.
 """
+from .schema_capabilities import schema_probe
 import hashlib
 import hmac
 import json
@@ -48,7 +49,7 @@ def family_present(handler):
 
 
 def _available(db):
-    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='family_accounts'").fetchone())
+    return bool(schema_probe(db,'family_accounts','table').fetchone())
 
 
 def _row(handler, db):
@@ -233,7 +234,7 @@ def _revoke_staff_on_browser(handler,db):
     jar=SimpleCookie()
     try:jar.load(handler.headers.get('Cookie',''))
     except Exception:return
-    if '5bmath_staff' in jar and db.execute("SELECT 1 FROM sqlite_master WHERE name='staff_sessions'").fetchone():
+    if '5bmath_staff' in jar and schema_probe(db,'staff_sessions').fetchone():
         db.execute('DELETE FROM staff_sessions WHERE token_hash=?',(hashlib.sha256(jar['5bmath_staff'].value.encode()).hexdigest(),))
 
 def _rotate(handler, db, row, scope, selected=None, preserve_elevation=False, active_profile=None, password_verified=False):
@@ -617,7 +618,7 @@ def request(handler, method, path, body=None):
             if not api.verify_password(password, encoded) or not family or _needs_password(family):
                 raise api.APIError('Thông tin đăng nhập không đúng.', 401)
             credential = family['password_hash']
-        with api.connect(handler.server.database_path, True) as db:
+        with api.connect(getattr(handler.server,'capacity_writes',handler.server.database_path), True) as db:
             if action == 'register':
                 from .system_settings import require_feature
                 from .website_legal import validate_consent
@@ -664,7 +665,7 @@ def request(handler, method, path, body=None):
     cart_action = action == 'cart' or action.startswith('cart/')
     game_limits_action = action == 'children/game-limits'
     journey_action = action == 'children/learning-journey'
-    with api.connect(handler.server.database_path, True) as db:
+    with api.connect(getattr(handler.server,'capacity_writes',handler.server.database_path), True) as db:
         row = _row(handler, db)
         if not row:
             if action == 'state' and method == 'GET':
@@ -771,13 +772,10 @@ def request(handler, method, path, body=None):
             from .learning_journey import parent_summary, parent_proof
             if method=='GET' and query.get('evidence'):
                 return parent_proof(handler,db,child['student_id'],query['evidence'][0],query.get('resource',[None])[0]),200
-            result = parent_summary(handler,db,child['student_id'],child_grade(child))
+            from .student_skill_summary import update_task
             if method == 'POST':
-                if body.get('state') not in ('todo','done') or body.get('taskId') not in {t['id'] for t in result['tasks']}:
-                    raise api.APIError('Nhiệm vụ không thuộc kế hoạch hiện tại.')
-                db.execute('INSERT INTO learning_task_states VALUES(?,?,?,?) ON CONFLICT(student_id,task_key) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at', (child['student_id'],body['taskId'],body['state'],api.stamp()))
-                result = parent_summary(handler,db,child['student_id'],child_grade(child))
-            return result,200
+                return update_task(handler,db,child['student_id'],child_grade(child),body),200
+            return parent_summary(handler,db,child['student_id'],child_grade(child)),200
         if game_limits_action:
             from . import game_claims, game_limits
             if method == 'GET':

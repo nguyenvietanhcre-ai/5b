@@ -458,9 +458,8 @@ def _checkout(db, row, body, local_pilot):
 
 
 def _order_lines(db, order_id):
-    return db.execute('SELECT i.*,p.subscription_starts_at,p.subscription_ends_at FROM family_cart_order_items i '
-                      'LEFT JOIN payment_orders p ON p.id=i.grant_order_id WHERE i.order_id=? ORDER BY i.student_id',
-                      (order_id,)).fetchall()
+    from .family_order_reads import SUBSCRIPTIONS
+    return db.execute(SUBSCRIPTIONS+'WHERE i.order_id=? ORDER BY i.student_id',(order_id,)).fetchall()
 
 
 def _product_order_lines(db, order_id):
@@ -475,24 +474,23 @@ def _money_observed(db, order_id):
                       (order_id,)).fetchone()
 
 
-def order_view(db, order):
-    receipt = _money_observed(db, order['id'])
+def order_view(db, order, *, prefetched=None):
+    receipt = prefetched['receipts'].get(order['id'])if prefetched is not None else _money_observed(db, order['id'])
     status = 'review' if order['status'] != 'paid' and receipt else order['status']
     fulfillment = {'paid': 'granted', 'cancelled': 'cancelled'}.get(order['status'], status)
-    products = _product_order_lines(db, order['id'])
-    blocked = settlement_problem(db, order) if products and status == 'pending' else None
+    products = prefetched['products'].get(order['id'],[])if prefetched is not None else _product_order_lines(db, order['id'])
+    blocked = settlement_problem(db, order,prefetched=prefetched) if products and status == 'pending' else None
     base = payments.order_view({**dict(order), 'status': 'review' if blocked else status})
     items = []
-    for line in _order_lines(db, order['id']):
+    lines=prefetched['subscriptions'].get(order['id'],[])if prefetched is not None else _order_lines(db,order['id'])
+    for line in lines:
         stored = json.loads(line['item_json'])
         item = _item(line['student_id'], 'subscription', 'subscription', stored['plan'], stored['amount'])
         item.update(stored, subscriptionStartsAt=line['subscription_starts_at'],
                     subscriptionEndsAt=line['subscription_ends_at'], fulfillmentStatus=fulfillment)
         if line['grant_order_id']:
-            reversal=db.execute('SELECT created_at FROM subscription_reversals_v4 WHERE order_id=?',(line['grant_order_id'],)).fetchone()
-            projection=db.execute('SELECT starts_at,ends_at FROM subscription_periods_v4 WHERE order_id=?',(line['grant_order_id'],)).fetchone()
-            if reversal:item.update(fulfillmentStatus='reversed',subscriptionReversedAt=reversal[0])
-            elif projection:item.update(subscriptionStartsAt=projection[0],subscriptionEndsAt=projection[1])
+            if line['read_reversal_id']is not None:item.update(fulfillmentStatus='reversed',subscriptionReversedAt=line['read_reversed_at'])
+            elif line['read_period_id']is not None:item.update(subscriptionStartsAt=line['read_starts_at'],subscriptionEndsAt=line['read_ends_at'])
         item.pop('monthlyPrice', None)
         items.append(item)
     for line in products:
@@ -546,14 +544,21 @@ def _product_problem(db, order, line):
     return None
 
 
-def settlement_problem(db, order):
+def order_views(db,orders):
+    from .family_order_reads import load
+    orders=list(orders);context=load(db,orders)
+    return [order_view(db,order,prefetched=context)for order in orders]
+
+
+def settlement_problem(db, order, *, prefetched=None):
     if order['status'] != 'pending':
         return 'order_paid' if order['status'] == 'paid' else 'order_cancelled'
     owner = db.execute('SELECT status FROM family_accounts WHERE id=?', (order['family_id'],)).fetchone()
     if not owner or owner['status'] != 'active':
         return 'family_unavailable'
-    subscriptions = _order_lines(db, order['id'])
-    lines = [*subscriptions, *_product_order_lines(db, order['id'])]
+    subscriptions = prefetched['subscriptions'].get(order['id'],[])if prefetched is not None else _order_lines(db,order['id'])
+    products = prefetched['products'].get(order['id'],[])if prefetched is not None else _product_order_lines(db,order['id'])
+    lines = [*subscriptions,*products]
     if not lines or sum(json.loads(line['item_json'])['amount'] for line in lines) != order['amount']:
         return 'invalid_product'
     for line in lines:
@@ -655,7 +660,7 @@ def request(db, row, method, action, body, *, local_pilot=None):
         return {'order': _checkout(db, row, body, local_pilot)}
     if (method, action) == ('GET', 'cart/orders'):
         orders = db.execute('SELECT * FROM family_cart_orders WHERE family_id=? ORDER BY id DESC LIMIT 20', (family_id,))
-        return {'orders': [order_view(db, order) for order in orders]}
+        return {'orders': order_views(db,orders)}
     match = re.fullmatch(r'cart/orders/([1-9][0-9]{0,18})(/cancel)?', action)
     if match and int(match[1]) < 2**63:
         identity = int(match[1])

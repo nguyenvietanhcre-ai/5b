@@ -3,6 +3,7 @@
 Credentials, exam selection, deadlines, marking and referral rewards stay on the
 server. The static/offline build deliberately does not enable this API client.
 """
+from .schema_capabilities import schema_probe
 import hashlib
 import hmac
 import json
@@ -147,7 +148,11 @@ def connect(path, write=False):
     from .transaction_memo import TransactionMemo
     if hasattr(path, 'connect'):
         with path.connect(write) as db:
-            yield TransactionMemo(db)
+            memo=TransactionMemo(db)
+            yield memo
+            if memo.learning_changed and not memo.learning_policy_changed and not memo.defer_learning_flush and not getattr(path,'external_journey',False):
+                from .student_skill_summary import flush
+                flush(memo)
         return
     from .database_concurrency import writer
     guard=writer(path) if write else None
@@ -161,7 +166,11 @@ def connect(path, write=False):
     try:
         if write:
             db.execute('BEGIN IMMEDIATE')
-        yield TransactionMemo(db)
+        memo=TransactionMemo(db)
+        yield memo
+        if memo.learning_changed and not memo.learning_policy_changed and not memo.defer_learning_flush:
+            from .student_skill_summary import flush
+            flush(memo)
         db.commit()
     except BaseException:
         db.rollback()
@@ -336,7 +345,7 @@ def register(handler, db, body, credential=None):
     if (db.execute('SELECT 1 FROM accounts WHERE lower(login_identifier)=?', (login,)).fetchone()
             or db.execute('SELECT 1 FROM staff_users WHERE login=?', (login,)).fetchone()):
         raise APIError('Tên đăng nhập này đã được sử dụng.', 409)
-    if (db.execute("SELECT 1 FROM sqlite_master WHERE name='family_accounts'").fetchone()
+    if (schema_probe(db,'family_accounts').fetchone()
             and db.execute('SELECT 1 FROM family_accounts WHERE email=?', (login,)).fetchone()):
         raise APIError('Tên đăng nhập này đã được sử dụng.', 409)
     code = secrets.token_hex(8).upper()
@@ -398,11 +407,11 @@ def verified_login(db, proof):
 
 
 def grade_for_student(db, sid, birth):
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='family_children'").fetchone():
+    if schema_probe(db,'family_children','table').fetchone():
         child = db.execute('SELECT declared_grade,grade_academic_year FROM family_children WHERE student_id=?', (sid,)).fetchone()
         if child:
             return max(1, min(5, child['declared_grade'] + max(0, academic()[0] - child['grade_academic_year'])))
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_pilot_family_grades'").fetchone():
+    if schema_probe(db,'local_pilot_family_grades','table').fetchone():
         child = db.execute('SELECT declared_grade,grade_academic_year FROM local_pilot_family_grades WHERE pilot_student_id=?', (sid,)).fetchone()
         if child:
             return max(1, min(5, child['declared_grade'] + max(0, academic()[0] - child['grade_academic_year'])))
@@ -476,7 +485,7 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
         from .question_annotations import Snapshot
         annotations=Snapshot(db)
     answers = {str(r['position']):r['answer'] for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?', (attempt['id'],))}
-    pins={r['position']:r for r in db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='practice_exam_items'").fetchone() else {}
+    pins={r['position']:r for r in db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if schema_probe(db,'practice_exam_items','table').fetchone() else {}
     questions = []
     awarded_points=dict(db.execute('SELECT position,awarded_points FROM exam_answers WHERE attempt_id=?',(attempt['id'],))) if submitted else {}
     item_rows=db.execute('SELECT i.position,i.max_points AS item_max_points,i.options_json AS exam_options_json,v.*,q.question_code,t.title topic_title FROM exam_items i '
@@ -508,7 +517,7 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
             question['options'] = options
         else:
             question['answerKind'] = rule.get('answerKind', 'auto')
-            if db.execute("SELECT 1 FROM sqlite_master WHERE name='mcq_versions'").fetchone():
+            if schema_probe(db,'mcq_versions').fetchone():
                 metadata=db.execute('SELECT metadata_json FROM mcq_versions WHERE version_id=?',(row['id'],)).fetchone()
                 guide=json.loads(metadata[0]).get('inputGuide') if metadata else None
                 if guide:question['inputGuide']={k:guide[k] for k in ('instruction','labels','units','separator')}
@@ -550,10 +559,10 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
     result = {**lineage,'id':str(attempt['exam_id']),'code':attempt['exam_code'],'title':attempt['title'],
               'grade':attempt['grade_level'],'responseMode':attempt['response_mode'],'questions':questions,'assets':assets,'answers':answers,'aiEligible':ai_eligible,'explanations':explanations,
               'index':attempt['cursor'],'startedAt':int(start.timestamp()*1000),'expiresAt':int(due.timestamp()*1000)}
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='family_exam_revisions'").fetchone():
+    if schema_probe(db,'family_exam_revisions').fetchone():
         revision = db.execute('SELECT revision FROM family_exam_revisions WHERE attempt_id=?', (attempt['id'],)).fetchone()
         result['revision'] = revision[0] if revision else 0
-    result['reference']='pilot:'+str(attempt['exam_id']) if db.execute("SELECT 1 FROM sqlite_master WHERE name='pilot_environment'").fetchone() else 'main:'+str(attempt['exam_id'])
+    result['reference']='pilot:'+str(attempt['exam_id']) if schema_probe(db,'pilot_environment').fetchone() else 'main:'+str(attempt['exam_id'])
     from .purchased_credits import receipt as purchased_receipt
     purchased=purchased_receipt(db,attempt['student_id'],attempt['exam_id'])
     if purchased:result['purchasedCredits']=purchased
@@ -592,8 +601,7 @@ def submit(db, attempt):
     # Pins belong to the whole immutable exam, not a separate schema/read lookup
     # for every question. Answers and clock still come from this writer snapshot.
     pins={r['position']:r['response_mode'] for r in db.execute(
-        'SELECT position,response_mode FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='practice_exam_items'").fetchone() else {}
+        'SELECT position,response_mode FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if schema_probe(db,'practice_exam_items','table').fetchone() else {}
     answer_rows=[]
     from .answers import matches, response_mode
     from .practice_assessment import main_rule,answer_correct,points
@@ -850,11 +858,13 @@ def identity_view(db, session):
     """Small authenticated public-page snapshot; full learning state stays on demand."""
     sid = session['student_id']
     profile = db.execute('SELECT s.full_name,a.login_identifier FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?', (sid,)).fetchone()
-    preferences = db.execute('SELECT theme FROM learning_preferences WHERE student_id=?', (sid,)).fetchone()
+    preferences = db.execute('SELECT * FROM learning_preferences WHERE student_id=?', (sid,)).fetchone()
     companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?', (sid,)).fetchone()
     completed = {r['client_key']: {'date':r['first_completed_at'],'grade':r['grade_id']} for r in db.execute(
         "SELECT l.client_key,l.grade_id,p.first_completed_at FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id WHERE p.student_id=? AND l.client_key IN ('public-decimal','public-percent')", (sid,))}
     theme = preferences['theme'] if preferences else DEFAULT_THEME
+    from .public_article_progress import merge
+    merge(completed,preferences)
     from .family_accounts import learning_payload
     return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'name':safe_nickname(profile['full_name']),
             'account':{'id':session['account_id'],'login':profile['login_identifier'],'companionChangesRemaining':companion_remaining(db,sid),'unlockedMascots':owned_mascots(db,sid),'bossBadges':boss_badges(db,sid)},'partial':True,
@@ -866,11 +876,18 @@ def identity_view(db, session):
 
 def published_lessons(db,grade):
     lessons = []
-    for row in (db.execute("SELECT l.*,t.client_key topic_client FROM lessons l LEFT JOIN topics t ON t.id=l.topic_id WHERE l.grade_id=? AND l.client_key IS NOT NULL AND l.publication_status='published' AND l.week_no<=? ORDER BY l.week_no,l.id",(grade,academic()[1]+1))):
+    source=db.execute("SELECT l.*,t.client_key topic_client FROM lessons l LEFT JOIN topics t ON t.id=l.topic_id WHERE l.grade_id=? AND l.client_key IS NOT NULL AND l.publication_status='published' AND l.week_no<=? ORDER BY l.week_no,l.id",(grade,academic()[1]+1)).fetchall()
+    assets={}
+    ids=[r['id']for r in source]
+    for start in range(0,len(ids),70):
+        chunk=ids[start:start+70]
+        for a in db.execute('SELECT a.lesson_id owner_lesson,m.* FROM media_assets m JOIN lesson_assets a ON a.asset_id=m.id WHERE a.lesson_id IN ('+','.join('?'for _ in chunk)+') ORDER BY a.lesson_id,m.id',chunk):
+            value=dict(a);owner=value.pop('owner_lesson');assets.setdefault(owner,[]).append(value)
+    for row in source:
         from .content_retirement import retired, curriculum_outline_record
         if retired(db,grade) and not curriculum_outline_record(row):continue
         lesson = lesson_payload(row)
-        lesson['assets']=[dict(a) for a in db.execute('SELECT m.* FROM media_assets m JOIN lesson_assets a ON a.asset_id=m.id WHERE a.lesson_id=?',(row['id'],))]
+        lesson['assets']=assets.get(row['id'],[])
         lessons.append(lesson)
     from .sgk_free_bank import enrich_lessons
     enrich_lessons(db,lessons)
@@ -920,6 +937,8 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     active = next((eid for eid,exam in exams.items() if not exam.get('submittedAt')),'')
     companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?',(sid,)).fetchone()
     preferences = db.execute('SELECT * FROM learning_preferences WHERE student_id=?',(sid,)).fetchone()
+    from .public_article_progress import merge
+    merge(completed,preferences)
     theme = preferences['theme'] if preferences and 'theme' in preferences.keys() else DEFAULT_THEME
     activity = {} if practice_only else vietnam_activity(db.execute('SELECT started_at,last_seen_at,ended_at FROM online_intervals WHERE student_id=?', (sid,)))
     notification_page = inbox(db, aid)
@@ -1127,8 +1146,8 @@ def _prune_committed_arena(db,arena):
         with arena.lock:
             candidates={r['id']:r for r in list(arena.rooms.values())+list(arena.retired.values()) if r['status']=='finished'}
             ids=list(candidates)
-            for start in range(0,len(ids),500):
-                part=ids[start:start+500]
+            for start in range(0,len(ids),70):
+                part=ids[start:start+70]
                 done=db.execute('SELECT room_id FROM arena_members WHERE room_id IN ('+','.join('?' for _ in part)+') GROUP BY room_id HAVING count(*)>0 AND sum(result_json IS NULL)=0',part).fetchall()
                 for row in done:
                     rid=row[0];room=candidates[rid]
@@ -1158,7 +1177,7 @@ def qa_arena_source(handler, db):
     address=getattr(handler.server,'server_address',('',0))
     if not isinstance(address,tuple) or address[0] not in ('127.0.0.1','::1') or type(address[1]) is not int or address[1]==8765 or not 1024<=address[1]<=65535:return None
     if getattr(source,'qa_only',False) is not True or getattr(source,'purpose','')!='arena-duel-QA':return None
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='group_games_qa_owner'").fetchone():return None
+    if not schema_probe(db,'group_games_qa_owner','table').fetchone():return None
     marker=db.execute('SELECT label FROM group_games_qa_owner').fetchone()
     return source if marker and marker[0]=='group-games-qa-new-synthetic-only' else None
 
@@ -1766,6 +1785,14 @@ def dispatch(handler, method, path, body=None):
                        'ON CONFLICT(student_id) DO UPDATE SET theme=excluded.theme',
                        (session['student_id'],body['theme']))
         elif method=='POST' and re.fullmatch(r'/api/v1/lessons/[a-z0-9-]+/(complete|open)',path):
+            from .public_article_progress import KEYS,mark
+            article_key=path.split('/')[4]
+            if article_key in KEYS and path.endswith('/complete'):
+                completed={article_key:mark(db,session['student_id'],article_key)}
+                from .family_personal import summary as personal_summary
+                if parse_qs(urlsplit(handler.path).query).get('view')==['mutation']:
+                    return {'learningPatch':{'owner':session['account_id'],'state':{'completed':completed},'personalSummary':personal_summary(db,session,getattr(handler.server,'local_pilot',None))}},200
+                return snapshot(db,session,review),200
             lesson=db.execute("SELECT id,grade_id,client_key,presentation_json FROM lessons WHERE client_key=? AND publication_status='published'",(path.split('/')[4],)).fetchone()
             grade,_=ensure_grade(db,session['student_id'],session['birth_year'])
             if not lesson or lesson['grade_id']!=grade: raise APIError('Bài học không thuộc khối của em.',404)
@@ -1779,6 +1806,13 @@ def dispatch(handler, method, path, body=None):
                        'ON CONFLICT(student_id) DO UPDATE SET last_lesson=excluded.last_lesson',(session['student_id'],path.split('/')[4],DEFAULT_THEME))
             if path.endswith('/complete'):
                 db.execute('INSERT OR IGNORE INTO lesson_progress VALUES (?,?,?)',(session['student_id'],lesson['id'],stamp()))
+            if parse_qs(urlsplit(handler.path).query).get('view')==['mutation']:
+                completed={}
+                if path.endswith('/complete'):
+                    first=db.execute('SELECT first_completed_at FROM lesson_progress WHERE student_id=? AND lesson_id=?',(session['student_id'],lesson['id'])).fetchone()[0]
+                    completed[lesson['client_key']]={'date':first,'grade':lesson['grade_id']}
+                from .family_personal import summary as personal_summary
+                return {'learningPatch':{'owner':session['account_id'],'state':{'lastLesson':lesson['client_key'],'completed':completed},'personalSummary':personal_summary(db,session,getattr(handler.server,'local_pilot',None))}},200
         elif method=='POST' and path=='/api/v1/exams':
             return {'exam':pilot_exam(db,session,body,pilot) if pilot else create_exam(db,session,body)},200
         elif re.fullmatch(r'/api/v1/exams/\d+/scratch',path):

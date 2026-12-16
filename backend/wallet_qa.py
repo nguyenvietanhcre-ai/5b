@@ -1,4 +1,5 @@
 """QA-only independent question packs and VIP debit ledger. No payment integrations."""
+from .schema_capabilities import schema_probe
 from datetime import datetime,timedelta
 import json
 import secrets
@@ -31,7 +32,7 @@ def initialize(db,keys):
 
 def require_wallet(db):
     require_qa(db)
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='wallet_scopes'").fetchone():
+    if not schema_probe(db,'wallet_scopes').fetchone():
         raise api.APIError('Ví chỉ mở trên QA đã khởi tạo riêng.',503)
 
 

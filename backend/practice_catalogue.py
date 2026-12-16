@@ -1,4 +1,5 @@
 """One atomic mixed-representation wallet selector. No legacy exam-count quota."""
+from .schema_capabilities import schema_probe
 from datetime import timedelta
 import hashlib,json,secrets
 from . import platform_api as api,wallet_qa as wallet
@@ -252,14 +253,14 @@ class Practice:
         return api.exam_view(db,api.owned_attempt(db,session,eid))
 
 def item_pin(db,eid,pos):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='practice_exam_items'").fetchone():return None
+    if not schema_probe(db,'practice_exam_items','table').fetchone():return None
     return db.execute('SELECT * FROM practice_exam_items WHERE exam_id=? AND position=?',(eid,pos)).fetchone()
 
 def history(db,sid,provider):
     result=[]
-    for r in db.execute('SELECT a.*,e.title,e.response_mode,e.owner_student_id,e.form_id,e.status exam_status FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? ORDER BY a.started_at DESC,a.id DESC',(sid,)):
-        done=r['status']=='submitted';eid=str(r['exam_id']);item={'reference':provider+':'+eid,'provider':provider,'id':eid,'title':r['title'],'submitted':done,'submittedAt':r['submitted_at'],'startedAt':r['started_at'],'responseMode':r['response_mode'],'questionCount':db.execute('SELECT count(*) FROM exam_items WHERE exam_id=?',(r['exam_id'],)).fetchone()[0]}
-        if provider=='pilot' and db.execute("SELECT 1 FROM sqlite_master WHERE name='practice_exam_items'").fetchone():
+    for r in db.execute('SELECT a.*,e.title,e.response_mode,e.owner_student_id,e.form_id,e.status exam_status,(SELECT count(*) FROM exam_items i WHERE i.exam_id=a.exam_id) question_count FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? ORDER BY a.started_at DESC,a.id DESC',(sid,)):
+        done=r['status']=='submitted';eid=str(r['exam_id']);item={'reference':provider+':'+eid,'provider':provider,'id':eid,'title':r['title'],'submitted':done,'submittedAt':r['submitted_at'],'startedAt':r['started_at'],'responseMode':r['response_mode'],'questionCount':r['question_count']}
+        if provider=='pilot' and schema_probe(db,'practice_exam_items').fetchone():
             modes={x[0] for x in db.execute('SELECT DISTINCT response_mode FROM practice_exam_items WHERE exam_id=?',(r['exam_id'],))}
             if modes:item['responseMode']='mixed' if len(modes)>1 else next(iter(modes))
         if done:item['score']=round(r['earned_points']/r['total_points']*10,1) if r['total_points'] else 0

@@ -145,6 +145,10 @@ class Handler(BaseHTTPRequestHandler):
     def visibility_gate(self):
         from . import site_visibility as visibility
         route=unquote(urlsplit(self.path).path)
+        # Public frontend assets remain available during maintenance. Private
+        # media/files use authenticated /api routes and never enter this branch.
+        if self.command in ('GET','HEAD') and not route.startswith('/api/') and Path(route).suffix.lower() in ('.css','.js','.svg','.png','.jpg','.jpeg','.webp','.ico','.woff','.woff2','.ttf'):
+            return False
         admin=route in (visibility.PORTAL,visibility.PORTAL.rstrip('/')) and self.command in ('GET','HEAD')
         if admin:
             status=200
@@ -540,12 +544,15 @@ def main():
     mail_worker,mail_stop=start_mail_worker(args.database,frozen=website_cutover_frozen,runtime=server)
     from .public_metadata import start_worker as start_metadata_worker
     metadata_worker,metadata_stop=start_metadata_worker(args.database,frozen=website_cutover_frozen)
+    from .student_skill_summary import start_worker as start_journey_worker
+    journey_worker,journey_stop=start_journey_worker(args.database,frozen=website_cutover_frozen)
     print(f"Mam Toan (Python): http://{args.host}:{server.server_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        journey_stop.set();journey_worker.join(timeout=2)
         metadata_stop.set();metadata_worker.join(timeout=2)
         mail_stop.set();mail_worker.join(timeout=20)
         ai_stop.set();ai_worker.join(timeout=2)

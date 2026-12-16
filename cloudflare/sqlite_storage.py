@@ -148,6 +148,19 @@ class Connection:
         return (id(scope),scope.sql_generation) if scope else None
 
     @property
+    def public_inventory_committed(self):
+        scope=REQUEST_SCOPE.get()
+        return not bool(scope and scope.transaction)
+
+    def public_inventory_key(self,tag):
+        try:row=self.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
+        except sqlite3.OperationalError as error:
+            if 'no such table'not in str(error):raise
+            return None
+        if not row:return None
+        return ('tenant',self.database.public_cache_identity,getattr(self.database,'cache_namespace','main'),row[0],row[1],tag)
+
+    @property
     def in_transaction(self):
         scope=REQUEST_SCOPE.get()
         return self._read_transaction or bool(scope and scope.transaction)
@@ -175,7 +188,8 @@ class Connection:
             return Cursor()
         if command in ('ROLLBACK', 'RELEASE'):
             raise sqlite3.OperationalError('Use connection.atomic(callback) for nested rollback')
-        if command not in ('SELECT', 'WITH', 'EXPLAIN') and not (scope and scope.transaction):
+        read_schema_pragma=bool(re.fullmatch(r'''(?is)PRAGMA\s+table_list(?:\s*\(\s*(?:'(?:''|[^'])*'|"(?:""|[^"])*")\s*\))?\s*;?''',clean))
+        if command not in ('SELECT', 'WITH', 'EXPLAIN') and not read_schema_pragma and not (scope and scope.transaction):
             raise NeedsTransaction()
         if re.match(r'(?is)^PRAGMA\s+journal_mode\b', clean):
             return Cursor(['journal_mode'], [('wal',)])
@@ -249,6 +263,9 @@ class Connection:
 class StorageDatabase:
     def __init__(self, storage, arena=None):
         self.storage, self.arena = storage, arena
+        # Retained by bounded cache keys, so a recycled Python object ID cannot
+        # let another tenant inherit a former tenant's public source projection.
+        self.public_cache_identity = object()
         self._persisted_rooms = {}
 
     @contextmanager
@@ -315,8 +332,8 @@ class StorageDatabase:
             self._persisted_rooms = current
 
     def restore_arena(self):
-        if not self.arena or not list(self.storage.sql.exec(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cloudflare_arena_rooms'")):
+        from backend.schema_capabilities import schema_probe
+        if not self.arena or not schema_probe(Connection(self),'cloudflare_arena_rooms','table').fetchone():
             return
         import json
         self.arena.rooms, self.arena.retired = {}, {}
@@ -390,5 +407,7 @@ class StorageDatabase:
                     db.execute('INSERT INTO schema_migrations(name) VALUES (?)', (path.name,))
             db.execute('CREATE TABLE IF NOT EXISTS cloudflare_arena_rooms '
                        "(bucket TEXT NOT NULL CHECK(bucket IN ('rooms','retired')),room_key TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(bucket,room_key))")
+            from clean_release import install_count_guard
+            install_count_guard(self,db)
 
         self.transaction(migrate)

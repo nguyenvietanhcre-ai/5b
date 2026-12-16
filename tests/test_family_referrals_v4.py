@@ -85,6 +85,29 @@ class FamilyReferralTests(unittest.TestCase):
         return inviter,si,buyer,sb,order
 
     def getreward(self,c):return c.call('referrals')['rewards'][0]
+
+    def test_order_batch_matches_legacy_paid_reversed_cancelled_review_and_owner_scope(self):
+        from order_view_reference import order_view as legacy_order_view
+        buyer,state=self.parent(children=2);paid=self.cart(buyer,state,multiple=True);self.settle(paid)
+        with api.connect(self.path)as db:grant=db.execute('SELECT grant_order_id FROM family_cart_order_items WHERE order_id=?ORDER BY student_id LIMIT 1',(paid['id'],)).fetchone()[0]
+        self.reverse(grant)
+        for _ in range(20):
+            order=self.cart(buyer,state,multiple=True);buyer.call('cart/orders/'+str(order['id'])+'/cancel',{})
+        pending=self.cart(buyer,state,multiple=True);self.webhook({**pending,'amount':pending['amount']+1},89151)
+        other,other_state=self.parent();foreign=self.cart(other,other_state)
+        with api.connect(self.path)as db:
+            fid=buyer.call('state')['family']['id']
+            orders=db.execute('SELECT *FROM family_cart_orders WHERE family_id=?ORDER BY id DESC',(fid,)).fetchall()
+            expected=[legacy_order_view(db,order)for order in orders]
+            class Count:
+                calls=0
+                def execute(self,*args):self.calls+=1;return db.execute(*args)
+            counter=Count();actual=family_cart.order_views(counter,orders)
+            self.assertEqual(actual,expected);self.assertEqual(counter.calls,3)
+            self.assertEqual(family_cart.order_views(counter,[]),[]);self.assertEqual(counter.calls,3)
+        own=buyer.call('cart/orders')['orders'];self.assertEqual(len(own),20)
+        self.assertNotIn(foreign['id'],{r['id']for r in own})
+        with self.assertRaises(api.APIError):buyer.call('cart/orders/'+str(foreign['id']))
     def ids(self,sid):
         with api.connect(self.path)as db:return db.execute('SELECT account_id FROM students WHERE id=?',(sid,)).fetchone()[0]
     def reverse(self,oid):

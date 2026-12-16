@@ -1,10 +1,11 @@
 """Append-only, explicitly authorized editorial versions of the source SGK bank."""
+from .schema_capabilities import schema_probe
 import hashlib,json
 from pathlib import Path
 from . import platform_api as api
 
 def current(db):
- if not db.execute("SELECT 1 FROM sqlite_master WHERE name='sgk_editorial_batches'").fetchone():return None
+ if not schema_probe(db,'sgk_editorial_batches').fetchone():return None
  return db.execute('SELECT * FROM sgk_editorial_batches WHERE active=1').fetchone()
 
 def import_pack(database,path,expected):

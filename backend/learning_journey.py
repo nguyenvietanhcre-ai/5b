@@ -9,6 +9,7 @@ import json
 import math
 import re
 import secrets
+import sqlite3
 from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 from . import platform_api as api
@@ -64,6 +65,8 @@ def skill_ids(db, value, grade=None):
 
 
 def tag(db, source):
+    cached=getattr(db,'journey_tags',None)
+    if cached is not None and source in cached:return cached[source]
     row = db.execute('SELECT * FROM learning_question_tags WHERE source_key=?', (source,)).fetchone()
     if row:return dict(row)
     from .cdnc_semantics import version_tag
@@ -146,7 +149,8 @@ def save_tag(db, body):
 
 def evidence(db, sid, source, attempt, earned, maximum, first, assistance, equivalence, finished, href, skills=None):
     for identity in (json.loads(tag(db, source)['skills_json']) if skills is None else skills):
-        if db.execute('SELECT 1 FROM learning_skills WHERE id=?', (identity,)).fetchone():
+        known=getattr(db,'journey_skill_titles',None)
+        if identity in known if known is not None else db.execute('SELECT 1 FROM learning_skills WHERE id=?', (identity,)).fetchone():
             db.execute('INSERT INTO learning_evidence VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,attempt_key,source_key,skill_id) DO UPDATE SET earned=excluded.earned,maximum=excluded.maximum,first_attempt=excluded.first_attempt,assistance=excluded.assistance WHERE learning_evidence.earned IS NOT excluded.earned OR learning_evidence.maximum IS NOT excluded.maximum OR learning_evidence.first_attempt IS NOT excluded.first_attempt OR learning_evidence.assistance IS NOT excluded.assistance',
                        (sid, source, attempt, identity, earned, maximum, int(first), assistance, equivalence, finished, href))
 
@@ -234,6 +238,14 @@ def parent_proof(handler,db,sid,key,resource=None):
 
 
 def parent_summary(handler, db, sid, grade):
+    from .student_skill_summary import read
+    try:return read(handler,db,sid,grade)
+    except sqlite3.OperationalError as error:
+        if 'no such table'not in str(error) or 'student_journey'not in str(error):raise
+        return legacy_parent_summary(handler,db,sid,grade)
+
+
+def legacy_parent_summary(handler, db, sid, grade):
     collect_legacy(db, sid)
     pilot_history=[]
     provider = getattr(handler.server, 'local_pilot', None)
@@ -455,11 +467,15 @@ def project_event(db,a):
     if a['earned'] is None or not a['published_at'] or a['published_at']>api.stamp():return
     e=event(db,a['event_id']);spec=json.loads(e['snapshot_json']);grades=json.loads(a['grading_json'])
     prior_sources={r[0] for r in db.execute("SELECT json_extract(j.value,'$.sourceKey') FROM learning_event_attempts p JOIN learning_events e ON e.id=p.event_id JOIN json_each(e.snapshot_json,'$.questions') j WHERE p.student_id=? AND p.rowid<(SELECT rowid FROM learning_event_attempts WHERE id=?)",(a['student_id'],a['id']))}
-    prior_canonical={tag(db,key).get('canonical_key',key) for key in prior_sources}
+    from .content_metadata import Batch
+    lookup=db.add(prior_sources)if isinstance(db,Batch)else Batch(db,prior_sources|{q['sourceKey']for q in spec['questions']})
+    prior_canonical={tag(lookup,key).get('canonical_key',key) for key in prior_sources}
+    version_ids=[int(q['sourceKey'][8:])for q in spec['questions']if q['sourceKey'].startswith('version:')]
+    used={r[0]for r in db.execute('SELECT DISTINCT target.id FROM question_versions target JOIN json_each(?) wanted ON target.id=wanted.value JOIN question_versions prior ON prior.question_id=target.question_id JOIN exam_items i ON i.question_version_id=prior.id JOIN exam_attempts old ON old.exam_id=i.exam_id WHERE old.student_id=? AND old.started_at<=?',(api.packed(version_ids),a['student_id'],a['started_at']))}if version_ids else set()
     for q,g in zip(spec['questions'],grades):
-        fresh=bool(a['first_attempt'] and tag(db,q['sourceKey']).get('canonical_key',q['sourceKey']) not in prior_canonical)
-        if q['sourceKey'].startswith('version:') and db.execute('SELECT 1 FROM exam_attempts old JOIN exam_items i ON i.exam_id=old.exam_id JOIN question_versions v ON v.id=i.question_version_id WHERE old.student_id=? AND old.started_at<=? AND v.question_id=(SELECT question_id FROM question_versions WHERE id=?) LIMIT 1',(a['student_id'],a['started_at'],int(q['sourceKey'].split(':')[1]))).fetchone():fresh=False
-        evidence(db,a['student_id'],q['sourceKey'],'event:'+a['id'],g['score'],sum(r['maxPoints'] for r in q['rubric']),fresh,
+        fresh=bool(a['first_attempt'] and tag(lookup,q['sourceKey']).get('canonical_key',q['sourceKey']) not in prior_canonical)
+        if q['sourceKey'].startswith('version:') and int(q['sourceKey'][8:])in used:fresh=False
+        evidence(lookup,a['student_id'],q['sourceKey'],'event:'+a['id'],g['score'],sum(r['maxPoints'] for r in q['rubric']),fresh,
                  'visual' if a['assistance'] else 'none',spec.get('equivalenceKey',''),a['submitted_at'],'/kiem-tra-ca-nhan/#attempt='+a['id'],q['skills'])
 
 

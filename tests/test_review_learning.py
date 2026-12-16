@@ -59,9 +59,12 @@ class ReviewLearningTests(unittest.TestCase):
         stranger, _, _, _ = self.student()
         self.assertTrue(keys.isdisjoint(stranger.call('session')['state']['completed']))
         with platform_api.connect(self.path) as db:
-            self.assertEqual(db.execute('SELECT count(*) FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id '
-                                       'JOIN students s ON s.id=p.student_id WHERE s.account_id=? AND l.client_key IN (?,?)',
-                                       (state['account']['id'], 'public-decimal', 'public-percent')).fetchone()[0], 2)
+            from backend.public_article_progress import completed_count
+            sid=db.execute('SELECT id FROM students WHERE account_id=?',(state['account']['id'],)).fetchone()[0]
+            self.assertEqual(completed_count(db,sid),2)
+            stored=db.execute('SELECT public_articles_json FROM learning_preferences WHERE student_id=?',(sid,)).fetchone()[0]
+            import json
+            self.assertEqual(set(json.loads(stored)),keys)
 
     def test_admin_lesson_example_and_video_reach_student_with_safe_schema(self):
         admin = self.admin()

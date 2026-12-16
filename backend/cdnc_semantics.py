@@ -1,4 +1,5 @@
 """Versioned editorial topic semantics; source namespaces are never rewritten."""
+from .schema_capabilities import schema_probe
 import re,unicodedata
 
 REVISION='school-semantics-20261213-v1'
@@ -133,7 +134,7 @@ def records(db):
 
 def version_tag(db,key):
  if not key.startswith('version:')or not key[8:].isdigit():return None
- if not db.execute("SELECT 1 FROM sqlite_master WHERE name='cdnc_question_versions_v1'").fetchone():return None
+ if not schema_probe(db,'cdnc_question_versions_v1').fetchone():return None
  import json
  row=db.execute("SELECT source_question_id,sub_topic_code,practice_level,json_extract(raw_json,'$.stem_markdown') FROM cdnc_question_versions_v1 WHERE version_id=?",(int(key[8:]),)).fetchone()
  if row is None:return None

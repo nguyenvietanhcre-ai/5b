@@ -95,6 +95,31 @@ class TuitionTests(unittest.TestCase):
     def preview(self,client=None):
         return (client or self.teacher).call(self.base+'/preview',{'month':'2026-11'})
 
+    def test_batched_preview_matches_frozen_financial_result_and_token_for_large_roster(self):
+        from backend import tuition
+        from tuition_reference import preview as legacy_preview
+        with connect(self.path,True)as db:
+            for index in range(77):
+                aid=db.execute('INSERT INTO accounts(account_code,login_identifier,birth_year,invite_code,created_at)VALUES(?,?,?,?,?)',(f'BATCH-{index}',f'batch-tuition-{index}',academic()[0]-10,f'BATCH-INV-{index}',stamp())).lastrowid
+                sid=db.execute('INSERT INTO students(student_code,full_name,grade_level,account_id)VALUES(?,?,5,?)',(f'BATCH-HS-{index}','Bạn kiểm thử',aid)).lastrowid
+                db.execute('INSERT INTO class_enrollments(student_id,class_id,joined_at)VALUES(?,?,?)',(sid,self.classes[0],stamp()))
+            info=dict(db.execute('SELECT *FROM online_classes WHERE id=?',(self.classes[0],)).fetchone())
+            expected=legacy_preview(db,info,{'month':'2026-11'})
+            class Count:
+                calls=0
+                def execute(self,*args):self.calls+=1;return db.execute(*args)
+            counter=Count();actual=tuition.preview(counter,info,{'month':'2026-11'})
+            self.assertEqual(actual,expected);self.assertEqual(counter.calls,6)
+            self.assertGreater(actual['totals']['students'],77)
+
+    def test_student_manual_fee_calendar_matches_authoritative_calendar(self):
+        from backend.tuition import fee_detail
+        with connect(self.path,True)as db:
+            fee=db.execute('INSERT INTO class_fees(class_id,student_id,month,amount)VALUES(?,?,?,1000)',(self.classes[0],self.students[0],'2026-11')).lastrowid
+            expected=fee_detail(db,db.execute('SELECT *FROM class_fees WHERE id=?',(fee,)).fetchone())
+        actual=self.student().call(f'classes/{self.classes[0]}')['fees']
+        self.assertEqual(next(r for r in actual if r['id']==fee),expected)
+
     def save(self,preview=None,key=None,client=None):
         view=preview or self.preview(client)
         return (client or self.teacher).call(self.base+'/calculate',{'month':view['month'],'previewToken':view['previewToken'],

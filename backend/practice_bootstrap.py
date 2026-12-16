@@ -5,12 +5,17 @@ from .entitlement_reconciliation import needs_sync
 
 @contextmanager
 def reader(handler,*,pool=None):
-    with api.connect(pool if pool is not None else getattr(handler.server,'capacity_reads',handler.server.database_path)) as db:
-        db.execute('PRAGMA query_only=ON')
+    target=pool if pool is not None else getattr(handler.server,'capacity_reads',handler.server.database_path)
+    pooled=getattr(target,'read_only',False)
+    with api.connect(target) as db:
+        if not pooled:db.execute('PRAGMA query_only=ON')
         if not db.in_transaction:db.execute('BEGIN')
+        # Membership reuse is limited to this immutable read snapshot. The
+        # second capability check receives a new memo and sees current data.
+        db.request_memberships={}
         try:yield db
         finally:
-            db.rollback();db.execute('PRAGMA query_only=OFF')
+            if not pooled:db.rollback();db.execute('PRAGMA query_only=OFF')
 
 def principal(handler,db,bootstrap=False,study=False):
     if study:return (family._row(handler,db) if family.family_present(handler) else None),api.read_session(handler,db)

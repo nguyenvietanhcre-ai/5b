@@ -8,11 +8,27 @@ MANIFEST = json.loads(_manifest_path.read_text()) if _manifest_path.exists() els
 CHUNK = 1024 * 1024
 
 def exists(database):
-    return bool(list(database.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clean_release_state'")))
+    from sqlite_storage import Connection
+    from backend.schema_capabilities import schema_probe
+    return bool(schema_probe(Connection(database),'clean_release_state','table').fetchone())
 
 def is_ready(database):
-    return (exists(database) and bool(database.storage.sql.exec('SELECT ready FROM clean_release_state WHERE id=1').one()['ready'])
-            and database.storage.sql.exec('SELECT count(*) AS n FROM school_source_chunks').one()['n']==MANIFEST['chunks'])
+    if not exists(database):return False
+    row=dict(database.storage.sql.exec('SELECT * FROM clean_release_state WHERE id=1').one())
+    if not row['ready']:return False
+    count=row.get('observed_chunks')
+    if count is None:count=database.storage.sql.exec('SELECT count(*) AS n FROM school_source_chunks').one()['n']
+    return count==MANIFEST['chunks']
+
+def install_count_guard(database,db):
+    """Maintain the sealed source count without scanning every cold request."""
+    if not exists(database):return
+    columns={r[1]for r in db.execute('PRAGMA table_info(clean_release_state)')}
+    if 'observed_chunks'not in columns:
+        db.execute('ALTER TABLE clean_release_state ADD COLUMN observed_chunks INTEGER NOT NULL DEFAULT 0 CHECK(observed_chunks>=0)')
+        db.execute('UPDATE clean_release_state SET observed_chunks=(SELECT count(*)FROM school_source_chunks)WHERE id=1')
+    db.execute("CREATE TRIGGER IF NOT EXISTS clean_source_count_insert BEFORE INSERT ON school_source_chunks WHEN NOT EXISTS(SELECT 1 FROM school_source_chunks WHERE name=NEW.name AND part=NEW.part)BEGIN UPDATE clean_release_state SET observed_chunks=observed_chunks+1 WHERE id=1;END")
+    db.execute('CREATE TRIGGER IF NOT EXISTS clean_source_count_delete AFTER DELETE ON school_source_chunks BEGIN UPDATE clean_release_state SET observed_chunks=observed_chunks-1 WHERE id=1;END')
 
 def state(database):
     if not exists(database): return {'ready':False, 'chunks':0}

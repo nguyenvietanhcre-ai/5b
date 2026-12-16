@@ -1,4 +1,5 @@
 """Approved grade-five discovery retirement. Explicit activation; never delete content."""
+from .schema_capabilities import schema_probe
 import json
 import re
 from . import platform_api as api
@@ -6,7 +7,7 @@ from . import platform_api as api
 SCHEMA = '''CREATE TABLE IF NOT EXISTS content_retirement_policy(grade INTEGER PRIMARY KEY CHECK(grade=5),enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),manifest_json TEXT NOT NULL,applied_at TEXT NOT NULL)'''
 
 def retired(db, grade):
-    if grade != 5 or not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content_retirement_policy'").fetchone():return False
+    if grade != 5 or not schema_probe(db,'content_retirement_policy','table').fetchone():return False
     row=db.execute('SELECT enabled FROM content_retirement_policy WHERE grade=5').fetchone()
     return bool(row and row[0])
 

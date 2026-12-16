@@ -3,6 +3,7 @@
 No AI calls, generated number variants, account grants or trial allowances occur
 here. The caller owns the transaction, backups and operational authorization.
 """
+from .schema_capabilities import schema_probe
 import argparse,base64,copy,hashlib,html,json,re,sqlite3
 from pathlib import Path
 from . import platform_api as api
@@ -18,7 +19,7 @@ TOPIC_TITLES={"CD01_01": "Cấu tạo số tự nhiên & số thập phân", "CD
 
 def packed(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
 def sha(value):return hashlib.sha256(value if isinstance(value,bytes)else packed(value).encode()).hexdigest()
-def exists(db,name):return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(name,)).fetchone())
+def exists(db,name):return bool(schema_probe(db,name,'table').fetchone())
 def key_for(identity):
     key='cdnc-'+re.sub(r'[^a-z0-9]+','-',identity.lower()).strip('-')
     return key if len(key)<=98 else key[:77]+'-'+sha(identity)[:20]

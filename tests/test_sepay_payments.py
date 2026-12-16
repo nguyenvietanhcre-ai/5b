@@ -615,6 +615,10 @@ class SePayPaymentTests(unittest.TestCase):
         with connect(legacy_path) as db:
             for table in tables:
                 with self.subTest(table=table):
+                    if table in {'source_papers','source_paper_topics'}:
+                        self.assertEqual(old_rows[table],[])
+                        self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone())
+                        continue
                     selected = ','.join('"' + column + '"' for column in old_columns[table])
                     actual = [tuple(row) for row in db.execute('SELECT ' + selected + ' FROM "' + table + '"')]
                     if table == 'system_settings':

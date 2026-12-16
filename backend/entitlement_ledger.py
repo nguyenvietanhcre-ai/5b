@@ -19,6 +19,11 @@ CREATE TABLE entitlement_spends_v1 (
 CREATE TABLE entitlement_revocations_v4(id INTEGER PRIMARY KEY,grant_id INTEGER NOT NULL,event_key TEXT NOT NULL,quantity INTEGER NOT NULL,created_at TEXT NOT NULL,UNIQUE(grant_id,event_key));
 CREATE INDEX entitlement_grants_v1_owner ON entitlement_grants_v1(student_id, kind, starts_at);
 CREATE INDEX entitlement_spends_v1_grant ON entitlement_spends_v1(grant_id);
+CREATE VIEW entitlements AS
+ SELECT g.id,g.student_id,g.kind,g.source_key,g.quantity,g.starts_at,g.ends_at,
+        g.quantity-coalesce((SELECT sum(s.quantity) FROM entitlement_spends_v1 s WHERE s.grant_id=g.id),0)
+          -coalesce((SELECT sum(r.quantity) FROM entitlement_revocations_v4 r WHERE r.grant_id=g.id),0) AS remaining
+ FROM entitlement_grants_v1 g;
 """
 
 
@@ -53,11 +58,9 @@ def spend(db, student_id, kind, request_key, quantity, at):
         if sum(row[1] for row in rows) != quantity:
             raise ValueError('Conflicting spend retry')
         return False
-    grants = db.execute('SELECT g.id,g.quantity-COALESCE(SUM(s.quantity),0)-COALESCE((SELECT SUM(v.quantity) FROM entitlement_revocations_v4 v WHERE v.grant_id=g.id),0) AS remaining '
-                        'FROM entitlement_grants_v1 g LEFT JOIN entitlement_spends_v1 s ON s.grant_id=g.id '
-                        'WHERE g.student_id=? AND g.kind=? AND g.starts_at<=? '
-                        'AND (g.ends_at IS NULL OR g.ends_at>?) GROUP BY g.id '
-                        'HAVING remaining>0 ORDER BY g.ends_at IS NULL,g.ends_at,g.id',
+    grants = db.execute('SELECT id,remaining FROM entitlements '
+                        'WHERE student_id=? AND kind=? AND starts_at<=? '
+                        'AND (ends_at IS NULL OR ends_at>?) AND remaining>0 ORDER BY ends_at IS NULL,ends_at,id',
                         (student_id, kind, at, at)).fetchall()
     if sum(row[1] for row in grants) < quantity:
         raise ValueError('Insufficient entitlement')

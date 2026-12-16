@@ -36,11 +36,8 @@ def read_request(handler,path):
     @contextmanager
     def reader():
         target=getattr(handler.server,'media_reads',handler.server.database_path)
-        with api.connect(target) as db:
-            db.execute('PRAGMA query_only=ON')
-            if not db.in_transaction:db.execute('BEGIN')
-            try:yield db
-            finally:db.rollback();db.execute('PRAGMA query_only=OFF')
+        from .practice_bootstrap import reader as shared_reader
+        with shared_reader(handler,pool=target) as db:yield db
     def principal(db):
         # Reuse the central guard's exact signed-media exception: HTML video
         # cannot send the SPA context header; the ticket still binds its value.

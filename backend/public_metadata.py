@@ -37,19 +37,28 @@ def legacy_stock(db,grade):
     session={'student_id':-1,'account_id':-1}
     native={r[0]for r in db.execute('SELECT version_id FROM cdnc_question_versions_v1')}
     records=[]
-    for vid,qid,revision,level in db.execute("SELECT v.id,q.id,v.revision,v.difficulty FROM questions q JOIN question_versions v ON v.question_id=q.id JOIN topics t ON t.id=q.topic_id WHERE q.grade_id=? AND v.status='published' AND v.difficulty IN(1,2,3,4) AND v.curriculum_week<=35 AND t.client_key IS NOT NULL ORDER BY q.id,v.revision",(grade,)):
-        roles=[role for role in ('Free','VIP','VIP+')if allowed(db,vid,session=session,purpose='practice',projected_tier=role)]
+    candidates=list(db.execute("SELECT v.id,q.id,v.revision,v.difficulty FROM questions q JOIN question_versions v ON v.question_id=q.id JOIN topics t ON t.id=q.topic_id WHERE q.grade_id=? AND v.status='published' AND v.difficulty IN(1,2,3,4) AND v.curriculum_week<=35 AND t.client_key IS NOT NULL ORDER BY q.id,v.revision",(grade,)))
+    from .question_source_batch import SourceBatch
+    source=SourceBatch(db,[r[0]for r in candidates])if db.in_transaction else db
+    for vid,qid,revision,level in candidates:
+        roles=[role for role in ('Free','VIP','VIP+')if allowed(source,vid,session=session,purpose='practice',projected_tier=role)]
         if roles:records.append([vid,qid,revision,level,roles,vid in native and 'VIP+' in roles])
     return records
 
-def warm(path):
+def warm(path,*,grades=range(1,6),limit=None):
     from .practice_exports import inventory
     from .read_memo import ReadMemo
     # Build outside a writer; each completed projection is published only if its
     # exact source revision still exists. No learner state enters this table.
     made=0
-    for grade in range(1,6):
-        for tag,builder in ((('store-stock',grade),lambda d:stock(d,grade)),(('legacy-stock',grade),lambda d:legacy_stock(d,grade)),(('allocation-index',grade),lambda d:allocation_index(d,grade)),(grade,lambda d:inventory(d,grade))):
+    if limit is not None and (type(limit)is not int or limit<1):raise ValueError('Positive preparation limit required')
+    grades=tuple(grades)
+    if any(type(grade)is not int or grade not in range(1,6) for grade in grades):raise ValueError('Invalid preparation grade')
+    for grade in grades:
+        from .content_retirement import retired
+        from .sgk_free_bank import _rows as sgk_rows
+        with api.connect(path)as db:lesson_tag=('lessons',grade,api.academic()[1],retired(db,grade))
+        for tag,builder in (((('sgk-rows',grade)),lambda d:[dict(r)for r in sgk_rows(d,grade)]),(lesson_tag,lambda d:api.published_lessons(d,grade)),(('store-stock',grade),lambda d:stock(d,grade)),(('legacy-stock',grade),lambda d:legacy_stock(d,grade)),(('allocation-index',grade),lambda d:allocation_index(d,grade)),(grade,lambda d:inventory(d,grade))):
             with api.connect(path)as db:
                 db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
                 revision=tuple(db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone())
@@ -60,6 +69,7 @@ def warm(path):
                 if current!=revision:return made
                 db.execute('INSERT OR REPLACE INTO public_metadata_snapshots_v1 VALUES(?,?,?,?,?)',(*revision,api.packed(tag),payload,api.stamp()));made+=1
                 db.execute('DELETE FROM public_metadata_snapshots_v1 WHERE source_identity<>? OR generation<?',(revision[0],revision[1]-2))
+            if limit is not None and made>=limit:return made
     return made
 
 def start_worker(path,*,frozen=lambda:False):

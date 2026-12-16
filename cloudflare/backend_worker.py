@@ -70,6 +70,8 @@ class SchoolBackend(DurableObject):
         self.learning = None
         self.demo_games = None
         self.trial_alarm_scheduled=False
+        self.public_metadata_pending=True
+        self.journey_pending=True
         self.boss_alarm_active=False
         if getattr(env,'DEMO_GAMES_ENABLED','false')=='true':
             from native_learning import CloudDemoGames
@@ -79,7 +81,17 @@ class SchoolBackend(DurableObject):
         if not self.ready:
             from backend.platform_api import initialize_catalog
             self.database.initialize()
-            self.database.run(lambda: initialize_catalog(self.database))
+            # A cold isolate must not issue 35 ignored inserts on every start.
+            # Check reference identities in two reads; the existing initializer
+            # still fills genuinely missing rows without changing existing ones.
+            def reference_catalog_ready():
+                from backend.platform_api import MASCOT_NAMES
+                expected=set(MASCOT_NAMES.values())
+                with self.database.connect()as db:
+                    names={r[0]for r in db.execute('SELECT name FROM mascots WHERE name IN(SELECT value FROM json_each(?))',(json.dumps(sorted(expected)),))}
+                    levels={r[0]for r in db.execute('SELECT level FROM mascot_levels WHERE level BETWEEN 1 AND 15')}
+                return names==expected and levels==set(range(1,16))
+            if not self.database.run(reference_catalog_ready):self.database.run(lambda: initialize_catalog(self.database))
             self.database.restore_arena()
             if getattr(self.env,'NATIVE_LEARNING_ENABLED','false')=='true':
                 from native_learning import CloudLearning
@@ -110,7 +122,7 @@ class SchoolBackend(DurableObject):
         active=bool(list(self.database.storage.sql.exec('SELECT 1 FROM boss_events WHERE settled=0 LIMIT 1')))
         if not self.trial_alarm_scheduled or active and not self.boss_alarm_active:
             import time
-            await self.ctx.storage.setAlarm(int(time.time()*1000)+(10000 if active else 300000))
+            await self.ctx.storage.setAlarm(int(time.time()*1000)+(10000 if active or self.public_metadata_pending or self.journey_pending else 300000))
             self.trial_alarm_scheduled=True
             self.boss_alarm_active=active
 
@@ -132,12 +144,34 @@ class SchoolBackend(DurableObject):
         from backend.trial_experience import cleanup
         def expire():
             with api.connect(self.database,True) as db:
+                db.defer_learning_flush=True
                 cleanup(db)
                 from backend.boss_events import _settle_due
                 import time
                 _settle_due(db,int(time.time()))
         self.database.run(expire)
         auth_mail_bridge.mail_tick(self.database)
+        # A policy edit must not regrade every learner in its HTTP transaction.
+        # Drain at most one learner per alarm; the outbox survives eviction.
+        from backend.student_skill_summary import flush
+        def prepare_journey():
+            with api.connect(self.database,True)as db:
+                db.defer_learning_flush=True
+                flush(db,limit=1)
+                return bool(db.execute('SELECT 1 FROM student_journey_dirty LIMIT 1').fetchone())
+        try:self.journey_pending=bool(self.database.transaction(prepare_journey).get('result'))
+        except Exception as error:
+            from js import console
+            console.error(json.dumps(crypto_compat.safe_error_report(error),ensure_ascii=True))
+            self.journey_pending=True
+        # Persist one revision-bound source projection per tick. This survives
+        # isolate eviction and never contains a learner's rights, wallet or work.
+        from backend.public_metadata import warm
+        try:self.public_metadata_pending=bool(self.database.transaction(lambda:warm(self.database,grades=(5,1,2,3,4),limit=1)).get('result'))
+        except Exception as error:
+            from js import console
+            console.error(json.dumps(crypto_compat.safe_error_report(error),ensure_ascii=True))
+            self.public_metadata_pending=False
         self.trial_alarm_scheduled=False
         await self.schedule_trial_cleanup()
 
@@ -210,6 +244,36 @@ class SchoolBackend(DurableObject):
                         payload['sources'].append({'name':name,'bytes':len(raw),'sha256':file['sha256']})
                 elif path == '/__ops/source-progress' and method == 'GET':
                     payload={'chunks':[dict(r) for r in self.database.storage.sql.exec('SELECT name,part,sha256 FROM school_source_chunks')] if clean_release.exists(self.database) else []}
+                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-finalize') and method=='POST':
+                    payload=json.loads(await bounded_body(request,4096))
+                    expected={'releaseId','grade'}if path.endswith('-prepare')else{'releaseId'}
+                    if not isinstance(payload,dict)or set(payload)!=expected or not release_id or payload['releaseId']!=release_id:raise APIError('Release identity mismatch.',409)
+                    if not release_audit.get(self.database,release_id):raise APIError('Record the tenant baseline before migration.',409)
+                    if getattr(self.env,'NATIVE_LEARNING_ENABLED','false')!='false':raise APIError('Unexpected native learning configuration.',409)
+                    delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
+                    if not self.clean_is_ready()or not delta_id or not self.delta_is_ready(delta_id):raise APIError('Existing source seals are incomplete.',409)
+                    self.initialize()
+                    if path.endswith('-prepare'):
+                        grade=payload['grade']
+                        if type(grade)is not int or grade not in range(1,6):raise APIError('Invalid preparation grade.')
+                        from backend.public_metadata import warm
+                        payload={'made':self.database.transaction(lambda:warm(self.database,grades=(grade,),limit=1)).get('result'),'grade':grade}
+                    elif path.endswith('-journey'):
+                        from backend import platform_api as api
+                        from backend.student_skill_summary import flush
+                        def prepare_one_learner():
+                            with api.connect(self.database,True)as db:
+                                db.defer_learning_flush=True
+                                # Never submit an overdue assessment as a side
+                                # effect of a locked code deployment.
+                                flush(db,limit=1,finalize_due=False)
+                                return db.execute('SELECT count(DISTINCT student_id)FROM student_journey_dirty').fetchone()[0]
+                        payload={'remainingLearners':self.database.transaction(prepare_one_learner).get('result')}
+                    elif path.endswith('-source'):payload=release_audit.verify_source_batch(self.database,release_id)
+                    elif path.endswith('-finalize'):payload=release_audit.finalize(self.database,release_id,exact_business=True)
+                    else:payload={'migrated':True,'releaseId':release_id}
+                elif path=='/__ops/sql-release-audit' and method=='GET':
+                    payload=release_audit.compare(self.database,release_id,exact_business=True)
                 elif path == '/__ops/release-begin' and method == 'POST':
                     raw=await bounded_body(request,4096)
                     if json.loads(raw)!={'releaseId':release_id}:raise APIError('Release identity mismatch.',409)

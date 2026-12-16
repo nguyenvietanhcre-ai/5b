@@ -1,4 +1,5 @@
 """Local-only native learning provider. Main sessions authenticate; every write goes to pilot DB."""
+from .schema_capabilities import schema_probe
 from base64 import b64decode
 from contextlib import ExitStack
 from copy import deepcopy
@@ -79,7 +80,7 @@ class LocalPilot:
             from .practice_export import initialize as initialize_exports
             initialize_exports(db)
             for sql in SCHEMA:db.execute(sql)
-            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='wallet_scopes'").fetchone():wallet.initialize(db,self.original_manifest['vipSupplementContentKeys'])
+            if not schema_probe(db,'wallet_scopes').fetchone():wallet.initialize(db,self.original_manifest['vipSupplementContentKeys'])
             for ck,lesson in self.lessons.items():
                 old=db.execute('SELECT payload_hash FROM local_lesson_versions WHERE content_key=? AND revision=?',(ck,lesson['revision'])).fetchone()
                 if old and old[0]!=digest(lesson):raise ValueError('Immutable lesson revision conflict')

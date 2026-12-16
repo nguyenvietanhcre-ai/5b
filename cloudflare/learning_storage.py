@@ -17,12 +17,18 @@ TOKEN = re.compile(r"--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|`[^`]
 
 
 def rewrite(statement, parameters=()):
+    table_list=re.fullmatch(r'''(?is)\s*PRAGMA\s+table_list\s*\(\s*(?:'((?:''|[^'])*)'|"((?:""|[^"])*)")\s*\)\s*;?\s*''',statement)
+    if table_list:
+        quote,value=("'",table_list[1])if table_list[1]is not None else('"',table_list[2])
+        value=value.replace(quote+quote,quote)
+        if not value.startswith(PREFIX):value=PREFIX+value
+        statement="PRAGMA table_list('"+value.replace("'","''")+"')"
     metadata = bool(re.search(r'\bsqlite_master\b|\bPRAGMA\b', statement, re.I))
     masked=TOKEN.sub(lambda m:' ' if m[0].startswith(("'",'--','/*')) else m[0],statement)
     aliases=set(re.findall(r'(?i)(?:\bWITH|,)\s*([a-z_][a-z_0-9]*)\s+AS\s*\(',masked))
     for reference in re.finditer(r'(?i)\b(?:FROM|JOIN|INTO|UPDATE|REFERENCES)\s+(?:OR\s+[a-z]+\s+)?["`\[]?([a-z_][a-z_0-9]*)',masked):
         name=reference[1].lower()
-        if name not in NAMES and name not in aliases and name not in ('sqlite_master','json_each','json_tree','set','of','on'):
+        if name not in NAMES and name not in aliases and name not in ('sqlite_master','json_each','json_tree','pragma_foreign_key_check','set','of','on'):
             raise sqlite3.OperationalError('Learning SQL references an unregistered table: '+name)
     def token(match):
         value = match[0]
@@ -38,6 +44,9 @@ def rewrite(statement, parameters=()):
             return value
         return quote + PREFIX + plain + (']' if quote == '[' else quote) if quote else PREFIX + plain
     sql = TOKEN.sub(token, statement)
+    # FK migration guards inspect this namespace only, including when main and
+    # native migrations run inside the same tenant transaction.
+    sql = re.sub(r'(?i)\bFROM\s+pragma_foreign_key_check\b', 'FROM (SELECT * FROM pragma_foreign_key_check WHERE "table" LIKE \'native_learning_%\')', sql)
     values = tuple(PREFIX + v if metadata and isinstance(v, str) and v in NAMES else v for v in parameters)
     if metadata:
         # Missing optional tables must never resolve to a table in main.
@@ -52,7 +61,7 @@ class LearningConnection(Connection):
         sql, values = rewrite(statement, parameters)
         result = super().execute(sql, values)
         # Schema discovery exposes logical names only within this store.
-        if re.search(r'\bFROM\s+sqlite_master\b', statement, re.I) and result.description:
+        if re.search(r'\bFROM\s+sqlite_master\b|\bPRAGMA\s+table_list\b', statement, re.I) and result.description:
             names = [c[0] for c in result.description]
             rows = []
             for row in result.fetchall():
@@ -68,9 +77,13 @@ class LearningConnection(Connection):
 
 
 class LearningDatabase:
+    cache_namespace = PREFIX
+    # Its outbox is consumed by main in the parent tenant transaction.
+    external_journey = True
     def __init__(self, parent):
         self.parent = parent
         self.storage = parent.storage
+        self.public_cache_identity = parent.public_cache_identity
 
     @contextmanager
     def connect(self, write=False):

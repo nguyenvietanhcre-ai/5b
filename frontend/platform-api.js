@@ -103,14 +103,14 @@ const PlatformAPI = (() => {
         const authMutation = body !== undefined && ['auth/login','auth/register','auth/logout'].includes(path.split('?')[0]);
         const pending = requestSignal(options.signal);
         try {
-            const target=body!==undefined&&/^exams\/\d+\/answers$/.test(path)?path+'?view=mutation':body===undefined&&path==='session'?'session?view=study':path;
+            const target=body!==undefined&&(/^(?:exams\/\d+\/answers|lessons\/[a-z0-9-]+\/(?:complete|open))$/.test(path))?path+'?view=mutation':body===undefined&&path==='session'?'session?view=study':path;
             const response = await (window.SharedRequests?.fetch||fetch)('/api/v1/' + target, {
                 method:body === undefined ? 'GET' : 'POST', credentials:'same-origin',
                 requestIdentity:sessionRevision+':'+(snapshot.account?.id||'')+':'+(snapshot.csrf||''),headers:{...(familyContext?{'X-Family-Context':familyContext}:{}),...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':snapshot.csrf || ''})},
                 body:body === undefined ? undefined : JSON.stringify(body),signal:pending.signal,keepalive:Boolean(options.keepalive),
             });
             maintenance(response);
-            const result = await response.json();
+            let result = await response.json();
             checkBoundContext();
             if(familyKnown&&(response.status===401||result.familyAccessChanged||(Object.hasOwn(result,'authenticated')&&!result.authenticated&&snapshot.authenticated))){invalidateFamily();throw new DOMException('Hồ sơ hoặc quyền vừa thay đổi.','AbortError');}
             // A response sent for the previous login must not restore its profile/theme.
@@ -122,6 +122,11 @@ const PlatformAPI = (() => {
             }
             if(result.arenaDiscipline)snapshot={...snapshot,arenaDiscipline:result.arenaDiscipline};
             if (!response.ok) {const error=new Error(result.error || 'Không thể kết nối máy chủ.');error.status=response.status;error.details=result;throw error;}
+            if(result.learningPatch){
+                const patch=result.learningPatch;
+                if(patch.owner!==snapshot.account?.id)throw new DOMException('Hồ sơ đã thay đổi.','AbortError');
+                result={...snapshot,personalSummary:patch.personalSummary,state:{...snapshot.state,...patch.state,completed:{...snapshot.state?.completed,...patch.state.completed}}};
+            }
             if(authMutation) sessionRevision++;
             if (Object.hasOwn(result,'authenticated')) {
                 if(!authMutation && (snapshot.authenticated !== result.authenticated || snapshot.account?.id !== result.account?.id || snapshot.csrf !== result.csrf)) sessionRevision++;

@@ -11,10 +11,12 @@ LIMIT=20
 
 
 def _key(db,grade,*,allow_writer=False):
+    if hasattr(db,'public_inventory_key'):
+        # The tenant adapter reads its logical source revision synchronously.
+        # Cache publication is separately prohibited during a write replay.
+        return db.public_inventory_key(grade)
     if not db.in_transaction or not allow_writer and not db.execute('PRAGMA query_only').fetchone()[0]:
         return None
-    if hasattr(db,'public_inventory_key'):
-        return db.public_inventory_key(grade)
     filename=next((row[2] for row in db.execute('PRAGMA database_list') if row[1]=='main'),'')
     # In-memory clones can have the same revision identity but divergent contents.
     if not filename:
@@ -33,14 +35,20 @@ _build_locks={}
 def get(db,grade,build):
     key=_key(db,grade,allow_writer=True)
     if key is None:return build()
-    readonly=bool(db.execute('PRAGMA query_only').fetchone()[0])
+    readonly=bool(db.execute('PRAGMA query_only').fetchone()[0])and getattr(db,'public_inventory_committed',True)
     with _lock:
         encoded=_cache.get(key)
         if encoded is not None:_cache.move_to_end(key)
         gate=_build_locks.setdefault(key,RLock()) if encoded is None and readonly else None
     # Writers may reuse only a committed projection for their exact source
     # revision. They must never publish uncommitted content into this cache.
-    if not readonly:return json.loads(encoded) if encoded is not None else build()
+    if not readonly:
+        if encoded is not None:return json.loads(encoded)
+        # A transaction may use its exact persisted source projection without
+        # publishing any uncommitted state to the process-wide cache.
+        from .public_metadata import lookup
+        value=lookup(db,grade)
+        return build()if value is None else value
     if encoded is None:
         with gate:
             with _lock:encoded=_cache.get(key)

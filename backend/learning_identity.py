@@ -4,11 +4,12 @@ Published fixed papers and explicit retakes are intentionally repeatable. Aliase
 reviewed by staff connect paraphrases; the fallback never guesses mathematical
 equivalence from an unordered bag of numbers.
 """
+from .schema_capabilities import schema_probe
 import hashlib, json, re, unicodedata
 
 
 def exists(db, table):
-    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
+    return bool(schema_probe(db,table,'table').fetchone())
 
 
 def digest(value):
@@ -40,8 +41,8 @@ def keys(db, version_id):
 def native_keys(db,versions):
     if not exists(db,'cdnc_question_versions_v1'):return {}
     result={};ids=list(set(versions))
-    for start in range(0,len(ids),500):
-        chunk=ids[start:start+500]
+    for start in range(0,len(ids),70):
+        chunk=ids[start:start+70]
         # Source families group teaching methods, including distinct active
         # branches. Only the stable source question ID is a repeat identity.
         for vid,source_id in db.execute('SELECT version_id,source_question_id FROM cdnc_question_versions_v1 WHERE version_id IN ('+','.join('?'for _ in chunk)+')',chunk):
@@ -52,8 +53,8 @@ def native_keys(db,versions):
 def keys_many(db,versions):
     result={};ids=list(set(versions));tagged=exists(db,'learning_question_tags')
     native=native_keys(db,ids)
-    for start in range(0,len(ids),500):
-        chunk=ids[start:start+500];args=','.join('?' for _ in chunk)
+    for start in range(0,len(ids),70):
+        chunk=ids[start:start+70];args=','.join('?' for _ in chunk)
         tags=dict(db.execute('SELECT source_key,canonical_key FROM learning_question_tags WHERE source_key IN ('+args+')',tuple('version:'+str(vid) for vid in chunk))) if tagged else {}
         for vid,qid,prompt,raw_rule in db.execute('SELECT id,question_id,prompt_json,grading_rule_json FROM question_versions WHERE id IN ('+args+')',chunk):
             identity={'question:'+str(qid),'prompt:'+digest(normalized_prompt(prompt))};rule=json.loads(raw_rule)

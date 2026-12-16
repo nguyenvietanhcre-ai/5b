@@ -1,4 +1,5 @@
 """Subscription cycle reconciliation against confirmed payment history."""
+from .schema_capabilities import schema_probe
 from datetime import datetime,timedelta,timezone
 from . import platform_api as api
 from . import membership_policy as policy
@@ -19,12 +20,8 @@ def _sync_full(db, student_id):
     student = db.execute('SELECT account_id FROM students WHERE id=?', (student_id,)).fetchone()
     if not student:
         raise api.APIError('Không tìm thấy hồ sơ.', 404)
-    rows = db.execute("SELECT p.subscription_plan,coalesce(c.starts_at,p.subscription_starts_at),coalesce(c.ends_at,p.subscription_ends_at) "
-                      "FROM payment_orders p LEFT JOIN subscription_periods_v4 c ON c.order_id=p.id "
-                      "WHERE p.account_id=? AND p.status='paid' AND p.kind='vip' AND p.purchase_type='subscription' "
-                      "AND NOT EXISTS(SELECT 1 FROM subscription_reversals_v4 v WHERE v.order_id=p.id) "
-                      "AND p.subscription_starts_at IS NOT NULL AND coalesce(c.ends_at,p.subscription_ends_at)>? "
-                      "ORDER BY coalesce(c.starts_at,p.subscription_starts_at)", (student[0], epoch)).fetchall()
+    from .subscription_sources import confirmed_periods
+    rows = confirmed_periods(db,student[0],epoch)
     from .family_referrals import periods
     reward_periods = periods(db,student[0])
     rows = list(rows) + [(r['tier'],r['starts_at'],r['ends_at']) for r in reward_periods]
@@ -35,13 +32,13 @@ def _sync_full(db, student_id):
     cutoff = datetime.fromisoformat(epoch)
     # Already active legacy/admin accounts receive the new policy from activation,
     # without fabricating a payment or touching their existing expiry.
-    if not rows and not db.execute('SELECT 1 FROM subscription_baselines_v4 WHERE account_id=?',(student[0],)).fetchone() and db.execute("SELECT 1 FROM sqlite_master WHERE name='accounts'").fetchone():
+    if not rows and not db.execute('SELECT 1 FROM subscription_baselines_v4 WHERE account_id=?',(student[0],)).fetchone() and schema_probe(db,'accounts').fetchone():
         account=db.execute('SELECT vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?',(student[0],)).fetchone()
         for tier,end in zip(('VIP','VIP+'),account or ()):
             if end and datetime.fromisoformat(end)>cutoff:
                 db.execute('INSERT INTO membership_legacy_periods_v1 VALUES(?,?,?,?) ON CONFLICT(student_id,tier) DO UPDATE SET ends_at=excluded.ends_at WHERE excluded.ends_at>membership_legacy_periods_v1.ends_at',(student_id,tier,epoch,end))
     rows=list(rows)+[tuple(r) for r in db.execute('SELECT tier,starts_at,ends_at FROM membership_legacy_periods_v1 WHERE student_id=?',(student_id,))]
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='access_entitlements'").fetchone():
+    if schema_probe(db,'access_entitlements').fetchone():
         for start,end in db.execute('SELECT starts_at,ends_at FROM access_entitlements WHERE account_id=?',(student[0],)):
             rows.append(('VIP+',max(start,epoch),end or api.stamp(policy.add_months(current,1))))
     if not rows:
@@ -93,10 +90,8 @@ def snapshot(db, student_id, *, reconcile=True):
     if reconcile:
         sync(db, student_id)
     now = api.stamp()
-    rows = db.execute('SELECT g.kind,g.ends_at,g.quantity-COALESCE(SUM(s.quantity),0)-COALESCE((SELECT SUM(v.quantity) FROM entitlement_revocations_v4 v WHERE v.grant_id=g.id),0) remaining '
-                      'FROM entitlement_grants_v1 g LEFT JOIN entitlement_spends_v1 s ON s.grant_id=g.id '
-                      'WHERE g.student_id=? AND g.starts_at<=? AND (g.ends_at IS NULL OR g.ends_at>?) '
-                      'GROUP BY g.id', (student_id,now,now)).fetchall()
+    rows = db.execute('SELECT kind,ends_at,remaining FROM entitlements '
+                      'WHERE student_id=? AND starts_at<=? AND (ends_at IS NULL OR ends_at>?) ORDER BY id', (student_id,now,now)).fetchall()
     result = {kind:{'monthly':0,'purchased':0,'remaining':0} for kind in ledger.ALLOWED}
     for kind, end, count in rows:
         if count < 0:

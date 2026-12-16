@@ -1,4 +1,5 @@
 """Explicitly imported Free SGK bank. Does not seed, buy credits, or attest teacher review."""
+from .schema_capabilities import schema_probe
 import argparse,base64,hashlib,hmac,json,re,secrets,sqlite3
 from pathlib import Path
 from copy import deepcopy
@@ -30,12 +31,12 @@ def annotate_presentation(question,metadata):
         question['optionDisplayByValue']=option_display_map(metadata)
         align_question_options(question)
 def content_pin(v,metadata,image_sha):return hashlib.sha256((pin_digest(v)+'\n'+metadata+'\n'+(image_sha or '')).encode()).hexdigest()
-def exists(db):return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='sgk_free_questions'").fetchone())
+def exists(db):return bool(schema_probe(db,'sgk_free_questions').fetchone())
 def active(db):
     return exists(db) and bool(db.execute('SELECT 1 FROM sgk_free_batches WHERE active=1').fetchone())
 def namespace(db):
     if not active(db):return None
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='sgk_editorial_patches'").fetchone():
+    if schema_probe(db,'sgk_editorial_patches').fetchone():
         patch=db.execute('SELECT sha256 FROM sgk_editorial_patches ORDER BY rowid DESC LIMIT 1').fetchone()
         if patch:return 'sgk-free:'+patch[0][:20]
     if edition:=editorial(db):return 'sgk-free:'+edition['sha256'][:20]
@@ -89,10 +90,19 @@ def public_question(db,row,review=False,assets=None):
     result={k:q[k] for k in ('id','revision','grade','stem','options','responseMode','topicTitle','sourceLevel')}
     result.update(text=q['stem'],prompt=math_blocks(q['stem']),contentKey=q['id'],solutionMode='summary',reviewStatus=q['reviewStatus'])
     annotate_presentation(result,q)
-    if row['image_sha']:result['sampleDiagram']=image(db,row['image_sha'],(assets or {}).get(row['image_sha']))
+    if row['image_sha']:
+        if assets is not None and row['image_sha']not in assets:raise api.APIError('Hình minh họa cần được kiểm tra lại.',503)
+        result['sampleDiagram']=image(db,row['image_sha'],assets.get(row['image_sha'])if assets is not None else None)
     if review:result.update(answer=q['answer'],summary=q['summary'],solution=math_blocks(q['summary']),steps=[q['summary']],choiceRationales=q['choiceRationales'])
     return result
 def rows(db,grade,level=None,topic=''):
+    # Published source facts only. The cache is bound to the current content
+    # transaction/revision; permissions, ownership and wallets remain live.
+    from .practice_inventory_cache import get
+    values=get(db,('sgk-rows',grade),lambda:[dict(r)for r in _rows(db,grade)])
+    return [r for r in values if(level is None or r['source_level']==level)and(not topic or r['topic_key']==topic)]
+
+def _rows(db,grade,level=None,topic=''):
     if not active(db):return []
     sql="SELECT s.* FROM sgk_free_questions s JOIN sgk_free_batches b ON b.revision=s.batch_revision JOIN question_versions v ON v.id=s.version_id WHERE s.grade=? AND s.status='ready' AND b.active=1 AND v.status='published'"
     if editorial(db):sql="SELECT s.* FROM sgk_editorial_versions s JOIN sgk_editorial_batches b ON b.revision=s.edition JOIN question_versions v ON v.id=s.version_id WHERE s.grade=? AND s.status='ready' AND b.active=1 AND v.status='published' AND s.revision=(SELECT max(n.revision) FROM sgk_editorial_versions n WHERE n.content_key=s.content_key)"
@@ -163,10 +173,19 @@ def enrich_lessons(db,lessons):
         meta=json.loads(r['metadata_json'])
         for key in meta.get('lessonKeys',[]):
             if len(mapping.setdefault(key,[]))<3:mapping[key].append(r)
+    chosen=[r for lesson in lessons if lesson.get('learningTrack')=='sgk'for r in mapping.get(lesson['id'],[])]
+    assets=load_assets(db,chosen)
     for lesson in lessons:
         if lesson.get('learningTrack')!='sgk':continue
         lesson['freeSgkUrl']='/ngan-hang-toan-sgk/?lop='+str(grade)
-        lesson['freeSgkExamples']=[public_question(db,r,True) for r in mapping.get(lesson['id'],[])]
+        lesson['freeSgkExamples']=[public_question(db,r,True,assets) for r in mapping.get(lesson['id'],[])]
+
+def load_assets(db,questions):
+    shas=sorted({r['image_sha']for r in questions if r['image_sha']});assets={}
+    for start in range(0,len(shas),70):
+        chunk=shas[start:start+70]
+        assets.update((r['sha256'],r)for r in db.execute('SELECT * FROM sgk_free_assets WHERE sha256 IN ('+','.join('?'for _ in chunk)+')',chunk))
+    return assets
 class GroupSource:
     approved=True;qa_only=False
     public_status='source-checked-teacher-pending';policy_status='user-authorized-localhost'
@@ -212,7 +231,8 @@ def dispatch(handler,method,path,body):
             topic=query.get('topic',[''])[0];level=query.get('level',[''])[0]
             if level not in ('','-1','0','1'):raise api.APIError('Mức câu hỏi không hợp lệ.')
             values=rows(db,grade,int(level) if level else None,topic)
-            return {'questions':[public_question(db,r) for r in values[offset:offset+10]],'total':len(values),'offset':offset,'limit':10},200
+            page=values[offset:offset+10];assets=load_assets(db,page)
+            return {'questions':[public_question(db,r,assets=assets) for r in page],'total':len(values),'offset':offset,'limit':10},200
         if method=='POST' and path.endswith('/check'):
             if set(body)!={'id','answer'} or not isinstance(body['id'],str) or not isinstance(body['answer'],str):raise api.APIError('Chọn một đáp án hợp lệ.')
             r=db.execute('SELECT * FROM sgk_free_questions WHERE content_key=?',(body['id'],)).fetchone()

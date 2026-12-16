@@ -1,4 +1,5 @@
 """Opt-in QA policy. No migrations, fixtures or activation on ordinary startup."""
+from .schema_capabilities import schema_probe
 from dataclasses import dataclass
 from datetime import timedelta
 import hashlib
@@ -58,7 +59,7 @@ def active(handler, db, session):
     config = getattr(handler.server, 'free_vip_pilot', None)  # absent/off by default
     if not isinstance(config, PilotConfig):
         return None
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='pilot_environment'").fetchone():
+    if not schema_probe(db,'pilot_environment').fetchone():
         raise api.APIError('Pilot requires an isolated synthetic QA database.', 503)
     if db.execute('SELECT label FROM pilot_environment WHERE id=1').fetchone()[0] != 'synthetic-only-v1':
         raise api.APIError('Invalid QA environment.', 503)
@@ -113,7 +114,7 @@ def version_allowed(db, version_id, status):
         from .curriculum_samples import registered
         sample=registered(db,version_id)
         if sample is not None:return bool(sample)
-    if status != 'draft' or not db.execute("SELECT 1 FROM sqlite_master WHERE name='mcq_versions'").fetchone():
+    if status != 'draft' or not schema_probe(db,'mcq_versions').fetchone():
         return False
     row=db.execute('SELECT metadata_json FROM mcq_versions WHERE version_id=?',(version_id,)).fetchone()
     return bool(row and json.loads(row[0]).get('servingStatus')=='qa-trial')
@@ -197,7 +198,7 @@ def create_exam(db, session, body, config, *, quote_only=False):
             selected.append(row)
     if not selected:
         raise api.APIError('Chưa có nội dung được phép.',503)
-    if 'replayExamId' in body and db.execute("SELECT 1 FROM sqlite_master WHERE name='practice_exam_items'").fetchone():
+    if 'replayExamId' in body and schema_probe(db,'practice_exam_items').fetchone():
         pins={r['position']:dict(r) for r in db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(body['replayExamId'],))}
         if pins:
             if len(pins)!=len(selected):raise api.APIError('Pin bài hỗn hợp cũ chưa đủ.',503)
@@ -222,7 +223,7 @@ def create_exam(db, session, body, config, *, quote_only=False):
         item_mode=selected_row.get('itemMode',response_mode) if isinstance(selected_row,dict) else response_mode
         if (item_mode=='choice') != bool(json.loads(version['options_json'])):
             raise api.APIError('Phiên bản câu không phù hợp chế độ làm bài.',409)
-    has_mcq = db.execute("SELECT 1 FROM sqlite_master WHERE name='mcq_versions'").fetchone()
+    has_mcq = schema_probe(db,'mcq_versions').fetchone()
     grants = {}
     for row in selected:
         quota_key = row['content_key']

@@ -1,4 +1,16 @@
 (function(global){'use strict';
+ const applyTaskPatch=(data,patch)=>{
+  if(!patch?.task)return patch;
+  const tasks=data.tasks.map(t=>t.id===patch.task.id?{...t,state:patch.task.state}:t),bySkill=new Map(data.skills.map(s=>[s.id,s])),targets=[];
+  for(const skillId of new Set(tasks.map(t=>t.skillId))){
+   const steps=tasks.filter(t=>t.skillId===skillId&&!t.needsContent),pending=steps.filter(t=>t.state!=='done'),skill=bySkill.get(skillId);
+   if(!pending.length||!skill)continue;
+   targets.push({skillId,title:skill.title,steps,current:pending[0],done:steps.filter(t=>t.state==='done').length,total:steps.length,score:skill.score,independentCount:skill.independentCount});
+  }
+  targets.sort((a,b)=>(a.score===null)-(b.score===null)||(a.score??101)-(b.score??101)||(a.title<b.title?-1:a.title>b.title?1:0));
+  return {...data,tasks,revision:patch.revision,focusedPlan:{focus:targets[0]||null,targets,remaining:targets.length}};
+ };
+ global.JourneyTaskPatch=applyTaskPatch;
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
  const btn=(label,fn,secondary=false)=>{const b=global.UIControls?global.UIControls.create(document,label,{className:secondary?'outline secondary':'dark'}):node('button',label,'btn '+(secondary?'outline secondary':'dark'));b.classList.add('journey-control');b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn();}catch(e){const p=b.closest('.journey-parent,.journey-card,main')?.querySelector('[data-error]');if(p){p.textContent=e.message;p.classList.add('error');}else alert(e.message);}finally{b.disabled=false;}};return b;};
  const link=(label,href)=>{const a=node('a',label,'btn outline journey-control');a.href=typeof href==='string'&&/^\/(?!\/)/.test(href)&&!/[\\\s]/.test(href)?href:'/tai-khoan/';return a;};
@@ -85,7 +97,7 @@
    else if(task.id.endsWith(':learn')&&task.href)actions.append(link('Mở bài học nền',task.href));
    else if(task.followupReference){actions.append(link('Luyện cùng dạng','/thi-thu/?followup='+encodeURIComponent(JSON.stringify(task.followupReference))));box.append(node('p','Mở bằng hồ sơ học sinh để chọn số câu và xác nhận ví.','j-subtitle'));}
    else box.append(node('p','Con vào Luyện tập trong hồ sơ học sinh, chọn đúng chuyên đề này. Điểm lần đầu của bài mới sẽ được ghi vào Sổ tiến bộ.','j-subtitle'));
-   const complete=btn('Đã hoàn thành bước này',async()=>{message.textContent='Đang lưu…';const result=await req({childId:child.id,taskId:task.id,state:'done'});if(!validParent(context))return;data=result;message.textContent='Đã lưu. Chuyển sang việc tiếp theo.';render();},true);actions.append(complete);box.append(actions);body.append(box);
+   const complete=btn('Đã hoàn thành bước này',async()=>{message.textContent='Đang lưu…';const result=await req({childId:child.id,taskId:task.id,state:'done',revision:data.revision,patch:true});if(!validParent(context))return;data=applyTaskPatch(data,result);message.textContent='Đã lưu. Chuyển sang việc tiếp theo.';render();},true);actions.append(complete);box.append(actions);body.append(box);
    if(targets.length>1){const choose=node('details',undefined,'j-focus-switch');choose.append(node('summary','Đổi mục tiêu · '+targets.length+' chuyên đề cần ôn'));const select=input(choose,'Chọn một mục tiêu','select');for(const t of targets)option(select,t.title,t.skillId);select.value=focusSkill;select.onchange=()=>{focusSkill=select.value;render();};body.append(choose);}
   }
   function renderProgress(){

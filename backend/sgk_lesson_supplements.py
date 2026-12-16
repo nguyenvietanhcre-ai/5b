@@ -1,9 +1,10 @@
 """Explicit append-only Free lesson exercises, excluded from games and sale pools."""
+from .schema_capabilities import schema_probe
 import argparse,hashlib,json
 from pathlib import Path
 from . import platform_api as api
 
-def exists(db):return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='sgk_lesson_supplements_v1'").fetchone())
+def exists(db):return bool(schema_probe(db,'sgk_lesson_supplements_v1').fetchone())
 
 def info(db,identity):
     return db.execute('SELECT * FROM sgk_lesson_supplements_v1 WHERE version_id=?',(identity,)).fetchone() if exists(db) else None

@@ -20,7 +20,9 @@ def digest(value):
   for i in range(0,len(value),2):
    if value[i]=='real':value[i+1]=float(value[i+1]).hex()
  return hashlib.sha256(json.dumps(value,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
-def exists(database):return bool(list(database.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",STATE)))
+def exists(database):
+ from backend.schema_capabilities import schema_probe
+ return bool(schema_probe(Connection(database),STATE,'table').fetchone())
 def state(database):
  if not exists(database):return {'next':0,'complete':False}
  row=dict(database.storage.sql.exec('SELECT * FROM '+STATE+' WHERE id=1').one());row['complete']=bool(row['complete']);return row

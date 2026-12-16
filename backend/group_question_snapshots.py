@@ -1,4 +1,5 @@
 """Pinned room questions are stored once; mutable checkpoints contain no question bodies."""
+from .schema_capabilities import schema_probe
 import hashlib,json
 from collections import OrderedDict
 from pathlib import Path
@@ -7,7 +8,7 @@ from . import platform_api as api
 _cache=OrderedDict();_lock=RLock()
 
 def prepare(db,room):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='group_question_snapshots_v1'").fetchone():return None
+    if not schema_probe(db,'group_question_snapshots_v1').fetchone():return None
     raw=api.packed(room['questions']);room['questionsHash']=hashlib.sha256(raw.encode()).hexdigest();room['questionCount']=len(room['questions'])
     return raw
 

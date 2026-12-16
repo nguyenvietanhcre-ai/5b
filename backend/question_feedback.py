@@ -1,4 +1,5 @@
 """Owned question reports, scoped withdrawals and exactly-once learner claims."""
+from .schema_capabilities import schema_probe
 import json,re
 from urllib.parse import parse_qs,urlsplit
 from . import platform_api as api
@@ -6,13 +7,13 @@ from . import platform_api as api
 KINDS=('question_advanced','question_thinking')
 
 def exclusions(db):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='question_withdrawals_v1'").fetchone():return set(),set()
+    if not schema_probe(db,'question_withdrawals_v1').fetchone():return set(),set()
     rows=db.execute("SELECT source_kind,source_key FROM question_withdrawals_v1 WHERE source_kind IN('native','core')").fetchall()
     return {int(r[1])for r in rows if r[0]=='native'},{int(r[1])for r in rows if r[0]=='core'}
 
 def withdrawn(db,version_id,question_id):
     """Point checks for one question; bulk selectors can still use exclusions."""
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='question_withdrawals_v1'").fetchone():return False
+    if not schema_probe(db,'question_withdrawals_v1').fetchone():return False
     return bool(db.execute("SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='native' AND source_key=?",(str(version_id),)).fetchone() or
                 db.execute("SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='core' AND source_key=?",(str(question_id),)).fetchone())
 

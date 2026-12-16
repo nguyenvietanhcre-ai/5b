@@ -3,6 +3,7 @@
 This module never transfers money, deletes account data, revokes entitlements,
 sends mail or publishes policy. All writes share the existing IMMEDIATE transaction.
 """
+from .schema_capabilities import schema_probe
 import hmac
 import json
 import re
@@ -109,7 +110,7 @@ def export_preview(db, session):
                                         (session['account_id'],))]
     requests = [_detail(db,r) for r in db.execute('SELECT * FROM website_support_requests WHERE account_id=? ORDER BY id', (session['account_id'],))]
     consents = []
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='website_account_consents'").fetchone():
+    if schema_probe(db,'website_account_consents','table').fetchone():
         consents = [dict(r) for r in db.execute('SELECT version,representative_name,representative_contact,representative_role,accepted_at FROM website_account_consents WHERE account_id=? ORDER BY id',(session['account_id'],))]
     for consent in consents:
         consent['representativeVerification'] = 'self_declared'

@@ -307,6 +307,8 @@ def run(args):
     workers.append(start_mail_worker(args.database,frozen=legacy.website_cutover_frozen,runtime=runtime))
     from .public_metadata import start_worker as start_metadata_worker
     workers.append(start_metadata_worker(args.database,frozen=legacy.website_cutover_frozen))
+    from .student_skill_summary import start_worker as start_journey_worker
+    workers.append(start_journey_worker(args.database,frozen=legacy.website_cutover_frozen))
     app=Application(runtime)
     import signal,faulthandler
     if hasattr(signal,'SIGUSR1'):

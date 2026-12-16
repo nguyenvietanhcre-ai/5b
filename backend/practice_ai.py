@@ -1,4 +1,5 @@
 """Durable per-question AI feedback. Network work never holds the learning writer."""
+from .schema_capabilities import schema_probe
 import hashlib,json,re,secrets,threading,time
 from pathlib import Path
 from decimal import Decimal
@@ -39,7 +40,7 @@ def wallet_eligible(db,kind,attempt,sid):
 def queued_wallet_condition():
  return "("+" OR ".join("(j.provider='"+kind+"' AND EXISTS(SELECT 1 FROM "+table+" a WHERE a.id=j.attempt_id AND a.student_id=j.student_id AND ("+wallet_condition(kind)+")))"for kind,table in [('main','exam_attempts'),('school','school_exam_attempts')])+")"
 
-def available(db):return bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='practice_ai_jobs'").fetchone())
+def available(db):return bool(schema_probe(db,'practice_ai_jobs').fetchone())
 def error(code):
  stage,message,action=ERRORS.get(code,ERRORS['provider_error'])
  return {'code':code,'stage':stage,'message':message,'action':action}

@@ -1,4 +1,5 @@
 """Strict mcq-draft-v1 adapter. Operator-only, synthetic QA databases exclusively."""
+from .schema_capabilities import schema_probe
 from datetime import datetime, timedelta
 import hashlib
 import html
@@ -253,7 +254,7 @@ TABLES = [
 
 
 def require_qa(db):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='pilot_environment'").fetchone():
+    if not schema_probe(db,'pilot_environment').fetchone():
         fail('database','synthetic-only marker required; importer never initializes a real database')
     row=db.execute('SELECT label FROM pilot_environment WHERE id=1').fetchone()
     if not row or row[0]!='synthetic-only-v1': fail('database','synthetic-only-v1 marker required')
