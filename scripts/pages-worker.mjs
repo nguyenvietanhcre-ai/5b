@@ -5,6 +5,7 @@ const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosnif
 const liveBackend = false; // BUILD_LIVE_BACKEND
 const maintenanceUnavailable=()=>new Response('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Hệ thống đang được cập nhật | 5BMath</title><body style="margin:0;padding:24px;background:#FFF9ED;color:#203A32;font:18px/1.6 Arial;text-align:center"><main style="max-width:640px;margin:15vh auto"><p>5BMath · Gieo Mầm Toán</p><h1>Hệ thống đang được cập nhật</h1><p>Vui lòng quay lại sau.</p></main></body></html>',{status:503,headers:{...headers,'Content-Type':'text/html; charset=utf-8','Retry-After':'300','X-Robots-Tag':'noindex','X-5BMath-Maintenance':'1'}});
 
+const legacyRedirects = {}; // BUILD_LEGACY_REDIRECTS
 const publicAssetFiles = new Set([]); // BUILD_PUBLIC_ASSET_FILES
 const publicAssetPrefixes = []; // BUILD_PUBLIC_ASSET_PREFIXES
 function backendAPI(pathname){return pathname.startsWith('/api/v1/')||pathname.startsWith('/api/staff/')||pathname.startsWith('/api/local-pilot/')||pathname.startsWith('/api/family/')||pathname.startsWith('/api/trial/')||pathname.startsWith('/api/website/')||['/api/webhooks/sepay','/api/health','/api/grade','/api/site-visibility/check'].includes(pathname);}
@@ -28,6 +29,8 @@ export default {
                 }catch{return maintenanceUnavailable();}
             }
         }
+        const redirected=legacyRedirects[pathname]||legacyRedirects[pathname+'/']||(pathname.startsWith('/ui-review/')?legacyRedirects['/ui-review/']:null);
+        if(redirected&&['GET','HEAD'].includes(request.method))return new Response(null,{status:308,headers:{Location:redirected,...headers}});
         if(pathname==='/api/site-visibility/check')return env.BACKEND.fetch(request);
         if (pathname.startsWith('/api/v1/') || pathname.startsWith('/api/staff/') || pathname.startsWith('/api/local-pilot/') || pathname.startsWith('/api/family/') || pathname.startsWith('/api/trial/') || pathname.startsWith('/api/website/') ||
             pathname === '/api/webhooks/sepay' || pathname === '/api/health' || pathname === '/api/grade') {

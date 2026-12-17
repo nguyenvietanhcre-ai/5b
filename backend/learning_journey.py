@@ -668,7 +668,7 @@ def mark(db,user,aid,body):
 def staff(db,user,method,path,body):
     admin=user['role']=='admin'
     if path==STAFF and method=='GET':
-        events=[dict(r) for r in db.execute('SELECT * FROM learning_events ORDER BY created_at DESC') if admin or r['assessor_id']==user['id']]
+        events=[dict(r) for r in db.execute('SELECT * FROM learning_events WHERE (? OR assessor_id=?) ORDER BY created_at DESC',(admin,user['id']))]
         return {'events':events,'skills':[public_skill(r) for r in db.execute('SELECT * FROM learning_skills ORDER BY grade,title')],
                 'staff':[{'id':r['id'],'name':r['full_name']} for r in db.execute("SELECT * FROM staff_users WHERE status='active'")] if admin else [],'admin':admin}
     if path==STAFF+'/sources' and method=='GET':

@@ -49,7 +49,7 @@ LEARNING_ROUTES = {
     "hoc-theo-tuan": "weekly", "chuyen-de": "topics", "bai-giang": "lesson",
     "bai-chuyen-de": "advanced", "thi-thu": "exams", "lam-de": "testing",
     "ket-qua-thi": "results", "dau-tri": "arena", "phong-dau": "room",
-    "tran-dau": "battle", "ket-qua-tran": "battleResult", "linh-vat": "mascot",
+    "tran-dau": "battle", "ket-qua-tran": "battleResult",
     "xep-hang": "rank", "tai-khoan": "profile", "lop-zoom": "classroom",
     "dang-ky-hoc-zoom": "zoomRegistration", "nang-cap": "upgrade", "thanh-toan": "payment",
     "tra-cuu-cau-hoi": "lookup",
@@ -58,11 +58,9 @@ PAGES.update({"/" + path + "/": "learn-" + name for path, name in LEARNING_ROUTE
 WEBSITE_PAGES = {**{'/'+slug+'/':'legal/'+slug+'/index.html' for slug in
     ('phap-ly','lien-he','dieu-khoan','bao-ve-du-lieu','thanh-toan-va-cung-cap','huy-va-hoan-tien','khieu-nai')},
     '/ho-tro/':'support-center/index.html', '/quan-tri/website/':'support-center/index.html',
-    '/gia-dinh/':'family/index.html', '/trai-nghiem/':'trial-experience/index.html',
+    '/gia-dinh/':'family/index.html',
     '/quan-tri/phan-loai-cau/':'question-access-admin/index.html',
     '/luyen-tru-co-nho/':'context-skinning/index.html',
-    '/luyen-hinh-do-luong/':'geometry-pilot/index.html',
-    '/cham-chua-ai/':'ai-feedback/index.html',
     '/de-theo-truong/':'school-exams/index.html',
     '/kiem-tra-ca-nhan/':'learning-journey/student.html',
     '/quan-tri/hanh-trinh/':'learning-journey/staff.html'}
@@ -167,6 +165,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.visibility_gate():return
         url = urlsplit(self.path)
         route = unquote(url.path)
+        from .assets import legacy_redirect
+        destination=legacy_redirect(route)
+        if destination:
+            self.send_response(308);self.send_header('Location',destination);self.send_header('Content-Length','0');self.end_headers();return
         if route.startswith('/api/') and route!='/api/health' and website_cutover_frozen():
             self.api_headers={'Retry-After':'2'}
             self.json_response(503,{'error':'Bản cập nhật cục bộ đang được xác minh. Vui lòng thử lại sau giây lát.'});return

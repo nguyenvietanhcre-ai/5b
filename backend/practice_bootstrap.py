@@ -60,7 +60,7 @@ def synchronize(handler,bootstrap,owner,due,maintenance,study=False):
             for attempt in db.execute("SELECT a.*,e.title,e.exam_code,e.grade_level,e.response_mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND a.status='in_progress' AND a.due_at<=?",(session['student_id'],api.stamp())).fetchall():
                 if expired(db,'main',attempt['exam_id'],attempt['due_at']):api.submit(db,attempt)
 
-def result(handler,bootstrap=False,study=False,options=False):
+def result(handler,bootstrap=False,study=False,options=False,page_view=None):
     from .practice_options import catalogue as options_catalogue
     from .practice_exports import catalogue
     catalogue=options_catalogue if options else catalogue
@@ -68,7 +68,7 @@ def result(handler,bootstrap=False,study=False,options=False):
     first=True;owner=None
     for _ in range(3):
         with reader(handler) as db:
-            row,session=principal(handler,db,bootstrap,study)
+            row,session=principal(handler,db,bootstrap,study or page_view=='plans')
             current=identity(row,session)
             if first:owner=current;first=False
             elif current!=owner:raise family.access_changed('Hồ sơ vừa thay đổi.')
@@ -84,13 +84,17 @@ def result(handler,bootstrap=False,study=False,options=False):
                 else:
                     family_state=family._state(db,row,reconcile=False) if row else {'authenticated':False}
                     config=family.request(handler,'GET','/api/family/config')[0]
-                    inventory=catalogue(db,session,reconcile=False) if session else None
-                    snapshot=api.with_qa_arena_metadata(handler,db,project(db,session,inventory,minimal=options)) if session else {'authenticated':bool(row),'familyParent':bool(row),'csrf':row['csrf_token'] if row else '', 'name':'','account':None,'state':{}}
+                    inventory=catalogue(db,session,reconcile=False) if session and page_view is None else None
+                    snapshot=api.with_qa_arena_metadata(handler,db,(_page_snapshot(db,session,page_view) if page_view else project(db,session,inventory,minimal=options))) if session else {'authenticated':bool(row),'familyParent':bool(row),'csrf':row['csrf_token'] if row else '', 'name':'','account':None,'state':{}}
                     data={'family':family_state,'config':config,'snapshot':snapshot,'practice':inventory}
+                    if session and page_view not in ('identity','entry'):
+                        initial=_common_reads(db,session)
+                        if page_view=='profile':initial.update(_profile_reads(handler,db,session,snapshot))
+                        data['initialReads']=initial
         if due or maintenance:
-            synchronize(handler,bootstrap,owner,due,maintenance,study);continue
+            synchronize(handler,bootstrap,owner,due,maintenance,study or page_view=='plans');continue
         with reader(handler) as db:
-            row,session=principal(handler,db,bootstrap,study)
+            row,session=principal(handler,db,bootstrap,study or page_view=='plans')
             if identity(row,session)!=owner:raise family.access_changed('Hồ sơ hoặc phiên học vừa thay đổi.')
         return data,200
     raise api.APIError('Quyền học vừa cập nhật. Em hãy thử lại.',409)
@@ -104,3 +108,53 @@ def read_catalogue(handler):return result(handler)
 def read_options(handler):return result(handler,options=True)
 
 def study(handler):return result(handler,study=True)
+
+
+def _page_snapshot(db,session,view):
+    if view=='entry' and isinstance(session,dict)and session.get('family_scope')=='child':
+        return family.learning_payload(session,{'authenticated':True,'csrf':session['csrf_token'],'name':api.safe_nickname(session['full_name']),'partial':True,'account':{'id':session['account_id']},'state':{}})
+    if view=='entry':view='identity'
+    if view=='identity':return api.identity_view(db,session)
+    if view=='plans':return api.plan_view(db,session)
+    data=api.state_view(db,session,read_only=True,exam_summaries=True,page_view=view)
+    if view=='exam':
+        active=db.execute("SELECT exam_id FROM exam_attempts WHERE student_id=? AND status='in_progress' ORDER BY id DESC LIMIT 1",(session['student_id'],)).fetchone()
+        data['state']['activeExam']=str(active[0])if active else''
+    return data
+
+
+def _common_reads(db,session):
+    # Notifications can finalize due checks. Keep that case on its existing
+    # writer endpoint; only a stable display is prepared in this read snapshot.
+    if db.execute('SELECT 1 FROM learning_event_attempts WHERE student_id=? AND submitted_at IS NULL AND due_at<=? LIMIT 1',(session['student_id'],api.stamp())).fetchone():return {}
+    from .learning_insights import notifications
+    return {'learning-journey/notifications':notifications(db,session,finalize_due=False)}
+
+
+def _profile_reads(handler,db,session,snapshot):
+    """The visible profile panels share this already verified read snapshot."""
+    from .practice_inventory_cache import get
+    from .public_metadata import stock
+    from .boss_events import _clock,_decorations
+    from .family_personal import safe_notices
+    from .question_feedback import notices
+    grade=snapshot['state']['grade'];now=_clock(handler)
+    wallet=wallets.snapshot(db,session['student_id'],reconcile=False)
+    counts=get(db,('store-stock',grade),lambda:stock(db,grade))
+    wallet['sourceCounts']={k:counts[k]for k in ('question_advanced','question_thinking','exam_general')}
+    return {'member-entitlements':wallet,
+            'boss/decorations':{'items':_decorations(db,session['student_id'],now),'serverTime':now*1000},
+            'personal/notifications':safe_notices(db,session),
+            'question-feedback/notices':notices(db,session['student_id']),
+            'classes/unread':{'classroomUnread':snapshot['account']['classroomUnread']}}
+
+
+def page_bootstrap(handler):
+    from urllib.parse import parse_qs,urlsplit
+    query=parse_qs(urlsplit(handler.path).query)
+    view=query.get('view',['identity'])[0]
+    if set(query)-{'view'}or view not in ('entry','identity','plans','profile','study','arena','battle-result','classroom','exam','dashboard'):
+        raise api.APIError('Trang không hợp lệ.')
+    if getattr(handler.server,'local_pilot',None)or getattr(handler.server,'free_vip_pilot',None):
+        raise api.APIError('Dùng luồng tương thích của bản thử.',409)
+    return result(handler,True,page_view=view)

@@ -104,6 +104,7 @@ if (['cloudflare', 'cloudflare-live'].includes(target)) {
     const routedAssets=[...new Set([...priority.filter(name=>publicAssetFiles.includes(name)),...publicAssetFiles])];
     const staticExclusions=[...publicAssetPrefixes.map(prefix=>prefix+'*'),...routedAssets].slice(0,99);
     const worker = fs.readFileSync(path.join(__dirname, 'pages-worker.mjs'), 'utf8')
+        .replace('const legacyRedirects = {}; // BUILD_LEGACY_REDIRECTS','const legacyRedirects = '+JSON.stringify(manifest.redirects||{})+'; // BUILD_LEGACY_REDIRECTS')
         .replace('const liveBackend = false; // BUILD_LIVE_BACKEND','const liveBackend = '+String(target==='cloudflare-live')+'; // BUILD_LIVE_BACKEND')
         .replace('new Set([]); // BUILD_PUBLIC_ASSET_FILES','new Set('+JSON.stringify(publicAssetFiles)+'); // BUILD_PUBLIC_ASSET_FILES')
         .replace('const publicAssetPrefixes = []; // BUILD_PUBLIC_ASSET_PREFIXES','const publicAssetPrefixes = '+JSON.stringify(publicAssetPrefixes)+'; // BUILD_PUBLIC_ASSET_PREFIXES')
@@ -113,6 +114,12 @@ if (['cloudflare', 'cloudflare-live'].includes(target)) {
         JSON.stringify({ version: 1, include: target === 'cloudflare-live'
             ? ['/*']
             : ['/api/database-demo', '/api/database-demo/*'], exclude: target==='cloudflare-live'?staticExclusions:[] }));
+}
+for(const [from,to] of Object.entries(manifest.redirects||{})){
+    const file=path.join(output,from.endsWith('/')?from+'index.html':from);
+    const destination=root+to.replace(/^\//,'');
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,'<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url='+esc(destination)+'"><title>Chuyển trang | 5BMath</title><a href="'+esc(destination)+'">Tiếp tục</a></html>');
 }
 if (target !== 'github') {
     fs.writeFileSync(path.join(output, 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: ' + site + 'sitemap.xml\n');

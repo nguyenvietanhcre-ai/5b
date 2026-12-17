@@ -31,3 +31,26 @@ class SchemaCapabilityTests(unittest.TestCase):
     def test_probe_name_is_not_executable_sql(self):
         self.assertFalse(schema_probe(self.db,"x');DROP TABLE family_accounts;--",'table').fetchone())
         self.assertTrue(schema_probe(self.db,'family_accounts','table').fetchone())
+
+    def test_transaction_capabilities_share_one_probe_and_invalidate_ddl_and_rollback(self):
+        from backend.transaction_memo import TransactionMemo
+        self.db.commit();memo=TransactionMemo(self.db);memo.execute('BEGIN');sql=[];self.db.set_trace_callback(sql.append)
+        for _ in range(10):
+            self.assertTrue(schema_probe(memo,'family_accounts','table').fetchone())
+            self.assertTrue(schema_probe(memo,'entitlements','view').fetchone())
+            self.assertFalse(schema_probe(memo,'students','table').fetchone())
+        self.assertEqual(sum(s.startswith('PRAGMA table_list')for s in sql),1)
+        memo.execute('CREATE TABLE students(id INTEGER)')
+        self.assertTrue(schema_probe(memo,'students','table').fetchone())
+        memo.rollback();self.assertFalse(schema_probe(memo,'students','table').fetchone())
+        memo.execute('CREATE TABLE students(id INTEGER)');memo.commit();memo.execute('BEGIN')
+        self.assertTrue(schema_probe(memo,'students','table').fetchone())
+
+    def test_capabilities_do_not_cross_database_or_autocommit_boundaries(self):
+        from backend.transaction_memo import TransactionMemo
+        one=TransactionMemo(self.db);self.db.commit()
+        self.assertFalse(schema_probe(one,'students','table').fetchone())
+        self.db.execute('CREATE TABLE students(id INTEGER)')
+        self.assertTrue(schema_probe(one,'students','table').fetchone())
+        other=sqlite3.connect(':memory:');self.addCleanup(other.close);other.execute('BEGIN')
+        self.assertFalse(schema_probe(TransactionMemo(other),'students','table').fetchone())

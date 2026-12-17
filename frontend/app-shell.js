@@ -8,7 +8,7 @@
 
   const cartPath = '/gia-dinh/?view=cart';
 
-  const privatePaths = new Set(['cham-chua-ai','kiem-tra-ca-nhan','gia-dinh','goc-hoc-tap','hoc-theo-tuan','chuyen-de','bai-giang','bai-chuyen-de','thi-thu','de-theo-truong','lam-de','tra-cuu-cau-hoi','ket-qua-thi','dau-tri','phong-dau','tran-dau','ket-qua-tran','linh-vat','xep-hang','tai-khoan','lop-zoom','dang-ky-hoc-zoom','nang-cap','thanh-toan']);
+  const privatePaths = new Set(['kiem-tra-ca-nhan','gia-dinh','goc-hoc-tap','hoc-theo-tuan','chuyen-de','bai-giang','bai-chuyen-de','thi-thu','de-theo-truong','lam-de','tra-cuu-cau-hoi','ket-qua-thi','dau-tri','phong-dau','tran-dau','ket-qua-tran','xep-hang','tai-khoan','lop-zoom','dang-ky-hoc-zoom','nang-cap','thanh-toan']);
 
   const paths = {
 
@@ -52,7 +52,7 @@
 
     if (['dau-tri','phong-dau','tran-dau','ket-qua-tran','xep-hang'].includes(path)) return 'games';
 
-    if (['kiem-tra-ca-nhan','tai-khoan','linh-vat','lop-zoom','dang-ky-hoc-zoom'].includes(path)) return 'personal';
+    if (['kiem-tra-ca-nhan','tai-khoan','lop-zoom','dang-ky-hoc-zoom'].includes(path)) return 'personal';
 
     return 'learn';
 

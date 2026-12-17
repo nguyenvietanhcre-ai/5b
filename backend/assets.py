@@ -1,6 +1,7 @@
 """One public asset allowlist, shared with the browser and static builder."""
 import json
 from pathlib import Path
+from functools import lru_cache
 
 FRONTEND = Path(__file__).resolve().parent.parent / 'frontend'
 CORE = ('index.html', 'admissions.html', 'app.js', 'platform-api.js',
@@ -14,16 +15,14 @@ def public_assets():
     source = (FRONTEND / 'runtime-assets.js').read_text(encoding='utf-8')
     manifest = json.loads(source.split('/* RUNTIME_MANIFEST_START */', 1)[1]
                           .split('/* RUNTIME_MANIFEST_END */', 1)[0])
-    files = set(CORE) | set(manifest['files']) | set(('ui-review/index.html', 'ui-review/demo-1.html', 'ui-review/demo-2.html', 'ui-review/demo-3.html', 'ui-review/common.css', 'ui-review/common.js', 'ui-review/demo-1.css', 'ui-review/demo-1.js', 'ui-review/demo-2.css', 'ui-review/demo-2.js', 'ui-review/demo-3.css', 'ui-review/demo-3.js', 'ui-review/assets/logo.svg', 'ui-review/assets/mascot.webp'))
+    files = set(CORE) | set(manifest['files'])
     files.update(('legal.css','legal.js','website-shell.css','support-center.js','support-center.css','checkout-readiness.css'))
-    files.update(('family-app.js','family-app.css','trial-experience.js','trial-experience.css',
+    files.update(('family-app.js','family-app.css',
                   'question-access-admin.js','question-access-admin.css','question-access-page.js'))
     files.update(('family-profiles.js', 'family-profiles.css', 'family-parent.svg','app-shell.js','app-shell.css'))
     files.update(('context-skinning/index.html', 'context-skinning.js', 'context-skinning.css'))
-    files.update(('geometry-pilot/index.html', 'geometry-pilot.js'))
     files.update(('school-exams/index.html','school-exams.js','school-exams.css'))
     files.update(('learning-journey/student.html','learning-journey/staff.html','learning-journey.js','learning-journey.css','visual-manipulatives.js'))
-    files.update(('ai-feedback/index.html', 'ai-feedback.js', 'ai-feedback.css'))
     files.update(('email-center/index.html','email-center.js','email-center.css'))
     files.update(('weekly-reports/index.html','weekly-reports.js','weekly-reports.css'))
     files.update(('sgk-math.js','free-sgk-bank.js','free-sgk-bank.css','free-sgk-bank/index.html'))
@@ -38,3 +37,19 @@ def public_assets():
         if not resolved.is_relative_to(FRONTEND.resolve()) or not resolved.is_file():
             raise ValueError('Invalid public asset: ' + name)
     return {'/' + name: name for name in files} | {'/': 'index.html'}
+
+
+@lru_cache(maxsize=2)
+def _redirects(version):
+    source=(FRONTEND/'runtime-assets.js').read_text(encoding='utf-8')
+    manifest=json.loads(source.split('/* RUNTIME_MANIFEST_START */',1)[1].split('/* RUNTIME_MANIFEST_END */',1)[0])
+    return manifest.get('redirects',{})
+
+
+def legacy_redirect(route):
+    """Retired public pages have a compatibility redirect, never a page mount."""
+    redirects=_redirects((FRONTEND/'runtime-assets.js').stat().st_mtime_ns)
+    if route in redirects:return redirects[route]
+    if route+'/'in redirects:return redirects[route+'/']
+    if route.startswith('/ui-review/'):return '/goc-hoc-tap/'
+    return None

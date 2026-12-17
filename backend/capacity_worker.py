@@ -5,7 +5,7 @@ from urllib.parse import urlsplit,parse_qs
 import os,io,re
 _runtime=None
 
-def eligible(path,query=b''):return bool(re.fullmatch(r'/api/v1/exams/\d+',urlsplit(path).path)) or urlsplit(path).path in ('/api/v1/practice-bootstrap','/api/v1/practice-catalogue','/api/v1/dictionary-videos','/api/family/cart/catalog') or path=='/api/v1/session' and parse_qs(query.decode()).get('view')==['study']
+def eligible(path,query=b''):return bool(re.fullmatch(r'/api/v1/exams/\d+',urlsplit(path).path)) or urlsplit(path).path in ('/api/v1/page-bootstrap','/api/v1/practice-bootstrap','/api/v1/practice-catalogue','/api/v1/dictionary-videos','/api/family/cart/catalog') or path=='/api/v1/session' and parse_qs(query.decode()).get('view')==['study']
 
 class NoGameRuntime:
     def __getattr__(self,name):raise RuntimeError('Game state belongs to the coordinator, not a bootstrap worker')

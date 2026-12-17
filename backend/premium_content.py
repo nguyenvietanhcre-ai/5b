@@ -19,13 +19,12 @@ def series(db, session):
     paid = membership(db, session) != 'Free'
     from .admin_catalogue import controls
     opened=controls(db)['videos_open']
+    grouped={}
+    for video in db.execute('SELECT v.id,v.title,v.position,v.series_slug FROM series_videos v JOIN video_series s ON s.slug=v.series_slug WHERE s.archived=0 AND v.published=1 AND v.archived=0 ORDER BY s.position,v.position'):
+        grouped.setdefault(video['series_slug'],[]).append({'id':video['id'],'title':video['title'],'position':video['position'],'accessible':opened and paid})
     result = []
-    for item in db.execute('SELECT * FROM video_series WHERE archived=0 ORDER BY position'):
-        videos = []
-        for index, video in enumerate(db.execute(
-                'SELECT id,title,position FROM series_videos WHERE series_slug=? AND published=1 AND archived=0 ORDER BY position',
-                (item['slug'],)), 1):
-            videos.append({**dict(video), 'accessible': opened and paid})
+    for item in db.execute('SELECT slug,title FROM video_series WHERE archived=0 ORDER BY position'):
+        videos=grouped.get(item['slug'],[])
         result.append({'slug': item['slug'], 'title': 'Giải câu điểm 10' if item['slug'] == 'cau-phan-loai' else item['title'], 'videos': videos,
                        'freePreviewCount': 0})
     return {'series': result}
@@ -52,10 +51,11 @@ def catalogue(db, session):
     role = membership(db, session)
     from .admin_catalogue import controls
     flags=controls(db)
+    ready_tracks={r[0]for r in db.execute('SELECT DISTINCT track FROM premium_sets WHERE published=1 AND archived=0')}
     return {'controls':flags,'membership': role, 'schoolAccess': role in PLUS,
             'advancedAccess': role in PLUS,
             'tracks': [{'key': key, 'title': title, 'accessible': role in PLUS,
-                        'ready': bool(db.execute('SELECT 1 FROM premium_sets WHERE track=? AND published=1 AND archived=0', (key,)).fetchone())} for key, title in (
+                        'ready': key in ready_tracks} for key, title in (
                 ('super-hard', 'Câu siêu khó'), ('classification', 'Phân loại học sinh'),
                 ('olympiad', 'Thi học sinh giỏi'), ('school', 'Ôn theo trường · Khối 5'))],
             'sets': [dict(row) for row in db.execute('SELECT slug,title,track,grade FROM premium_sets WHERE published=1 AND archived=0 ORDER BY grade,title')],
@@ -63,6 +63,11 @@ def catalogue(db, session):
             'examProducts': [dict(row) for row in db.execute(
                 'SELECT slug,title,description,price FROM exam_products WHERE published=1 AND archived=0 ORDER BY price,slug')],
             **series(db, session)}
+
+
+def purchases(db,session):
+    """Owned receipts only; practice does not consume the media catalogue."""
+    return {'purchases':[dict(r)for r in db.execute("SELECT id,exam_title,amount,status FROM payment_orders WHERE account_id=? AND purchase_type='exam' ORDER BY id DESC LIMIT 50",(session['account_id'],))]}
 
 
 def start_set(db, session, body):

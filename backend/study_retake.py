@@ -127,6 +127,7 @@ def continuation(db,session,provider=None,*,grade=None):
     lessons=[];exams=[];sid=session['student_id'];grade=api.grade_for_student(db,sid,session['birth_year'])if grade is None else grade
     row=db.execute("SELECT l.client_key,l.title FROM learning_preferences p JOIN lessons l ON l.client_key=p.last_lesson WHERE p.student_id=? AND l.grade_id=? AND l.publication_status='published' AND NOT EXISTS(SELECT 1 FROM lesson_progress x WHERE x.student_id=p.student_id AND x.lesson_id=l.id)",(sid,grade)).fetchone()
     if row:lessons.append(('',{'kind':'lesson','provider':'main','lessonKey':row['client_key'],'title':row['title'],'href':'/bai-giang/?id='+quote(row['client_key'])}))
+    if lessons and not provider:return lessons[0][1]
     own_history=history(db,sid,'main');grade_ids={r[0]for r in db.execute('SELECT exam_id FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND e.grade_level=?',(sid,grade))}
     exams.extend(item for item in own_history if int(item['id'])in grade_ids)
     if provider and grade==5:

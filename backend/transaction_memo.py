@@ -54,6 +54,7 @@ class TransactionMemo:
         self.revision = None
         self.learning_changed = False
         self.learning_policy_changed = False
+        self._schema_capabilities = None
         # Dirty rows are durable in the same transaction. Map reads refresh on
         # demand; bounded workers drain the queue without charging unrelated
         # writes for a complete projection rebuild.
@@ -71,12 +72,25 @@ class TransactionMemo:
         self.size = 0
         self.stats['invalidations'] += 1
 
+    def schema_capabilities(self):
+        # A SQLite read snapshot fixes schema as well as data. Cache only for
+        # this connection's current transaction, never across pool leases.
+        if not self.db.in_transaction:
+            self._schema_capabilities = None
+            return None
+        if self._schema_capabilities is None:
+            self._schema_capabilities = {row[1]: row[2] for row in
+                self.db.execute('PRAGMA table_list') if row[0] == 'main'}
+        return self._schema_capabilities
+
     def execute(self, sql, parameters=()):
         from .student_skill_summary import observes,policy_change
         if observes(sql):self.learning_changed=True
         if policy_change(sql):self.learning_policy_changed=True
         clean = sql.lstrip()
-        select = clean.upper().startswith('SELECT ')
+        if re.match(r'(?:CREATE|DROP|ALTER|ATTACH|DETACH|BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b',clean,re.I):
+            self._schema_capabilities = None
+        select = clean.upper().startswith('SELECT ') or clean.strip().upper() in ('PRAGMA QUERY_ONLY','PRAGMA DATABASE_LIST','PRAGMA FOREIGN_KEYS')
         if not select:
             # Read-only PRAGMAs are observations, not transaction boundaries.
             pragma_read = clean.upper().startswith('PRAGMA ') and '=' not in clean
@@ -122,19 +136,23 @@ class TransactionMemo:
         return self.db.executemany(sql, parameters)
 
     def executescript(self, sql):
+        self._schema_capabilities = None
         self.learning_changed=True
         self.learning_policy_changed=True
         self.invalidate()
         return self.db.executescript(sql)
 
     def commit(self):
+        self._schema_capabilities = None
         self.invalidate()
         return self.db.commit()
 
     def rollback(self):
+        self._schema_capabilities = None
         self.invalidate()
         return self.db.rollback()
 
     def close(self):
+        self._schema_capabilities = None
         self.invalidate()
         return self.db.close()

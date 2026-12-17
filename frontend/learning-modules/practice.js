@@ -248,7 +248,7 @@ async function loadPurchasedPractice(){
 
   const historyHost=document.querySelector('#question-history-pending');
   if(historyHost){const observer=new IntersectionObserver(entries=>{if(!same()){observer.disconnect();return;}if(entries.some(e=>e.isIntersecting)){observer.disconnect();window.QuestionActions?.loadHistory();}},{rootMargin:'120px'});observer.observe(historyHost);}
-  if(window.FamilyCart){const host=q('main-purchased-exams');host.hidden=false;const observer=new IntersectionObserver(entries=>{if(!same()){observer.disconnect();return;}if(entries.some(e=>e.isIntersecting)){observer.disconnect();request('premium').then(r=>{if(same())FamilyCart.mountPurchasedExams(host,r.purchases,openCreatedExam);}).catch(()=>{});}},{rootMargin:'120px'});observer.observe(host);}
+  if(window.FamilyCart){const host=q('main-purchased-exams');host.hidden=false;const observer=new IntersectionObserver(entries=>{if(!same()){observer.disconnect();return;}if(entries.some(e=>e.isIntersecting)){observer.disconnect();request('premium/purchases').then(r=>{if(same())FamilyCart.mountPurchasedExams(host,r.purchases,openCreatedExam);}).catch(()=>{});}},{rootMargin:'120px'});observer.observe(host);}
 
  }catch(error){if(same()){root.removeAttribute('aria-busy');q('practice-error').textContent='Chưa tải được số dư. '+error.message;const retry=document.createElement('button');retry.className='btn outline';retry.type='button';retry.textContent='Tải lại số dư';retry.onclick=()=>{retry.remove();loadPurchasedPractice();};q('practice-error').append(retry);}}
 }

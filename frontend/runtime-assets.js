@@ -4,9 +4,6 @@ const RuntimeAssets = (() => {
     const manifest = /* RUNTIME_MANIFEST_START */
 {
     "files": [
-        "xem-hoat-canh.html",
-        "xem-hoat-canh.css",
-        "xem-hoat-canh.js",
         "ui-controls.js",
         "page-loading.js",
         "runtime-assets.js",
@@ -557,10 +554,6 @@ const RuntimeAssets = (() => {
                 "ket-qua-tran/",
                 "Kết quả trận"
             ],
-            "mascot": [
-                "linh-vat/",
-                "Linh vật"
-            ],
             "rank": [
                 "xep-hang/",
                 "Bảng xếp hạng"
@@ -632,9 +625,6 @@ const RuntimeAssets = (() => {
         "profile": [
             "learningProfile"
         ],
-        "mascot": [
-            "learningProfile"
-        ],
         "zoomRegistration": [
             "learningCommerce"
         ],
@@ -662,6 +652,14 @@ const RuntimeAssets = (() => {
         "battleResult": [
             "learningArena"
         ]
+    },
+    "redirects": {
+        "/linh-vat/": "/tai-khoan/",
+        "/luyen-hinh-do-luong/": "/thi-thu/",
+        "/cham-chua-ai/": "/tai-khoan/",
+        "/trai-nghiem/": "/gia-dinh/",
+        "/xem-hoat-canh.html": "/tai-khoan/",
+        "/ui-review/": "/goc-hoc-tap/"
     }
 }
 /* RUNTIME_MANIFEST_END */;

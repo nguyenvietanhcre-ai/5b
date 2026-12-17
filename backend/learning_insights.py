@@ -171,15 +171,13 @@ def compare_progress(entries):
     return sorted(result,key=lambda g:g['lastAt'],reverse=True)
 
 
-def notifications(db,session,read_keys=None):
+def notifications(db,session,read_keys=None,*,finalize_due=True):
     sid=session['student_id'];grade=api.grade_for_student(db,sid,session['birth_year']);now=api.stamp()
     from .learning_journey import finalize
-    for a in db.execute('SELECT * FROM learning_event_attempts WHERE student_id=? AND submitted_at IS NULL AND due_at<=?',(sid,now)).fetchall():finalize(db,a,True)
+    if finalize_due:
+        for a in db.execute('SELECT * FROM learning_event_attempts WHERE student_id=? AND submitted_at IS NULL AND due_at<=?',(sid,now)).fetchall():finalize(db,a,True)
     rows=[]
-    for e in db.execute("SELECT * FROM learning_events WHERE grade=? AND status='published' AND closes_at>? ORDER BY created_at DESC LIMIT 200",(grade,now)):
-        if e['kind']=='graded' and not db.execute('SELECT 1 FROM learning_event_roster WHERE event_id=? AND student_id=?',(e['id'],sid)).fetchone():continue
-        a=db.execute('SELECT id FROM learning_event_attempts WHERE event_id=? AND student_id=? AND first_attempt=1',(e['id'],sid)).fetchone()
-        if a:continue
+    for e in db.execute("SELECT e.* FROM (SELECT * FROM learning_events WHERE grade=? AND status='published' AND closes_at>? ORDER BY created_at DESC LIMIT 200)e WHERE (e.kind<>'graded' OR EXISTS(SELECT 1 FROM learning_event_roster r WHERE r.event_id=e.id AND r.student_id=?)) AND NOT EXISTS(SELECT 1 FROM learning_event_attempts a WHERE a.event_id=e.id AND a.student_id=? AND a.first_attempt=1) ORDER BY e.created_at DESC",(grade,now,sid,sid)):
         rows.append({'key':'event:'+e['id']+':'+str(e['revision']),'kind':'event','title':'Đề mới: '+e['title'],
                      'body':'Đang mở làm bài' if e['opens_at']<=now else 'Sắp mở làm bài','date':e['opens_at'],
                      'href':'/kiem-tra-ca-nhan/#event='+e['id'],'action':'Xem đề','eventId':e['id']})

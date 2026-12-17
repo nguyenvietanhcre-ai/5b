@@ -15,6 +15,17 @@ const PlatformAPI = (() => {
     }
     let snapshot = {authenticated:false};
     let sessionRevision = 0;
+    let initialReads=null;
+    function takeInitialRead(path){
+        const batch=initialReads;
+        if(!batch)return null;
+        if(batch.revision!==sessionRevision||batch.account!==snapshot.account?.id||batch.csrf!==snapshot.csrf||batch.context!==familyContext||Date.now()>batch.until){initialReads=null;return null;}
+        const value=batch.values[path];
+        // Multiple components painted in the same task share one display.
+        // A later event/poll reads the server again.
+        if(value!==undefined)setTimeout(()=>{delete batch.values[path];},0);
+        return value===undefined?null:structuredClone(value);
+    }
     let familyContext = '', familyBootstrap, familyState=null, familyKnown=false, invalidating=false, familyChannel;
     function adoptFamily(result) {
         familyState=result?.authenticated?result:null;
@@ -38,6 +49,7 @@ const PlatformAPI = (() => {
         return true;
     }
     function invalidateFamily() {
+        initialReads=null;
         if(invalidating)return;invalidating=true;
         sessionRevision++;snapshot={authenticated:false};familyContext='';familyBootstrap=null;
         document.querySelector('#app')?.replaceChildren();document.querySelector('#modal-body')?.replaceChildren();
@@ -57,7 +69,7 @@ const PlatformAPI = (() => {
         addEventListener('family-access-invalidated',()=>{if(familyKnown)invalidateFamily();});
         addEventListener('family-guest',()=>{if(familyKnown)invalidateFamily();});
         addEventListener('family-privilege-expired',event=>{adoptFamily(event.detail?.state);if(unlockParentHere(familyState))invalidating=true;});
-        addEventListener('family-profile-changed',()=>{sessionRevision++;snapshot={authenticated:false};document.querySelector('#app')?.replaceChildren();});
+        addEventListener('family-profile-changed',()=>{initialReads=null;sessionRevision++;snapshot={authenticated:false};document.querySelector('#app')?.replaceChildren();});
     }
     async function prepareFamily({force=false}={}) {
         if(force)familyBootstrap=null;
@@ -98,6 +110,11 @@ const PlatformAPI = (() => {
             )) throw new DOMException('Hồ sơ hoặc phiên học đã thay đổi.','AbortError');
         };
         checkBoundContext();
+        if(options.owner!==undefined&&snapshot.account?.id!==options.owner)throw new DOMException('Phiên tài khoản đã thay đổi.','AbortError');
+        // Presence only updates the online interval. Every business mutation
+        // discards the initial display batch before it can change its values.
+        if(body!==undefined&&path.split('?')[0]!=='heartbeat')initialReads=null;
+        else {const initial=takeInitialRead(path);if(initial!==null)return initial;}
         const sessionCsrf = snapshot.csrf;
         const revision = sessionRevision;
         const authMutation = body !== undefined && ['auth/login','auth/register','auth/logout'].includes(path.split('?')[0]);
@@ -140,7 +157,26 @@ const PlatformAPI = (() => {
         }
     }
     let practiceCatalogue=null;
+    async function bootstrapPage(view='identity') {
+        initialReads=null;
+        const revision=sessionRevision,pending=requestSignal();
+        try{
+            const response=await fetch('/api/v1/page-bootstrap?view='+encodeURIComponent(view),{credentials:'same-origin',cache:'no-store',signal:pending.signal});
+            maintenance(response);const result=await response.json();
+            if(sessionRevision!==revision)throw new DOMException('Hồ sơ đã thay đổi.','AbortError');
+            if(!response.ok){const error=new Error(result.error||'Chưa thể tải trang.');error.status=response.status;throw error;}
+            await window.FamilyProfiles?.init?.({config:result.config,state:result.family});
+            if(sessionRevision!==revision)throw new DOMException('Hồ sơ đã thay đổi.','AbortError');
+            adoptFamily(result.family);familyBootstrap=Promise.resolve(familyState);snapshot=result.snapshot;
+            if(typeof ThemeManager!=='undefined')ThemeManager.sync(snapshot);
+            if(result.initialReads)initialReads={revision:sessionRevision,account:snapshot.account?.id,csrf:snapshot.csrf,context:familyContext,values:result.initialReads,until:Date.now()+30000};
+            const id=new URLSearchParams(location.search).get('id')||snapshot.state?.activeExam;
+            if(view==='exam'&&snapshot.authenticated&&/^\d+$/.test(id||'')){const result=await request('exams/'+id);snapshot.state.exams[id]=result.exam;}
+            return snapshot;
+        }finally{pending.cleanup();}
+    }
     async function bootstrapPractice(retried=false) {
+        initialReads=null;
         const revision=sessionRevision,pending=requestSignal();
         try {
             const response=await fetch('/api/v1/practice-bootstrap?view=options',{credentials:'same-origin',cache:'no-store',signal:pending.signal});
@@ -151,6 +187,7 @@ const PlatformAPI = (() => {
             await window.FamilyProfiles?.init?.({config:result.config,state:result.family});
             adoptFamily(result.family);familyBootstrap=Promise.resolve(familyState);
             snapshot=result.snapshot;
+            if(result.initialReads)initialReads={revision:sessionRevision,account:snapshot.account?.id,csrf:snapshot.csrf,context:familyContext,values:result.initialReads,until:Date.now()+30000};
             if(typeof ThemeManager!=='undefined')ThemeManager.sync(snapshot);
             practiceCatalogue={account:snapshot.account?.id,csrf:snapshot.csrf,context:familyContext,value:result.practice};
             return snapshot;
@@ -189,6 +226,6 @@ const PlatformAPI = (() => {
         familyChannel?.postMessage({type:'changed',source:window.FamilyProfiles?.source});invalidateFamily();return result;
     }
     return {enabled,request,prepareFamily,adoptFamily,invalidateFamily,unlockParentHere,get familyContext(){return familyContext;},get familyState(){return familyState;},get snapshot(){return snapshot;},
-        refresh,logout,bootstrapPractice,takePracticeCatalogue,
+        refresh,logout,bootstrapPractice,bootstrapPage,takePracticeCatalogue,takeInitialRead,
         async authenticate(kind, values,{compact=false}={}) { return request('auth/' + kind+(compact?'?view=identity':''),values); }};
 })();

@@ -63,7 +63,6 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         room:['phong-dau/','Phòng chờ'],
         battle:['tran-dau/','Trận đấu'],
         battleResult:['ket-qua-tran/','Kết quả trận'],
-        mascot:['linh-vat/','Linh vật'],
         rank:['xep-hang/','Bảng xếp hạng'],
         profile:['tai-khoan/','Tài khoản'],
         zoomRegistration:['dang-ky-hoc-zoom/','Đăng ký học Zoom'],

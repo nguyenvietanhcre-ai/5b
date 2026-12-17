@@ -73,6 +73,18 @@ class TransactionMemoTests(unittest.TestCase):
         self.assertEqual(len(self.db.cache), 3)
         self.assertLessEqual(self.db.size, self.db.MAX_BYTES)
 
+    def test_safe_read_pragmas_reuse_only_this_transaction_and_observe_mode_changes(self):
+        self.db.execute('BEGIN');sql=[];self.raw.set_trace_callback(sql.append)
+        for _ in range(10):
+            self.assertEqual(self.db.execute('PRAGMA query_only').fetchone()[0],0)
+            self.db.execute('PRAGMA database_list').fetchall()
+        self.assertEqual(sum(s.upper()=='PRAGMA QUERY_ONLY'for s in sql),1)
+        self.assertEqual(sum(s.upper()=='PRAGMA DATABASE_LIST'for s in sql),1)
+        self.db.execute('PRAGMA query_only=ON')
+        self.assertEqual(self.db.execute('PRAGMA query_only').fetchone()[0],1)
+        self.db.execute('PRAGMA query_only=OFF');self.db.rollback()
+        self.assertEqual(self.db.execute('PRAGMA query_only').fetchone()[0],0)
+
     def test_numeric_parameter_types_and_shared_connection_writes(self):
         self.db.execute('BEGIN')
         self.assertEqual(self.db.execute('SELECT typeof(?)',(1,)).fetchone()[0],'integer')

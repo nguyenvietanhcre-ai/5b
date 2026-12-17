@@ -75,8 +75,18 @@ def warm(path,*,grades=range(1,6),limit=None):
 def start_worker(path,*,frozen=lambda:False):
     stop=threading.Event()
     def loop():
+        prepared=None
         while not stop.wait(5):
             if frozen():continue
-            try:warm(path)
+            try:
+                with api.connect(path)as db:
+                    row=db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
+                    token=(*row,api.academic()[1])if row else None
+                if token is not None and token==prepared:continue
+                warm(path)
+                with api.connect(path)as db:
+                    row=db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
+                    current=(*row,api.academic()[1])if row else None
+                prepared=token if current==token else None
             except Exception:logging.exception('Public metadata preparation failed')
     thread=threading.Thread(target=loop,name='public-metadata',daemon=True);thread.start();return thread,stop

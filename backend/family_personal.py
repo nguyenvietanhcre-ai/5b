@@ -76,7 +76,7 @@ def settle_referral(db, order):
     return None
 
 
-def summary(db, session, provider=None,*,grade=None):
+def summary(db, session, provider=None,*,grade=None,include_games=True):
     sid=session['student_id']
     from .public_article_progress import study_counts as study
     counts=study(db,sid)
@@ -91,6 +91,9 @@ def summary(db, session, provider=None,*,grade=None):
                     if exists(pilot,'study_knowledge_completions'):
                         completed.update((row[0],row[1]) for row in pilot.execute('SELECT lesson_key,lesson_revision FROM study_knowledge_completions WHERE student_id=?',(mapped[0],)))
                     counts['completedLessons']+=len(completed)
+    if not include_games:
+        from .study_retake import continuation
+        return {'continueStudy':continuation(db,session,provider,grade=grade),'study':counts}
     games={'wins':0,'losses':0,'draws':0,'total':0}
     for row in db.execute("SELECT p.outcome,count(*) n FROM duel_players p JOIN duels d ON d.id=p.duel_id WHERE p.student_id=? AND d.status='completed' GROUP BY p.outcome",(sid,)):
         key={'win':'wins','lose':'losses','draw':'draws'}.get(row['outcome'])

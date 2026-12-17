@@ -95,7 +95,6 @@ function updateAccount(){
         if(avatar instanceof Node)$('#account').replaceChildren(avatar,label);
         else $('#account').innerHTML=(parent?'<img class="family-parent-icon" src="/family-parent.svg" width="30" height="30" alt="">':'<span class="avatar" aria-hidden="true">🌱</span>')+'<span>'+target+'</span>';
         document.querySelectorAll('.site-header [data-family-profile-menu]').forEach(host=>host.remove());
-        document.querySelectorAll('a[href]').forEach(a=>{try{if(new URL(a.href,location.href).pathname==='/trai-nghiem/')a.hidden=true;}catch{}});
     }else $('#account').innerHTML=data.name?(learning?.avatar()||'<span class="avatar" aria-hidden="true">🌱</span>')+'<span>Góc học tập ↗</span>':'Đăng nhập';
 }
 async function account(next){if(liveBackend){if(!next&&PlatformAPI.familyState){const family=PlatformAPI.familyState;location.assign(window.FamilyProfiles?.destination(family)||(family.activeProfile?.type==='parent'?'/gia-dinh/?view=parent':family.activeProfile?.type==='child'?'/tai-khoan/':'/gia-dinh/'));return;}if(data.name){if(next)next();else location.assign(pageHref('dashboard'));}else realAccount(next);return;}try{await ensureLearning();}catch(error){toast(error.message);return;}if(data.name){if(next)next();else location.assign(pageHref('dashboard'));return;}
@@ -173,7 +172,6 @@ function home(){
           <h1 id="home-heading">Học Toán lớp 5,<br><em>tự tin vào lớp 6.</em></h1>
           <p>Học chắc kiến thức, vui luyện tư duy và tự tin bước vào lớp 6.</p>
           <div class="actions">
-            <a class="btn dark" href="trai-nghiem/">Trải nghiệm ngay <span aria-hidden="true">→</span></a>
             <a class="btn outline" href="${pageHref('courses')}">Khám phá bài học <span aria-hidden="true">→</span></a>
             <a class="btn outline" href="${pageHref('exam')}">Thử sức 15 phút <span aria-hidden="true">→</span></a>
           </div>
@@ -473,7 +471,12 @@ async function start() {
     const privateRoute=entry==='dashboard'||entry.startsWith('learn-')||entry.startsWith('staff-');
     // Download route code while the server checks identity; render only after auth.
     const routeReady=privateRoute?RuntimeAssets.ensureRoute(entry).then(()=>null,error=>error):Promise.resolve(null);
-    if(liveBackend)initialSession=(entry==='learn-exams'?PlatformAPI.bootstrapPractice():Promise.resolve(window.FamilyProfiles?.init?.()).then(initialFamily=>PlatformAPI.refresh({compact:!privateRoute,view:privateRoute?'study':'',initialFamily}))).then(snapshot=>{applyAccount(snapshot);}).catch(error=>{if(error.name!=='AbortError')toast('Chưa thể kiểm tra phiên. Em có thể thử đăng nhập lại.');});
+    const entering=entry==='home'&&location.pathname==='/'&&!location.hash&&!new URLSearchParams(location.search).has('home');
+    const pageView=entering?'entry':!privateRoute||entry.startsWith('staff-')?'identity':entry==='dashboard'?'dashboard':entry==='learn-profile'?'profile':/^learn-(?:upgrade|payment)$/.test(entry)?'plans':/^learn-(?:testing|results)$/.test(entry)?'exam':entry==='learn-classroom'?'classroom':entry==='learn-battleResult'?'battle-result':/^learn-(?:arena|room|battle|battleResult|rank|captureFlag|animalRace)$/.test(entry)?'arena':'study';
+    if(liveBackend)initialSession=(entry==='learn-exams'?PlatformAPI.bootstrapPractice():PlatformAPI.bootstrapPage(pageView).catch(error=>{
+        if(error.status!==409)throw error;
+        return Promise.resolve(window.FamilyProfiles?.init?.()).then(initialFamily=>PlatformAPI.refresh({compact:!privateRoute,view:privateRoute?'study':'',initialFamily}));
+    })).then(snapshot=>{applyAccount(snapshot);}).catch(error=>{if(error.name!=='AbortError')toast('Chưa thể kiểm tra phiên. Em có thể thử đăng nhập lại.');});
     loadProgress();
     configureLearning();
     modal = $('#modal');
@@ -526,11 +529,11 @@ async function start() {
     // Public controls/rendering never wait for the session network request.
     if(!privateRoute){await navigate();window.PageLoading?.finish();}
     await initialSession;
-    if(!privateRoute&&liveBackend&&PlatformAPI.snapshot.authenticated&&PlatformAPI.familyState?.activeProfile?.type==='child'){
-        try{await RuntimeAssets.ensureLearningCore();window.GameSession?.mountGlobal();}catch(error){console.warn('Không thể tải trạng thái trận:',error);}
-    }
     if(liveBackend&&PlatformAPI.familyState&&entry==='home'&&location.pathname==='/'&&!location.hash&&!new URLSearchParams(location.search).has('home')){
         location.replace(window.FamilyProfiles.destination(PlatformAPI.familyState));return;
+    }
+    if(!privateRoute&&liveBackend&&PlatformAPI.snapshot.authenticated&&PlatformAPI.familyState?.activeProfile?.type==='child'){
+        try{await RuntimeAssets.ensureLearningCore();window.GameSession?.mountGlobal();}catch(error){console.warn('Không thể tải trạng thái trận:',error);}
     }
     if(liveBackend&&PlatformAPI.familyState&&privateRoute&&!entry.startsWith('staff-')){
         const family=PlatformAPI.familyState,commerce=/^\/(?:nang-cap|thanh-toan)\/$/.test(location.pathname);

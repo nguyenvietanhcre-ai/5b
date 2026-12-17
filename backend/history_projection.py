@@ -7,9 +7,14 @@ def _score(db,sid,row,cached,jobs):
     provider=row['provider'];key=row['id']
     # Shared class papers have one exam id but distinct owned attempt ids.
     cache_key='attempt:'+str(row['attemptId'])if provider=='main'else key
-    signature=hashlib.sha256(api.packed([row['revision'],[list(j)for j in jobs]]).encode()).hexdigest()
+    signature='v2:'+api.packed([row['revision'],[list(j)for j in jobs]])
     cache=cached.get((provider,cache_key))
     if cache and cache['source_revision']==signature:return cache['score'],bool(cache['perfect'])
+    if cache and cache['source_revision']==hashlib.sha256(signature[3:].encode()).hexdigest():
+        # The previous cache used this exact payload's SHA. Upgrade its format
+        # without loading questions or recomputing an already valid grade.
+        db.execute('UPDATE practice_history_scores_v1 SET source_revision=? WHERE provider=? AND attempt_key=? AND student_id=? AND source_revision=?',(signature,provider,cache_key,sid,cache['source_revision']))
+        return cache['score'],bool(cache['perfect'])
     if provider=='school':
         original=db.execute('SELECT *FROM school_exam_attempts WHERE id=?AND student_id=?',(key,sid)).fetchone();score=school_summary(db,original)
     elif jobs:
@@ -41,6 +46,41 @@ def _progress(db,sid,row):
         done=sum(i in attached or answered(q,a)for i,(q,a)in enumerate(zip(questions,answers)))
     return {'answeredCount':done,'totalQuestions':total}
 
+
+def _progress_many(db,sid,rows):
+    """Read only this owned page's drafts; query count does not grow per item."""
+    main=[(r['attemptId'],int(r['id']))for r in rows if r['provider']=='main']
+    school=[r['id']for r in rows if r['provider']=='school']
+    result={}
+    if main:
+        selected=api.packed(main);answers={};written={};attached={}
+        owner=' FROM json_each(?) selected JOIN exam_attempts a ON a.id=json_extract(selected.value,\'$[0]\') AND a.exam_id=json_extract(selected.value,\'$[1]\') AND a.student_id=? '
+        for r in db.execute('SELECT a.id attempt_id,i.position,d.answer,v.grading_rule_json'+owner+'JOIN exam_items i ON i.exam_id=a.exam_id JOIN question_versions v ON v.id=i.question_version_id LEFT JOIN exam_draft_answers d ON d.attempt_id=a.id AND d.position=i.position',(selected,sid)):
+            answers.setdefault(r['attempt_id'],[]).append(r)
+        for table,target,suffix in (('practice_essay_drafts',written,"trim(d.explanation)<>''"),('practice_essay_attachments',attached,'d.deleted_at IS NULL')):
+            for r in db.execute('SELECT a.id,d.position'+owner+'JOIN '+table+' d ON d.attempt_id=a.id WHERE '+suffix,(selected,sid)):
+                target.setdefault(r[0],set()).add(r[1])
+        for aid,_ in main:
+            records=answers.get(aid,[]);done=0
+            for r in records:
+                if r['position']in written.get(aid,()) or r['position']in attached.get(aid,()):done+=1;continue
+                rule=json.loads(r['grading_rule_json']);value=r['answer']or'';fields=rule.get('answerFields')
+                if fields:
+                    try:values=json.loads(value)
+                    except ValueError:values={fields[0]['id']:value}if len(fields)==1 else{}
+                    done+=int(isinstance(values,dict)and all(str(values.get(f['id'],'')).strip()for f in fields))
+                else:done+=int(bool(value.strip()))
+            result[('main',str(aid))]={'answeredCount':done,'totalQuestions':len(records)}
+    if school:
+        selected=api.packed(school);attached={}
+        owner=' FROM json_each(?) selected JOIN school_exam_attempts a ON a.id=selected.value AND a.student_id=? '
+        for r in db.execute('SELECT a.id,d.position'+owner+'JOIN school_exam_attachments d ON d.attempt_id=a.id WHERE d.deleted_at IS NULL',(selected,sid)):
+            attached.setdefault(r[0],set()).add(r[1])
+        for r in db.execute('SELECT a.id,a.snapshot,a.answers'+owner,(selected,sid)):
+            questions=json.loads(r['snapshot'])['questions'];answers=json.loads(r['answers'])
+            result[('school',r['id'])]={'answeredCount':sum(i in attached.get(r['id'],()) or answered(q,a)for i,(q,a)in enumerate(zip(questions,answers))),'totalQuestions':len(questions)}
+    return result
+
 def page(db,session,status,cursor=''):
     if status not in('pending','completed'):raise api.APIError('Danh sách không hợp lệ.')
     sid=session['student_id'];done=status=='completed';value=None
@@ -49,27 +89,69 @@ def page(db,session,status,cursor=''):
             value=json.loads(base64.urlsafe_b64decode(cursor+'='*(-len(cursor)%4)))
             if len(value)!=4 or value[0]not in(0,1)or any(not isinstance(v,str)for v in value[1:]):raise ValueError()
         except Exception as error:raise api.APIError('Mốc lịch sử không hợp lệ.')from error
-    rows=[]
-    for r in db.execute("SELECT CAST(a.exam_id AS TEXT)id,'main'provider,e.title,a.id attemptId,a.submitted_at submittedAt,a.started_at startedAt,CASE WHEN a.total_points>0 THEN 10.0*a.earned_points/a.total_points ELSE NULL END score,COALESCE(a.submitted_at,a.started_at)time,printf('%020d',a.id)tie,COALESCE(a.submitted_at,'')||':'||COALESCE(a.earned_points,'')||':'||COALESCE(a.total_points,'')revision FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=?AND a.status=?",(sid,'submitted'if done else'in_progress')):rows.append(dict(r))
-    for r in db.execute("SELECT id,'school'provider,json_extract(snapshot,'$.title')title,id attemptId,submitted_at submittedAt,created_at startedAt,NULL score,COALESCE(submitted_at,created_at)time,printf('%020d',rowid)tie,CAST(revision AS TEXT)revision FROM school_exam_attempts WHERE student_id=?AND submitted_at "+('IS NOT NULL'if done else'IS NULL'),(sid,)):rows.append(dict(r))
-    cached={};jobs={}
-    if done:
-        cached={(r['provider'],r['attempt_key']):r for r in db.execute('SELECT *FROM practice_history_scores_v1 WHERE student_id=?',(sid,))}
-        for j in db.execute('SELECT provider,attempt_id,id,state,generation,updated_at FROM practice_ai_jobs WHERE student_id=?ORDER BY id',(sid,)):
-            jobs.setdefault((j['provider'],j['attempt_id']),[]).append((j['id'],j['state'],j['generation'],j['updated_at']))
-    for r in rows:
-        score,perfect=_score(db,sid,r,cached,jobs.get((r['provider'],str(r['attemptId'])),[]))if done else(None,False)
-        r.update(score=score,perfect=perfect,priority=int(perfect),submitted=done)
-    key=lambda r:(-r['priority'],r['time'],r['provider'],r['tie'])
-    rows.sort(key=key,reverse=True)
-    if value:rows=[r for r in rows if key(r)<(-value[0],*value[1:])]
-    more=len(rows)>12;rows=rows[:12]
+    rows,more=_page_rows(db,sid,done,value)
     from .practice_sessions import project
+    clocks={(r['provider'],r['attempt_key']):r for r in db.execute("SELECT c.* FROM json_each(?) selected JOIN practice_sessions_v3 c ON c.provider=json_extract(selected.value,'$[0]') AND c.attempt_key=json_extract(selected.value,'$[1]') WHERE c.student_id=?",(api.packed([(r['provider'],r['id'])for r in rows]),sid))}if rows else{}
+    progress=_progress_many(db,sid,rows)if not done else{}
     for r in rows:
-        clock=db.execute('SELECT *FROM practice_sessions_v3 WHERE student_id=?AND provider=?AND attempt_key=?',(sid,r['provider'],r['id'])).fetchone()
+        clock=clocks.get((r['provider'],r['id']))
         r.update(project(clock))
-        if not done:r.update(_progress(db,sid,r))
+        if not done:r.update(progress[(r['provider'],str(r['attemptId']))])
         r['title']=re.sub(r'\s*(?:[·—-]\s*)?(?:5B-[A-F0-9]{6,}|RETAKE-[a-f0-9]+)\s*$','',r['title'])
         for field in ['attemptId','revision']:r.pop(field,None)
     next_cursor=base64.urlsafe_b64encode(api.packed([rows[-1][k]for k in('priority','time','provider','tie')]).encode()).decode().rstrip('=')if more else None
     return {'items':rows,'nextCursor':next_cursor,'status':status}
+
+
+def _candidates(done):
+    status='submitted'if done else'in_progress'
+    return """SELECT CAST(a.exam_id AS TEXT)id,'main'provider,e.title,a.id attemptId,a.submitted_at submittedAt,a.started_at startedAt,
+        CASE WHEN a.total_points>0 THEN 10.0*a.earned_points/a.total_points ELSE NULL END score,
+        COALESCE(a.submitted_at,a.started_at)time,printf('%020d',a.id)tie,
+        COALESCE(a.submitted_at,'')||':'||COALESCE(a.earned_points,'')||':'||COALESCE(a.total_points,'')revision
+        FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=?AND a.status='"""+status+"""'
+        UNION ALL SELECT id,'school',json_extract(snapshot,'$.title'),id,submitted_at,created_at,NULL,
+        COALESCE(submitted_at,created_at),printf('%020d',rowid),CAST(revision AS TEXT)
+        FROM school_exam_attempts WHERE student_id=?AND submitted_at """+('IS NOT NULL'if done else'IS NULL')
+
+
+def _repair_scores(db,sid,rows):
+    # Repair only missing/revised entries, never reload or regrade a valid page.
+    for row in rows:
+        jobs=json.loads(row['signature'][3:])[1]
+        key=('attempt:'+str(row['attemptId']))if row['provider']=='main'else row['id']
+        cache={(row['provider'],key):{'source_revision':row['cache_revision'],'score':row['cached_score'],'perfect':row['perfect']}}if row['cache_revision']is not None else{}
+        _score(db,sid,row,cache,jobs)
+
+
+def _page_rows(db,sid,done,value):
+    args=[sid,sid]
+    candidates=_candidates(done)
+    if done:
+        cte="""WITH candidates AS ("""+candidates+"""),
+        jobs AS (SELECT provider,attempt_id,json_group_array(json_array(id,state,generation,updated_at))payload
+          FROM (SELECT provider,attempt_id,id,state,generation,updated_at FROM practice_ai_jobs WHERE student_id=? ORDER BY id)
+          GROUP BY provider,attempt_id),
+        prepared AS (SELECT c.*,s.score cached_score,s.perfect,s.source_revision cache_revision,
+          'v2:'||json_array(c.revision,json(COALESCE(j.payload,'[]')))signature
+          FROM candidates c LEFT JOIN jobs j ON j.provider=c.provider AND j.attempt_id=CAST(c.attemptId AS TEXT)
+          LEFT JOIN practice_history_scores_v1 s ON s.provider=c.provider AND s.attempt_key=CASE WHEN c.provider='main' THEN 'attempt:'||c.attemptId ELSE c.id END AND s.student_id=?) """
+        args.extend([sid,sid])
+        missing=[dict(r)for r in db.execute(cte+'SELECT * FROM prepared WHERE cache_revision IS NULL OR cache_revision<>signature',args)]
+        if missing:_repair_scores(db,sid,missing)
+        columns='id,provider,title,attemptId,submittedAt,startedAt,cached_score score,time,tie,revision,perfect,perfect priority,1 submitted'
+        source='prepared'
+    else:
+        cte='WITH candidates AS ('+candidates+') '
+        columns='id,provider,title,attemptId,submittedAt,startedAt,NULL score,time,tie,revision,0 perfect,0 priority,0 submitted'
+        source='candidates'
+    query=cte+'SELECT '+columns+' FROM '+source
+    if value:
+        # Same ordering as (-priority,time,provider,tie) descending. A perfect
+        # paper stays behind an unfinished-score paper exactly as before.
+        query+=' WHERE ('+('perfect'if done else'0')+'>? OR ('+('perfect'if done else'0')+'=? AND (time,provider,tie)<(?,?,?)))'
+        args.extend([value[0],value[0],*value[1:]])
+    query+=' ORDER BY '+('perfect'if done else'0+0')+' ASC,time DESC,provider DESC,tie DESC LIMIT 13'
+    rows=[dict(r)for r in db.execute(query,args)]
+    for r in rows:r['perfect']=bool(r['perfect']);r['submitted']=bool(r['submitted'])
+    return rows[:12],len(rows)>12

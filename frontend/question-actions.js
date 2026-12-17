@@ -6,6 +6,7 @@
  async function request(path,body){
   const before=signature(),family=state();
   if(!family?.authenticated||family.activeProfile?.type!=='child')throw Error('Em hãy chọn hồ sơ học sinh để tiếp tục.');
+  if(body===undefined&&typeof PlatformAPI!=='undefined'){const initial=PlatformAPI.takeInitialRead?.(path);if(initial!==null&&initial!==undefined)return initial;}
   const r=await fetch('/api/v1/'+path,{credentials:'same-origin',cache:'no-store',method:body===undefined?'GET':'POST',headers:{'X-Family-Context':family.context,...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':family.csrf})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
   const data=await r.json();if(signature()!==before)throw new DOMException('Hồ sơ đã thay đổi.','AbortError');
   if(!r.ok){const e=new Error(data.error||'Chưa thể hoàn tất. Em thử lại nhé.');e.status=r.status;throw e;}return data;
