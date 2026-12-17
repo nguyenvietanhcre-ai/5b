@@ -28,7 +28,9 @@ if(bank.enabled){
  cases.push({flow:'private SGK create, submit and replay',questions:3,paidAiCalls:0});
 }
 const scripts=await p.evaluate(()=>typeof RuntimeAssets==='object'?RuntimeAssets.inspect().scripts:[]);assert.equal(new Set(scripts).size,scripts.length);
-await layout(null,'/trai-nghiem/','trial');
+for(const [from,to]of Object.entries({'/linh-vat/':'/tai-khoan/','/trai-nghiem/':'/gia-dinh/','/luyen-hinh-do-luong/':'/thi-thu/','/cham-chua-ai/':'/tai-khoan/','/xem-hoat-canh.html':'/tai-khoan/','/ui-review/demo-1.html':'/goc-hoc-tap/'})){
+ const redirect=await c.request.get(B+from,{maxRedirects:0});assert.equal(redirect.status(),308,from);assert.equal(redirect.headers().location,to);cases.push({retired:from,redirect:to,status:308});
+}
 await family('logout',{});await p.goto(B+'/gia-dinh/');
 await p.getByLabel('Email hoặc tên đăng nhập').fill(email);await p.getByLabel('Mật khẩu 5BMath',{exact:true}).fill(password);
 const loggedIn=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/family/login'&&r.request().method()==='POST');

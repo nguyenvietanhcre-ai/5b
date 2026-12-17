@@ -115,7 +115,7 @@ if (['cloudflare', 'cloudflare-live'].includes(target)) {
             ? ['/*']
             : ['/api/database-demo', '/api/database-demo/*'], exclude: target==='cloudflare-live'?staticExclusions:[] }));
 }
-for(const [from,to] of Object.entries(manifest.redirects||{})){
+if(target!=='python')for(const [from,to] of Object.entries(manifest.redirects||{})){
     const file=path.join(output,from.endsWith('/')?from+'index.html':from);
     const destination=root+to.replace(/^\//,'');
     fs.mkdirSync(path.dirname(file),{recursive:true});

@@ -33,6 +33,7 @@ jobs:
           npm run check:js
           node tests/test_nickname_policy.cjs
           node tests/test_themes.cjs
+          node tests/test_initial_display.cjs
           node tests/test_bank_boundary.cjs
           node tests/test_typed_answers.cjs
           node tests/test_site_visibility_gateway.cjs
