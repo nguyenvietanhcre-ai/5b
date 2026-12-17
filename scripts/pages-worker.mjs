@@ -8,10 +8,14 @@ const maintenanceUnavailable=()=>new Response('<!doctype html><html lang="vi"><m
 const legacyRedirects = {}; // BUILD_LEGACY_REDIRECTS
 const publicAssetFiles = new Set([]); // BUILD_PUBLIC_ASSET_FILES
 const publicAssetPrefixes = []; // BUILD_PUBLIC_ASSET_PREFIXES
+// Deleted paths must not reach ASSETS: a conditional request can otherwise
+// revalidate a cached asset from an older Pages deployment.
+const retiredAssetFiles = new Set(['/xem-hoat-canh.css','/xem-hoat-canh.js','/geometry-pilot.js','/ai-feedback.js','/ai-feedback.css','/trial-experience.js','/trial-experience.css','/ui-review/common.css','/ui-review/common.js','/ui-review/demo-1.css','/ui-review/demo-1.js','/ui-review/demo-2.css','/ui-review/demo-2.js','/ui-review/demo-3.css','/ui-review/demo-3.js','/ui-review/assets/logo.svg','/ui-review/assets/mascot.webp']);
 function backendAPI(pathname){return pathname.startsWith('/api/v1/')||pathname.startsWith('/api/staff/')||pathname.startsWith('/api/local-pilot/')||pathname.startsWith('/api/family/')||pathname.startsWith('/api/trial/')||pathname.startsWith('/api/website/')||['/api/webhooks/sepay','/api/health','/api/grade','/api/site-visibility/check'].includes(pathname);}
 export default {
     async fetch(request, env) {
         const pathname = new URL(request.url).pathname;
+        if(['GET','HEAD'].includes(request.method)&&retiredAssetFiles.has(pathname))return new Response(null,{status:404,headers:{...headers,'X-Robots-Tag':'noindex'}});
         if(['GET','HEAD'].includes(request.method)&&(publicAssetFiles.has(pathname)||publicAssetPrefixes.some(prefix=>pathname.startsWith(prefix))))return env.ASSETS.fetch(request);
         if(liveBackend){
             if(!env.BACKEND)return maintenanceUnavailable();
