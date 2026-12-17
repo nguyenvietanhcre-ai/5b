@@ -5,6 +5,7 @@ from backend import platform_api as api,practice_export as export,cdnc_bank
 import test_sgk_free_bank as fixtures
 
 
+@unittest.skipIf(getattr(fixtures.FreeSgkBankTests,'__unittest_skip__',False), 'Private SGK export fixtures are exercised in authorized release QA.')
 class ExportBatchReadTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):fixtures.FreeSgkBankTests.setUpClass()

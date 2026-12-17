@@ -74,6 +74,11 @@
     "query": "SELECT * FROM learning_skills ORDER BY grade,title",
     "purpose": "Reviewed bulk/reference/admin dataset; retain as a single bulk operation, not an item lookup inside a loop."
   },
+  "learning_journey.py:df668a088ec8188ece44": {
+    "file": "learning_journey.py",
+    "query": "SELECT id,title,grade FROM learning_skills ORDER BY grade,title",
+    "purpose": "Admin-only explicit editor button needs all skill choices/prerequisites; one batch with only id/title/grade, no account, history, thresholds or per-item lookup. Runtime editor-mode tests enforce the scope."
+  },
   "lesson_library.py:cea4219b10629edff5b8": {
     "file": "lesson_library.py",
     "query": "SELECT sha256,content FROM lesson_media",
