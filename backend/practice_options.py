@@ -1,10 +1,17 @@
 """Display metadata only. Never count, pin-check, filter seen questions or match papers."""
-import json
+import json,hashlib
 from . import platform_api as api
+SCHOOL_TAG=('school-display',2)
+
+
+def display_tag(grade):
+    from .practice_topics import groups
+    revision=hashlib.sha256(api.packed([SCHOOL_TAG,groups(grade)]).encode()).hexdigest()
+    return ('practice-display',grade,revision)
 
 def schools(db):
     from .practice_inventory_cache import get
-    return get(db,('school-display',1),lambda:_schools(db))
+    return get(db,SCHOOL_TAG,lambda:_schools(db))
 
 def _schools(db):
     values={}
@@ -15,18 +22,21 @@ def _schools(db):
     from .practice_schools import project
     return project(list(values.values()))
 
+def display(db,grade):
+    """Source-only options; persist this projection before serving learners."""
+    from .practice_topics import groups
+    topics={}
+    for table in ('sgk_free_questions','sgk_editorial_versions'):
+        for key,title in db.execute('SELECT DISTINCT topic_key,json_extract(metadata_json,\'$.topicTitle\') FROM '+table+' WHERE grade=? ORDER BY topic_key',(grade,)):
+            topics[key]={'id':key,'title':title or key}
+    return {'validation':'on-action','sgk':{'grade':grade,'free':True,'responseMode':'choice','topics':list(topics.values())},'advancedTopics':[{'id':'group:'+g['code'],'title':g['title']}for g in groups(grade)],'schools':schools(db)}
+
+
 def catalogue(db,session,*,reconcile=False):
     from .member_entitlements import snapshot
-    from .practice_topics import groups
-    grade=api.grade_for_student(db,session['student_id'],session['birth_year']);values=snapshot(db,session['student_id'],reconcile=reconcile)
     from .practice_inventory_cache import get
-    def display():
-        topics={}
-        for table in ('sgk_free_questions','sgk_editorial_versions'):
-            for key,title in db.execute('SELECT DISTINCT topic_key,json_extract(metadata_json,\'$.topicTitle\') FROM '+table+' WHERE grade=? ORDER BY topic_key',(grade,)):
-                topics[key]={'id':key,'title':title or key}
-        return {'validation':'on-action','sgk':{'grade':grade,'free':True,'responseMode':'choice','topics':list(topics.values())},'advancedTopics':[{'id':'group:'+g['code'],'title':g['title']}for g in groups(grade)],'schools':schools(db)}
-    values.update(get(db,('practice-display',grade),display))
+    grade=api.grade_for_student(db,session['student_id'],session['birth_year']);values=snapshot(db,session['student_id'],reconcile=reconcile)
+    values.update(get(db,display_tag(grade),lambda:display(db,grade)))
     return values
 
 def school_view(handler):

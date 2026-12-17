@@ -57,8 +57,9 @@ def warm(path,*,grades=range(1,6),limit=None):
     for grade in grades:
         from .content_retirement import retired
         from .sgk_free_bank import _rows as sgk_rows
+        from .practice_options import SCHOOL_TAG,_schools,display,display_tag
         with api.connect(path)as db:lesson_tag=('lessons',grade,api.academic()[1],retired(db,grade))
-        for tag,builder in (((('sgk-rows',grade)),lambda d:[dict(r)for r in sgk_rows(d,grade)]),(lesson_tag,lambda d:api.published_lessons(d,grade)),(('store-stock',grade),lambda d:stock(d,grade)),(('legacy-stock',grade),lambda d:legacy_stock(d,grade)),(('allocation-index',grade),lambda d:allocation_index(d,grade)),(grade,lambda d:inventory(d,grade))):
+        for tag,builder in (((('sgk-rows',grade)),lambda d:[dict(r)for r in sgk_rows(d,grade)]),(lesson_tag,lambda d:api.published_lessons(d,grade)),(('store-stock',grade),lambda d:stock(d,grade)),(('legacy-stock',grade),lambda d:legacy_stock(d,grade)),(('allocation-index',grade),lambda d:allocation_index(d,grade)),(grade,lambda d:inventory(d,grade)),(SCHOOL_TAG,_schools),(display_tag(grade),lambda d:display(d,grade))):
             with api.connect(path)as db:
                 db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
                 revision=tuple(db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone())
