@@ -34,6 +34,9 @@ class BulkSubmissionTests(unittest.TestCase):
   with api.connect(self.path,True)as db:
    db.set_trace_callback(queries.append);api.submit(db,api.owned_attempt(db,{'student_id':attempt['student_id']},attempt['exam_id']));db.set_trace_callback(None)
   self.assertLessEqual(len([q for q in queries if q.startswith('SELECT position,response_mode FROM practice_exam_items')]),1)
-  self.assertEqual(len([q for q in queries if q.startswith('PRAGMA table_list')]),1)
-  self.assertFalse(any('sqlite_master' in q for q in queries))
+  self.assertFalse(any('table_list'in q.lower()for q in queries))
+  self.assertEqual(len([q for q in queries if q=='PRAGMA schema_version']),1)
+  structural=[q for q in queries if'sqlite_master'in q]
+  self.assertLessEqual(len(structural),1)
+  self.assertTrue(all(q=="SELECT name,type FROM sqlite_master WHERE type IN('table','view')"for q in structural))
   self.assertFalse(any('practice_exam_items WHERE exam_id='in q and'AND position='in q for q in queries))

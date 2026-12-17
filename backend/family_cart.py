@@ -63,7 +63,13 @@ def _item(identity, kind, product_key, title, unit_amount, quantity=1, child=Non
             'unitAmount': unit_amount, 'amount': unit_amount * quantity, 'available': bool(child)}
 
 
-def _line(db, row, child):
+def _subscription_context(db,children):
+    from .learning_update import memberships
+    children=list(children);ids=api.packed([c['account_id']for c in children])
+    return({'accounts':{r['id']:r for r in db.execute('SELECT id,vip_expires_at,vip_plus_expires_at FROM accounts WHERE id IN(SELECT value FROM json_each(?))',(ids,))},'tiers':memberships(db,children,include_trial=False)})
+
+
+def _line(db, row, child,*,context=None):
     terms = product(row['plan'], row['period'])
     item = _item(row['student_id'], 'subscription', 'subscription', terms['plan'], terms['amount'], child=child)
     item.update(plan=terms['plan'], period=terms['period'], months=terms['months'], referralCode='',
@@ -71,30 +77,46 @@ def _line(db, row, child):
     if not child:
         return item
     aid = child['account_id']
-    account = db.execute('SELECT vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?', (aid,)).fetchone()
-    current = membership(db, {'account_id': aid},include_trial=False)
+    account=context['accounts'][aid]if context is not None else db.execute('SELECT vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?',(aid,)).fetchone()
+    current=context['tiers'][aid]if context is not None else membership(db,{'account_id':aid},include_trial=False)
     starts = payments.subscription_start(account, terms['plan'], terms['period'], api.stamp())
     action = 'renew' if current == terms['plan'] else 'upgrade' if current == 'VIP' and terms['plan'] == 'VIP+' else 'subscribe'
     item.update(estimatedStartsAt=starts, estimatedEndsAt=add_months(starts, terms['months']), subscriptionAction=action)
     return item
 
 
-def _fee_line(db, child, fee, class_info):
+def _fee_line(db, child, fee, class_info,*,facts=None):
     fee_id = fee['id']
     item = _item(child['student_id'], 'tuition', f'tuition:{fee_id}', 'Học phí tháng ' + fee['month'],
                  fee['amount'], child=child)
-    paid_at = payments.fee_paid_at(db, fee)
+    paid_at=facts['paid'].get(fee_id)if facts is not None else payments.fee_paid_at(db,fee)
     availability = 'available'
     if paid_at:
         availability = 'paid'
     elif fee['amount'] <= 0:
         availability = 'no-fee'
-    elif _pending_fee(db, fee_id) or reserved_fee(db, fee_id):
+    elif(fee_id in facts['pending']if facts is not None else _pending_fee(db,fee_id)or reserved_fee(db,fee_id)):
         availability = 'pending'
     item.update(feeId=fee_id, classId=fee['class_id'], className=class_info['name'], month=fee['month'],
                 paidAt=paid_at, available=availability == 'available', availability=availability,
                 rights=['Ghi nhận học phí của lớp và tháng đã chọn.'])
     return item
+
+
+def _fee_facts(db,fees):
+    fees=list(fees)
+    if not fees:return{'paid':{},'pending':set()}
+    selected=api.packed([f['id']for f in fees]);paid={}
+    for fee_id,date in db.execute("SELECT fee_id,coalesce(paid_at,created_at)FROM payment_orders WHERE fee_id IN(SELECT value FROM json_each(?))AND status='paid'ORDER BY id",(selected,)):paid.setdefault(fee_id,date)
+    for f in fees:
+        if f['paid_at']:paid[f['id']]=f['paid_at']
+    pending={r[0]for r in db.execute("SELECT fee_id FROM payment_orders WHERE fee_id IN(SELECT value FROM json_each(?))AND status='pending' UNION SELECT i.fee_id FROM family_cart_product_order_items i JOIN family_cart_orders o ON o.id=i.order_id WHERE i.fee_id IN(SELECT value FROM json_each(?))AND i.type='tuition'AND o.status='pending'",(selected,selected))}
+    return{'paid':paid,'pending':pending}
+
+
+def _fee_lines(db,child,fees,*,facts=None):
+    fees=list(fees);facts=_fee_facts(db,fees)if facts is None else facts
+    return[_fee_line(db,child,f,f,facts=facts)for f in fees]
 
 
 def _pack_line(child, pack, quantity=1):
@@ -126,8 +148,10 @@ def _exam_line(db, child, session, slug):
     item = _item(child['student_id'], 'exam', 'exam:' + slug, selected['title'], selected['price'], child=child)
     item.update(examProduct=slug, description=selected['description'], questionCount=len(payload['ids']),
                 durationMinutes=payload['duration_minutes'], rights=['Một lượt làm bộ đề đã chọn sau khi thanh toán.'])
+    from .question_access import versions
+    selected_versions=versions(db,payload['ids'])
     pin = {'contentKey': key, 'payload': payload, 'catalogueRevision': selected['revision'],
-           'questionDigests': [digest(version(db, identity)) for identity in payload['ids']]}
+           'questionDigests': [digest(selected_versions[identity]) for identity in payload['ids']]}
     return item, pin
 
 
@@ -155,36 +179,48 @@ def _product_line(db, row, child, kind, ref, quantity, local_pilot, credit_catal
 
 
 def _catalogue(db, row, local_pilot, *, student_id=None):
-    from .purchased_credits import catalogue
+    from .purchased_credits import display_catalogue,balances as wallet_balances,native_connection
+    from .learning_update import memberships
     credit_packs, tuition, exams, balances = [], [], [], {}
-    for child in family._children(db, row):
+    children=family._children(db,row,identity=student_id);tiers=memberships(db,children)
+    from .admin_catalogue import controls
+    sales=controls(db).get('sales_open',True)
+    from sqlite3 import Error
+    unavailable={'questionsRemaining':None,'examsRemaining':None,'expiresAt':None}
+    try:
+        with native_connection(local_pilot)as source:wallets=wallet_balances(db,[c['student_id']for c in children],source)
+    except(api.APIError,Error,OSError):wallets={}
+    fees_by_child={};svips=api.packed([c['student_id']for c in children if tiers[c['account_id']]=='SVip'])
+    fees=list(db.execute("SELECT f.*,c.name FROM class_fees f JOIN online_classes c ON c.id=f.class_id JOIN class_enrollments e ON e.class_id=c.id AND e.student_id=f.student_id WHERE f.student_id IN(SELECT value FROM json_each(?))AND c.status='active'AND e.left_at IS NULL ORDER BY f.month DESC,f.id",(svips,)))if svips!='[]'else[]
+    fee_facts=_fee_facts(db,fees)
+    for fee in fees:fees_by_child.setdefault(fee['student_id'],[]).append(fee)
+    products={}
+    if sales and children:
+        for item in db.execute('SELECT grade,slug,title,description,price,duration_minutes,json_array_length(question_version_ids_json)question_count FROM exam_products WHERE grade IN(SELECT value FROM json_each(?))AND published=1 AND archived=0 ORDER BY price,slug',(api.packed(sorted({family.child_grade(c)for c in children})),)):products.setdefault(item['grade'],[]).append(item)
+    for child in children:
         identity = child['student_id']
         if student_id is not None and identity!=student_id:continue
         session = family._mapped(db, row, child)
-        info = catalogue(db, session, local_pilot)
+        info=display_catalogue(db,session,local_pilot,tier=tiers[child['account_id']],values=wallets.get(identity)or unavailable)
         balances[str(identity)] = {key: info[key] for key in ('questionsRemaining', 'examsRemaining', 'expiresAt')}
         from .purchased_credits import NEW_KINDS
         credit_packs.extend(_pack_line(child, pack) for pack in info['products'] if pack['eligible'] or pack['sku'] in NEW_KINDS)
-        if membership(db, session,include_trial=False) == 'SVip':
-            fees = db.execute("SELECT f.*,c.name FROM class_fees f JOIN online_classes c ON c.id=f.class_id "
-                              'JOIN class_enrollments e ON e.class_id=c.id AND e.student_id=f.student_id '
-                              "WHERE f.student_id=? AND c.status='active' AND e.left_at IS NULL "
-                              'ORDER BY f.month DESC,f.id', (identity,))
-            tuition.extend(_fee_line(db, child, fee, fee) for fee in fees)
-        for item in db.execute('SELECT slug FROM exam_products WHERE grade=? AND published=1 AND archived=0 '
-                               'ORDER BY price,slug', (session['grade'],)):
-            try:
-                line, _ = _exam_line(db, child, session, item['slug'])
-            except api.APIError:
-                continue
-            exams.append(line)
+        tuition.extend(_fee_lines(db,child,fees_by_child.get(identity,[]),facts=fee_facts))
+        if sales:
+            # Display only published product fields. Source pins, duplicate
+            # purchases and reservations are authoritative at add/preview/pay.
+            for item in products.get(session['grade'],[]):
+                line=_item(identity,'exam','exam:'+item['slug'],item['title'],item['price'],child=child)
+                line.update(examProduct=item['slug'],description=item['description'],questionCount=item['question_count'],durationMinutes=item['duration_minutes'],rights=['Một lượt làm bộ đề đã chọn sau khi thanh toán.'])
+                exams.append(line)
     return {'creditPacks': credit_packs, 'tuition': tuition, 'exams': exams, 'balances': balances}
 
 
 def _state(db, row, local_pilot):
     family_id = row['family_id']
     children = {child['student_id']: child for child in family._children(db, row)}
-    items = [_line(db, item, children.get(item['student_id'])) for item in _draft_items(db, family_id)]
+    drafts=_draft_items(db,family_id);context=_subscription_context(db,[children[item['student_id']]for item in drafts if item['student_id']in children])if drafts else None
+    items = [_line(db,item,children.get(item['student_id']),context=context)for item in drafts]
     pending = _pending(db, family_id)
     for stored in _draft_products(db, family_id):
         child = children.get(stored['student_id'])
@@ -336,9 +372,9 @@ def _reject_duplicate_draft_exam(db, family_id, student_id, slug, key):
     others = db.execute('SELECT p.question_version_ids_json FROM family_cart_product_items i JOIN exam_products p '
                         'ON p.slug=i.product_ref WHERE i.family_id=? AND i.student_id=? '
                         "AND i.type='exam' AND p.slug<>?", (family_id, student_id, slug))
-    for other in others:
-        if key == exam_commerce.content_key(db, {'ids': json.loads(other[0])}):
-            raise _conflict('Giỏ đã có bộ đề cùng nội dung cho học sinh này.', 'cart_exam_duplicate')
+    keys=exam_commerce.content_keys(db,[{'ids':json.loads(other[0])}for other in others])
+    if key in keys:
+        raise _conflict('Giỏ đã có bộ đề cùng nội dung cho học sinh này.', 'cart_exam_duplicate')
 
 
 def _line_in_order(db, order_id, draft):
@@ -534,7 +570,9 @@ def _product_problem(db, order, line):
         payload, key, aid, slug = pin['payload'], line['content_key'], line['account_id'], line['product_ref']
         if payload['price'] != item['amount'] or not exam_commerce.content_valid(db, payload):
             return 'exam_content_changed'
-        if pin['questionDigests'] != [digest(version(db, identity)) for identity in payload['ids']]:
+        from .question_access import versions
+        selected_versions=versions(db,payload['ids'])
+        if pin['questionDigests'] != [digest(selected_versions[identity]) for identity in payload['ids']]:
             return 'exam_content_changed'
         if _purchased_exam(db, aid, slug, key):
             return 'exam_paid'

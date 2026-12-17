@@ -34,6 +34,8 @@ jobs:
           node tests/test_nickname_policy.cjs
           node tests/test_themes.cjs
           node tests/test_initial_display.cjs
+          node tests/test_game_claim_summary.cjs
+          node tests/test_staff_request_identity.cjs
           node tests/test_bank_boundary.cjs
           node tests/test_typed_answers.cjs
           node tests/test_site_visibility_gateway.cjs

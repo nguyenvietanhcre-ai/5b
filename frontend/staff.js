@@ -30,6 +30,7 @@ const StaffApp = (() => {
     let mode = 'teacher';
     let user = null;
     let csrf = '';
+    let authRevision = 0;
     let tab = 'overview';
     let payload = {};
     let classList = [];
@@ -59,12 +60,16 @@ const StaffApp = (() => {
     let receipts={owner:null,page:1,status:'all',q:'',rows:null,total:0,pageSize:25,automationEnabled:false,error:'',loading:false,ticket:0};
 
     async function request(path,body) {
-        const response = await fetch('/api/staff/'+path,{
+        if(body!==undefined && (path==='login'||path==='logout'))authRevision++;
+        const revision=authRevision;
+        const response = await (globalThis.SharedRequests?.fetch||fetch)('/api/staff/'+path,{
             method:body===undefined?'GET':'POST',credentials:'same-origin',
+            requestIdentity:JSON.stringify(['staff',revision,user?.id||null,csrf]),
             headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},
             body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000),
         });
         const result = await response.json().catch(()=>({error:'Mở trang bằng máy chủ Python để sử dụng quản trị.'}));
+        if(revision!==authRevision)throw new DOMException('Phiên nhân sự vừa thay đổi.','AbortError');
         if (!response.ok) {
             if(response.status===401) {user=null;csrf='';resetNotificationDraft();}
             const error=new Error(result.error || 'Chưa thể kết nối. Vui lòng thử lại.');error.status=response.status;error.code=result.code;throw error;
@@ -89,7 +94,7 @@ const StaffApp = (() => {
         }
         const nav = mode==='admin' ? adminTabs.map(([key,label,symbol]) => `<button type="button" data-tab="${key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${symbol}</span>${label}</button>`).join('') :
             `<button type="button" data-tab="overview" ${tab!=='notifications'?'aria-current="page"':''}><span aria-hidden="true">▦</span>Lớp của tôi</button><button type="button" data-tab="notifications" ${tab==='notifications'?'aria-current="page"':''}><span aria-hidden="true">✉</span>Gửi thông báo</button><a href="./"><span aria-hidden="true">⌂</span>Trang chủ 5BMath</a>`;
-        return `<div class="staff-shell"><aside class="staff-sidebar"><a class="staff-brand" href="./"><img src="5bmath-logo.svg" alt="5BMath Gieo Mầm Toán" width="628" height="168"></a><span class="staff-role">${mode==='admin'?'Quản trị hệ thống':'Không gian giáo viên'}</span>${mode==='admin'?'<label class="admin-nav-search"><span>Tìm mục quản lý</span><input type="search" data-admin-nav-search aria-label="Tìm mục quản lý"></label>':''}<nav aria-label="Điều hướng nhân sự">${nav}</nav><div class="staff-side-footer">${user.role==='admin'?'<a href="/quan-tri/email/">Email và báo cáo phụ huynh ↗</a><a href="/bao-cao-tuan/">Bản thử nhận xét AI ↗</a>':''}${user.role==='admin'?'<a href="'+(mode==='admin'?'giao-vien/':'quan-tri/')+'">'+(mode==='admin'?'Mở trang giáo viên':'Mở trang quản trị')+' ↗</a>':''}<span>5BMath · Gieo Mầm Toán</span></div></aside>
+        return `<div class="staff-shell"><aside class="staff-sidebar"><a class="staff-brand" href="./"><img src="5bmath-logo.svg" alt="5BMath Gieo Mầm Toán" width="628" height="168"></a><span class="staff-role">${mode==='admin'?'Quản trị hệ thống':'Không gian giáo viên'}</span>${mode==='admin'?'<label class="admin-nav-search"><span>Tìm mục quản lý</span><input type="search" data-admin-nav-search aria-label="Tìm mục quản lý"></label>':''}<nav aria-label="Điều hướng nhân sự">${nav}</nav><div class="staff-side-footer"><a href="/quan-tri/hanh-trinh/">Đánh giá học tập và chấm thi</a>${user.role==='admin'?'<a href="/quan-tri/email/">Email và báo cáo phụ huynh ↗</a><a href="/bao-cao-tuan/">Bản thử nhận xét AI ↗</a>':''}${user.role==='admin'?'<a href="'+(mode==='admin'?'giao-vien/':'quan-tri/')+'">'+(mode==='admin'?'Mở trang giáo viên':'Mở trang quản trị')+' ↗</a>':''}<span>5BMath · Gieo Mầm Toán</span></div></aside>
         <div class="staff-main"><header class="staff-topbar"><a class="staff-mobile-brand" href="./"><img src="5bmath-logo.svg" alt="5BMath" width="628" height="168"></a><span class="staff-date">${new Intl.DateTimeFormat('vi-VN',{dateStyle:'full',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())}</span><div class="staff-identity"><span class="staff-avatar">${esc(user.full_name.trim().split(/\s+/).slice(-2).map(part=>part[0]).join(''))}</span><div><b>${esc(user.full_name)}</b><small>${statusLabel(user.role)}</small></div>${button('Đổi mật khẩu','password')}${button('Thoát','logout')}</div></header>
         <div class="staff-content">${body}</div></div></div>`;
     }
@@ -487,7 +492,7 @@ const StaffApp = (() => {
                 if(ticket!==generation) return;
                 classList=result.classes;teachers=result.teachers;
             } else {
-                const query=new URLSearchParams({...filter,...(tab==='content'?{kind:topicKind}:{})});
+                const query=new URLSearchParams({...filter,...(tab==='content'?{kind:topicKind,view:'list'}:{})});
                 let result=await request(tab==='question-reports'?'question-reports?status='+encodeURIComponent(QuestionFeedbackStaff.status)+'&page='+filter.page:(catalogueUI?.path(tab,query)||(tab+(tab==='overview'||tab==='users'||tab==='settings'?'':'?'+query))));
                 if(ticket!==generation) return;
                 if(tab==='accounts' && !result.rows?.length && filter.page>1) {
@@ -868,7 +873,7 @@ const StaffApp = (() => {
             try {
                 // Search the current grade so a renamed lesson can still be reloaded by identity.
                 let latest=null,page=1;
-                do {const result=await request('content?'+new URLSearchParams({kind:'lessons',grade:row.grade_id,q:'',page}));latest=result.rows.find(item=>item.id===row.id);if(latest||page*result.pageSize>=result.total)break;page++;}while(page<=1000);
+                const result=await request('content?'+new URLSearchParams({kind:'lessons',id:row.id}));latest=result.rows.find(item=>item.id===row.id);
                 if(!lessonEditor.active)return;
                 if(!latest)throw Error('Không còn tìm thấy bài này trong khối hiện tại. Đóng hộp và tải lại danh sách bài giảng.');
                 lessonEditor.destroy();contentForm(latest);
@@ -951,8 +956,8 @@ const StaffApp = (() => {
             else if(value==='edit-account') accountForm(payload.rows.find(item=>item.id===id));
             else if(value==='delete-account') deleteAccountForm(payload.rows.find(item=>item.id===id));
             else if(value==='restore-account') restoreAccountForm(payload.rows.find(item=>item.id===id));
-            else if(value==='new-content') contentForm();
-            else if(value==='edit-content') contentForm(payload.rows.find(item=>item.id===id));
+            else if(value==='new-content') {const result=await request('content?view=metadata');payload.topics=result.topics;contentForm();}
+            else if(value==='edit-content') {const result=await request('content?'+new URLSearchParams({kind:topicKind,id}));payload.topics=result.topics;contentForm(result.rows.find(item=>item.id===id));}
             else if(value==='confirm-payment') paymentForm(payload.rows.find(item=>item.id===id&&Boolean(item.isFamilyOrder)===(action.dataset.familyOrder==='true')));
             else if(value==='account-status') {
                 const row=payload.rows.find(item=>item.id===id),status=row.status==='active'?'suspended':'active';

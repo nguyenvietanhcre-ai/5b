@@ -51,7 +51,7 @@ def synchronize(handler,bootstrap,owner,due,maintenance,study=False):
     with api.connect(getattr(handler.server,'capacity_writes',handler.server.database_path),True) as db:
         row,session=principal(handler,db,bootstrap,study)
         if identity(row,session)!=owner:raise family.access_changed('Hồ sơ vừa thay đổi.')
-        children=[c['student_id'] for c in family._children(db,row)] if row and bootstrap else [session['student_id']] if session else []
+        children=[session['student_id']]if session else[]
         for sid in children:wallets.sync(db,sid)
         maintenance=due_work(db,session)
         if maintenance and session:
@@ -72,8 +72,10 @@ def result(handler,bootstrap=False,study=False,options=False,page_view=None):
             current=identity(row,session)
             if first:owner=current;first=False
             elif current!=owner:raise family.access_changed('Hồ sơ vừa thay đổi.')
-            children=[c['student_id'] for c in family._children(db,row)] if row and bootstrap else [session['student_id']] if session else []
-            due=[sid for sid in children if needs_sync(db,sid)];maintenance=due_work(db,session)
+            visible_wallet=session and page_view in(None,'profile')
+            children=[session['student_id']]if visible_wallet else[]
+            due=[sid for sid in children if needs_sync(db,sid)]
+            maintenance=due_work(db,session)if page_view in(None,'profile','dashboard')else False
             if not due and not maintenance:
                 if not bootstrap:
                     if study:
@@ -88,7 +90,7 @@ def result(handler,bootstrap=False,study=False,options=False,page_view=None):
                     snapshot=api.with_qa_arena_metadata(handler,db,(_page_snapshot(db,session,page_view) if page_view else project(db,session,inventory,minimal=options))) if session else {'authenticated':bool(row),'familyParent':bool(row),'csrf':row['csrf_token'] if row else '', 'name':'','account':None,'state':{}}
                     data={'family':family_state,'config':config,'snapshot':snapshot,'practice':inventory}
                     if session and page_view not in ('identity','entry'):
-                        initial=_common_reads(db,session)
+                        initial=_common_reads(db,session,page_view)
                         if page_view=='profile':initial.update(_profile_reads(handler,db,session,snapshot))
                         data['initialReads']=initial
         if due or maintenance:
@@ -123,27 +125,24 @@ def _page_snapshot(db,session,view):
     return data
 
 
-def _common_reads(db,session):
-    # Notifications can finalize due checks. Keep that case on its existing
-    # writer endpoint; only a stable display is prepared in this read snapshot.
-    if db.execute('SELECT 1 FROM learning_event_attempts WHERE student_id=? AND submitted_at IS NULL AND due_at<=? LIMIT 1',(session['student_id'],api.stamp())).fetchone():return {}
+def _common_reads(db,session,view=None):
+    # Initial notices display recorded facts; deadline finalization belongs to
+    # the explicit attempt/action path, not a badge or page load.
+    if view!='profile':
+        from .learning_insights import notification_counts
+        return {'learning-journey/notification-count':notification_counts(db,session)}
     from .learning_insights import notifications
     return {'learning-journey/notifications':notifications(db,session,finalize_due=False)}
 
 
 def _profile_reads(handler,db,session,snapshot):
     """The visible profile panels share this already verified read snapshot."""
-    from .practice_inventory_cache import get
-    from .public_metadata import stock
     from .boss_events import _clock,_decorations
     from .family_personal import safe_notices
     from .question_feedback import notices
     grade=snapshot['state']['grade'];now=_clock(handler)
-    wallet=wallets.snapshot(db,session['student_id'],reconcile=False)
-    counts=get(db,('store-stock',grade),lambda:stock(db,grade))
-    wallet['sourceCounts']={k:counts[k]for k in ('question_advanced','question_thinking','exam_general')}
-    return {'member-entitlements':wallet,
-            'boss/decorations':{'items':_decorations(db,session['student_id'],now),'serverTime':now*1000},
+    return {'boss/decorations':{'items':_decorations(db,session['student_id'],now),'serverTime':now*1000},
+            'member-entitlements?view=balance':wallets.snapshot(db,session['student_id'],reconcile=False),
             'personal/notifications':safe_notices(db,session),
             'question-feedback/notices':notices(db,session['student_id']),
             'classes/unread':{'classroomUnread':snapshot['account']['classroomUnread']}}
@@ -158,3 +157,25 @@ def page_bootstrap(handler):
     if getattr(handler.server,'local_pilot',None)or getattr(handler.server,'free_vip_pilot',None):
         raise api.APIError('Dùng luồng tương thích của bản thử.',409)
     return result(handler,True,page_view=view)
+
+
+def display(handler,kind):
+    """Small private display; revalidate capability after leaving its snapshot."""
+    for _ in range(3):
+        with reader(handler)as db:
+            row,session=principal(handler,db)
+            if not session:raise api.APIError('Em hãy đăng nhập để tiếp tục.',401)
+            owner=identity(row,session)
+            due=kind=='balance'and needs_sync(db,session['student_id'])
+            if not due:
+                if kind=='balance':data=wallets.snapshot(db,session['student_id'],reconcile=False)
+                elif kind=='notification-count':
+                    from .learning_insights import notification_counts
+                    data=notification_counts(db,session)
+                else:raise ValueError('Unknown display')
+        if due:synchronize(handler,False,owner,[],False);continue
+        with reader(handler)as db:
+            row,session=principal(handler,db)
+            if identity(row,session)!=owner:raise family.access_changed('Hồ sơ vừa thay đổi.')
+        return data,200
+    raise api.APIError('Quyền học vừa cập nhật. Em hãy thử lại.',409)

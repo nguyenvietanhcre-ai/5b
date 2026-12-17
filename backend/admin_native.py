@@ -39,12 +39,11 @@ def item(db,key,bank):
 def list_items(handler,query,bank):
     p=provider(handler);q=query.get('q',[''])[0].casefold()[:160]
     with api.connect(p.path) as db:
-        keys=[r[0] for r in db.execute('SELECT DISTINCT lesson_key FROM knowledge_lessons ORDER BY lesson_key')]
-        rows=[]
-        for key in keys:
-            value=item(db,key,bank)
-            if q not in (value['title']+' '+key).casefold():continue
-            rows.append({k:value[k] for k in ('lessonKey','title','topicKey','publishedRevision','draftRevision','baseRevision','archived','bunnyVideo')})
+        selected=db.execute("SELECT k.lesson_key,k.revision publishedRevision,coalesce(d.revision,0) draftRevision,coalesce(d.base_revision,k.revision) baseRevision,coalesce(d.archived,0) archived,json_extract(coalesce(d.payload_json,k.payload_json),'$.title') title,json_extract(coalesce(d.payload_json,k.payload_json),'$.topicKey') topicKey,json_extract(coalesce(d.payload_json,k.payload_json),'$.bunnyVideo') video FROM knowledge_lessons k LEFT JOIN staff_knowledge_drafts d ON d.lesson_key=k.lesson_key WHERE k.revision=(SELECT max(x.revision) FROM knowledge_lessons x WHERE x.lesson_key=k.lesson_key) ORDER BY k.lesson_key").fetchall()
+        selected=[r for r in selected if q in (r['title']+' '+r['lesson_key']).casefold()]
+        from .lesson_resources import staff_bunny_videos
+        videos=staff_bunny_videos(bank,(('native',r['lesson_key'],{'bunnyVideo':json.loads(r['video'])}if r['video']else{})for r in selected))
+        rows=[{'lessonKey':r['lesson_key'],'title':r['title'],'topicKey':r['topicKey'],'publishedRevision':r['publishedRevision'],'draftRevision':r['draftRevision'],'baseRevision':r['baseRevision'],'archived':bool(r['archived']),'bunnyVideo':videos['native',r['lesson_key']]}for r in selected]
         return {'rows':rows,'total':len(rows),'page':1,'pageSize':max(1,len(rows)),'native':True}
 
 def merge_texts(original,strings):

@@ -9,15 +9,23 @@ from . import mail_delivery as mail
 
 
 def eligible(db, fid, email):
-    from .learning_update import membership
-    row = db.execute("SELECT f.email,r.email confirmed,r.opted_in FROM family_accounts f JOIN mail_recipients r ON r.family_id=f.id WHERE f.id=? AND f.status='active'", (fid,)).fetchone()
-    if not row or not row['opted_in'] or row['email'] != email or row['confirmed'] != email:
-        return []
-    result = []
-    for child in db.execute("SELECT c.student_id id,c.declared_grade grade,s.full_name,s.account_id FROM family_children c JOIN students s ON s.id=c.student_id JOIN accounts a ON a.id=s.account_id WHERE c.family_id=? AND s.status='active' AND a.status='active' ORDER BY c.student_id", (fid,)):
-        tier = membership(db, {'account_id': child['account_id']})
+    try:identity=int(fid)
+    except(TypeError,ValueError):return[]
+    return eligible_many(db,{identity:email})[identity]
+
+
+def eligible_many(db,recipients,*,counts=False):
+    from .learning_update import memberships
+    result={fid:0 if counts else[]for fid in recipients}
+    if not recipients:return result
+    columns='f.id family_id,s.account_id'+(''if counts else',c.student_id id,c.declared_grade grade,s.full_name')
+    children=list(db.execute('SELECT '+columns+" FROM json_each(?)wanted JOIN family_accounts f ON f.id=CAST(wanted.key AS INTEGER)JOIN mail_recipients r ON r.family_id=f.id JOIN family_children c ON c.family_id=f.id JOIN students s ON s.id=c.student_id JOIN accounts a ON a.id=s.account_id WHERE f.status='active'AND r.opted_in=1 AND f.email COLLATE BINARY=wanted.value AND r.email COLLATE BINARY=f.email AND s.status='active'AND a.status='active'ORDER BY f.id,c.student_id",(api.packed(recipients),)))
+    tiers=memberships(db,children)
+    for child in children:
+        tier=tiers[child['account_id']]
         if tier in ('VIP', 'VIP+'):
-            result.append({'id': child['id'], 'name': api.safe_nickname(child['full_name']), 'grade': child['grade'], 'plan': tier})
+            if counts:result[child['family_id']]+=1
+            else:result[child['family_id']].append({'id':child['id'],'name':api.safe_nickname(child['full_name']),'grade':child['grade'],'plan':tier})
     return result
 
 

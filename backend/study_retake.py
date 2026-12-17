@@ -18,7 +18,10 @@ def versions_retakable(db,eid):
     rows=db.execute('SELECT v.id,v.status,v.question_id FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id WHERE i.exam_id=?',(eid,)).fetchall()
     from .question_feedback import exclusions
     versions,cores=exclusions(db)
-    return bool(rows) and all(row['id']not in versions and row['question_id']not in cores and version_allowed(db,row['id'],row['status']) for row in rows)
+    from .question_source_batch import SourceBatch
+    drafts=[r['id']for r in rows if r['status']=='draft']
+    source=SourceBatch(db,drafts)if drafts and db.in_transaction else db
+    return bool(rows) and all(row['id']not in versions and row['question_id']not in cores and version_allowed(source,row['id'],row['status']) for row in rows)
 
 def retake(db,session,eid,body):
     if type(eid) is not int or eid<1 or not isinstance(body,dict) or set(body)!={'requestKey'}:
@@ -31,8 +34,6 @@ def retake(db,session,eid,body):
     if prior:
         if prior['requested_exam_id']!=eid:raise api.APIError('Mã yêu cầu đã dùng cho đề khác.',409)
         return {'exam':api.exam_view(db,api.owned_attempt(db,session,prior['exam_id'])),'rootExamId':str(root_id(db,eid))}
-    from .practice_review import main_perfect,PERFECT
-    if main_perfect(db,sid,eid):raise api.APIError(PERFECT,409)
     from .practice_review import main_perfect,PERFECT
     if main_perfect(db,sid,eid):raise api.APIError(PERFECT,409)
     root=root_id(db,eid)
@@ -72,14 +73,19 @@ def annotate(db,session,payload,provider):
     if attempt['status']!='submitted':return payload
     if not db.execute('SELECT 1 FROM exams WHERE id=? AND owner_student_id=? AND form_id IS NULL',(attempt['exam_id'],session['student_id'])).fetchone():return payload
     from . import practice_export as exports
-    exports.initialize(db)
-    for row in db.execute('SELECT i.position,i.options_json,v.*,q.question_code,t.title topic_title FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(attempt['exam_id'],)).fetchall():
-        data=exports.snapshot_item(db,attempt,row,provider,Path(__file__).resolve().parents[1]/'frontend')
+    if not exists(db,'practice_export_codes')or not exists(db,'practice_export_rights'):exports.initialize(db)
+    rows=list(db.execute('SELECT i.position,i.options_json,v.*,v.options_json canonical_options,q.grade_id,q.topic_id,q.question_code,t.title topic_title FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(attempt['exam_id'],)))
+    prepared=[]
+    for row,data in zip(rows,exports.snapshot_items(db,attempt,rows,provider,Path(__file__).resolve().parents[1]/'frontend')):
         code,digest=exports.identity(data)
-        prior=db.execute('SELECT payload_sha256 FROM practice_export_codes WHERE code=?',(code,)).fetchone()
-        if prior and prior[0]!=digest:raise api.APIError('Mã câu đã lưu bị xung đột.',409)
-        db.execute('INSERT OR IGNORE INTO practice_export_codes VALUES(?,?,?,?,?,?,?)',(code,provider,data['versionId'],data['revision'],digest,exports.packed(data),api.stamp()))
-        db.execute('INSERT OR IGNORE INTO practice_export_rights VALUES(?,?,?,?)',(session['student_id'],code,attempt['exam_id'],api.stamp()))
+        prepared.append((row,data,code,digest))
+    codes=api.packed([x[2]for x in prepared])
+    prior=dict(db.execute('SELECT code,payload_sha256 FROM practice_export_codes WHERE code IN(SELECT value FROM json_each(?))',(codes,)))
+    owned={r[0]for r in db.execute('SELECT code FROM practice_export_rights WHERE student_id=?AND exam_id=?AND code IN(SELECT value FROM json_each(?))',(session['student_id'],attempt['exam_id'],codes))}
+    for row,data,code,digest in prepared:
+        if code in prior and prior[code]!=digest:raise api.APIError('Mã câu đã lưu bị xung đột.',409)
+        if code not in prior:db.execute('INSERT INTO practice_export_codes VALUES(?,?,?,?,?,?,?)',(code,provider,data['versionId'],data['revision'],digest,exports.packed(data),api.stamp()));prior[code]=digest
+        if code not in owned:db.execute('INSERT INTO practice_export_rights VALUES(?,?,?,?)',(session['student_id'],code,attempt['exam_id'],api.stamp()));owned.add(code)
         question=next((q for q in payload['questions'] if str(q['id'])==str(row['position'])),None)
         if question is not None:question['questionCode']=code
     return payload
@@ -113,12 +119,15 @@ def collapse(db,items,provider):
     from .question_feedback import exclusions
     from .free_vip_pilot import version_allowed
     withdrawn_versions,withdrawn_cores=exclusions(db);allowed={}
+    from .question_source_batch import SourceBatch
+    drafts=[v['id']for vv in versions_by_exam.values()for v in vv if v['status']=='draft']
+    source=SourceBatch(db,drafts)if drafts and db.in_transaction else db
     for r in result:
         if not r['canRetake']:continue
         versions=versions_by_exam.get(int(r['id']),[])
         for v in versions:
             key=(v['id'],v['status'])
-            if key not in allowed:allowed[key]=v['id']not in withdrawn_versions and v['question_id']not in withdrawn_cores and version_allowed(db,v['id'],v['status'])
+            if key not in allowed:allowed[key]=v['id']not in withdrawn_versions and v['question_id']not in withdrawn_cores and version_allowed(source,v['id'],v['status'])
         r['canRetake']=bool(versions)and all(allowed[(v['id'],v['status'])]for v in versions)
     return sorted(result,key=lambda r:(r['startedAt'],int(r['id'])),reverse=True)
 

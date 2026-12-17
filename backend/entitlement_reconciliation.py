@@ -14,6 +14,15 @@ def needs_sync(db,sid):
     marker=db.execute('SELECT account_id,inputs_revision,policy_revision,next_due_at FROM entitlement_sync_state_v3 WHERE student_id=?',(sid,)).fetchone()
     return not marker or tuple(marker[:3])!=tuple(inputs) or marker[3]<=api.stamp()
 
+
+def due_students(db,student_ids):
+    ids=list(dict.fromkeys(student_ids))
+    if not ids:return[]
+    if not schema_probe(db,'entitlement_sync_state_v3').fetchone():return ids
+    rows=list(db.execute('SELECT s.id,CASE WHEN m.student_id IS NULL OR m.account_id<>s.account_id OR m.inputs_revision<>coalesce(r.revision,0)OR m.policy_revision<>p.revision OR m.next_due_at<=?THEN 1 ELSE 0 END due FROM students s LEFT JOIN entitlement_input_revisions_v3 r ON r.account_id=s.account_id CROSS JOIN entitlement_policy_revision_v3 p LEFT JOIN entitlement_sync_state_v3 m ON m.student_id=s.id WHERE p.id=1 AND s.id IN(SELECT value FROM json_each(?))',(api.stamp(),api.packed(ids))))
+    if len(rows)!=len(ids):raise api.APIError('Không tìm thấy hồ sơ.',404)
+    return [r[0]for r in rows if r[1]]
+
 def record(db,sid):
     if not schema_probe(db,'entitlement_sync_state_v3').fetchone():return
     current=api.now();inputs=revision(db,sid)

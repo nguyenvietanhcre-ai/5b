@@ -2,6 +2,7 @@
 (() => {
   if (window.FamilyProfiles) return;
   let state = {}, config = {}, revision = 0, pendingRefresh, pendingInit, dialog, opener, selected, afterUnlock;
+  let lastPresenceAt=Date.now();
   let requestQueue = Promise.resolve();
   const beforeRead = new WeakMap();
   let navigate = url => location.assign(url);
@@ -113,7 +114,8 @@
   }
   async function refresh() {
     if (pendingRefresh) return pendingRefresh;
-    pendingRefresh = (async () => { const result = await request('state'); const previous=beforeRead.get(result)||state, next = result.state || result;
+    const presence=state.authenticated&&!state.onboarding?.needsPassword&&Date.now()-lastPresenceAt>=60000;
+    pendingRefresh = (async () => { const result = await request('state',presence?{}:undefined);if(presence)lastPresenceAt=Date.now();const previous=beforeRead.get(result)||state, next = result.state || result;
       const expired = previous.scope === 'parent_full' && next.scope !== 'parent_full' && next.authenticated && isParent(next);
       if (expired) emit('family-privilege-expired',{state:next,previous});
       else if (previous.context && previous.context !== next.context) invalidate('context-changed', false);

@@ -34,6 +34,10 @@ def version(db, identity):
                       'JOIN topics t ON t.id=q.topic_id WHERE v.id=?', (identity,)).fetchone()
 
 
+def versions(db,identities):
+    return {r['id']:r for r in db.execute('SELECT v.*,q.grade_id,q.topic_id,q.question_code,t.title topic FROM question_versions v JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE v.id IN(SELECT value FROM json_each(?))',(packed(list(dict.fromkeys(identities))),))}
+
+
 def pin(row):
     return {key: row[key] for key in PIN_KEYS}
 
@@ -127,6 +131,12 @@ def allowed(db, identity, *, session=None, purpose='practice', public_game=False
 
 def filter_ids(db, identities, **access):
     """Choose latest eligible pinned version, not newest unclassified revision."""
+    identities=list(identities)
+    from .question_source_batch import SourceBatch
+    if db.in_transaction:db=SourceBatch(db,identities)
+    if access.get('session')and access.get('projected_tier')is None:
+        from .learning_update import membership
+        access['projected_tier']=membership(db,access['session'])
     chosen = {}
     for identity in identities:
         row = version(db, identity)
@@ -144,6 +154,10 @@ def valid_payload(db, payload, *, session=None, purpose='premium', sale=False):
     if (not isinstance(ids, list) or not 1 <= len(ids) <= 100 or
             any(type(item) is not int for item in ids) or len(set(ids)) != len(ids)):
         return False
+    from .question_source_batch import SourceBatch
+    if db.in_transaction:db=SourceBatch(db,ids)
+    from .learning_update import membership
+    tier=membership(db,session)if session and not sale else None
     for identity in ids:
         row = version(db, identity)
         if not row or row['grade_id'] != payload['grade']:
@@ -159,14 +173,15 @@ def valid_payload(db, payload, *, session=None, purpose='premium', sale=False):
                 valid = row['status'] == 'published' and legacy_allowed(db, row)
             if not valid:
                 return False
-        elif not allowed(db, identity, session=session, purpose=purpose):
+        elif not allowed(db, identity, session=session, purpose=purpose,projected_tier=tier):
             return False
     return True
 
 
 def pin_order(db, order_id, payload):
+    selected=versions(db,payload['ids'])
     for identity in payload['ids']:
-        row = version(db, identity)
+        row = selected.get(identity)
         db.execute('INSERT OR IGNORE INTO question_access_order_pins VALUES (?,?,?)',
                    (order_id, identity, packed(pin(row))))
 
@@ -181,10 +196,12 @@ def purchased_payload(db, session, order_id):
     ids = payload.get('ids', [])
     if not ids or len(set(ids)) != len(ids):
         fail('Bản lưu đề mua cần được kiểm tra.', 503)
+    selected=versions(db,ids)
+    pins={r[0]:r[1]for r in db.execute('SELECT version_id,pin_json FROM question_access_order_pins WHERE order_id=?AND version_id IN(SELECT value FROM json_each(?))',(order_id,packed(ids)))}
     for identity in ids:
-        row = version(db, identity)
-        old = db.execute('SELECT pin_json FROM question_access_order_pins WHERE order_id=? AND version_id=?', (order_id, identity)).fetchone()
-        if not row or not old or json.loads(old[0]) != pin(row) or row['grade_id'] != payload['grade']:
+        row = selected.get(identity)
+        old = pins.get(identity)
+        if not row or old is None or json.loads(old) != pin(row) or row['grade_id'] != payload['grade']:
             fail('Phiên bản đề mua đã thay đổi; chưa cấp bài hoặc trừ lượt.', 503)
     return payload
 
@@ -202,9 +219,12 @@ def inventory(db):
             'orderPins': db.execute('SELECT count(*) FROM question_access_order_pins').fetchone()[0]}
 
 
-def item_view(db, row):
+_UNSET=object()
+
+
+def item_view(db, row,*,label=_UNSET):
     from .platform_api import blocks_text
-    label = db.execute('SELECT * FROM question_access_labels WHERE version_id=?', (row['id'],)).fetchone()
+    if label is _UNSET:label = db.execute('SELECT * FROM question_access_labels WHERE version_id=?', (row['id'],)).fetchone()
     return {'versionId': row['id'], 'questionCode': row['question_code'], 'revision': label['revision'] if label else 0,
             'contentRevision': row['revision'], 'grade': row['grade_id'], 'difficulty': row['difficulty'],
             'topic': row['topic'], 'week': row['curriculum_week'], 'status': row['status'],
@@ -287,7 +307,9 @@ def request(handler, method, path, body=None, *, database_path=None):
         joins = 'FROM question_versions v JOIN questions q ON q.id=v.question_id LEFT JOIN question_access_labels a ON a.version_id=v.id '
         total = db.execute('SELECT count(*) ' + joins + where, args).fetchone()[0]
         identities = db.execute('SELECT v.id ' + joins + where + ' ORDER BY q.grade_id,v.id LIMIT 40 OFFSET ?', args + ((page - 1) * 40,)).fetchall()
-        return {**inventory(db), 'items': [item_view(db, version(db, r[0])) for r in identities], 'page': page, 'pageSize': 40, 'total': total}, 200
+        ids=[r[0]for r in identities];selected=versions(db,ids)if ids else{}
+        labels={r['version_id']:r for r in db.execute('SELECT *FROM question_access_labels WHERE version_id IN(SELECT value FROM json_each(?))',(packed(ids),))}if ids else{}
+        return {**inventory(db), 'items': [item_view(db,selected[vid],label=labels.get(vid))for vid in ids], 'page': page, 'pageSize': 40, 'total': total}, 200
 
 
 def dispatch(handler, database_path):

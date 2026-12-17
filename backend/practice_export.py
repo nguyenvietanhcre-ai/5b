@@ -8,6 +8,8 @@ from .schema_capabilities import schema_probe
 import base64,hashlib,json,re
 from pathlib import Path
 from . import platform_api as api
+from .question_source_batch import SourceBatch,normalized
+from .read_memo import Rows
 
 SCHEMA = [
  "CREATE TABLE IF NOT EXISTS practice_export_codes(code TEXT PRIMARY KEY,provider TEXT NOT NULL CHECK(provider IN ('main','pilot')),version_id INTEGER NOT NULL,revision INTEGER NOT NULL,payload_sha256 TEXT NOT NULL,payload_json TEXT NOT NULL,created_at TEXT NOT NULL)",
@@ -47,7 +49,46 @@ def legacy_refs(value):
     for v in value.values():result|=legacy_refs(v)
     return result
 
-def snapshot_item(db,attempt,row,provider,frontend):
+class SnapshotBatch(SourceBatch):
+    """Only the selected owned paper; no permission or source cache is shared."""
+    EXTRA={
+        'SELECT v.payload_json FROM local_lesson_pins p JOIN local_lesson_versions v ON v.content_key=p.content_key AND v.revision=p.lesson_revision WHERE p.version_id=?':'p.version_id',
+        'SELECT m.* FROM media_assets m JOIN question_assets a ON a.asset_id=m.id WHERE a.question_version_id=?':'a.question_version_id',
+    }
+    def __init__(self,db,attempt,rows):
+        self.export_ids={row['id']for row in rows};preloaded={}
+        for row in rows:
+            value=dict(row);value['options_json']=row['canonical_options'];value['topic']=row['topic_title'];preloaded[row['id']]=value
+        super().__init__(db,self.export_ids,preloaded_versions=preloaded)
+        self.exam_id=attempt['exam_id'];self.pins={};self.pin_description=None
+        if exists(db,'practice_exam_items'):
+            cursor=db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(self.exam_id,));self.pin_description=cursor.description
+            self.pins={row['position']:row for row in cursor}
+    def execute(self,sql,parameters=()):
+        clean=normalized(sql);params=tuple(parameters)
+        if clean=='SELECT * FROM practice_exam_items WHERE exam_id=? AND position=?'and len(params)==2 and params[0]==self.exam_id:
+            row=self.pins.get(params[1]);return Rows([row]if row else[],self.pin_description)
+        if clean in self.EXTRA and len(params)==1 and params[0]in self.export_ids:
+            groups=self._load(clean,self.EXTRA[clean],self.export_ids);rows,desc=groups.get(params[0],groups[None]);return Rows(rows,desc)
+        return super().execute(sql,parameters)
+    def encoded_assets(self,hashes):
+        hashes=sorted(set(hashes));encoded={}
+        if not hashes or not exists(self.db,'local_lesson_assets'):return encoded
+        sizes=list(self.db.execute('SELECT sha256,length(payload) bytes FROM local_lesson_assets WHERE sha256 IN(SELECT value FROM json_each(?))',(packed(hashes),)))
+        buckets=[];current=[];size=0
+        for row in sizes:
+            if current and(size+row['bytes']>4*1024*1024 or len(current)>=50):buckets.append(current);current=[];size=0
+            current.append(row['sha256']);size+=row['bytes']
+        if current:buckets.append(current)
+        # Each cursor holds at most a small byte bucket (or one oversized asset).
+        # Encoded strings become the actual per-question snapshot payloads.
+        for bucket in buckets:
+            for row in self.db.execute('SELECT sha256,mime,payload FROM local_lesson_assets WHERE sha256 IN(SELECT value FROM json_each(?))',(packed(bucket),)):
+                encoded[row['sha256']]={'mime':row['mime'],'data':base64.b64encode(bytes(row['payload'])).decode()}
+        return encoded
+
+
+def snapshot_item(db,attempt,row,provider,frontend,*,with_assets=True):
     rule=json.loads(row['grading_rule_json']);prompt=json.loads(row['prompt_json']);steps=json.loads(row['solution_steps_json']);hints=json.loads(row['hints_json'])
     from .answers import response_mode
     pin=None
@@ -58,7 +99,7 @@ def snapshot_item(db,attempt,row,provider,frontend):
     native=cdnc_info(db,row['id'])
     if native is not None:
         from .cdnc_answers import answer_text
-        public={};cdnc_annotate(db,row['id'],public,submitted=False)
+        public={};cdnc_annotate(db,row['id'],public,submitted=False,include_diagrams=False)
         payload.update({k:public[k]for k in ('answerFields','answerGroups','webPracticeMode','originalQuestionType')if k in public})
         payload.update(answer=answer_text(rule),pdfLayout=native.get('pdfLayout',{}),nativeSummary=native.get('summary',native.get('nativeSummary','')),lesson=cdnc_lesson(db,row['id']))
     if exists(db,'local_lesson_pins'):
@@ -75,7 +116,18 @@ def snapshot_item(db,attempt,row,provider,frontend):
         from .sgk_free_bank import aligned_option_display
         payload['options']=aligned_option_display(meta,payload['options'])
         if sgk['image_sha']:prompt.append({'type':'media','sha256':sgk['image_sha'],'alt':'Hình minh họa theo dữ kiện câu hỏi'})
+    if with_assets:attach_assets(db,payload,row,frontend)
+    return payload
+
+
+def attach_assets(db,payload,row,frontend,*,encoded=None):
+    from .curriculum_samples import export_asset
+    from .sgk_free_bank import export_asset as sgk_asset
+    from .cdnc_bank import export_asset as cdnc_asset
+    prompt,steps,hints=payload['prompt'],payload['steps'],payload['thinking']
     for sha in media_keys([prompt,steps,hints,payload['lesson']]):
+        if encoded is not None and sha in encoded:
+            payload['assets'][sha]=dict(encoded[sha]);continue
         asset=db.execute('SELECT mime,payload FROM local_lesson_assets WHERE sha256=?',(sha,)).fetchone() if exists(db,'local_lesson_assets') else None
         if not asset:asset=export_asset(db,row['id'],sha)
         if not asset:asset=sgk_asset(db,row['id'],sha)
@@ -98,6 +150,15 @@ def identity(payload):
     digest=hashlib.sha256(packed(value).encode()).digest()
     short=base64.b32encode(digest[:8]).decode()[:12]
     return '5B-'+('P' if payload['provider']=='pilot' else 'M')+'-'+'-'.join(short[i:i+4] for i in range(0,12,4)),hashlib.sha256(packed(value).encode()).hexdigest()
+
+
+def snapshot_items(db,attempt,rows,provider,frontend):
+    source=SnapshotBatch(db,attempt,rows)
+    payloads=[snapshot_item(source,attempt,row,provider,frontend,with_assets=False)for row in rows]
+    hashes=set().union(*(media_keys([p['prompt'],p['steps'],p['thinking'],p['lesson']])for p in payloads))
+    encoded=source.encoded_assets(hashes)
+    for row,payload in zip(rows,payloads):attach_assets(source,payload,row,frontend,encoded=encoded)
+    return payloads
 
 def can_read(db,session,row):
     sid=session['student_id']
@@ -146,19 +207,20 @@ def export_pdf(db,session,body,*,provider,frontend):
     if provider=='pilot':
         practice=any(exists(db,table) and db.execute('SELECT 1 FROM '+table+' WHERE student_id=? AND exam_id=?',(session['student_id'],attempt['exam_id'])).fetchone() for table in ['practice_requests','pilot_requests'])
         if not practice:raise api.APIError('Bài này không phải đề luyện tập đã xuất cho tài khoản.',403)
-    rows=db.execute('SELECT i.position,i.options_json,v.*,q.question_code,t.title topic_title FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(attempt['exam_id'],)).fetchall()
+    rows=db.execute('SELECT i.position,i.options_json,v.*,v.options_json canonical_options,q.grade_id,q.topic_id,q.question_code,t.title topic_title FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(attempt['exam_id'],)).fetchall()
     if not rows:raise api.APIError('Bài luyện tập chưa có câu hỏi để in.',409)
     questions=[]
-    for row in rows:
-        payload=snapshot_item(db,attempt,row,provider,frontend);code,digest=identity(payload)
+    for row,payload in zip(rows,snapshot_items(db,attempt,rows,provider,frontend)):
+        code,digest=identity(payload)
         questions.append({'code':code,'position':row['position'],'payload':payload,'digest':digest})
     questions.sort(key=lambda item: {'choice':0,'typed':1}.get(item['payload']['responseMode'],2))
     from .practice_pdf import render_pdf
     pdf=render_pdf({'title':attempt['title'],'examCode':attempt['exam_code'],'grade':attempt['grade_level'],'questions':questions},include_solutions=include,frontend=Path(frontend))
     # Mapping is additive and contains only existing immutable version snapshots.
+    known=dict(db.execute('SELECT code,payload_sha256 FROM practice_export_codes WHERE code IN(SELECT value FROM json_each(?))',(packed([item['code']for item in questions]),)))
     for item in questions:
-        old=db.execute('SELECT payload_sha256 FROM practice_export_codes WHERE code=?',(item['code'],)).fetchone()
-        if old and old[0]!=item['digest']:raise api.APIError('Mã câu hỏi xung đột; chưa thể tải đề.',409)
+        if item['code']in known and known[item['code']]!=item['digest']:raise api.APIError('Mã câu hỏi xung đột; chưa thể tải đề.',409)
+        known[item['code']]=item['digest']
         db.execute('INSERT OR IGNORE INTO practice_export_codes VALUES (?,?,?,?,?,?,?)',(item['code'],provider,item['payload']['versionId'],item['payload']['revision'],item['digest'],packed(item['payload']),api.stamp()))
         db.execute('INSERT OR IGNORE INTO practice_export_rights VALUES (?,?,?,?)',(session['student_id'],item['code'],attempt['exam_id'],api.stamp()))
     filename='5BMath-'+re.sub(r'[^A-Za-z0-9_-]','-',attempt['exam_code'])+('-co-loi-giai' if include else '-de-in')+'.pdf'

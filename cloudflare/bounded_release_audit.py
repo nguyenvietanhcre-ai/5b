@@ -128,8 +128,11 @@ def compare(database,release_id,*,max_rows=MAX_ROWS):
         while index<len(names)and index-started_index<32 and processed<max_rows and(processed==0 or time.monotonic()<deadline):
             name=names[index];old=before['tables'][name]
             if not state['current']:
-                from backend.schema_capabilities import schema_probe
-                if not schema_probe(Connection(database),name,'table').fetchone():
+                # A release comparison follows schema-changing operations and
+                # must inspect actual storage, never a prior startup snapshot.
+                # This is an explicit operator audit, outside page/API reads.
+                present=any(r['schema']=='main'and r['name']==name and r['type']in('table','virtual','shadow')for r in Connection(database).execute("PRAGMA table_list('"+name.replace("'","''")+"')"))
+                if not present:
                     if name in audit.RETIRED_EMPTY and old['rowCount']==0:state['retired'].append(name)
                     else:state['missing'][name]='table missing'
                     index+=1;continue

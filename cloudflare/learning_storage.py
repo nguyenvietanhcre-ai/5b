@@ -51,8 +51,8 @@ def rewrite(statement, parameters=()):
     if metadata:
         # Missing optional tables must never resolve to a table in main.
         sql=re.sub(r"(?i)(\b(?:name|tbl_name)\s*=\s*)'([^']*)'",lambda m:m[1]+"'"+(m[2] if m[2].startswith(PREFIX) else PREFIX+m[2])+"'",sql)
-        if len(values)==1 and isinstance(values[0],str) and re.search(r'(?i)\b(?:name|tbl_name)\s*=\s*\?',statement):
-            value=values[0];values=(value if value.startswith(PREFIX) else PREFIX+value,)
+        if len(values)in(1,2) and isinstance(values[0],str) and re.search(r'(?i)\bWHERE\s+(?:name|tbl_name)\s*=\s*\?',statement):
+            value=values[0];values=(value if value.startswith(PREFIX) else PREFIX+value,*values[1:])
     return sql, values
 
 

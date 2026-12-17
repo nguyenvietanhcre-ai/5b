@@ -42,6 +42,28 @@ def _membership(db, session, *, include_trial=True):
     return 'VIP+' if include_trial and by_account(db,aid) else 'Free'
 
 
+def memberships(db,sessions,*,include_trial=True):
+    """Batch current rights for a visible roster, confined to this SQL snapshot."""
+    from .platform_api import packed
+    sessions=list(sessions);ids=list({s['account_id']for s in sessions})
+    if not ids:return{}
+    now_at=stamp();selected=packed(ids)
+    accounts={r['id']:r for r in db.execute('SELECT a.id,a.vip_expires_at,a.vip_plus_expires_at,EXISTS(SELECT 1 FROM access_entitlements e WHERE e.account_id=a.id AND e.starts_at<=?AND(e.ends_at IS NULL OR e.ends_at>?)) internal FROM accounts a WHERE a.id IN(SELECT value FROM json_each(?))',(now_at,now_at,selected))}
+    bonus={}
+    for aid,tier in db.execute('SELECT account_id,tier FROM child_referral_periods WHERE account_id IN(SELECT value FROM json_each(?))AND starts_at<=?AND ends_at>? UNION ALL SELECT s.account_id,r.tier FROM family_referral_rewards_v4 r JOIN students s ON s.id=r.student_id WHERE s.account_id IN(SELECT value FROM json_each(?))AND r.revoked_at IS NULL AND r.starts_at<=?AND r.ends_at>?',(selected,now_at,now_at,selected,now_at,now_at)):
+        if bonus.get(aid)!='VIP+':bonus[aid]=tier
+    trials=set()
+    if include_trial:
+        from .signup_trials import installed
+        if installed(db):trials={r[0]for r in db.execute("SELECT s.account_id FROM family_signup_trials_v1 t JOIN students s ON s.id=t.student_id JOIN accounts a ON a.id=s.account_id WHERE s.account_id IN(SELECT value FROM json_each(?))AND t.starts_at<=?AND t.ends_at>?AND s.status='active'AND a.status='active'",(selected,now_at,now_at))}
+    result={}
+    for aid in ids:
+        a=accounts.get(aid)
+        if a is None:raise APIError('Tài khoản không còn hoạt động.',401)
+        result[aid]='SVip'if a['internal']else'VIP+'if(a['vip_plus_expires_at']or'')>now_at or bonus.get(aid)=='VIP+'else'VIP'if(a['vip_expires_at']or'')>now_at or bonus.get(aid)=='VIP'else'VIP+'if aid in trials else'Free'
+    return result
+
+
 def usage(db, session):
     from .system_settings import settings
     day = now().astimezone(VN).date().isoformat()

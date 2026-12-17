@@ -90,6 +90,21 @@ def lesson_video(presentation, legacy):
     return video_preview(legacy)
 
 
+def staff_bunny_videos(db, entries):
+    """Only upload status columns for the lesson rows currently displayed."""
+    import json
+    entries=list(entries)
+    ids=list({ref['uploadId'] for _,_,presentation in entries if (ref:=bunny_reference(presentation))})
+    rows={r['id']:r for r in db.execute('SELECT id,provider,lesson_key,state,duration_seconds FROM bunny_stream_uploads WHERE id IN(SELECT value FROM json_each(?)) AND video_guid IS NOT NULL',(json.dumps(ids),))}if ids else{}
+    result={}
+    for provider,key,presentation in entries:
+        ref=bunny_reference(presentation)
+        if not ref:result[provider,key]=None;continue
+        row=rows.get(ref['uploadId'])
+        result[provider,key]=({'uploadId':row['id'],'status':row['state'],'durationSeconds':row['duration_seconds']}if row and row['provider']==provider and row['lesson_key']==key else {'uploadId':ref['uploadId'],'status':'failed','durationSeconds':0})
+    return result
+
+
 def staff_bunny_video(db, presentation, provider, key):
     from .bunny_stream import registered
     ref = bunny_reference(presentation)

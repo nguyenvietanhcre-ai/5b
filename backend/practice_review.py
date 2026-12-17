@@ -30,10 +30,11 @@ def main_perfect(db,sid,eid):
     root=root_id(db,eid)
     rows=db.execute("SELECT a.* FROM exam_attempts a LEFT JOIN study_retakes r ON r.exam_id=a.exam_id WHERE a.student_id=?AND a.status='submitted'AND COALESCE(r.root_exam_id,a.exam_id)=?",(sid,root)).fetchall()
     has_ai=schema_probe(db,'practice_ai_jobs').fetchone()
+    ai_attempts={r[0]for r in db.execute("SELECT DISTINCT attempt_id FROM practice_ai_jobs WHERE provider='main'AND attempt_id IN(SELECT CAST(value AS TEXT)FROM json_each(?))",(api.packed([r['id']for r in rows]),))}if has_ai else set()
     for r in rows:
         if r['total_points']and r['earned_points']>=r['total_points']:
-            if not has_ai or not db.execute("SELECT 1 FROM practice_ai_jobs WHERE provider='main'AND attempt_id=?",(str(r['id']),)).fetchone():return True
-        if has_ai and db.execute("SELECT 1 FROM practice_ai_jobs WHERE provider='main'AND attempt_id=?",(str(r['id']),)).fetchone():
+            if str(r['id'])not in ai_attempts:return True
+        if str(r['id'])in ai_attempts:
             value=api.exam_view(db,api.owned_attempt(db,{'student_id':sid},r['exam_id']))
             if value.get('score')is not None and value['score']>=10:return True
     return False
@@ -59,11 +60,15 @@ def school_retake(db,session,key,body):
     snapshot=json.loads(row['snapshot'])
     from .question_feedback import exclusions
     versions,cores=exclusions(db)
+    school_keys=api.packed([str(q['id'])+':'+str(q.get('revision',1))for q in snapshot['questions']])
+    blocked={r[0]for r in db.execute("SELECT source_key FROM question_withdrawals_v1 WHERE source_kind='school'AND source_key IN(SELECT value FROM json_each(?))",(school_keys,))}
+    selected=api.packed([q['sourceVersionId']for q in snapshot['questions']if q.get('sourceVersionId')])
+    facts={r['id']:r for r in db.execute('SELECT id,question_id,status FROM question_versions WHERE id IN(SELECT value FROM json_each(?))',(selected,))}
     for q in snapshot['questions']:
-        if db.execute("SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='school'AND source_key=?",(str(q['id'])+':'+str(q.get('revision',1)),)).fetchone():raise api.APIError('Câu trong đề đang được kiểm tra; kết quả cũ vẫn được giữ.',409)
+        if str(q['id'])+':'+str(q.get('revision',1))in blocked:raise api.APIError('Câu trong đề đang được kiểm tra; kết quả cũ vẫn được giữ.',409)
         vid=q.get('sourceVersionId')
         if vid:
-            version=db.execute('SELECT question_id,status FROM question_versions WHERE id=?',(vid,)).fetchone()
+            version=facts.get(vid)
             if not version or version['status']!='published' or vid in versions or version['question_id']in cores:raise api.APIError('Câu trong đề đang được kiểm tra; kết quả cũ vẫn được giữ.',409)
     new=secrets.token_hex(16);due=api.stamp(api.now()+timedelta(minutes=snapshot['duration']))
     db.execute('INSERT INTO school_exam_attempts(id,student_id,request_key,paper_id,snapshot,answers,created_at,due_at)VALUES(?,?,?,?,?,?,?,?)',(new,sid,'retake:'+request,row['paper_id'],row['snapshot'],api.packed(['']*len(snapshot['questions'])),api.stamp(),due))

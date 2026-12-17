@@ -74,22 +74,14 @@ def fresh_versions(db, student_id, versions, distinct=True, identity_index=None)
     seen = set()
     historical = list(db.execute('SELECT DISTINCT i.question_version_id FROM exam_attempts a JOIN exam_items i ON i.exam_id=a.exam_id WHERE a.student_id=?', (student_id,)))
     if exists(db,'cdnc_question_versions_v1')and exists(db,'school_exam_attempts'):
-        for (snapshot,)in db.execute('SELECT snapshot FROM school_exam_attempts WHERE student_id=?',(student_id,)):
-            for question in json.loads(snapshot).get('questions',[]):
-                vid=question.get('sourceVersionId')
-                if type(vid)is int and vid>0:historical.append((vid,))
-    cache = dict(identity_index or {})
-    cache.update(keys_many(db,[vid for vid in list(versions)+[r[0] for r in historical] if vid not in cache]))
-    for row in historical:
-        seen.update(cache.get(row[0],()))
+        historical.extend(db.execute("SELECT DISTINCT json_extract(q.value,'$.sourceVersionId')FROM school_exam_attempts a JOIN json_each(a.snapshot,'$.questions')q WHERE a.student_id=?AND json_type(q.value,'$.sourceVersionId')='integer'AND json_extract(q.value,'$.sourceVersionId')>0",(student_id,)))
     # This store may also have allocated scheduled events from the same bank.
     if exists(db, 'learning_event_attempts'):
-        for row in db.execute('SELECT DISTINCT e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=?', (student_id,)):
-            for item in json.loads(row[0]).get('questions', []):
-                if item.get('sourceKey', '').startswith('version:'):
-                    vid = int(item['sourceKey'].split(':')[1])
-                    if vid not in cache:cache[vid]=keys(db,vid)
-                    seen.update(cache[vid])
+        for row in db.execute("SELECT DISTINCT json_extract(q.value,'$.sourceKey')FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id JOIN json_each(e.snapshot_json,'$.questions')q WHERE a.student_id=?AND json_extract(q.value,'$.sourceKey')GLOB'version:*'",(student_id,)):
+            historical.append((int(row[0].split(':')[1]),))
+    cache=dict(identity_index or{})
+    cache.update(keys_many(db,[vid for vid in list(versions)+[r[0]for r in historical]if vid not in cache]))
+    for row in historical:seen.update(cache.get(row[0],()))
     retained = []
     for vid in versions:
         identity = cache.get(vid,())

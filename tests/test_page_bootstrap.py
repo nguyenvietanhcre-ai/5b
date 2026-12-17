@@ -17,7 +17,12 @@ class PageBootstrapTests(unittest.TestCase):
         old=self.client.call('session?view=study')
         self.assertEqual(value['snapshot']['personalSummary']['study'],old['personalSummary']['study'])
         self.assertEqual(value['snapshot']['personalSummary']['continueStudy'],old['personalSummary']['continueStudy'])
-        self.assertEqual(value['initialReads']['member-entitlements'],self.client.call('member-entitlements'))
+        self.assertNotIn('member-entitlements',value['initialReads'])
+        balance=self.client.call('member-entitlements?view=balance')
+        self.assertNotIn('sourceCounts',balance)
+        self.assertEqual(value['initialReads']['member-entitlements?view=balance']['balances'],balance['balances'])
+        self.assertNotIn('sourceCounts',value['initialReads']['member-entitlements?view=balance'])
+        self.assertEqual(balance['balances'],self.client.call('member-entitlements')['balances'])
         self.assertEqual(value['initialReads']['personal/notifications'],self.client.call('personal/notifications'))
 
     def test_view_cannot_select_another_principal_and_missing_auth_has_no_private_seed(self):

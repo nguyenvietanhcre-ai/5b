@@ -23,8 +23,8 @@ def dispatch(handler, method, path, body):
             settings = dict(db.execute('SELECT reports_enabled,last_error,last_tick,quota_json,quota_at FROM mail_settings WHERE id=1').fetchone())
             settings['quota'] = json.loads(settings.pop('quota_json') or 'null')
             families = [dict(r) for r in db.execute('SELECT f.id,f.email,p.display_name name,coalesce(r.opted_in,0) optedIn,r.email confirmedEmail,r.confirmed_at confirmedAt FROM family_accounts f JOIN family_parent_profiles p ON p.family_id=f.id LEFT JOIN mail_recipients r ON r.family_id=f.id WHERE f.status=\'active\' ORDER BY f.id DESC LIMIT 500')]
-            for family in families:
-                family['eligibleChildren'] = len(reports.eligible(db, family['id'], family['email']))
+            eligible=reports.eligible_many(db,{f['id']:f['email']for f in families},counts=True)
+            for family in families:family['eligibleChildren']=eligible[family['id']]
             jobs = [dict(r) for r in db.execute('SELECT id,kind,family_id,recipient,state,created_at,attempted_at,provider_id,error FROM mail_outbox ORDER BY created_at DESC LIMIT 150')]
             counts = [dict(r) for r in db.execute('SELECT kind,state,count(*) total FROM mail_outbox GROUP BY kind,state')]
             snapshots = [dict(r) for r in db.execute('SELECT id,family_id,week,state,comment,snapshot_json FROM mail_reports ORDER BY week DESC,family_id LIMIT 150')]

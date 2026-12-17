@@ -149,6 +149,24 @@ def amount_left(balances, sku):
     return balances[PACKS[sku]['unit'] + 'Remaining']
 
 
+def balances(db,student_ids,native_db=None):
+    """Visible legacy balances in one batch; None means that profile needs audit."""
+    ids=set(student_ids);totals={sid:{QUESTIONS:0,EXAMS:0}for sid in ids}
+    if not ids:return{}
+    bad=set()
+    if enabled(db):
+        selected=api.packed(sorted(ids))
+        for sid,sku,count in db.execute("SELECT g.student_id,g.sku,SUM(g.quantity)FROM purchased_credit_grants g JOIN family_cart_product_order_items i ON i.id=g.source_line_id JOIN family_cart_orders o ON o.id=i.order_id WHERE g.student_id IN(SELECT value FROM json_each(?))AND o.status='paid'GROUP BY g.student_id,g.sku",(selected,)):totals[sid][sku]=count
+        bindings=dict(db.execute('SELECT student_id,store_key FROM purchased_credit_native_bindings WHERE student_id IN(SELECT value FROM json_each(?))',(selected,)))
+        native_key=store_key(native_db)if bindings else None;bad={sid for sid,key in bindings.items()if key!=native_key}
+        main_key=store_key(db)
+        for source,chosen in((db,ids),(native_db,set(bindings)-bad)):
+            if source is None or not chosen:continue
+            for sid,sku,spent in source.execute('SELECT bank_student_id,sku,SUM(quantity)FROM purchased_credit_usage WHERE bank_key=?AND bank_student_id IN(SELECT value FROM json_each(?))GROUP BY bank_student_id,sku',(main_key,api.packed(sorted(chosen)))):totals[sid][sku]-=spent
+        bad.update(sid for sid,value in totals.items()if min(value.values())<0)
+    return{sid:None if sid in bad else{'questionsRemaining':value[QUESTIONS],'examsRemaining':value[EXAMS],'expiresAt':None}for sid,value in totals.items()}
+
+
 def allocation(sku, balances, question_keys):
     quantity = len(question_keys) if sku == QUESTIONS else 1
     remaining = amount_left(balances, sku)
@@ -231,6 +249,27 @@ def main_inventory(db, session, grade):
             if key not in chosen or revision>chosen[key][0]:chosen[key]=(revision,vid)
     counts=[sum(1 for level,qid in chosen if level==n)for n in (1,2,3,4)]
     return sum(counts),max(counts,default=0)
+
+
+def display_catalogue(db,session,local_pilot=None,*,tier=None,values=None):
+    """Prices/policy and visible balance; stock is checked when adding a line."""
+    from .learning_update import membership
+    from .content_retirement import retired
+    from .system_settings import settings
+    from sqlite3 import Error
+    grade=session.get('grade')or api.grade_for_student(db,session['student_id'],session['birth_year'])
+    tier=tier or membership(db,session);available=enabled(db)and settings(db)['practice_open']
+    if values is None:
+        try:
+            with native_connection(local_pilot)as source:values=balance(db,session['student_id'],source)
+        except(api.APIError,Error,OSError):values={'questionsRemaining':None,'examsRemaining':None,'expiresAt':None}
+    products=[]
+    for sku,pack in PACKS.items():
+        kind=NEW_KINDS.get(sku)
+        permitted=(tier in('VIP','VIP+','SVip')and(kind not in('question_thinking','exam_school')or tier in('VIP+','SVip'))and(kind!='exam_school'or grade==5))if kind else(local_pilot is not None or not retired(db,grade))
+        products.append({**pack,'grade':grade,'provider':'membership-v1'if kind else'pilot'if local_pilot else'main','eligible':bool(available and permitted),'eligibleCounts':[],
+                         'scopeLabel':'Theo quyền của hồ sơ con.','sourceQuestionCount':None,'reason':''if available and permitted else'Cần gói phù hợp để sử dụng sản phẩm này.'})
+    return{**values,'available':bool(available),'products':products}
 
 
 def catalogue(db, session, local_pilot=None, *, native_db=None):

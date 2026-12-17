@@ -20,13 +20,15 @@ def schema_probe(db,name,kind=None):
     relations=capabilities() if callable(capabilities) else None
     if relations is not None:
         relation=relations.get(name)
+        # Runtime-owned Cloudflare metadata is also present in the startup
+        # snapshot. Unknown missing names remain live, including external test
+        # fixtures and metadata created by a release operation after startup.
+        if relation is None and name not in RELATIONS and callable(getattr(db,'committed_structure',None)):
+            return db.execute('SELECT 1 FROM sqlite_master WHERE name=?'+(' AND type=?'if kind else''),(name,kind)if kind else(name,))
         found=relation is not None
         if kind=='view':found=relation=='view'
         elif kind=='table':found=relation in ('table','virtual','shadow')
         return Rows([(1,)]if found else[],DESCRIPTION)
-    found=False
-    for row in db.execute("PRAGMA table_list('"+name+"')"):
-        if row[0]!='main' or row[1]!=name:continue
-        found=kind is None or(row[2]=='view'if kind=='view'else row[2]in('table','virtual','shadow'))
-        if found:break
-    return Rows([(1,)]if found else[],DESCRIPTION)
+    # Raw/autocommit callers stay live. Query structure only, never user rows.
+    sql='SELECT 1 FROM sqlite_master WHERE name=?'+(' AND type=?'if kind else" AND type IN('table','view')")
+    return db.execute(sql,(name,kind)if kind else(name,))

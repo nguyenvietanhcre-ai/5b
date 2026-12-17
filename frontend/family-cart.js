@@ -734,7 +734,7 @@
         const request=(path,body)=>PlatformAPI.request(path,body,{owner,expectedCsrf:csrf,expectedFamilyContext:context});
         let pending=null;
         async function load(){
-            const result=await request('member-entitlements');if(!same())return;
+            const result=await request(options.export?'member-entitlements':'member-entitlements?view=balance');if(!same())return;
             panel.innerHTML=entitlementMarkup(result);
             if(options.onData)options.onData(result);
             if(!options.export)return;

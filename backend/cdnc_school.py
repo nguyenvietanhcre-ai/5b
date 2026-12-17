@@ -6,6 +6,12 @@ from pathlib import Path
 from . import platform_api as api
 
 SLUGS={'AMS':'ha-noi-amsterdam','ARC_NC':'archimedes','CG':'cau-giay','CNN':'ngoai-ngu','LTV':'luong-the-vinh','MC':'marie-curie','NTL':'nam-tu-liem','NSHN':'ngoi-sao','NTT':'nguyen-tat-thanh','TX':'thanh-xuan'}
+SOURCE_TAG=('cdnc-school-candidates',5,1)
+
+
+def public_candidates(db):
+    from .cdnc_bank import candidate_metadata
+    return candidate_metadata(db,5,all_variants=True)
 
 @lru_cache(maxsize=1)
 def configuration():
@@ -38,15 +44,14 @@ def match_slots(candidates,rng=None,*,identities=None):
     return assigned
 
 def candidate_infos(db,student_id=None):
-    from . import cdnc_bank as bank
-    infos={m['versionId']:m for m in bank.candidate_metadata(db,5,all_variants=True)}
+    from .practice_inventory_cache import get
+    infos={m['versionId']:m for m in get(db,SOURCE_TAG,lambda:public_candidates(db))}
     ids=list(infos)
     if student_id is not None:
         from .practice_exports import fresh_versions
         ids=fresh_versions(db,student_id,ids,distinct=False);seen=set();seen_sources=set()
-        for row in db.execute('SELECT snapshot FROM school_exam_attempts WHERE student_id=?',(student_id,)):
-            for q in json.loads(row['snapshot']).get('questions',[]):
-                if q.get('sourceVersionId'):seen.add(q['sourceVersionId']);seen_sources.add(q['id'])
+        for row in db.execute("SELECT json_extract(j.value,'$.sourceVersionId'),json_extract(j.value,'$.id') FROM school_exam_attempts a,json_each(a.snapshot,'$.questions')j WHERE a.student_id=?AND json_extract(j.value,'$.sourceVersionId')IS NOT NULL",(student_id,)):
+            if row[0]:seen.add(row[0]);seen_sources.add(row[1])
         ids=[v for v in ids if v not in seen and infos[v]['sourceQuestionId']not in seen_sources]
     return {v:infos[v]for v in ids}
 

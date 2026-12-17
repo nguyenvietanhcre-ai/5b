@@ -348,10 +348,13 @@ def source_questions(db, source, grade):
     elif source.get('type')=='versions':
         ids=source.get('ids')
         if not isinstance(ids,list) or not 1<=len(ids)<=50 or any(type(i)is not int or i<1 for i in ids) or len(set(ids))!=len(ids):raise api.APIError('Chọn từ 1 đến 50 phiên bản câu hỏi khác nhau.')
+        selected=api.packed(ids)
+        versions={r['id']:r for r in db.execute("SELECT v.id,v.grading_rule_json,v.options_json,v.prompt_json,v.solution_steps_json,q.grade_id,q.question_code FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id IN(SELECT value FROM json_each(?))AND v.status='published'",(selected,))}
+        assets={r[0]for r in db.execute('SELECT DISTINCT question_version_id FROM question_assets WHERE question_version_id IN(SELECT value FROM json_each(?))',(selected,))}
         for n,identity in enumerate(ids,1):
-            q=db.execute('SELECT v.*,q.grade_id,q.question_code FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id=? AND v.status=\'published\'',(identity,)).fetchone()
+            q=versions.get(identity)
             if not q or q['grade_id']!=grade:raise api.APIError('Câu hỏi phải được phát hành và thuộc đúng khối.')
-            if db.execute('SELECT 1 FROM question_assets WHERE question_version_id=?',(identity,)).fetchone():
+            if identity in assets:
                 raise api.APIError('Câu có tài sản đính kèm cần nhập qua đề theo trường hoặc chuẩn bị nguồn hình được bảo vệ trước.',409)
             rule=json.loads(q['grading_rule_json']);options=json.loads(q['options_json'])
             result.append({'sourceKey':'version:'+str(identity),'label':'Câu '+str(n),'prompt':json.loads(q['prompt_json']),
@@ -359,8 +362,10 @@ def source_questions(db, source, grade):
                            'solution':json.loads(q['solution_steps_json']),'source':{'questionCode':q['question_code']}})
         origin={'type':'published-versions','ids':ids}
     else:raise api.APIError('Loại nguồn không hợp lệ.')
+    from .content_metadata import Batch
+    lookup=Batch(db,[q['sourceKey']for q in result])
     for q in result:
-        t=tag(db,q['sourceKey']);q.update(skills=json.loads(t['skills_json']),equivalenceKey=t['equivalence_key'],difficulty=t['difficulty'],
+        t=tag(lookup,q['sourceKey']);q.update(skills=json.loads(t['skills_json']),equivalenceKey=t['equivalence_key'],difficulty=t['difficulty'],
                                        visual=json.loads(t['visual_json']) if t['visual_json'] and grade in (1,2) else None,
                                        rubric=[{'id':'result','label':'Kết quả và lập luận','maxPoints':1}])
     return {'questions':result,'origin':origin,'equivalenceKey':''}
@@ -485,13 +490,15 @@ def attempt_view(db,a,staff=False):
     e=event(db,a['event_id']);spec=json.loads(e['snapshot_json'])
     released=bool(a['published_at'] and a['published_at']<=api.stamp() and a['earned'] is not None)
     if released:project_event(db,a)
-    questions=[]
+    questions=[];files={}
+    for row in db.execute('SELECT id,position,filename,mime FROM learning_event_files WHERE attempt_id=?',(a['id'],)):
+        files.setdefault(row['position'],[]).append(dict(row))
     for i,q in enumerate(spec['questions']):
         value={k:q[k] for k in ('sourceKey','label','prompt','mode','options','rubric')}
         value['position']=i
         if not a['first_attempt'] and q.get('visual'):value['visual']=q['visual']
         if released or staff:value.update(answer=q.get('answer'),solution=q.get('solution',[]),grading=q['grading'])
-        value['files']=[{k:r[k] for k in ('id','position','filename','mime')} for r in db.execute('SELECT * FROM learning_event_files WHERE attempt_id=? AND position=?',(a['id'],i))]
+        value['files']=files.get(i,[])
         questions.append(value)
     correction=db.execute('SELECT * FROM learning_correction_sessions WHERE event_id=?',(e['id'],)).fetchone()
     value={'id':a['id'],'eventId':a['event_id'],'title':e['title'],'kind':e['kind'],'questions':questions,'answers':json.loads(a['answers_json']),
@@ -540,7 +547,7 @@ def learner(db,session,method,path,body):
     if path in (BASE+'/notifications',BASE+'/notifications/read'):
         from .learning_insights import notifications
         if path.endswith('/read') and method=='POST':return notifications(db,session,body.get('keys'))
-        if path.endswith('/notifications') and method=='GET':return notifications(db,session)
+        if path.endswith('/notifications') and method=='GET':return notifications(db,session,finalize_due=False)
         raise api.APIError('Phương thức không hợp lệ.',405)
     if path==BASE+'/assistance' and method=='POST':
         if grade not in (1,2):raise api.APIError('Đồ dùng này dành cho lớp 1–2.',403)
@@ -559,12 +566,10 @@ def learner(db,session,method,path,body):
         return {'ok':True}
     if path==BASE and method=='GET':
         events=[]
-        for e in db.execute("SELECT * FROM learning_events WHERE grade=? AND status!='draft' ORDER BY month DESC,opens_at DESC LIMIT 100",(grade,)):
-            if e['kind']=='graded' and not db.execute('SELECT 1 FROM learning_event_roster WHERE event_id=? AND student_id=?',(e['id'],sid)).fetchone():continue
-            a=db.execute('SELECT * FROM learning_event_attempts WHERE event_id=? AND student_id=? AND first_attempt=1',(e['id'],sid)).fetchone()
+        for e in db.execute("SELECT e.*,a.id attempt_id,a.submitted_at,a.published_at,a.earned,a.first_attempt FROM(SELECT id,title,kind,month,opens_at,closes_at,results_at,duration_minutes,status,json_extract(review_json,'$.scope')scope FROM learning_events WHERE grade=?AND status!='draft'ORDER BY month DESC,opens_at DESC LIMIT 100)e LEFT JOIN learning_event_attempts a ON a.event_id=e.id AND a.student_id=?AND a.first_attempt=1 WHERE e.kind!='graded'OR EXISTS(SELECT 1 FROM learning_event_roster r WHERE r.event_id=e.id AND r.student_id=?)ORDER BY e.month DESC,e.opens_at DESC",(grade,sid,sid)):
             value={k:e[k] for k in ('id','title','kind','month','opens_at','closes_at','results_at','duration_minutes','status')}
-            value['attempt']=attempt_view(db,a) if a else None
-            value['scope']=json.loads(e['review_json']).get('scope','');events.append(value)
+            value['attempt']={'id':e['attempt_id'],'submittedAt':e['submitted_at'],'released':bool(e['published_at']and e['published_at']<=api.stamp()and e['earned']is not None),'first':bool(e['first_attempt'])}if e['attempt_id']else None
+            value['scope']=e['scope']or'';events.append(value)
         return {'events':events,'serverNow':api.stamp(),'grade':grade}
     match=re.fullmatch(BASE+r'/events/([a-f0-9]{32})/(start|leaderboard)',path)
     if match:
@@ -665,17 +670,36 @@ def mark(db,user,aid,body):
     return {'attempt':attempt_view(db,updated,True)}
 
 
+def editor_sources(db,*,papers=True):
+    data={'versions':[{'id':r['id'],'grade':r['grade_id'],'code':r['question_code'],'title':api.blocks_text(json.loads(r['prompt_json']))[:160]}for r in db.execute("SELECT v.id,q.grade_id,q.question_code,v.prompt_json FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.status='published' ORDER BY q.grade_id,v.id LIMIT 2000")]}
+    if papers:
+        from .school_catalogue import load,source_completeness
+        data['papers']=[{'id':p['paperVersionId'],'title':p['title'],'count':len(p['questions'])}for p in load(db)if source_completeness(p)['completeSource']]
+    return data
+
+
 def staff(db,user,method,path,body):
     admin=user['role']=='admin'
+    if path==STAFF+'/list'and method=='GET':
+        events=[dict(r)for r in db.execute('SELECT id,title,grade,month,status,opens_at,closes_at FROM learning_events'+(''if admin else' WHERE assessor_id=?')+' ORDER BY created_at DESC',()if admin else(user['id'],))]
+        return{'events':events,'admin':admin}
+    editor=re.fullmatch(STAFF+r'/editor-data/(skills|tag|event)',path)
+    if editor and method=='GET':
+        if not admin:raise api.APIError('Chỉ quản trị được cấu hình học liệu.',403)
+        data={'skills':[dict(r)for r in db.execute('SELECT id,title,grade FROM learning_skills ORDER BY grade,title')]}
+        if editor[1] in ('tag','event'):data.update(editor_sources(db,papers=editor[1]=='event'))
+        if editor[1]=='event':data['staff']=[{'id':r['id'],'name':r['full_name']}for r in db.execute("SELECT id,full_name FROM staff_users WHERE status='active'")]
+        return data
+    if path==STAFF+'/editor-metadata'and method=='GET':
+        if not admin:raise api.APIError('Chỉ quản trị được cấu hình học liệu.',403)
+        return{'skills':[public_skill(r)for r in db.execute('SELECT * FROM learning_skills ORDER BY grade,title')],'staff':[{'id':r['id'],'name':r['full_name']}for r in db.execute("SELECT id,full_name FROM staff_users WHERE status='active'")]}
     if path==STAFF and method=='GET':
         events=[dict(r) for r in db.execute('SELECT * FROM learning_events'+(''if admin else' WHERE assessor_id=?')+' ORDER BY created_at DESC',()if admin else(user['id'],))]
         return {'events':events,'skills':[public_skill(r) for r in db.execute('SELECT * FROM learning_skills ORDER BY grade,title')],
                 'staff':[{'id':r['id'],'name':r['full_name']} for r in db.execute("SELECT * FROM staff_users WHERE status='active'")] if admin else [],'admin':admin}
     if path==STAFF+'/sources' and method=='GET':
         if not admin:raise api.APIError('Chỉ quản trị được biên tập nguồn.',403)
-        from .school_catalogue import load,source_completeness
-        return {'papers':[{'id':p['paperVersionId'],'title':p['title'],'count':len(p['questions'])} for p in load(db) if source_completeness(p)['completeSource']],
-                'versions':[{'id':r['id'],'grade':r['grade_id'],'code':r['question_code'],'title':api.blocks_text(json.loads(r['prompt_json']))[:160]} for r in db.execute('SELECT v.id,q.grade_id,q.question_code,v.prompt_json FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.status=\'published\' ORDER BY q.grade_id,v.id LIMIT 2000')]}
+        return editor_sources(db)
     if path==STAFF+'/source-preview' and method=='POST':
         if not admin:raise api.APIError('Chỉ quản trị được biên tập nguồn.',403)
         return source_questions(db,body.get('source'),integer(body.get('grade'),1,5))
@@ -698,9 +722,9 @@ def staff(db,user,method,path,body):
             if match[2]=='roster':
                 ids=body.get('studentIds')
                 if not isinstance(ids,list) or len(ids)>2000 or any(type(i)is not int for i in ids):raise api.APIError('Danh sách học sinh không hợp lệ.')
-                for sid in ids:
-                    row=db.execute('SELECT a.birth_year FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?',(sid,)).fetchone()
-                    if not row or api.grade_for_student(db,sid,row['birth_year'])!=e['grade']:raise api.APIError('Danh sách phải gồm học sinh đúng khối.')
+                births=list(db.execute('SELECT s.id,a.birth_year FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id IN(SELECT value FROM json_each(?))',(api.packed(ids),)))
+                grades=api.grades_for_students(db,births)
+                if any(grades.get(sid)!=e['grade']for sid in ids):raise api.APIError('Danh sách phải gồm học sinh đúng khối.')
                 # Keep existing participants; removing purchased access is a separate action.
                 for sid in set(ids):db.execute('INSERT OR IGNORE INTO learning_event_roster VALUES(?,?)',(e['id'],sid))
                 return {'ok':True}

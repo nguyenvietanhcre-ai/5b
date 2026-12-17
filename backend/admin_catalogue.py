@@ -43,15 +43,23 @@ def summary(row):
 def question(db,identity):
     row=db.execute('SELECT v.id,v.status,v.difficulty,v.prompt_json,q.question_code,q.grade_id,v.options_json FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id=?',(identity,)).fetchone()
     if not row:return {'id':identity,'status':'missing','title':'Câu không còn trong kho'}
+    return question_summary(row)
+
+def question_summary(row):
     prompt=' '.join(str(b.get('text','')) for b in json.loads(row['prompt_json']) if isinstance(b,dict))
     return {'id':row['id'],'code':row['question_code'],'grade':row['grade_id'],'status':row['status'],'title':prompt[:300],
             'format':'Trắc nghiệm' if json.loads(row['options_json']) else 'Điền đáp án','difficulty':row['difficulty']}
+
+def questions(db,identities):
+    if not identities:return []
+    rows={r['id']:question_summary(r)for r in db.execute('SELECT v.id,v.status,v.difficulty,v.prompt_json,q.question_code,q.grade_id,v.options_json FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id IN(SELECT value FROM json_each(?))',(api.packed(identities),))}
+    return [rows.get(identity,{'id':identity,'status':'missing','title':'Câu không còn trong kho'})for identity in identities]
 
 def get_item(db,kind,identity):
     table,key=KINDS[kind];row=db.execute('SELECT * FROM '+table+' WHERE '+key+'=?',(identity,)).fetchone()
     if not row:raise api.APIError('Không tìm thấy nội dung.',404)
     result=summary(row)
-    if kind in ('products','sets'):result['questions']=[question(db,q) for q in result['questionIds']]
+    if kind in ('products','sets'):result['questions']=questions(db,result['questionIds'])
     return result
 
 def listing(db,kind,query):
@@ -69,7 +77,8 @@ def listing(db,kind,query):
     order='position,'+key if kind in ('series','videos') else 'title,'+key
     if q:
         matches=[row[key] for row in db.execute('SELECT '+key+',title FROM '+table+where+' ORDER BY '+order,args) if fold(q) in fold(row['title']+' '+str(row[key]))]
-        total=len(matches);rows=[summary(db.execute('SELECT * FROM '+table+' WHERE '+key+'=?',(identity,)).fetchone()) for identity in matches[(page-1)*25:page*25]]
+        total=len(matches);selected=matches[(page-1)*25:page*25]
+        rows=[summary(r)for r in db.execute('SELECT * FROM '+table+' WHERE '+key+' IN(SELECT value FROM json_each(?)) ORDER BY '+order,(api.packed(selected),))]if selected else[]
     else:
         total=db.execute('SELECT count(*) FROM '+table+where,args).fetchone()[0]
         rows=[summary(row) for row in db.execute('SELECT * FROM '+table+where+' ORDER BY '+order+' LIMIT 25 OFFSET ?',(*args,(page-1)*25))]
@@ -105,8 +114,9 @@ def save_item(db,user,kind,body):
         ids=body.get('questionIds',[])
         if not isinstance(ids,list) or len(ids)>100 or any(type(q) is not int or q<1 for q in ids) or len(set(ids))!=len(ids):raise api.APIError('Chọn tối đa 100 phiên bản câu, không trùng.')
         if values['published'] and not ids:raise api.APIError('Chọn câu hỏi trước khi phát hành.')
+        checks={r['id']:{'grade':r['grade_id'],'status':r['status']}for r in db.execute('SELECT v.id,q.grade_id,v.status FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id IN(SELECT value FROM json_each(?))',(api.packed(ids),))}if ids else{}
         for q in ids:
-            found=question(db,q)
+            found=checks.get(q,{})
             if found.get('grade')!=grade or (values['published'] and found['status']!='published'):raise api.APIError('Có câu không cùng khối hoặc chưa phát hành; lưu nháp để rà lại.')
         values.update(grade=grade,duration_minutes=minutes,question_version_ids_json=api.packed(ids))
         if kind=='products':values.update(description=text(body,'description',4000,True),price=integer(body.get('price'),1,10**12,'Giá bán'))
@@ -132,7 +142,8 @@ def question_list(db,query):
     q=query.get('q',[''])[0][:160]
     where=" FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE q.grade_id=? AND v.status='published' AND v.revision=(SELECT max(n.revision) FROM question_versions n WHERE n.question_id=q.id AND n.status='published') AND (instr(lower(q.question_code),lower(?))>0 OR instr(lower(v.prompt_json),lower(?))>0)"
     total=db.execute('SELECT count(*)'+where,(grade,q,q)).fetchone()[0]
-    return {'rows':[question(db,r[0]) for r in db.execute('SELECT v.id'+where+' ORDER BY q.question_code LIMIT 25 OFFSET ?',(grade,q,q,(page-1)*25))],'total':total,'page':page,'pageSize':25}
+    rows=db.execute('SELECT v.id,v.status,v.difficulty,v.prompt_json,q.question_code,q.grade_id,v.options_json'+where+' ORDER BY q.question_code LIMIT 25 OFFSET ?',(grade,q,q,(page-1)*25))
+    return {'rows':[question_summary(r)for r in rows],'total':total,'page':page,'pageSize':25}
 
 def move_item(db,user,kind,body):
     from .staff_api import audit

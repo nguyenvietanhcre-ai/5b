@@ -63,9 +63,18 @@ def student_view(db, student_id, clock_ms):
 
 def family_view(db, student_ids, clock_ms):
     day, start_ms, end_ms = _day_window(clock_ms)
+    student_ids=list(dict.fromkeys(student_ids));selected=api.packed(student_ids)
+    limits={(r[0],r[1]):r[2]for r in db.execute('SELECT student_id,game,daily_limit FROM child_game_limits WHERE student_id IN(SELECT value FROM json_each(?))',(selected,))}
+    used={(r[0],r[1]):r[2]for r in db.execute('SELECT admission.student_id,admission.game,count(DISTINCT admission.room_id)FROM game_claim_requests admission WHERE admission.student_id IN(SELECT value FROM json_each(?))AND admission.created_at>=?AND admission.created_at<?AND NOT EXISTS(SELECT 1 FROM game_claim_requests earlier WHERE earlier.student_id=admission.student_id AND earlier.game=admission.game AND earlier.room_id=admission.room_id AND earlier.created_at<?)GROUP BY admission.student_id,admission.game',(selected,start_ms,end_ms,start_ms))}
+    children=[]
+    for sid in student_ids:
+        games=[]
+        for game in VISIBLE_GAMES:
+            count,limit=used.get((sid,game),0),limits.get((sid,game))
+            games.append({'id':game,'label':GAMES[game],'limit':limit,'used':count,'remaining':None if limit is None else max(0,limit-count)})
+        children.append({'childId':sid,'games':games})
     return {**_clock_view(day, clock_ms, end_ms),
-            'children': [{'childId': student_id, 'games': _games(db, student_id, start_ms, end_ms)}
-                         for student_id in student_ids]}
+            'children':children}
 
 
 def save(db, student_id, values):

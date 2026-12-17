@@ -148,3 +148,37 @@ class NativeJourneyTests(unittest.TestCase):
             self.assertFalse(schema_probe(db,'private_main_only').fetchone())
             self.assertTrue(schema_probe(db,'family_accounts','table').fetchone())
         with api.connect(self.main)as db:self.assertTrue(schema_probe(db,'private_main_only','table').fetchone())
+
+    def test_nested_read_schema_does_not_survive_rolled_back_outer_ddl(self):
+        from backend.schema_capabilities import schema_probe
+        from backend.schema_registry import clear
+        clear();self.addCleanup(clear)
+        def readonly(name):
+            with api.connect(self.main)as db:
+                db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
+                return bool(schema_probe(db,name,'table').fetchone())
+        self.assertFalse(self.main.run(lambda:readonly('schema_transient')))
+        def rejected():
+            with api.connect(self.main,True)as db:db.execute('CREATE TABLE schema_transient(id INTEGER)')
+            self.assertTrue(readonly('schema_transient'))
+            raise ValueError('Synthetic outer rollback')
+        with self.assertRaises(ValueError):self.main.run(rejected)
+        def committed():
+            with api.connect(self.main,True)as db:db.execute('CREATE TABLE schema_other(id INTEGER)')
+        self.main.run(committed)
+        self.assertFalse(self.main.run(lambda:readonly('schema_transient')))
+        self.assertTrue(self.main.run(lambda:readonly('schema_other')))
+
+    def test_known_structure_refreshes_after_rollback_without_runtime_metadata_reads(self):
+        from backend.schema_capabilities import schema_probe
+        def exists():
+            with api.connect(self.main)as db:return bool(schema_probe(db,'family_accounts','table').fetchone())
+        self.assertTrue(exists());before=len(self.storage.statements)
+        for _ in range(20):self.assertTrue(exists())
+        self.assertFalse(any('sqlite_master'in s.lower()or'table_list'in s.lower()for s in self.storage.statements[before:]))
+        def rejected():
+            with api.connect(self.main,True)as db:db.execute('DROP TABLE family_accounts')
+            self.assertFalse(exists())
+            raise ValueError('Synthetic schema rollback')
+        with self.assertRaises(ValueError):self.main.run(rejected)
+        self.assertTrue(exists())

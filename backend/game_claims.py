@@ -38,7 +38,7 @@ def _close(db,row,status='finished'):
     db.execute('DELETE FROM game_claims WHERE student_id=? AND claim_id=?',(row['student_id'],row['claim_id']))
     db.execute('UPDATE game_claim_requests SET status=? WHERE student_id=? AND claim_id=?',(status,row['student_id'],row['claim_id']))
 
-def public(handler,db,row):
+def public(handler,db,row,*,summary=False):
     if row is None:return None
     value=json.loads(row['payload_json']);accessible=row['source_pool']==pool(handler,db,row['game'])
     result={'claimId':row['claim_id'],'game':row['game'],'playMode':row['play_mode'],'roomId':row['room_id'],
@@ -54,7 +54,7 @@ def public(handler,db,row):
         result['roomStatus']='playing' if event and event['status']=='open' and now(handler)<event['closes_at']*1000 else 'finished'
     elif row['game']!='duel':
         from .group_games import WAITING_MS
-        record=db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
+        record=db.execute("SELECT json_object('status',json_extract(payload_json,'$.status'),'hostId',json_extract(payload_json,'$.hostId'),'createdAt',json_extract(payload_json,'$.createdAt'))payload_json FROM group_game_rooms WHERE id=?",(row['room_id'],)).fetchone()if summary else db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
         if record:
             room=json.loads(record[0]);result['roomStatus']=room['status']
             result['waitingExpiresAt']=None if room.get('hostId') else room['createdAt']+WAITING_MS
@@ -66,7 +66,7 @@ def public(handler,db,row):
                 result['roomStatus']=room['status']
                 token=next((t for t,p in room['players'].items() if p['accountId']==row['account_id']),None)
                 if token:result['credentials']={'code':room['code'],'token':token}
-    if accessible and row['game']=='duel' and row['play_mode']=='bot':
+    if accessible and row['game']=='duel' and row['play_mode']=='bot'and not summary:
         result['botBattle']={**deepcopy(value['initial']),**deepcopy(value.get('state',{})),
             'id':row['claim_id'],'gameClaimId':row['claim_id'],'mode':'bot','botLevel':1,
             'grade':value['initial']['grade'],'questions':deepcopy(value['initial']['questions'])}
@@ -303,7 +303,40 @@ def checkpoint(handler,db,session,body,row):
     db.execute('UPDATE game_claims SET payload_json=?,updated_at=?,expires_at=? WHERE student_id=? AND claim_id=?',
         (api.packed(payload),clock,expires,session['student_id'],row['claim_id']))
 
+def peek_summary(handler,db,session):
+    """Banner facts only; game actions retain reconciliation/admission checks."""
+    sid=session['student_id']
+    row=db.execute("SELECT student_id,account_id,claim_id,game,play_mode,room_id,source_pool,expires_at,json_object('resumeUrl',json_extract(payload_json,'$.resumeUrl'),'code',json_extract(payload_json,'$.code'),'checkpointRevision',coalesce(json_extract(payload_json,'$.checkpointRevision'),0))payload_json FROM game_claims WHERE student_id=?",(sid,)).fetchone()
+    if row:
+        if row['game']=='duel'and row['play_mode']=='bot'and now(handler)>=row['expires_at']:return False,None
+        value=public(handler,db,row,summary=True)
+        return False,None if value.get('roomStatus')in('finished','cancelled','expired','left')else value
+    arena=arena_for(handler)
+    with arena.lock:
+        legacy=any(r['status']in ACTIVE and any(p['accountId']==session['account_id']for p in r['players'].values())for r in arena.rooms.values())
+    if legacy:return True,None
+    legacy=db.execute("SELECT 1 FROM group_game_rooms WHERE status IN('waiting','playing','intermission')AND EXISTS(SELECT 1 FROM json_each(payload_json,'$.players')WHERE json_extract(value,'$.studentId')=?AND json_extract(value,'$.forfeited')=0)LIMIT 1",(sid,)).fetchone()
+    return bool(legacy),None
+
+
+def read_summary(handler):
+    from .practice_bootstrap import reader,principal,identity
+    from .family_accounts import access_changed
+    with reader(handler)as db:
+        row,session=principal(handler,db)
+        if not session:raise api.APIError('Em hãy đăng nhập để tiếp tục.',401)
+        owner=identity(row,session);reconcile,value=peek_summary(handler,db,session)
+    if reconcile:return None
+    with reader(handler)as db:
+        row,session=principal(handler,db)
+        if identity(row,session)!=owner:raise access_changed('Phiên học vừa thay đổi.')
+    return{'claim':value},200
+
+
 def dispatch(handler,method,path,body):
+    if method=='GET'and path=='/api/v1/game-claim'and parse_qs(urlsplit(handler.path).query).get('view')==['summary']:
+        result=read_summary(handler)
+        if result is not None:return result
     with api.connect(handler.server.database_path,True) as db:
         session=api.read_session(handler,db)
         if not session:raise api.APIError('Em hãy đăng nhập để tiếp tục.',401)

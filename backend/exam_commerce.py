@@ -28,34 +28,39 @@ def sale_terms(db, session, slug):
 
 def content_key(db, payload):
     """Compare the same questions across versions, titles and catalogue entries."""
-    ids = payload.get('ids') if isinstance(payload, dict) else None
-    if (not isinstance(ids, list) or not 1 <= len(ids) <= 100 or
-            any(type(identity) is not int or not 1 <= identity < 2**63 for identity in ids)):
-        return None
-    rows = db.execute('SELECT id,question_id FROM question_versions WHERE id IN (' + ','.join('?' for _ in ids) + ')',
-                      ids).fetchall()
-    questions = sorted({row['question_id'] for row in rows})
-    if len(rows) != len(ids) or len(questions) != len(ids):
-        return None
-    return hashlib.sha256(api.packed(questions).encode()).hexdigest()
+    return content_keys(db,[payload])[0]
+
+
+def content_keys(db,payloads):
+    selected=[]
+    for payload in payloads:
+        ids=payload.get('ids')if isinstance(payload,dict)else None
+        selected.append(ids if isinstance(ids,list)and 1<=len(ids)<=100 and all(type(i)is int and 1<=i<2**63 for i in ids)else None)
+    all_ids=sorted({i for ids in selected if ids for i in ids})
+    versions=dict(db.execute('SELECT id,question_id FROM question_versions WHERE id IN(SELECT value FROM json_each(?))',(api.packed(all_ids),)))if all_ids else{}
+    result=[]
+    for ids in selected:
+        questions=sorted({versions[i]for i in ids if i in versions})if ids else[]
+        valid=ids and len(set(ids))==len(ids)and all(i in versions for i in ids)and len(questions)==len(ids)
+        result.append(hashlib.sha256(api.packed(questions).encode()).hexdigest()if valid else None)
+    return result
 
 
 def legacy_duplicate(db, account_id, slug, key, status, *, exclude_id=None):
     orders = db.execute("SELECT id,exam_product_slug,exam_payload_json FROM payment_orders WHERE account_id=? "
                         "AND purchase_type='exam' AND status=? AND family_cart_product_line_id IS NULL ",
                         (account_id, status))
+    payloads=[]
     for order in orders:
         if order['id'] == exclude_id:
             continue
         if order['exam_product_slug'] == slug:
             return True
         try:
-            previous = content_key(db, json.loads(order['exam_payload_json']))
+            payloads.append(json.loads(order['exam_payload_json']))
         except (ValueError, TypeError):
             continue
-        if key and key == previous:
-            return True
-    return False
+    return bool(key and key in content_keys(db,payloads))
 
 
 def create_order(db, session, body):

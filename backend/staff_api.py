@@ -386,8 +386,29 @@ def accounts(db, handler):
                       "WHEN a.vip_expires_at>? THEN 'VIP' ELSE 'Free' END membership "
                       'FROM accounts a JOIN students s ON s.account_id=a.id ' + clause + ' ORDER BY a.id DESC LIMIT 25 OFFSET ?',
                       (year, stamp(), stamp(), stamp(), *values, (page-1)*25)).fetchall()
-    return {'rows': [account_profile(db, row) for row in rows], 'total': total, 'page': page, 'pageSize': 25,
+    return {'rows': account_profiles(db,rows), 'total': total, 'page': page, 'pageSize': 25,
             'mascots': [{'code': code, 'name': name} for code, name in MASCOT_DISPLAY_NAMES.items()]}
+
+
+def account_profiles(db,rows):
+    from .platform_api import grades_for_students
+    rows=list(rows)
+    if not rows:return[]
+    current=stamp();ids=packed([r['id']for r in rows]);grants={}
+    for aid,end in db.execute('SELECT account_id,ends_at FROM access_entitlements WHERE account_id IN(SELECT value FROM json_each(?))AND starts_at<=?AND(ends_at IS NULL OR ends_at>?)',(ids,current,current)):
+        grants.setdefault(aid,[]).append(end)
+    plus=dict(db.execute('SELECT id,vip_plus_expires_at FROM accounts WHERE id IN(SELECT value FROM json_each(?))',(ids,)))
+    companions={r['student_id']:r for r in db.execute('SELECT c.student_id,m.name,c.xp FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE c.student_id IN(SELECT value FROM json_each(?))',(packed([r['student_id']for r in rows]),))}
+    grades=grades_for_students(db,((r['student_id'],r['birth_year'])for r in rows));result=[]
+    for row in rows:
+        active=grants.get(row['id'],[]);until=plus.get(row['id'])
+        if active:tier,expiry='SVip',None if None in active else max(active)
+        elif(until or'')>current:tier,expiry='VIP+',until
+        elif row['vip_expires_at']and row['vip_expires_at']>current:tier,expiry='VIP',row['vip_expires_at']
+        else:tier,expiry='Free',None
+        companion=companions.get(row['student_id'])
+        result.append({**dict(row),'full_name':safe_nickname(row['full_name']),'grade_level':grades[row['student_id']],'membership':tier,'membership_expires_at':expiry,'mascot':mascot_code(companion['name']if companion else None),'points':companion['xp']if companion else 0})
+    return result
 
 
 def account_profile(db, row):
@@ -677,10 +698,15 @@ def content_list(db, handler):
     search, grade, page = page_query(handler)
     query = parse_qs(urlsplit(handler.path).query)
     kind = query.get('kind', ['lessons'])[0]
-    topic_rows = [dict(row) for row in db.execute('SELECT id,grade_id,title,client_key FROM topics ORDER BY grade_id,title')]
+    display=query.get('view')==['list']
+    selected=query.get('id',[''])[0]
+    if selected and not re.fullmatch(r'[1-9][0-9]{0,18}',selected):raise APIError('Mã học liệu không hợp lệ.')
+    topic_rows = []if display else[dict(row) for row in db.execute('SELECT id,grade_id,title,client_key FROM topics ORDER BY grade_id,title')]
+    if query.get('view')==['metadata']:return {'topics':topic_rows}
     if kind == 'topics':
         clause = 'WHERE (?=0 OR grade_id=?) AND instr(lower(title),lower(?))>0'
         values = (grade, grade, search)
+        if selected:clause+=' AND id=?';values=(*values,int(selected))
         total = db.execute('SELECT count(*) FROM topics ' + clause, values).fetchone()[0]
         rows = [dict(row) for row in db.execute('SELECT * FROM topics ' + clause + ' ORDER BY grade_id,title LIMIT 25 OFFSET ?', (*values, (page-1)*25))]
         for row in rows:
@@ -688,8 +714,18 @@ def content_list(db, handler):
     elif kind == 'lessons':
         clause = 'WHERE (?=0 OR grade_id=?) AND instr(lower(title),lower(?))>0'
         values = (grade, grade, search)
+        if selected:clause+=' AND id=?';values=(*values,int(selected))
         total = db.execute('SELECT count(*) FROM lessons ' + clause, values).fetchone()[0]
-        rows = [dict(row) for row in db.execute('SELECT * FROM lessons ' + clause + ' ORDER BY grade_id,week_no,id LIMIT 25 OFFSET ?', (*values, (page-1)*25))]
+        columns='id,title,grade_id,week_no,kind,publication_status,revision'if display else'*'
+        rows = [dict(row) for row in db.execute('SELECT '+columns+' FROM lessons ' + clause + ' ORDER BY grade_id,week_no,id LIMIT 25 OFFSET ?', (*values, (page-1)*25))]
+        if display:return {'rows':rows,'topics':[],'total':total,'page':page,'pageSize':25,'kind':kind}
+        from .lesson_resources import staff_bunny_videos
+        presentations={}
+        for row in rows:
+            try: value=json.loads(row['presentation_json'])
+            except(ValueError,TypeError): value={}
+            presentations[row['id']]=value if isinstance(value,dict)else{}
+        videos=staff_bunny_videos(db,(('main',row['client_key'],presentations[row['id']])for row in rows))
         for row in rows:
             row['intro'] = intro_text(row['body_json'])
             try:
@@ -707,20 +743,24 @@ def content_list(db, handler):
             row['materials'] = project_materials(presentation.get('materials', []), 'main', row['client_key'], row['revision'], admin=True)
             row['examples'] = public_examples(presentation)
             row['videoPreview'] = video_preview(row['videoUrl'])
-            row['bunnyVideo'] = staff_bunny_video(db, presentation, 'main', row['client_key'])
+            row['bunnyVideo'] = videos['main',row['client_key']]
     elif kind == 'questions':
         clause = 'WHERE v.revision=(SELECT max(x.revision) FROM question_versions x WHERE x.question_id=q.id) AND (?=0 OR q.grade_id=?) AND (instr(lower(v.prompt_json),lower(?))>0 OR instr(lower(q.question_code),lower(?))>0)'
         values = (grade, grade, search, search)
+        if selected:clause+=' AND q.id=?';values=(*values,int(selected))
         source = 'FROM questions q JOIN question_versions v ON v.question_id=q.id '
         total = db.execute('SELECT count(*) ' + source + clause, values).fetchone()[0]
         rows = [dict(row) for row in db.execute(
-            'SELECT q.id,q.grade_id,q.topic_id,q.question_code,v.* ' + source + clause + ' ORDER BY q.id DESC LIMIT 25 OFFSET ?',
+            ('SELECT q.id,q.grade_id,q.topic_id,q.question_code,v.question_id,v.revision,v.status,v.difficulty,v.prompt_json 'if display else'SELECT q.id,q.grade_id,q.topic_id,q.question_code,v.* ') + source + clause + ' ORDER BY q.id DESC LIMIT 25 OFFSET ?',
             (*values, (page-1)*25))]
         # q.id is the stable identity; version id is exposed separately.
+        variant_ids={r[0]for r in db.execute('SELECT DISTINCT v.question_id FROM cdnc_question_versions_v1 c JOIN question_versions v ON v.id=c.version_id WHERE v.question_id IN(SELECT value FROM json_each(?))',(packed([r['question_id']for r in rows]),))}if rows else set()
         for row in rows:
             row['id'] = row['question_id']
-            row['hasResponseVariants']=bool(db.execute('SELECT 1 FROM cdnc_question_versions_v1 c JOIN question_versions v ON v.id=c.version_id WHERE v.question_id=? LIMIT 1',(row['id'],)).fetchone())
+            row['hasResponseVariants']=row['id']in variant_ids
             row['prompt'] = intro_text(row['prompt_json'])
+            if display:
+                row.pop('prompt_json',None);continue
             row['answer'] = str(json.loads(row['grading_rule_json']).get('answer', ''))
             row['responseType'] = json.loads(row['grading_rule_json']).get('responseType','typed')
             row['answerShape'] = json.loads(row['grading_rule_json']).get('answerShape','single')
@@ -1016,7 +1056,12 @@ def dispatch(handler, method, path, body=None):
             login_proof = prepare_login(handler.server.database_path, body, staff_only=True)
         else:
             credential, password_proof = prepare_credentials(handler, path, body)
-    with connect(handler.server.database_path, method == 'POST' or path.startswith('/api/staff/learning-journey')) as db:
+    journey_read=method=='GET'and path.startswith('/api/staff/learning-journey')
+    journey_write=journey_read and bool(re.fullmatch(r'/api/staff/learning-journey/attempts/[a-f0-9]{32}',path))
+    with connect(handler.server.database_path,method=='POST'or journey_write)as db:
+        if journey_read and not journey_write:
+            db.execute('PRAGMA query_only=ON')
+            if not db.in_transaction:db.execute('BEGIN')
         user = read_session(handler, db)
         if method == 'POST' and login_path:
             account = verified_login(db, login_proof)

@@ -12,7 +12,10 @@ def info(db,identity):
 def versions(db,grade,lesson):
     if not exists(db):return []
     from .sgk_free_bank import allowed
-    return [r[0] for r in db.execute('SELECT version_id FROM sgk_lesson_supplements_v1 WHERE grade=? AND lesson_key=? ORDER BY content_key',(grade,lesson)) if allowed(db,r[0],purpose='self-study')]
+    ids=[r[0]for r in db.execute('SELECT version_id FROM sgk_lesson_supplements_v1 WHERE grade=? AND lesson_key=? ORDER BY content_key',(grade,lesson))]
+    from .question_source_batch import SourceBatch
+    source=SourceBatch(db,ids)if ids and db.in_transaction else db
+    return[vid for vid in ids if allowed(source,vid,purpose='self-study')]
 
 def import_pack(database,path,expected):
     from .database import initialize

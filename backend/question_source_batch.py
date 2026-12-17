@@ -1,12 +1,14 @@
 """Batch source lookups while retaining the existing per-version access policy.
 
-Only for an immutable public-metadata build. No result survives this object or
-contains a cached entitlement decision. Unknown queries retain their SQL path.
+Confined to one transaction or an authoritative validation phase without
+intervening writes. No result survives this object or caches an entitlement
+decision. Unknown queries retain their SQL path.
 """
 import json,re
 from .read_memo import Rows
 
 VERSION='SELECT v.*,q.grade_id,q.topic_id,q.question_code,t.title topic FROM question_versions v JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE v.id=?'
+NATIVE='SELECT * FROM cdnc_question_versions_v1 WHERE version_id=?'
 SPECS={
  VERSION:('v.id','versions'),
  'SELECT * FROM cdnc_question_versions_v1 WHERE version_id=?':('version_id','versions'),
@@ -24,20 +26,44 @@ SPECS={
 def normalized(sql):return re.sub(r'\s+',' ',sql).strip()
 
 class SourceBatch:
-    def __init__(self,db,identities):
+    def __init__(self,db,identities,*,preloaded_versions=None):
         if not db.in_transaction:raise ValueError('Source transaction required')
-        self.db=db;self.ids=set(identities);self.cache={};self.schema={}
+        self.db=db;self.ids=set(identities);self.cache={};self.schema={};self.covered={};self._structure=None
+        if preloaded_versions is not None:
+            if not set(preloaded_versions)<=self.ids:raise ValueError('Preloaded versions exceed the selected scope')
+            self.cache[VERSION]={identity:([row],None)for identity,row in preloaded_versions.items()}
+            self.cache[VERSION][None]=([],None);self.covered[VERSION]=set(self.ids)
         versions=self._load(VERSION,'v.id',self.ids)
         self.cores={str(row['question_id'])for values,_ in versions.values()for row in values}
     def __getattr__(self,name):return getattr(self.db,name)
+    def schema_capabilities(self):
+        delegated=getattr(self.db,'schema_capabilities',None)
+        if callable(delegated):return delegated()
+        if not self.db.in_transaction:return None
+        if self._structure is None:self._structure={r[0]:r[1]for r in self.db.execute("SELECT name,type FROM sqlite_master WHERE type IN('table','view')")}
+        return self._structure
     def _load(self,sql,field,values,cache_key=None):
         key=cache_key or sql
-        if key in self.cache:return self.cache[key]
+        values=set(values);needed=values-self.covered.get(key,set())
+        if key in self.cache and not needed:return self.cache[key]
+        if not needed:
+            self.cache[key]={None:([],None)};self.covered[key]=set();return self.cache[key]
         select,sep,tail=sql.partition(' FROM ');assert sep
+        if sql==NATIVE:select+=", json_extract(payload_json,'$.coreVersionId') AS __batch_core"
         query=select+', '+field+' AS __lookup_key FROM '+tail.replace(field+'=?',field+' IN(SELECT value FROM json_each(?))')
-        cursor=self.db.execute(query,(json.dumps(sorted(values)),));desc=cursor.description;groups={}
+        cursor=self.db.execute(query,(json.dumps(sorted(needed)),));desc=cursor.description;groups={}
         for row in cursor:groups.setdefault(row[-1],[]).append(row)
-        self.cache[key]={value:(rows,desc)for value,rows in groups.items()};self.cache[key][None]=([],desc)
+        if key not in self.cache:self.cache[key]={}
+        self.cache[key].update({value:(rows,desc)for value,rows in groups.items()});self.cache[key][None]=([],desc)
+        self.covered.setdefault(key,set()).update(needed)
+        if sql==NATIVE:
+            # Response variants require their immutable parent pin too. Gather
+            # every missing parent together before any per-question lookup.
+            parents={row['__batch_core']for rows in groups.values()for row in rows if type(row['__batch_core'])is int and row['__batch_core']not in self.ids}
+            if parents:
+                self.ids.update(parents);versions=self._load(VERSION,'v.id',parents)
+                self.cores.update(str(row['question_id'])for rows,_ in versions.values()for row in rows)
+                self._load(NATIVE,'version_id',parents)
         return self.cache[key]
     def execute(self,sql,parameters=()):
         clean=normalized(sql);params=tuple(parameters)

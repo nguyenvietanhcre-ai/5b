@@ -67,6 +67,16 @@ def daily_counts(db, sid):
     return {'date': local.date().isoformat(), 'timezone': 'Asia/Ho_Chi_Minh', 'submittedExams': exams, 'answeredQuestions': answers, 'completedLessons': lessons}
 
 
+def daily_counts_many(db,ids):
+    ids=list(ids);local=api.now().astimezone(api.VN).replace(hour=0,minute=0,second=0,microsecond=0)
+    start,end=api.stamp(local),api.stamp(local+timedelta(days=1));selected=api.packed(ids)
+    result={sid:{'date':local.date().isoformat(),'timezone':'Asia/Ho_Chi_Minh','submittedExams':0,'answeredQuestions':0,'completedLessons':0}for sid in ids}
+    queries=(('submittedExams',"SELECT student_id,count(*)FROM exam_attempts WHERE student_id IN(SELECT value FROM json_each(?))AND status='submitted'AND submitted_at>=?AND submitted_at<?GROUP BY student_id"),('answeredQuestions',"SELECT e.student_id,count(*)FROM exam_answers a JOIN exam_attempts e ON e.id=a.attempt_id WHERE e.student_id IN(SELECT value FROM json_each(?))AND e.status='submitted'AND e.submitted_at>=?AND e.submitted_at<?AND trim(coalesce(json_extract(a.response_json,'$.answer'),''))<>''GROUP BY e.student_id"),('completedLessons',"SELECT student_id,count(*)FROM lesson_progress WHERE student_id IN(SELECT value FROM json_each(?))AND first_completed_at>=?AND first_completed_at<?GROUP BY student_id"))
+    for key,sql in queries:
+        for sid,count in db.execute(sql,(selected,start,end)):result[sid][key]=count
+    return result
+
+
 def today(handler, db, child):
     result = daily_counts(db, child['student_id'])
     provider = getattr(handler.server, 'local_pilot', None)

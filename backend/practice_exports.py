@@ -37,8 +37,10 @@ def pool(db,grade,kind,level=None,topic=''):
     if not records:return []
     native_pins=dict(db.execute('SELECT c.version_id,c.content_sha256 FROM json_each(?) selected JOIN cdnc_question_versions_v1 c ON c.version_id=selected.value',(json.dumps([r[0]for r in records]),)))if exists(db,'cdnc_question_versions_v1')else {}
     native_ready={r['versionId']for r in candidate_metadata(db,grade,level=level,topic=native_topic)if matches(grade,topic,r['topicKey'])}
-    return [r[0] for r in records if (level is None or r[2]==level) and matches(grade,topic,r[3]) and r[1] and
-            (r[0]in native_ready and r[1]==native_pins[r[0]]if r[0]in native_pins else digest(version(db,r[0]))==r[1])]
+    records=[r for r in records if(level is None or r[2]==level)and matches(grade,topic,r[3])and r[1]]
+    from .question_access import versions
+    fallback=versions(db,(r[0]for r in records if r[0]not in native_pins))if any(r[0]not in native_pins for r in records)else{}
+    return [r[0]for r in records if(r[0]in native_ready and r[1]==native_pins[r[0]]if r[0]in native_pins else digest(fallback[r[0]])==r[1])]
 
 def available_counts(db,grade,student_id=0):
     """Count exactly the distinct, unseen identities accepted by allocation."""

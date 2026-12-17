@@ -171,17 +171,23 @@ def compare_progress(entries):
     return sorted(result,key=lambda g:g['lastAt'],reverse=True)
 
 
+def notification_counts(db,session):
+    sid=session['student_id'];grade=api.grade_for_student(db,sid,session['birth_year']);now=api.stamp()
+    row=db.execute("WITH events AS(SELECT id,revision,kind FROM learning_events WHERE grade=?AND status='published'AND closes_at>?ORDER BY created_at DESC LIMIT 200),results AS(SELECT a.id,a.revision,e.results_at FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=?AND a.first_attempt=1 AND a.earned IS NOT NULL AND a.published_at<=?ORDER BY a.published_at DESC LIMIT 200),notices AS(SELECT 'event:'||e.id||':'||e.revision notice_key,'event' kind FROM events e WHERE(e.kind<>'graded'OR EXISTS(SELECT 1 FROM learning_event_roster r WHERE r.event_id=e.id AND r.student_id=?))AND NOT EXISTS(SELECT 1 FROM learning_event_attempts a WHERE a.event_id=e.id AND a.student_id=?AND a.first_attempt=1)UNION ALL SELECT 'result:'||id||':'||revision,'result' FROM results WHERE results_at<=?)SELECT count(*) unreadCount,coalesce(sum(kind='event'),0)newEvents,coalesce(sum(kind='result'),0)newResults FROM notices n WHERE NOT EXISTS(SELECT 1 FROM learning_notice_reads r WHERE r.student_id=?AND r.notice_key=n.notice_key)",(grade,now,sid,now,sid,sid,now,sid)).fetchone()
+    return dict(zip(('unreadCount','newEvents','newResults'),row))
+
+
 def notifications(db,session,read_keys=None,*,finalize_due=True):
     sid=session['student_id'];grade=api.grade_for_student(db,sid,session['birth_year']);now=api.stamp()
     from .learning_journey import finalize
     if finalize_due:
         for a in db.execute('SELECT * FROM learning_event_attempts WHERE student_id=? AND submitted_at IS NULL AND due_at<=?',(sid,now)).fetchall():finalize(db,a,True)
     rows=[]
-    for e in db.execute("SELECT e.* FROM (SELECT * FROM learning_events WHERE grade=? AND status='published' AND closes_at>? ORDER BY created_at DESC LIMIT 200)e WHERE (e.kind<>'graded' OR EXISTS(SELECT 1 FROM learning_event_roster r WHERE r.event_id=e.id AND r.student_id=?)) AND NOT EXISTS(SELECT 1 FROM learning_event_attempts a WHERE a.event_id=e.id AND a.student_id=? AND a.first_attempt=1) ORDER BY e.created_at DESC",(grade,now,sid,sid)):
+    for e in db.execute("SELECT e.id,e.revision,e.title,e.opens_at FROM (SELECT id,revision,title,opens_at,kind,created_at FROM learning_events WHERE grade=? AND status='published' AND closes_at>? ORDER BY created_at DESC LIMIT 200)e WHERE (e.kind<>'graded' OR EXISTS(SELECT 1 FROM learning_event_roster r WHERE r.event_id=e.id AND r.student_id=?)) AND NOT EXISTS(SELECT 1 FROM learning_event_attempts a WHERE a.event_id=e.id AND a.student_id=? AND a.first_attempt=1) ORDER BY e.created_at DESC",(grade,now,sid,sid)):
         rows.append({'key':'event:'+e['id']+':'+str(e['revision']),'kind':'event','title':'Đề mới: '+e['title'],
                      'body':'Đang mở làm bài' if e['opens_at']<=now else 'Sắp mở làm bài','date':e['opens_at'],
                      'href':'/kiem-tra-ca-nhan/#event='+e['id'],'action':'Xem đề','eventId':e['id']})
-    for a in db.execute('SELECT a.*,e.title,e.results_at FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.first_attempt=1 AND a.earned IS NOT NULL AND a.published_at<=? ORDER BY a.published_at DESC LIMIT 200',(sid,now)):
+    for a in db.execute('SELECT a.id,a.revision,a.earned,a.maximum,a.published_at,e.title,e.results_at FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.first_attempt=1 AND a.earned IS NOT NULL AND a.published_at<=? ORDER BY a.published_at DESC LIMIT 200',(sid,now)):
         if a['results_at']>now:continue
         rows.append({'key':'result:'+a['id']+':'+str(a['revision']),'kind':'result','title':'Đã có kết quả: '+a['title'],
                      'body':'Con đã được chấm '+str(round(a['earned']/a['maximum']*10,2))+'/10 điểm','date':a['published_at'],

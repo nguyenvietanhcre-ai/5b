@@ -147,16 +147,43 @@ class Connection:
         scope=REQUEST_SCOPE.get()
         return (id(scope),scope.sql_generation) if scope else None
 
+    def structural_version(self):
+        # Cloudflare does not expose native SQLite's schema_version PRAGMA.
+        # Each DO instance initializes/migrates before serving requests. All
+        # adapter DDL advances this process-local epoch, including rollbacks;
+        # a replacement instance has a different public_cache_identity.
+        root=getattr(self.database,'parent',self.database)
+        return root.schema_epoch
+
+    def committed_structure(self):
+        root=getattr(self.database,'parent',self.database)
+        snapshot=root.schema_snapshot
+        if snapshot is None or snapshot[0]!=root.schema_epoch:return None
+        namespace=getattr(self.database,'cache_namespace','')
+        if namespace not in root.schema_namespaces:
+            root.schema_namespaces[namespace]={name[len(namespace):]:kind for name,kind in snapshot[1].items()if name.startswith(namespace)}
+        return root.schema_namespaces[namespace]
+
+    def schema_capabilities(self):
+        return self.committed_structure()
+
     @property
     def public_inventory_committed(self):
         scope=REQUEST_SCOPE.get()
         return not bool(scope and scope.transaction)
+
+    def public_metadata_tag(self,tag):
+        from bounded_public_metadata import cache_tag
+        return cache_tag(tag)
 
     def public_inventory_key(self,tag):
         try:row=self.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
         except sqlite3.OperationalError as error:
             if 'no such table'not in str(error):raise
             return None
+        return self.public_inventory_key_from_revision(tag,row)
+
+    def public_inventory_key_from_revision(self,tag,row):
         if not row:return None
         return ('tenant',self.database.public_cache_identity,getattr(self.database,'cache_namespace','main'),row[0],row[1],tag)
 
@@ -202,6 +229,12 @@ class Connection:
         sql = re.sub(r'(?i)\bCREATE\s+TEMP\s+TABLE\s+(?=(?:(?:native_learning_)?mascot_rank_fk_check|member_bank_levels_v1_saved|cdnc_question_versions_v1_saved)\b)',
                      'CREATE TABLE ', sql)
         try:
+            if command in('CREATE','DROP','ALTER','ATTACH','DETACH'):
+                root=getattr(self.database,'parent',self.database)
+                noop=re.match(r'(?is)^CREATE\s+(TABLE|VIEW)\s+IF\s+NOT\s+EXISTS\s+["`\[]?([A-Za-z_][A-Za-z_0-9]*)',sql)
+                snapshot=root.schema_snapshot
+                unchanged=bool(noop and snapshot is not None and snapshot[0]==root.schema_epoch and snapshot[1].get(noop[2])==noop[1].lower())
+                if not unchanged:root.schema_epoch+=1
             cursor = self.database.storage.sql.exec(sql, *values)
             names = list(cursor.columnNames)
             rows = list(cursor.raw())
@@ -218,10 +251,6 @@ class Connection:
     def school_source_file(self,name,sha256):
         from clean_release import source_file
         return source_file(self.database,name,sha256)
-
-    def public_inventory_key(self,grade):
-        revision=self.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
-        return ('durable-object',id(self.database),revision[0],revision[1],grade) if revision else None
 
     def executemany(self, statement, parameters):
         result = Cursor(rowcount=0)
@@ -265,6 +294,9 @@ class Connection:
 class StorageDatabase:
     def __init__(self, storage, arena=None):
         self.storage, self.arena = storage, arena
+        self.schema_epoch=0
+        self.schema_snapshot=None
+        self.schema_namespaces={}
         # Retained by bounded cache keys, so a recycled Python object ID cannot
         # let another tenant inherit a former tenant's public source projection.
         self.public_cache_identity = object()
@@ -282,6 +314,7 @@ class StorageDatabase:
         token = REQUEST_SCOPE.set(RequestScope()) if own_scope else None
         scope = REQUEST_SCOPE.get()
         prior = scope.transaction
+        before_schema=self.schema_epoch
         outcome = {}
 
         def invoke():
@@ -309,6 +342,18 @@ class StorageDatabase:
             raise
         finally:
             scope.transaction = prior
+            if not prior and(self.schema_snapshot is None or self.schema_epoch!=before_schema):
+                # Constructor/migration DDL is the sole reason to refresh the
+                # complete schema. A failed/rolled-back DDL cannot publish its
+                # transient names. Ordinary requests never scan sqlite_master.
+                self.schema_snapshot=None;self.schema_namespaces={}
+                try:
+                    rows=Connection(self).execute('PRAGMA table_list')
+                    self.schema_snapshot=(self.schema_epoch,{r['name']:r['type']for r in rows if r['schema']=='main'})
+                except Exception:
+                    # A cache failure cannot undo an already committed business
+                    # operation. Subsequent probes keep the live SQL path.
+                    self.schema_snapshot=None
             if own_scope:
                 REQUEST_SCOPE.reset(token)
         return outcome
@@ -397,6 +442,10 @@ class StorageDatabase:
 
     def initialize(self):
         from backend.database import BACKEND, execute_sql
+        if self.schema_snapshot is None:
+            rows=Connection(self).execute('PRAGMA table_list')
+            self.schema_snapshot=(self.schema_epoch,{r['name']:r['type']for r in rows if r['schema']=='main'})
+            self.schema_namespaces={}
 
         def migrate():
             db = Connection(self)

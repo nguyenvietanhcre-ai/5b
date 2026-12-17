@@ -11,11 +11,13 @@ def links():
     return json.loads(path.read_text(encoding='utf-8'))['lessons'] if path.exists() else {}
 
 def versions(db,grade,lesson):
-    result={r['version_id'] for r in bank.rows(db,grade) if lesson in json.loads(r['metadata_json']).get('lessonKeys',[])}
+    result={r['version_id']for r in bank.rows(db,grade,lesson=lesson)if lesson in json.loads(r['metadata_json']).get('lessonKeys',[])}
     entry=links().get(lesson)
     if entry and entry['grade']==grade:
+        from .question_source_batch import SourceBatch
+        source=SourceBatch(db,[pin['versionId']for pin in entry['questions']])if getattr(db,'in_transaction',False)else db
         for pin in entry['questions']:
-            row=bank.info(db,pin['versionId'])
-            if row and row['content_key']==pin['contentKey'] and row['pin_sha256']==pin['pinSha256'] and bank.allowed(db,pin['versionId'],purpose='self-study'):result.add(pin['versionId'])
+            row=bank.info(source,pin['versionId'])
+            if row and row['content_key']==pin['contentKey'] and row['pin_sha256']==pin['pinSha256'] and bank.allowed(source,pin['versionId'],purpose='self-study'):result.add(pin['versionId'])
     result.update(supplement_versions(db,grade,lesson))
     return sorted(result)

@@ -257,12 +257,13 @@ def item_pin(db,eid,pos):
     return db.execute('SELECT * FROM practice_exam_items WHERE exam_id=? AND position=?',(eid,pos)).fetchone()
 
 def history(db,sid,provider):
-    result=[]
+    result=[];modes={}
+    if provider=='pilot'and schema_probe(db,'practice_exam_items').fetchone():
+        for eid,mode in db.execute('SELECT DISTINCT i.exam_id,i.response_mode FROM practice_exam_items i WHERE EXISTS(SELECT 1 FROM exam_attempts a WHERE a.exam_id=i.exam_id AND a.student_id=?)',(sid,)):modes.setdefault(eid,set()).add(mode)
     for r in db.execute('SELECT a.*,e.title,e.response_mode,e.owner_student_id,e.form_id,e.status exam_status,(SELECT count(*) FROM exam_items i WHERE i.exam_id=a.exam_id) question_count FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? ORDER BY a.started_at DESC,a.id DESC',(sid,)):
         done=r['status']=='submitted';eid=str(r['exam_id']);item={'reference':provider+':'+eid,'provider':provider,'id':eid,'title':r['title'],'submitted':done,'submittedAt':r['submitted_at'],'startedAt':r['started_at'],'responseMode':r['response_mode'],'questionCount':r['question_count']}
-        if provider=='pilot' and schema_probe(db,'practice_exam_items').fetchone():
-            modes={x[0] for x in db.execute('SELECT DISTINCT response_mode FROM practice_exam_items WHERE exam_id=?',(r['exam_id'],))}
-            if modes:item['responseMode']='mixed' if len(modes)>1 else next(iter(modes))
+        selected=modes.get(r['exam_id'])
+        if selected:item['responseMode']='mixed'if len(selected)>1 else next(iter(selected))
         if done:item['score']=round(r['earned_points']/r['total_points']*10,1) if r['total_points'] else 0
         item['canRetake']=r['owner_student_id']==sid and r['form_id'] is None and r['exam_status']=='published'
         result.append(item)

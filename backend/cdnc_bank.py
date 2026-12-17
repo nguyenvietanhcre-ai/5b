@@ -306,7 +306,7 @@ def sanitize(value):
     if isinstance(value,dict):return {k:sanitize(v)for k,v in value.items()if k not in PRIVATE}
     return value
 
-def annotate(db,vid,question,submitted=False):
+def annotate(db,vid,question,submitted=False,*,include_diagrams=True):
     value=info(db,vid)
     if not value:return question
     if not value['validPin']:raise api.APIError('Phiên bản câu hỏi cần được kiểm tra lại.',503)
@@ -314,6 +314,7 @@ def annotate(db,vid,question,submitted=False):
         for name in ('answer','solution','steps','thinking','lesson','nativeLesson','nativeSummary','nativeSolutionDiagrams'):
             question.pop(name,None)
     def diagrams(role):
+        if not include_diagrams:return []
         result=[]
         for ref in value['assetRefs']:
             if ref['role']!=role:continue

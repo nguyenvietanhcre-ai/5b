@@ -1,7 +1,7 @@
-import json,sqlite3,tempfile,unittest
+import json,sqlite3,tempfile,unittest,re
 from pathlib import Path
 from unittest.mock import patch
-from contextlib import ExitStack
+from contextlib import ExitStack,contextmanager
 from backend import public_metadata as meta,platform_api as api
 
 class PublicMetadataPreparationTests(unittest.TestCase):
@@ -13,9 +13,10 @@ class PublicMetadataPreparationTests(unittest.TestCase):
         for module,name in [('backend.sgk_free_bank','_rows'),('backend.platform_api','published_lessons'),('backend.public_metadata','stock'),('backend.public_metadata','legacy_stock'),('backend.public_metadata','allocation_index'),('backend.practice_exports','inventory'),('backend.practice_options','display')]:
             s.enter_context(patch(module+'.'+name,side_effect=lambda db,grade:[{'grade':grade,'public':'source-only'}]))
         s.enter_context(patch('backend.practice_options._schools',return_value=[{'public':'school-display'}]))
+        s.enter_context(patch('backend.cdnc_school.public_candidates',return_value=[{'public':'cdnc-source'}]))
     def test_one_committed_snapshot_per_tick_then_no_writes_and_restart_reuse(self):
         self.builders()
-        for n in range(8):
+        for n in range(9):
             self.assertEqual(meta.warm(self.path,grades=(5,),limit=1),1)
             with sqlite3.connect(self.path)as db:self.assertEqual(db.execute('SELECT count(*)FROM public_metadata_snapshots_v1').fetchone()[0],n+1)
         self.assertEqual(meta.warm(self.path,grades=(5,),limit=1),0)
@@ -32,3 +33,18 @@ class PublicMetadataPreparationTests(unittest.TestCase):
         with sqlite3.connect(self.path)as db:db.execute('PRAGMA journal_mode=WAL')
         with patch('backend.sgk_free_bank._rows',side_effect=changed):self.assertEqual(meta.warm(self.path,grades=(5,),limit=1),0)
         with sqlite3.connect(self.path)as db:self.assertEqual(db.execute('SELECT count(*)FROM public_metadata_snapshots_v1').fetchone()[0],0)
+
+    def test_prepared_tick_reads_tag_presence_once_without_decoding_payloads(self):
+        self.builders();self.assertEqual(meta.warm(self.path,grades=(5,)),9)
+        real=api.connect;sql=[]
+        @contextmanager
+        def observe(*args,**kwargs):
+            with real(*args,**kwargs)as db:
+                db.set_trace_callback(sql.append)
+                try:yield db
+                finally:db.set_trace_callback(None)
+        with patch.object(api,'connect',observe),patch.object(meta,'lookup',side_effect=AssertionError('Payload decoding only to check presence')):
+            self.assertEqual(meta.warm(self.path,grades=(5,),limit=1),0)
+        self.assertEqual(sum(s.startswith('SELECT tag FROM public_metadata_snapshots_v1')for s in sql),1)
+        self.assertFalse(any(re.match(r'\s*SELECT\s+payload_json\b',s,re.I)for s in sql))
+        self.assertFalse(any(s.lstrip().upper().startswith(('INSERT','UPDATE','DELETE','BEGIN IMMEDIATE'))for s in sql))

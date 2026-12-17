@@ -53,10 +53,10 @@ def _available(db):
 
 
 def _row(handler, db):
-    if not _available(db):
-        return None
     token = _cookie(handler)
     if not token:
+        return None
+    if not _available(db):
         return None
     return db.execute(
         "SELECT d.*,f.email,f.password_hash,f.pin_hash family_pin_hash,p.display_name parent_name "
@@ -100,14 +100,14 @@ def _require(row, full=False):
         raise access_changed('Thiết bị này chỉ dành cho một con.')
 
 
-def _children(db, row):
+def _children(db, row, *, identity=None):
     return db.execute(
         "SELECT c.*,s.full_name,s.account_id,s.status,a.status account_status,a.birth_year,m.name mascot_name "
         "FROM family_children c JOIN students s ON s.id=c.student_id JOIN accounts a ON a.id=s.account_id "
         "LEFT JOIN student_companions sc ON sc.student_id=c.student_id LEFT JOIN mascots m ON m.id=sc.mascot_id "
         "WHERE c.family_id=? AND s.status='active' AND a.status='active' AND a.deleted_at IS NULL "
-        "AND (? IS NULL OR c.student_id=?) ORDER BY c.student_id",
-        (row['family_id'], row['allowed_student_id'], row['allowed_student_id'])).fetchall()
+        "AND (? IS NULL OR c.student_id=?)" + (" AND c.student_id=?"if identity is not None else "") + " ORDER BY c.student_id",
+        (row['family_id'], row['allowed_student_id'], row['allowed_student_id'],*([identity]if identity is not None else []))).fetchall()
 
 
 def _child(db, row, identity=None):
@@ -115,7 +115,7 @@ def _child(db, row, identity=None):
     identity = row['selected_student_id'] if identity is None else identity
     if type(identity) is not int or identity <= 0:
         raise api.APIError('Hãy chọn đúng hồ sơ con trên thiết bị này.', 403)
-    child = next((c for c in _children(db, row) if c['student_id'] == identity), None)
+    child = next(iter(_children(db,row,identity=identity)),None)
     if not child:
         raise api.APIError('Không tìm thấy hồ sơ con được cấp cho thiết bị này.', 404)
     return child
@@ -126,9 +126,11 @@ def child_grade(child):
 
 
 def _mapped(db, row, child):
-    account = db.execute('SELECT * FROM accounts WHERE id=?', (child['account_id'],)).fetchone()
-    return {**dict(account), 'account_id': child['account_id'], 'student_id': child['student_id'],
-            'birth_year': account['birth_year'], 'actual_birth_year': account['birth_year'],
+    # _child/_children already joined and checked the active account in this
+    # snapshot. A learner principal contains identity/capability fields only;
+    # balances and membership are evaluated live by their owning functions.
+    return {'id':child['account_id'],'account_id': child['account_id'], 'student_id': child['student_id'],
+            'birth_year': child['birth_year'], 'actual_birth_year': child['birth_year'],
             'grade': child_grade(child), 'full_name': child['full_name'], 'family_id': row['family_id'],
             'family_scope': row['scope'], 'family_device_id': row['id'], 'family_context': row['context'],
             'token_hash': row['token_hash'], 'csrf_token': row['csrf_token'], 'expires_at': row['expires_at']}
@@ -142,10 +144,10 @@ def _sensitive(path):
 
 def read_learner_session(handler, db):
     """Central guard for every old API importing platform_api.read_session."""
-    # Serialize capability validation with downgrade/revoke for the whole request,
-    # including sensitive GETs whose legacy handlers open a read connection.
+    # The caller's authoritative write transaction already serializes mutations.
+    # A display needs a consistent snapshot without reserving the writer.
     if not getattr(db, 'in_transaction', False):
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('BEGIN'if getattr(handler,'command','GET')in('GET','HEAD')else'BEGIN IMMEDIATE')
     row = _row(handler, db)
     if not row:
         return None
@@ -166,7 +168,7 @@ def read_learner_session(handler, db):
         raise access_changed('Góc phụ huynh đã khóa. Hãy mở lại để tiếp tục.')
     if _sensitive(path):
         _require(row, full=True)
-        db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
+        if getattr(handler,'command','GET')not in('GET','HEAD'):db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
     elif row['scope'] != 'child' and not (row['scope'] == 'parent_full' and
             (path in ('/api/v1/session', '/api/v1/state', '/api/v1/classes/unread', '/api/v1/personal/notifications', '/api/v1/personal/notifications/read') or
              re.fullmatch(r'/api/v1/classes/\d+', path))):
@@ -357,7 +359,7 @@ def _device_name(value):
 
 def _child_capacity(db, row):
     capacity = {'limit': MAX_CHILDREN, 'canAdd': False}
-    if row['allowed_student_id'] is not None:
+    if row['allowed_student_id'] is not None or row['scope']=='child':
         return capacity
     used = db.execute('SELECT count(*) FROM family_children WHERE family_id=?', (row['family_id'],)).fetchone()[0]
     remaining = max(0, MAX_CHILDREN - used)
@@ -368,17 +370,13 @@ def _child_capacity(db, row):
 
 
 def _state(db, row, *, reconcile=True):
-    from .member_entitlements import snapshot as wallet_snapshot
-    def mascot_remaining(sid):
-        if reconcile:return wallet_snapshot(db,sid)['balances']['mascot']['remaining']
-        now=api.stamp()
-        return db.execute("SELECT coalesce(sum(g.quantity-coalesce((SELECT sum(s.quantity) FROM entitlement_spends_v1 s WHERE s.grant_id=g.id),0)-coalesce((SELECT sum(v.quantity) FROM entitlement_revocations_v4 v WHERE v.grant_id=g.id),0)),0) FROM entitlement_grants_v1 g WHERE g.student_id=? AND g.kind='mascot' AND g.starts_at<=? AND (g.ends_at IS NULL OR g.ends_at>?)",(sid,now,now)).fetchone()[0]
+    # The family picker displays names/avatars, never wallet amounts. The
+    # selected learner's visible wallet has its own authenticated endpoint.
     children = [{'id': c['student_id'], 'name': api.safe_nickname(c['full_name']),
                  'nickname': api.safe_nickname(c['full_name']), 'grade': child_grade(c), 'birthYear': c['birth_year'],
                  'avatar': api.mascot_code(c['mascot_name']), 'mascot': api.mascot_code(c['mascot_name']),
                  'mascotCode': api.mascot_code(c['mascot_name']), 'avatarUrl': _art(api.mascot_code(c['mascot_name'])),
-                 'pinSet': False, 'pinRequired': False,
-                 'companionChangesRemaining': mascot_remaining(c['student_id'])} for c in _children(db, row)]
+                 'pinSet': False, 'pinRequired': False} for c in _children(db, row)]
     family = {'id': row['family_id']}
     if row['scope'] == 'parent_full' and not _parent_expired(row):
         family.update(email=row['email'], parentName=row['parent_name'], verificationStatus='self_declared')
@@ -528,31 +526,101 @@ def _expire_parent(db, row):
                       'JOIN family_parent_profiles p ON p.family_id=f.id WHERE d.id=?', (row['id'],)).fetchone()
 
 
-def _overview(db, row, handler=None, include_game_usage=False):
-    from .signup_trials import snapshot as signup_trial_snapshot
-    from .learning_update import membership
-    from .family_features import today
+def _overview(db, row, handler=None, include_game_usage=False,*,reconcile=True):
+    from .signup_trials import snapshots as signup_trial_snapshots
+    from .learning_update import memberships
+    from .family_features import daily_counts_many
     children = _children(db, row)
+    base=memberships(db,children,include_trial=False)
+    trials=signup_trial_snapshots(db,children,base_memberships=base)
+    selected=api.packed([c['student_id']for c in children])
+    completed=dict(db.execute('SELECT student_id,count(*)FROM lesson_progress WHERE student_id IN(SELECT value FROM json_each(?))GROUP BY student_id',(selected,)))
+    submitted=dict(db.execute("SELECT student_id,count(*)FROM exam_attempts WHERE student_id IN(SELECT value FROM json_each(?))AND status='submitted'GROUP BY student_id",(selected,)))
+    today_by_child=daily_counts_many(db,(c['student_id']for c in children))
+    provider=getattr(getattr(handler,'server',None),'local_pilot',None)
+    if provider:
+        with api.connect(provider.path)as pilot:
+            mapped=dict(pilot.execute('SELECT main_student_id,pilot_student_id FROM local_principals WHERE main_student_id IN(SELECT value FROM json_each(?))',(selected,)))
+            extra=daily_counts_many(pilot,mapped.values())
+        for sid,pid in mapped.items():
+            for key in('submittedExams','answeredQuestions','completedLessons'):today_by_child[sid][key]+=extra[pid][key]
     game_usage = {}
+    entitlements={}
     if include_game_usage:
         from . import game_claims, game_limits
         game_usage = game_limits.family_view(db, (child['student_id'] for child in children), game_claims.now(handler))
+        from .member_entitlements import snapshots
+        entitlements=snapshots(db,children,trials=trials,reconcile=reconcile)
     games_by_child = {item['childId']: item for item in game_usage.pop('children', ())}
     result = []
     for child in children:
         student_id = child['student_id']
-        session = _mapped(db, row, child)
         entry = {'id': student_id, 'name': api.safe_nickname(child['full_name']), 'grade': child_grade(child),
-                 'membership': membership(db, session),'signupTrial':signup_trial_snapshot(db,student_id),
-                 'completedLessons': db.execute('SELECT count(*) FROM lesson_progress WHERE student_id=?', (student_id,)).fetchone()[0],
-                 'submittedExams': db.execute("SELECT count(*) FROM exam_attempts WHERE student_id=? AND status='submitted'", (student_id,)).fetchone()[0],
-                 'today': today(handler, db, child)}
+                 'membership':'VIP+'if trials[student_id]else base[child['account_id']],'signupTrial':trials[student_id],
+                 'completedLessons':completed.get(student_id,0),'submittedExams':submitted.get(student_id,0),
+                 'today':today_by_child[student_id]}
         if include_game_usage:
-            from .member_entitlements import snapshot as entitlement_snapshot
-            entry['entitlements'] = entitlement_snapshot(db,student_id)
+            entry['entitlements'] = entitlements[student_id]
             entry['gameUsage'] = {**games_by_child[student_id], 'day': game_usage['day'], 'maxLimit': game_limits.MAX_LIMIT}
         result.append(entry)
     return {'overview': result, **({'gameUsage': game_usage} if include_game_usage else {})}
+
+
+def read_overview(handler):
+    from .practice_bootstrap import reader,identity
+    from .entitlement_reconciliation import due_students
+    from .member_entitlements import sync
+    def principal(db):
+        row=_row(handler,db)
+        if not row:raise api.APIError('Hãy đăng nhập tài khoản gia đình.',401)
+        _context(handler,row,required=False);_require(row)
+        games=row['scope']=='parent_full'and row['active_profile']=='parent'and bool(handler.headers.get('X-Family-Context'))
+        return row,games
+    for _ in range(3):
+        with reader(handler)as db:
+            row,games=principal(db);owner=identity(row,None)
+            due=due_students(db,(c['student_id']for c in _children(db,row)))if games else[]
+            if not due:data={**_state(db,row,reconcile=False),**_overview(db,row,handler,games,reconcile=False)}
+        if due:
+            with api.connect(getattr(handler.server,'capacity_writes',handler.server.database_path),True)as db:
+                row,games=principal(db)
+                if identity(row,None)!=owner:raise access_changed('Hồ sơ vừa thay đổi.')
+                for sid in due_students(db,(c['student_id']for c in _children(db,row))):sync(db,sid)
+            continue
+        with reader(handler)as db:
+            row,games=principal(db)
+            if identity(row,None)!=owner:raise access_changed('Hồ sơ vừa thay đổi.')
+        return data,200
+    raise api.APIError('Quyền học vừa cập nhật. Hãy tải lại.',409)
+
+
+def read_journey_cached(handler):
+    from .practice_bootstrap import reader,identity
+    from .learning_update import membership
+    from .student_skill_summary import cached_read
+    query=parse_qs(urlsplit(handler.path).query,keep_blank_values=True)
+    if query.get('evidence'):return None
+    values=query.get('childId',[])
+    if len(values)!=1 or not re.fullmatch(r'[1-9][0-9]{0,18}',values[0])or int(values[0])>=2**63:
+        raise api.APIError('Hãy chọn đúng hồ sơ con.',403)
+    sid=int(values[0])
+    def principal(db):
+        row=_row(handler,db)
+        if not row:raise api.APIError('Hãy đăng nhập tài khoản gia đình.',401)
+        _context(handler,row,required=True);_require_password(row);_require(row,full=True)
+        if row['active_profile']!='parent'or _parent_expired(row):
+            raise _error('Hãy nhập mật khẩu 5BMath để xem hồ sơ học tập.',403,'family_parent_pin_required')
+        child=_child(db,row,sid);tier=membership(db,_mapped(db,row,child))
+        if tier not in('VIP','VIP+','SVip'):
+            raise _error('Bản đồ kỹ năng, Kế hoạch ôn và Sổ tiến bộ dành cho gói VIP trở lên ở mọi khối lớp.',403,'learning_journey_vip_required')
+        return (identity(row,None),sid,child_grade(child),tier)
+    with reader(handler)as db:
+        owner=principal(db);result=cached_read(db,sid,owner[2])
+    if result is None:return None
+    # A revoked/changed device or tier cannot receive the previous snapshot.
+    with reader(handler)as db:
+        if principal(db)!=owner:raise access_changed('Hồ sơ hoặc quyền vừa thay đổi.')
+    return result,200
 
 
 def request(handler, method, path, body=None):
@@ -598,6 +666,17 @@ def request(handler, method, path, body=None):
                 'minPasswordLength': 6, 'maxDevices': MAX_DEVICES, 'rememberDefault': True, 'rememberDays': 30,
                 'companions': [{'code': code, 'name': api.MASCOT_DISPLAY_NAMES[code], 'artUrl': _art(code)}
                                for code in ('sprout',)]}, 200
+    if action=='state' and method=='GET':
+        from .practice_bootstrap import reader
+        with reader(handler)as db:
+            row=_row(handler,db)
+            if not row:return {'authenticated':False},200
+            _context(handler,row,required=False)
+            return _state(db,row,reconcile=False),200
+    if action=='parent/overview'and method=='GET':return read_overview(handler)
+    if action=='children/learning-journey'and method=='GET'and not getattr(handler.server,'local_pilot',None):
+        cached=read_journey_cached(handler)
+        if cached is not None:return cached
     if action in ('register', 'login') and method == 'POST':
         api.limit_auth(handler)
         from .family_referrals import normalize, attribute
@@ -665,7 +744,10 @@ def request(handler, method, path, body=None):
     cart_action = action == 'cart' or action.startswith('cart/')
     game_limits_action = action == 'children/game-limits'
     journey_action = action == 'children/learning-journey'
-    with api.connect(getattr(handler.server,'capacity_writes',handler.server.database_path), True) as db:
+    from .practice_bootstrap import reader
+    write=method=='POST'or journey_action or action=='referrals'or action.startswith('referrals/')
+    connection=api.connect(getattr(handler.server,'capacity_writes',handler.server.database_path),True)if write else reader(handler)
+    with connection as db:
         row = _row(handler, db)
         if not row:
             if action == 'state' and method == 'GET':
@@ -707,9 +789,10 @@ def request(handler, method, path, body=None):
             from .family_cart import request as cart_request
             return cart_request(db, row, method, action, body,
                                 local_pilot=getattr(handler.server, 'local_pilot', None)), 200
-        if action == 'state' and method == 'GET':
+        if action == 'state' and method in('GET','POST'):
             if _parent_expired(row):
                 row = _expire_parent(db, row)
+            elif row['scope']in('parent_read','parent_full'):db.execute('UPDATE family_devices SET parent_seen_at=?WHERE id=?',(api.stamp(),row['id']))
             return _state(db, row), 200
         if action == 'logout' and method == 'POST':
             db.execute('UPDATE family_devices SET revoked_at=? WHERE id=?', (api.stamp(), row['id']))
@@ -741,7 +824,7 @@ def request(handler, method, path, body=None):
                                   and bool(handler.headers.get('X-Family-Context')))
             return {**_state(db, row), **_overview(db, row, handler, include_game_usage)}, 200
         _require(row, full=True)
-        db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
+        if method=='POST':db.execute('UPDATE family_devices SET parent_seen_at=? WHERE id=?', (api.stamp(), row['id']))
         if action == 'referrals' or action.startswith('referrals/') or action == 'subscription-requests':
             if row['active_profile'] != 'parent':
                 raise api.APIError('Hãy mở Góc Phụ Huynh để quản lý gói thưởng.',403)

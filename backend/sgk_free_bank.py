@@ -95,14 +95,15 @@ def public_question(db,row,review=False,assets=None):
         result['sampleDiagram']=image(db,row['image_sha'],assets.get(row['image_sha'])if assets is not None else None)
     if review:result.update(answer=q['answer'],summary=q['summary'],solution=math_blocks(q['summary']),steps=[q['summary']],choiceRationales=q['choiceRationales'])
     return result
-def rows(db,grade,level=None,topic=''):
+def rows(db,grade,level=None,topic='',*,lesson=None):
     # Published source facts only. The cache is bound to the current content
     # transaction/revision; permissions, ownership and wallets remain live.
+    if lesson is not None:return _rows(db,grade,level,topic,lesson=lesson)
     from .practice_inventory_cache import get
     values=get(db,('sgk-rows',grade),lambda:[dict(r)for r in _rows(db,grade)])
     return [r for r in values if(level is None or r['source_level']==level)and(not topic or r['topic_key']==topic)]
 
-def _rows(db,grade,level=None,topic=''):
+def _rows(db,grade,level=None,topic='',*,lesson=None):
     if not active(db):return []
     sql="SELECT s.* FROM sgk_free_questions s JOIN sgk_free_batches b ON b.revision=s.batch_revision JOIN question_versions v ON v.id=s.version_id WHERE s.grade=? AND s.status='ready' AND b.active=1 AND v.status='published'"
     if editorial(db):sql="SELECT s.* FROM sgk_editorial_versions s JOIN sgk_editorial_batches b ON b.revision=s.edition JOIN question_versions v ON v.id=s.version_id WHERE s.grade=? AND s.status='ready' AND b.active=1 AND v.status='published' AND s.revision=(SELECT max(n.revision) FROM sgk_editorial_versions n WHERE n.content_key=s.content_key)"
@@ -113,6 +114,7 @@ def _rows(db,grade,level=None,topic=''):
     if cores:sql+=' AND v.question_id NOT IN('+','.join('?'for _ in cores)+')';args.extend(sorted(cores))
     if level is not None:sql+=' AND s.source_level=?';args.append(level)
     if topic:sql+=' AND s.topic_key=?';args.append(topic)
+    if lesson is not None:sql+=" AND EXISTS(SELECT 1 FROM json_each(s.metadata_json,'$.lessonKeys')l WHERE l.value=?)";args.append(lesson)
     from .question_access import PIN_KEYS
     columns=','.join(('q.' if k in ('grade_id','topic_id') else 'v.')+k+' AS pin_'+k for k in PIN_KEYS)
     sql=sql.replace('SELECT s.*','SELECT s.*,'+columns,1).replace(' WHERE s.grade=?',' JOIN questions q ON q.id=v.question_id WHERE s.grade=?',1)

@@ -17,10 +17,8 @@ NOTICE='Chỉ kết luận khi có đủ bài làm độc lập. Bài cũ chưa 
 
 
 def available(db):
-    try:db.execute('SELECT 1 FROM student_journey_dirty LIMIT 0');return True
-    except sqlite3.OperationalError as error:
-        if 'no such table' not in str(error):raise
-        return False
+    from .schema_capabilities import schema_probe
+    return bool(schema_probe(db,'student_journey_dirty','table').fetchone())
 
 
 SOURCE_TABLES=frozenset(('exams','exam_items','question_versions','questions','topics','cdnc_question_versions_v1','exam_attempts','school_exam_attempts','context_questions','learning_event_attempts','exam_answers','learning_assistance','learning_evidence','learning_skills','learning_question_tags','learning_events','study_retakes','school_exam_retakes_v1','students','student_journey_dirty'))
@@ -279,6 +277,16 @@ def read(handler,db,sid,grade):
     cached=json.loads(state['payload_json'])if state else{}
     if not state or state['dirty'] or cached.get('_projectionVersion')!=PROJECTION_VERSION or cached.get('_projectionGrade')!=grade or state['next_due_at']and state['next_due_at']<=api.stamp():
         refresh(db,sid,grade);state=db.execute('SELECT * FROM student_journey_state WHERE student_id=?',(sid,)).fetchone()
+    return _render(db,sid,grade,state)
+
+
+def cached_read(db,sid,grade):
+    """No projection work or source-history reads on a stable map GET."""
+    state=db.execute("SELECT s.revision,s.payload_json FROM student_journey_state s WHERE s.student_id=? AND json_extract(s.payload_json,'$._projectionVersion')=? AND json_extract(s.payload_json,'$._projectionGrade')=? AND (s.next_due_at IS NULL OR s.next_due_at>?) AND NOT EXISTS(SELECT 1 FROM student_journey_dirty d WHERE d.student_id=s.student_id)",(sid,PROJECTION_VERSION,grade,api.stamp())).fetchone()
+    return _render(db,sid,grade,state)if state else None
+
+
+def _render(db,sid,grade,state):
     rows=db.execute('SELECT ss.payload_json,ss.tasks_json FROM student_skill_summary ss JOIN learning_skills s ON s.id=ss.skill_id WHERE ss.student_id=? AND s.grade=? ORDER BY s.title',(sid,grade)).fetchall()
     skills=[json.loads(r['payload_json'])for r in rows];tasks=[t for r in rows for t in json.loads(r['tasks_json'])]
     states={r['task_key']:r['state']for r in db.execute('SELECT task_key,state FROM learning_task_states WHERE student_id=?',(sid,))}

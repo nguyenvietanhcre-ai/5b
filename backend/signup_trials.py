@@ -46,6 +46,26 @@ def snapshot(db,student_id):
         for kind,count in db.execute('SELECT wallet_kind,count(*)FROM question_feedback_notices_v1 WHERE student_id=?AND refund_source=?AND claimed_at IS NOT NULL GROUP BY wallet_kind',(student_id,'trial:'+str(row['family_id']))):used[kind]=max(0,used.get(kind,0)-count)
     return {'active':True,'tier':'VIP+','startsAt':row['starts_at'],'endsAt':row['ends_at'],'sourceScope':'signup-trial-only','policyVersion':row['policy_version'],'balances':{kind:{'granted':count,'used':used.get(kind,0),'remaining':max(0,count-used.get(kind,0))}for kind,count in caps.items()}}
 
+
+def snapshots(db,children,*,base_memberships=None):
+    children=list(children);result={c['student_id']:None for c in children}
+    if not children or not installed(db):return result
+    from .learning_update import memberships
+    base=base_memberships if base_memberships is not None else memberships(db,children,include_trial=False)
+    ids=api.packed([c['student_id']for c in children if base[c['account_id']]=='Free'])
+    rows=list(db.execute("SELECT t.* FROM family_signup_trials_v1 t JOIN students s ON s.id=t.student_id JOIN accounts a ON a.id=s.account_id WHERE t.student_id IN(SELECT value FROM json_each(?))AND t.starts_at<=?AND t.ends_at>?AND s.status='active'AND a.status='active'",(ids,api.stamp(),api.stamp())))
+    if not rows:return result
+    used={(r[0],r[1]):r[2]for r in db.execute('SELECT family_id,kind,sum(quantity)FROM signup_trial_issues_v1 WHERE family_id IN(SELECT value FROM json_each(?))GROUP BY family_id,kind',(api.packed([r['family_id']for r in rows]),))}
+    refunds={}
+    if schema_probe(db,'question_feedback_notices_v1').fetchone():refunds={(r[0],r[1],r[2]):r[3]for r in db.execute('SELECT student_id,wallet_kind,refund_source,count(*)FROM question_feedback_notices_v1 WHERE student_id IN(SELECT value FROM json_each(?))AND claimed_at IS NOT NULL GROUP BY student_id,wallet_kind,refund_source',(ids,))}
+    for r in rows:
+        caps=json.loads(r['allowances_json']);balances={}
+        for kind,count in caps.items():
+            spent=max(0,used.get((r['family_id'],kind),0)-refunds.get((r['student_id'],kind,'trial:'+str(r['family_id'])),0))
+            balances[kind]={'granted':count,'used':spent,'remaining':max(0,count-spent)}
+        result[r['student_id']]={'active':True,'tier':'VIP+','startsAt':r['starts_at'],'endsAt':r['ends_at'],'sourceScope':'signup-trial-only','policyVersion':r['policy_version'],'balances':balances}
+    return result
+
 def pool(db,student_id,grade,kind,school='',level=None,topic=''):
     if not current(db,student_id)or kind not in ALLOWANCES:return []
     if kind=='exam_school':
@@ -56,13 +76,16 @@ def pool(db,student_id,grade,kind,school='',level=None,topic=''):
     records=db.execute("SELECT b.version_id,b.content_sha256 FROM signup_trial_bank_v1 b JOIN question_versions v ON v.id=b.version_id JOIN questions q ON q.id=v.question_id WHERE b.grade=?AND q.grade_id=?AND b.kind=?AND b.school_slug=?AND b.approved=1 AND v.status='published'AND NOT EXISTS(SELECT 1 FROM question_withdrawals_v1 w WHERE(w.source_kind='native'AND w.source_key=CAST(v.id AS TEXT))OR(w.source_kind='core'AND w.source_key=CAST(q.id AS TEXT)))",(grade,grade,kind,school)).fetchall()
     if kind=='exam_school':
         records=db.execute("SELECT b.version_id,b.content_sha256 FROM signup_trial_bank_v1 b JOIN question_versions v ON v.id=b.version_id JOIN questions q ON q.id=v.question_id WHERE b.grade=?AND q.grade_id=?AND b.kind=?AND b.school_slug IN(?,?,?)AND b.approved=1 AND v.status='published'AND NOT EXISTS(SELECT 1 FROM question_withdrawals_v1 w WHERE(w.source_kind='native'AND w.source_key=CAST(v.id AS TEXT))OR(w.source_kind='core'AND w.source_key=CAST(q.id AS TEXT)))",(grade,grade,kind,*item[:3])).fetchall()
-    result=[row[0]for row in records if digest(version(db,row[0]))==row[1]]
+    from .question_access import versions
+    selected=versions(db,(row[0]for row in records))if records else{}
+    result=[row[0]for row in records if digest(selected[row[0]])==row[1]]
     if topic.startswith(('group:','native:')):
         from .practice_topics import matches
         records={r[0]:r[1]for r in db.execute('SELECT v.id,t.client_key FROM json_each(?) selected JOIN question_versions v ON v.id=selected.value JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id',(json.dumps(result),))}
         result=[vid for vid in result if matches(grade,topic,records.get(vid,''))];topic=''
     if level or topic:
-        result=[vid for vid in result if (not level or db.execute('SELECT 1 FROM member_bank_levels_v1 WHERE version_id=? AND practice_level=?',(vid,level)).fetchone()) and (not topic or db.execute('SELECT 1 FROM question_versions v JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE v.id=? AND t.client_key=?',(vid,topic)).fetchone())]
+        matched={r[0]for r in db.execute("SELECT v.id FROM question_versions v JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE v.id IN(SELECT value FROM json_each(?))AND(?IS NULL OR EXISTS(SELECT 1 FROM member_bank_levels_v1 m WHERE m.version_id=v.id AND m.practice_level=?))AND(?=''OR t.client_key=?)",(json.dumps(result),level or None,level,topic,topic))}
+        result=[vid for vid in result if vid in matched]
     return result
 
 def prior(db,student_id,kind,key,criteria):

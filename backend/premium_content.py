@@ -111,10 +111,8 @@ def issue_exam(db,session,payload,key,code,*,purchase_order_id=None):
     if (not isinstance(ids, list) or not 1 <= len(ids) <= 100
             or any(type(identity) is not int for identity in ids) or len(set(ids)) != len(ids)):
         raise APIError('Bộ nội dung cần được rà lại.', 503)
-    for identity in ids:
-        valid = db.execute("SELECT 1 FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id=? AND q.grade_id=?", (identity, grade)).fetchone()
-        if not valid:
-            raise APIError('Có câu chưa được phát hành; chưa cấp bài.', 503)
+    selected=dict(db.execute('SELECT v.id,v.options_json FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE q.grade_id=?AND v.id IN(SELECT value FROM json_each(?))',(grade,api.packed(ids))))
+    if len(selected)!=len(ids):raise APIError('Có câu chưa được phát hành; chưa cấp bài.',503)
     if db.execute('SELECT count(*) FROM exam_attempts WHERE student_id=? AND started_at>?',
                   (session['student_id'], api.stamp(api.now()-timedelta(hours=1)))).fetchone()[0] >= 60:
         raise APIError('Em đã tạo nhiều bài. Hãy tiếp tục bài đang làm.', 429)
@@ -122,7 +120,7 @@ def issue_exam(db,session,payload,key,code,*,purchase_order_id=None):
                      (code, payload['title'], grade,
                       payload['duration_minutes'], year, session['student_id'], api.stamp())).lastrowid
     for position, identity in enumerate(ids, 1):
-        options = json.loads(db.execute('SELECT options_json FROM question_versions WHERE id=?', (identity,)).fetchone()[0])
+        options = json.loads(selected[identity])
         secrets.SystemRandom().shuffle(options)
         db.execute('INSERT INTO exam_items VALUES (?,?,?,?,?)', (eid, position, identity, 1, api.packed(options)))
     db.execute("INSERT INTO exam_attempts(exam_id,student_id,started_at,due_at,status,request_key) VALUES (?,?,?,?,'in_progress',?)",

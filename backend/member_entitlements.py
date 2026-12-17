@@ -111,6 +111,29 @@ def snapshot(db, student_id, *, reconcile=True):
             'difficultyLabels':list(policy.DIFFICULTIES),'policyVersion':'membership-v2','unlockedMascots':unlocked}
 
 
+def snapshots(db,children,*,trials=None,reconcile=True):
+    children=list(children);ids=[c['student_id']for c in children]
+    from .entitlement_reconciliation import due_students
+    if reconcile:
+        for sid in due_students(db,ids):sync(db,sid)
+    selected=api.packed(ids);now=api.stamp()
+    result={sid:{'studentId':sid,'balances':{kind:{'monthly':0,'purchased':0,'remaining':0}for kind in ledger.ALLOWED},'serverTime':now,'cycleEndsAt':None,'initialMascotChanges':0,'difficultyLabels':list(policy.DIFFICULTIES),'policyVersion':'membership-v2','unlockedMascots':[],'signupTrial':None}for sid in ids}
+    for sid,kind,end,count in db.execute('SELECT student_id,kind,ends_at,remaining FROM entitlements WHERE student_id IN(SELECT value FROM json_each(?))AND starts_at<=?AND(ends_at IS NULL OR ends_at>?)ORDER BY id',(selected,now,now)):
+        if count<0:raise api.APIError('Số dư cần được đối soát.',503)
+        value=result[sid]['balances'][kind];value['monthly'if end else'purchased']+=count;value['remaining']+=count
+    for sid,end in db.execute('SELECT student_id,min(ends_at)FROM entitlement_grants_v1 WHERE student_id IN(SELECT value FROM json_each(?))AND ends_at>?GROUP BY student_id',(selected,now)):result[sid]['cycleEndsAt']=end
+    for sid,mid,name in db.execute("SELECT j.value sid,m.id,m.name FROM json_each(?)j JOIN mascots m ON m.name='Mầm Sách' UNION SELECT u.student_id,m.id,m.name FROM mascot_unlocks_v2 u JOIN mascots m ON m.id=u.mascot_id WHERE u.student_id IN(SELECT value FROM json_each(?))UNION SELECT c.student_id,m.id,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE c.student_id IN(SELECT value FROM json_each(?))ORDER BY sid,id",(selected,selected,selected)):result[sid]['unlockedMascots'].append(api.mascot_code(name))
+    if trials is None:
+        from .signup_trials import snapshots as trial_snapshots
+        trials=trial_snapshots(db,children)
+    for sid,trial in trials.items():
+        result[sid]['signupTrial']=trial
+        if trial:
+            for kind,value in trial['balances'].items():result[sid]['balances'][kind]={'monthly':0,'purchased':0,'trial':value['remaining'],'remaining':value['remaining']}
+            result[sid]['cycleEndsAt']=trial['endsAt']
+    return result
+
+
 def after_payment(db, account_id):
     for row in db.execute('SELECT id FROM students WHERE account_id=?',(account_id,)).fetchall():
         sync(db,row[0])

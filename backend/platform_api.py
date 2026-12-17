@@ -146,9 +146,11 @@ def mascot_code(name):
 @contextmanager
 def connect(path, write=False):
     from .transaction_memo import TransactionMemo
+    from .schema_registry import identity
+    schema_key,schema_guard=identity(path)
     if hasattr(path, 'connect'):
         with path.connect(write) as db:
-            memo=TransactionMemo(db)
+            memo=TransactionMemo(db,schema_key=schema_key,schema_guard=schema_guard,read_only=getattr(path,'read_only',False))
             yield memo
             if memo.learning_changed and not memo.learning_policy_changed and not memo.defer_learning_flush and not getattr(path,'external_journey',False):
                 from .student_skill_summary import flush
@@ -166,7 +168,7 @@ def connect(path, write=False):
     try:
         if write:
             db.execute('BEGIN IMMEDIATE')
-        memo=TransactionMemo(db)
+        memo=TransactionMemo(db,schema_key=schema_key,schema_guard=schema_guard)
         yield memo
         if memo.learning_changed and not memo.learning_policy_changed and not memo.defer_learning_flush:
             from .student_skill_summary import flush
@@ -416,6 +418,21 @@ def grade_for_student(db, sid, birth):
         if child:
             return max(1, min(5, child['declared_grade'] + max(0, academic()[0] - child['grade_academic_year'])))
     return max(1, min(5, academic()[0] - birth - 5))
+
+
+def grades_for_students(db,students):
+    """Same declared-grade policy for an already selected set of learners."""
+    students=dict(students);year=academic()[0]
+    result={sid:max(1,min(5,year-birth-5))for sid,birth in students.items()}
+    selected=packed(list(students));found=set()
+    if students and schema_probe(db,'family_children','table').fetchone():
+        for sid,grade,anchor in db.execute('SELECT student_id,declared_grade,grade_academic_year FROM family_children WHERE student_id IN(SELECT value FROM json_each(?))',(selected,)):
+            result[sid]=max(1,min(5,grade+max(0,year-anchor)));found.add(sid)
+    remaining=[sid for sid in students if sid not in found]
+    if remaining and schema_probe(db,'local_pilot_family_grades','table').fetchone():
+        for sid,grade,anchor in db.execute('SELECT pilot_student_id,declared_grade,grade_academic_year FROM local_pilot_family_grades WHERE pilot_student_id IN(SELECT value FROM json_each(?))',(packed(remaining),)):
+            result[sid]=max(1,min(5,grade+max(0,year-anchor)))
+    return result
 
 
 def ensure_grade(db, sid, birth):
@@ -853,9 +870,6 @@ def plan_view(db,session):
 
 
 def identity_view(db, session):
-    from .family_features import companion_remaining
-    from .mascot_unlocks import owned as owned_mascots
-    from .boss_events import badges as boss_badges
     """Small authenticated public-page snapshot; full learning state stays on demand."""
     sid = session['student_id']
     profile = db.execute('SELECT s.full_name,a.login_identifier FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?', (sid,)).fetchone()
@@ -867,10 +881,9 @@ def identity_view(db, session):
     from .public_article_progress import merge
     merge(completed,preferences)
     from .family_accounts import learning_payload
-    remaining=companion_remaining(db,sid);unlocked=owned_mascots(db,sid);badges=boss_badges(db,sid)
     return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'name':safe_nickname(profile['full_name']),
-            'account':{'id':session['account_id'],'login':profile['login_identifier'],'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges},'partial':True,
-            'state':{'birthYear':session['birth_year'],'completed':completed,'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges,
+            'account':{'id':session['account_id'],'login':profile['login_identifier']},'partial':True,
+            'state':{'birthYear':session['birth_year'],'completed':completed,
                      'mascot':mascot_code(companion['name'] if companion else None),
                      'points':companion['xp'] if companion else 0,
                      'theme':theme if theme in LEARNING_THEMES else DEFAULT_THEME}})
@@ -912,8 +925,8 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     grade = grade_for_student(db, sid, session['birth_year'])
     if not read_only:
         ensure_grade(db,sid,session['birth_year'])
-    current = db.execute('SELECT * FROM accounts WHERE id=?',(aid,)).fetchone()
-    internal = bool(db.execute('SELECT 1 FROM access_entitlements WHERE account_id=? AND starts_at<=? '
+    current = db.execute('SELECT login_identifier,vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?',(aid,)).fetchone()
+    internal = page_view in(None,'dashboard','classroom')and bool(db.execute('SELECT 1 FROM access_entitlements WHERE account_id=? AND starts_at<=? '
                                'AND (ends_at IS NULL OR ends_at>?)',(aid,stamp(),stamp())).fetchone())
     membership = member_label(db,session)
     lessons=[]
@@ -923,7 +936,7 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
         lessons=get(db,('lessons',grade,academic()[1],retired(db,grade)),lambda:published_lessons(db,grade))
     completed = {r['client_key']:{'date':r['first_completed_at'],'grade':r['grade_id']} for r in db.execute(
         'SELECT l.client_key,l.grade_id,p.first_completed_at FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id '
-        'WHERE p.student_id=? AND l.client_key IS NOT NULL',(sid,))}
+        'WHERE p.student_id=? AND l.client_key IS NOT NULL',(sid,))}if page_view in(None,'dashboard','study')else{}
     from .practice_sessions import paused as practice_paused
     exams = {}
     clocks={r['attempt_key']:r for r in db.execute("SELECT * FROM practice_sessions_v3 WHERE student_id=? AND provider='main'",(sid,))} if (practice_only or exam_summaries) and page_view in (None,'dashboard') else {}
@@ -945,12 +958,12 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?',(sid,)).fetchone()
     preferences = db.execute('SELECT * FROM learning_preferences WHERE student_id=?',(sid,)).fetchone()
     from .public_article_progress import merge
-    merge(completed,preferences)
+    if page_view in(None,'dashboard','study'):merge(completed,preferences)
     theme = preferences['theme'] if preferences and 'theme' in preferences.keys() else DEFAULT_THEME
     activity = {} if practice_only or page_view not in (None,'dashboard') else vietnam_activity(db.execute('SELECT started_at,last_seen_at,ended_at FROM online_intervals WHERE student_id=?', (sid,)))
-    notification_page = inbox(db, aid)
+    notification_page = {'rows':[],'unreadCount':0,'total':0}if page_view is not None or isinstance(session,dict)and session.get('family_scope')=='child'else inbox(db,aid)
     classes = [dict(r) for r in db.execute('SELECT c.id,c.name,c.meeting_ref,t.full_name teacher FROM class_enrollments e '
-                   'JOIN online_classes c ON c.id=e.class_id JOIN teachers t ON t.id=c.teacher_id WHERE e.student_id=? AND e.left_at IS NULL AND c.status=\'active\'',(sid,))]
+                   'JOIN online_classes c ON c.id=e.class_id JOIN teachers t ON t.id=c.teacher_id WHERE e.student_id=? AND e.left_at IS NULL AND c.status=\'active\'',(sid,))]if internal else[]
     battles = {str(r['duel_id']):{'id':str(r['duel_id']),'mode':'human','grade':r['grade_id'],'outcome':r['outcome'] or 'left',
                 'completed':r['status']=='completed','reason':'completed' if r['status']=='completed' else 'cancelled',
                 'correct':0,'rounds':0,'points':r['delta'] or 0,'review':[],'date':r['ended_at'] or r['created_at']} for r in db.execute(
@@ -967,12 +980,14 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
             battles[battle['id']]=battle
     from .system_settings import settings
     from .family_accounts import learning_payload
-    remaining=companion_remaining(db,sid);unlocked=owned_mascots(db,sid);badges=boss_badges(db,sid)
-    return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'features':settings(db),'arenaDiscipline':arena_discipline(db,sid),'name':safe_nickname(db.execute('SELECT full_name FROM students WHERE id=?',(sid,)).fetchone()[0]),
+    remaining=companion_remaining(db,sid)if page_view in(None,'profile')else None
+    unlocked=owned_mascots(db,sid)if page_view in(None,'profile')else[]
+    badges=boss_badges(db,sid)if page_view in(None,'profile')else[]
+    return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'features':settings(db),'arenaDiscipline':arena_discipline(db,sid)if page_view in(None,'arena','battle-result')else None,'name':safe_nickname(db.execute('SELECT full_name FROM students WHERE id=?',(sid,)).fetchone()[0]),
             'account':{'id':aid,'login':current['login_identifier'],'membership':membership,'signupTrial':signup_trial_snapshot(db,sid),'vipExpiresAt':current['vip_expires_at'],'vipPlusExpiresAt':current['vip_plus_expires_at'],'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges,
                        'notifications':notification_page['rows'],'notificationUnreadCount':notification_page['unreadCount'],
-                       'notificationTotal':notification_page['total'],'classes':classes if internal else [],'usage':usage(db,session),
-                       'classroomUnread':unread_summary(db,session)},
+                       'notificationTotal':notification_page['total'],'classes':classes if internal else [],'usage':usage(db,session)if page_view in(None,'dashboard','arena')else{},
+                       'classroomUnread':unread_summary(db,session)if membership=='SVip'else{'total':0,'assignments':0,'fees':0,'classes':{}}},
             'personalSummary': personal_summary(db,session,personal_provider,grade=grade,include_games=False) if page_view=='profile' else personal_summary(db,session,personal_provider,grade=grade) if not practice_only and page_view in (None,'dashboard') else None,
             'questionBankReady': None if page_view not in (None,'dashboard') else bool(db.execute("SELECT 1 FROM questions q JOIN question_versions v ON v.question_id=q.id JOIN topics t ON t.id=q.topic_id WHERE q.grade_id=? AND v.status='published' AND t.client_key IS NOT NULL LIMIT 1", (grade,)).fetchone()),
             'lessons':lessons,'state':{'birthYear':session['birth_year'],'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges,
@@ -1591,6 +1606,9 @@ def dispatch(handler, method, path, body=None):
     if method=='GET' and path=='/api/v1/page-bootstrap':
         from .practice_bootstrap import page_bootstrap
         return page_bootstrap(handler)
+    if method=='GET' and (path=='/api/v1/member-entitlements'and parse_qs(urlsplit(handler.path).query).get('view')==['balance']or path=='/api/v1/learning-journey/notification-count'):
+        from .practice_bootstrap import display
+        return display(handler,'balance'if path=='/api/v1/member-entitlements'else'notification-count')
     if method=='GET' and path=='/api/v1/practice-bootstrap':
         from .practice_bootstrap import bootstrap
         return bootstrap(handler)
@@ -1617,11 +1635,16 @@ def dispatch(handler, method, path, body=None):
         from .arena_snapshot import read
         snapshot=read(handler,body)
         if snapshot is not None:return snapshot
-    write = method == 'POST' or path in ('/api/v1/member-entitlements','/api/v1/practice-catalogue') or path.startswith('/api/v1/learning-journey') or method == 'GET' and not compact and read_needs_maintenance(handler, path)
+    journey_read=method=='GET'and path.startswith('/api/v1/learning-journey')
+    journey_write=journey_read and bool(re.fullmatch(r'/api/v1/learning-journey/attempts/[a-f0-9]{32}',path))
+    write = method == 'POST' or path in ('/api/v1/member-entitlements','/api/v1/practice-catalogue') or journey_write or method == 'GET' and not compact and read_needs_maintenance(handler, path)
     game_database=getattr(handler.server,'game_writes',handler.server.database_path) if path=='/api/v1/arena' and write else handler.server.database_path
     if write and (path.startswith('/api/v1/practice-sessions/') or re.fullmatch(r'/api/v1/exams/\d+/(?:answers|cursor|submit)',path) or path=='/api/v1/heartbeat'):
         game_database=getattr(handler.server,'capacity_writes',game_database)
     with connect(game_database, write) as db:
+        if journey_read and not journey_write:
+            db.execute('PRAGMA query_only=ON')
+            if not db.in_transaction:db.execute('BEGIN')
         session = read_session(handler,db)
         def snapshot(*args, **kwargs):
             kwargs['personal_provider']=getattr(handler.server,'local_pilot',None)

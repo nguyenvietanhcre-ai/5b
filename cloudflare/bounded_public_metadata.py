@@ -9,17 +9,17 @@ import json
 PAGE_SIZE=70
 TAG='sgk-rows-compact-v1'
 
+def cache_tag(value):
+    if isinstance(value,str)and value.startswith('["sgk-rows",'):
+        parsed=json.loads(value)
+        if len(parsed)==2 and type(parsed[1])is int and parsed[1]in range(1,6):return json.dumps([TAG,parsed[1]],separators=(',',':'))
+    return value
+
 def cache_parameters(statement,parameters):
     if 'public_metadata_snapshots_v1'not in statement:return parameters
-    result=[]
-    for value in parameters:
-        if isinstance(value,str)and value.startswith('["sgk-rows",'):
-            parsed=json.loads(value)
-            if len(parsed)==2 and type(parsed[1])is int and parsed[1]in range(1,6):value=json.dumps([TAG,parsed[1]],separators=(',',':'))
-        result.append(value)
-    return tuple(result)
+    return tuple(cache_tag(value)for value in parameters)
 
-def compact_rows(db,grade,level=None,topic=''):
+def compact_rows(db,grade,level=None,topic='',*,lesson=None):
     from backend import sgk_free_bank as bank
     from backend.question_access import PIN_KEYS
     from backend.question_feedback import exclusions
@@ -31,6 +31,7 @@ def compact_rows(db,grade,level=None,topic=''):
     if cores:sql+=' AND v.question_id NOT IN('+','.join('?'for _ in cores)+')';args.extend(sorted(cores))
     if level is not None:sql+=' AND s.source_level=?';args.append(level)
     if topic:sql+=' AND s.topic_key=?';args.append(topic)
+    if lesson is not None:sql+=" AND EXISTS(SELECT 1 FROM json_each(s.metadata_json,'$.lessonKeys')l WHERE l.value=?)";args.append(lesson)
     columns=','.join(('q.'if k in('grade_id','topic_id')else'v.')+k+' AS pin_'+k for k in PIN_KEYS)
     sql=sql.replace('SELECT s.*','SELECT s.*,'+columns,1).replace(' WHERE s.grade=?',' JOIN questions q ON q.id=v.question_id WHERE s.grade=?',1)
     # Each page is read once in the same transaction. Keeping all of them in

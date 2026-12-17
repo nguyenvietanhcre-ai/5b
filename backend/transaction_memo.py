@@ -46,7 +46,7 @@ class TransactionMemo:
     MAX_BYTES = 1024 * 1024
     MAX_ENTRIES = 512
 
-    def __init__(self, db):
+    def __init__(self, db, *, schema_key=None, schema_guard=None, read_only=False):
         self.db = db
         self.cache = OrderedDict()
         self.size = 0
@@ -55,12 +55,26 @@ class TransactionMemo:
         self.learning_changed = False
         self.learning_policy_changed = False
         self._schema_capabilities = None
+        self._schema_inspected=False
+        self._schema_key=schema_key;self._schema_guard=schema_guard
+        self._schema_read_only=read_only;self._schema_changed=False
         # Dirty rows are durable in the same transaction. Map reads refresh on
         # demand; bounded workers drain the queue without charging unrelated
         # writes for a complete projection rebuild.
         self.defer_learning_flush = True
 
     def __getattr__(self, name):
+        if name=='public_inventory_key':
+            from_revision=getattr(self.db,'public_inventory_key_from_revision',None)
+            if callable(from_revision):
+                def key(tag):
+                    import sqlite3
+                    try:revision=self.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
+                    except sqlite3.OperationalError as error:
+                        if 'no such table'not in str(error):raise
+                        return None
+                    return from_revision(tag,revision)
+                return key
         return getattr(self.db, name)
 
     @property
@@ -77,10 +91,19 @@ class TransactionMemo:
         # this connection's current transaction, never across pool leases.
         if not self.db.in_transaction:
             self._schema_capabilities = None
+            self._schema_inspected=False
+            committed_structure=getattr(self.db,'committed_structure',None)
+            if callable(committed_structure):return committed_structure()
             return None
-        if self._schema_capabilities is None:
-            self._schema_capabilities = {row[1]: row[2] for row in
-                self.db.execute('PRAGMA table_list') if row[0] == 'main'}
+        if not self._schema_inspected:
+            from .schema_registry import relations
+            committed=getattr(self.db,'public_inventory_committed',True)
+            # A writer may reuse committed structure but never publish its DDL.
+            # A cold writer probes the requested name instead of scanning every
+            # relation on each background tick or explicit transaction boundary.
+            narrow=self._schema_changed or not committed or self._schema_key is not None and not self._schema_read_only
+            self._schema_capabilities=relations(self.db,None if self._schema_changed else self._schema_key,self._schema_guard,publish=self._schema_read_only and not self._schema_changed and committed,lookup_only=narrow)
+            self._schema_inspected=True
         return self._schema_capabilities
 
     def execute(self, sql, parameters=()):
@@ -88,8 +111,12 @@ class TransactionMemo:
         if observes(sql):self.learning_changed=True
         if policy_change(sql):self.learning_policy_changed=True
         clean = sql.lstrip()
+        if re.match(r'(?:CREATE|DROP|ALTER|ATTACH|DETACH)\b',clean,re.I):self._schema_changed=True
+        query_only=re.fullmatch(r'PRAGMA\s+query_only\s*=\s*(ON|OFF|1|0)\s*;?',clean,re.I)
+        if query_only:self._schema_read_only=query_only[1].upper()in('ON','1')
         if re.match(r'(?:CREATE|DROP|ALTER|ATTACH|DETACH|BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b',clean,re.I):
             self._schema_capabilities = None
+            self._schema_inspected=False
         select = clean.upper().startswith('SELECT ') or clean.strip().upper() in ('PRAGMA QUERY_ONLY','PRAGMA DATABASE_LIST','PRAGMA FOREIGN_KEYS')
         if not select:
             # Read-only PRAGMAs are observations, not transaction boundaries.
@@ -129,6 +156,8 @@ class TransactionMemo:
         return Rows(rows, cursor.description)
 
     def executemany(self, sql, parameters):
+        if re.match(r'\s*(?:CREATE|DROP|ALTER|ATTACH|DETACH)\b',sql,re.I):
+            self._schema_capabilities=None;self._schema_changed=True;self._schema_inspected=False
         from .student_skill_summary import observes,policy_change
         if observes(sql):self.learning_changed=True
         if policy_change(sql):self.learning_policy_changed=True
@@ -137,6 +166,8 @@ class TransactionMemo:
 
     def executescript(self, sql):
         self._schema_capabilities = None
+        self._schema_inspected=False
+        self._schema_changed=True
         self.learning_changed=True
         self.learning_policy_changed=True
         self.invalidate()
@@ -144,15 +175,18 @@ class TransactionMemo:
 
     def commit(self):
         self._schema_capabilities = None
+        self._schema_inspected=False
         self.invalidate()
         return self.db.commit()
 
     def rollback(self):
         self._schema_capabilities = None
+        self._schema_inspected=False
         self.invalidate()
         return self.db.rollback()
 
     def close(self):
         self._schema_capabilities = None
+        self._schema_inspected=False
         self.invalidate()
         return self.db.close()
