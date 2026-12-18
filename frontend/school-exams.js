@@ -87,7 +87,7 @@
   say(exam.submitted?'Bài đã được nộp và khóa.':'Bài làm được tự động lưu theo từng câu.');
   $('chooser').hidden=true;$('school-runner').hidden=false;$('title').textContent=exam.title;$('review').textContent=exam.review+(exam.exportableSource===false?' Bài cũ chưa đủ nguồn: '+exam.sourceCompletenessNote+' Chọn đề khác rồi mở lại Trường → Năm để lấy bản đầy đủ; lịch sử và bài làm này vẫn giữ nguyên.':'');
   if(!exam.presentation&&exam.exportableSource!==false)$('review').textContent+=' Bài này giữ thứ tự đã lưu trước đây. Chọn lại Trường → Năm để mở bản luyện sắp xếp mới.';
-  $('result').textContent=exam.submitted?`Đã nộp bài · Đúng ${exam.correct}/${exam.graded} câu/ý có chấm đáp số. ${exam.aiAssessment?exam.aiAssessment.label+' phần tự luận.':exam.ungraded?exam.ungraded+' câu/ý đã lưu để đối chiếu; chưa được chấm tự động.':''}`:'';
+  $('result').textContent=exam.submitted?(exam.aiAssessment?(exam.reviewScore!=null?`Điểm bài làm: ${Number(exam.reviewScore.toFixed(2))}/10 · Đã chấm xong.`:exam.aiAssessment.label+'. Bài làm đã được lưu.'):`Đã nộp bài · Đúng ${exam.correct}/${exam.graded} câu/ý có chấm đáp số.`):'';
   document.getElementById('school-retake-action')?.remove();
   if(exam.submitted){const actions=el('div');actions.id='school-retake-action';actions.className='actions';const retry=el('button','Làm lại đề này');retry.type='button';retry.className='btn dark';let requestKey=crypto.randomUUID();retry.onclick=()=>act(async()=>{try{const r=await call('/attempts/'+exam.attemptId+'/retake',{requestKey});exam=r.exam;index=0;drafts.clear();render();}catch(error){window.QuestionActions?.message('Làm lại đề',error.message);}}).catch(()=>{});actions.append(retry);$('result').after(actions);}
   const pane=$('question-pane');
@@ -119,7 +119,7 @@
    const label=el('label',q.unit?'Đáp số ('+q.unit+')':'Đáp số');label.htmlFor='school-answer';const input=document.createElement('input');input.id='school-answer';input.className='school-short-answer';input.value=exam.answers[index]||'';input.maxLength=2000;input.autocomplete='off';input.oninput=()=>remember(input.value);answer.append(label,input);
   }
   if(exam.submitted){
-   const detail=el('section');detail.className='school-solution '+(q.correct===null?'is-pending':q.correct?'is-correct':'is-wrong');detail.append(el('h3',q.correct===null?'Chờ đối chiếu/chấm':q.correct?'Đáp số đúng':'Đáp số chưa đúng'));
+   const detail=el('section');detail.className='school-solution '+(q.correct===null?'is-pending':q.correct?'is-correct':'is-wrong');detail.append(el('h3',q.aiFeedback?(q.aiFeedback.state==='done'?'Điểm câu: '+q.earnedPoints+' / '+q.assessment.maxPoints:q.aiFeedback.label):q.correct===null?'Cần đối chiếu':q.correct?'Đáp số đúng':'Đáp số chưa đúng'));
    const toggle=el('button','Xem lời giải');toggle.type='button';toggle.className='btn outline';toggle.setAttribute('aria-expanded','false');const solution=el('div');solution.hidden=true;
    if((q.nativeLesson||q.solutionMode==='summary')&&window.StudySolution){solution.innerHTML=StudySolution.render(q,{reviewActions:false});}else{
    const thinking=el('section'),key=el('section'),steps=el('section');thinking.className='school-thinking';key.className='school-key';steps.className='school-detail';
@@ -129,7 +129,7 @@
   }
   $('previous').onclick=()=>navigate(index-1);$('next').onclick=()=>navigate(index+1);progress();controls();
   document.getElementById('school-ai-feedback')?.remove();
-  if(exam.submitted&&exam.aiAssessment&&window.PracticeAI){const panel=document.createElement('div');panel.id='school-ai-feedback';panel.innerHTML=PracticeAI.render(exam);$('school-runner').append(panel);PracticeAI.bind(panel,exam,async()=>{const r=await call('/attempts/'+exam.attemptId);exam=r.exam;render();});}
+  if(exam.submitted&&exam.aiAssessment&&window.PracticeAI){const panel=document.createElement('div');panel.id='school-ai-feedback';panel.innerHTML=PracticeAI.render(exam);$('result').after(panel);PracticeAI.bind(panel,exam,async()=>{const r=await call('/attempts/'+exam.attemptId);exam=r.exam;render();});}
   exam.index=index;if(!exam.submitted){PracticeScratchpad.mount('school:'+exam.attemptId+':'+(index+1));window.PracticeSession?.start({provider:'school',id:exam.attemptId,title:exam.title,exam,flush,onRecovered:render,persistCursor:()=>{cursorPending={position:index};return flush();},recover:draft=>{const previous=exam.answers;exam.answers=draft.answers;index=Number.isInteger(draft.index)?draft.index:index;exam.index=index;for(let i=0;i<exam.answers.length;i++)if(previous[i]!==exam.answers[i])drafts.set(i,exam.answers[i]);}});}else window.PracticeSession?.finish();window.PracticeLayout?.mount($('question-pane'));tick();history.replaceState(null,'','#'+exam.attemptId);
  }
  function navigate(position){if(busy||!exam||position<0||position>=exam.questions.length||position===index)return;

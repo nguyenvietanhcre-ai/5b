@@ -85,14 +85,14 @@ const PlatformAPI = (() => {
         })().catch(error=>{familyBootstrap=null;throw error;});
         return familyBootstrap;
     }
-    function requestSignal(parent) {
+    function requestSignal(parent,timeoutMs=20000) {
         if(typeof AbortSignal.timeout === 'function' && (!parent || typeof AbortSignal.any === 'function')) {
-            const timeout = AbortSignal.timeout(20000);
+            const timeout = AbortSignal.timeout(timeoutMs);
             return {signal:parent ? AbortSignal.any([parent,timeout]) : timeout,cleanup(){}};
         }
         const controller = new AbortController();
         const abort = () => controller.abort(parent.reason);
-        const timer = setTimeout(() => controller.abort(),20000);
+        const timer = setTimeout(() => controller.abort(),timeoutMs);
         if(parent?.aborted) abort();
         else parent?.addEventListener('abort',abort,{once:true});
         return {signal:controller.signal,cleanup(){clearTimeout(timer);parent?.removeEventListener('abort',abort);}};
@@ -118,7 +118,7 @@ const PlatformAPI = (() => {
         const sessionCsrf = snapshot.csrf;
         const revision = sessionRevision;
         const authMutation = body !== undefined && ['auth/login','auth/register','auth/logout'].includes(path.split('?')[0]);
-        const pending = requestSignal(options.signal);
+        const pending = requestSignal(options.signal, /^practice-ai\/jobs\/[a-f0-9]{32}\/process$/.test(path)?120000:20000);
         try {
             const target=body!==undefined&&(/^(?:exams\/\d+\/answers|lessons\/[a-z0-9-]+\/(?:complete|open))$/.test(path))?path+'?view=mutation':body===undefined&&path==='session'?'session?view=study':path;
             const response = await (window.SharedRequests?.fetch||fetch)('/api/v1/' + target, {

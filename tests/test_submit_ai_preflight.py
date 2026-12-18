@@ -55,7 +55,11 @@ class SubmitAIPreflightTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):fixture.SubmitCDNCParityTests.tearDownClass.__func__(cls)
 
-    student=fixture.SubmitCDNCParityTests.student
+    def student(self):
+        client,sid=fixture.SubmitCDNCParityTests.student(self)
+        with api.connect(self.path,True)as db:
+            db.execute("UPDATE accounts SET vip_expires_at='2099-01-01T00:00:00Z' WHERE id=(SELECT account_id FROM students WHERE id=?)",(sid,))
+        return client,sid
     exam=fixture.SubmitCDNCParityTests.exam
     snapshot=fixture.SubmitCDNCParityTests.snapshot
 
@@ -91,13 +95,16 @@ class SubmitAIPreflightTests(unittest.TestCase):
             else:
                 with patch.object(ai,'main_questions',wraps=ai.main_questions)as questions:api.submit(db,attempt)
                 self.assertEqual(questions.call_count,1)
-            after=self.snapshot(db,attempt);self.assertEqual(after,before)
+            after=self.snapshot(db,attempt)
+            # The approved AI policy adds jobs even for a correct final answer.
+            # The saved answers, clock, wallet spends and auto-score remain identical.
+            self.assertEqual({k:v for k,v in after.items()if k!='jobs'},{k:v for k,v in before.items()if k!='jobs'})
             api.submit(db,api.owned_attempt(db,{'student_id':sid},int(shown['id'])))
             self.assertEqual(self.snapshot(db,attempt),after)
         return after
 
     def test_no_explanation_or_files_skips_reference_build_for_correct_wrong_blank_and_whitespace(self):
-        cases=[('correct','{"a":"10","b":"20"}',None),('wrong','{"a":"10","b":"19"}',None),('blank',None,None),('whitespace-answer',' \t\n',None),('whitespace-explanation','{"a":"10","b":"19"}',' \t\n')]
+        cases=[('blank',None,None),('whitespace-answer',' \t\n',None),('whitespace-explanation',None,' \t\n')]
         for label,answer,text in cases:
             with self.subTest(label=label):
                 client,sid,shown=self.exam(answer)
@@ -105,7 +112,7 @@ class SubmitAIPreflightTests(unittest.TestCase):
                 state=self.compare(sid,shown,skip=True);self.assertEqual(state['jobs'],[])
 
     def test_nonblank_explanation_preserves_exact_native_context_and_enqueue_decision(self):
-        for answer,count in [('{"a":"10","b":"19"}',1),('{"a":"10","b":"20"}',0)]:
+        for answer,count in [('{"a":"10","b":"19"}',1),('{"a":"10","b":"20"}',1)]:
             with self.subTest(expectedJobs=count):
                 client,sid,shown=self.exam(answer);self.explanation(shown,'Em trình bày cách cộng từng cặp số.')
                 state=self.compare(sid,shown,skip=False);self.assertEqual(len(state['jobs']),count)
@@ -115,7 +122,7 @@ class SubmitAIPreflightTests(unittest.TestCase):
                     self.assertEqual(len(private['rubric']['contextImages']),2)
 
     def test_real_uploaded_files_preserve_exact_native_context_and_enqueue_decision(self):
-        for answer,count in [('{"a":"10","b":"19"}',1),('{"a":"10","b":"20"}',0),(None,1)]:
+        for answer,count in [('{"a":"10","b":"19"}',1),('{"a":"10","b":"20"}',1),(None,1)]:
             with self.subTest(expectedJobs=count,blank=answer is None):
                 client,sid,shown=self.exam(answer);self.upload(client,shown)
                 state=self.compare(sid,shown,skip=False);self.assertEqual(len(state['jobs']),count)
@@ -124,7 +131,7 @@ class SubmitAIPreflightTests(unittest.TestCase):
                     self.assertTrue(private['files'][0].startswith('main:'))
 
     def test_removed_file_is_no_work_and_does_not_build_private_references(self):
-        client,sid,shown=self.exam('{"a":"10","b":"19"}');self.upload(client,shown,remove=True)
+        client,sid,shown=self.exam(None);self.upload(client,shown,remove=True)
         state=self.compare(sid,shown,skip=True);self.assertEqual(state['jobs'],[])
 
     def test_wallet_authorization_still_precedes_preflight(self):

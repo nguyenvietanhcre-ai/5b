@@ -51,6 +51,11 @@ def configure(env):
     os.environ['MAM_TOAN_CURRICULUM_SAMPLES'] = getattr(env,'MAM_TOAN_CURRICULUM_SAMPLES','0')
     os.environ['MAM_TOAN_RESET_BASE_URL'] = env.PUBLIC_ORIGIN
     auth_mail_bridge.configure(env)
+    from backend import ai_provider
+    os.environ['OPENAI_API_KEY']=getattr(env,'OPENAI_API_KEY','')
+    os.environ['MAM_TOAN_AI_PROVIDER']=getattr(env,'MAM_TOAN_AI_PROVIDER','disabled')
+    os.environ['MAM_TOAN_AI_ENABLED']=getattr(env,'MAM_TOAN_AI_ENABLED','0')
+    ai_provider.open_request=auth_mail_bridge.openai_urlopen
     bunny=getattr(env,'BUNNY_STREAM_CONFIG_JSON',None)
     if bunny is not None:os.environ['BUNNY_STREAM_CONFIG_JSON']=bunny
     for name in ('BANK_ID', 'BANK_ACCOUNT', 'BANK_NAME', 'SEPAY_ENABLED', 'SEPAY_WEBHOOK_SECRET'):
@@ -75,6 +80,7 @@ class SchoolBackend(DurableObject):
         self.trial_alarm_scheduled=False
         self.public_metadata_pending=True
         self.journey_pending=True
+        self.ai_pending=False
         self.boss_alarm_active=False
         if getattr(env,'DEMO_GAMES_ENABLED','false')=='true':
             from native_learning import CloudDemoGames
@@ -123,9 +129,9 @@ class SchoolBackend(DurableObject):
     async def schedule_trial_cleanup(self):
         if getattr(self.env,'QA_LEGACY_CONTRACT','0')=='1':return
         active=bool(list(self.database.storage.sql.exec('SELECT 1 FROM boss_events WHERE settled=0 LIMIT 1')))
-        if not self.trial_alarm_scheduled or active and not self.boss_alarm_active:
+        if self.ai_pending or not self.trial_alarm_scheduled or active and not self.boss_alarm_active:
             import time
-            await self.ctx.storage.setAlarm(int(time.time()*1000)+(10000 if active or self.public_metadata_pending or self.journey_pending else 300000))
+            await self.ctx.storage.setAlarm(int(time.time()*1000)+(1000 if self.ai_pending else 10000 if active or self.public_metadata_pending or self.journey_pending else 300000))
             self.trial_alarm_scheduled=True
             self.boss_alarm_active=active
 
@@ -154,6 +160,9 @@ class SchoolBackend(DurableObject):
                 _settle_due(db,int(time.time()))
         self.database.run(expire)
         auth_mail_bridge.mail_tick(self.database)
+        from backend import practice_ai
+        practice_ai.step(self.database)
+        with practice_ai.api.connect(self.database)as db:self.ai_pending=bool(db.execute("SELECT 1 FROM practice_ai_jobs WHERE state IN('queued','running') LIMIT 1").fetchone())
         # A policy edit must not regrade every learner in its HTTP transaction.
         # Drain at most one learner per alarm; the outbox survives eviction.
         from backend.student_skill_summary import flush
@@ -366,7 +375,8 @@ class SchoolBackend(DurableObject):
                     raise APIError('Use application/json', 415)
                 limit = 32768 if path.startswith(('/api/family/','/api/trial/')) else 262144 if path.startswith(('/api/staff/','/api/website/admin/')) else 16384
                 if path in ('/api/staff/lessons','/api/staff/native-lessons'):limit=8*1024*1024
-                if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/attachments',path):limit=3*1024*1024
+                if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/attachments',path)or re.fullmatch(r'/api/v1/practice-ai/exams/\d+/files',path)or re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/repair',path):limit=3*1024*1024
+                if re.fullmatch(r'/api/v1/exams/\d+/answers',path)or re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/confirm',path):limit=128*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',path):limit=512*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',path):limit=1048576+2048
                 if re.fullmatch(r'/api/(?:v1|local-pilot)/exams/\d+/scratch',path):limit=1048576+2048
@@ -443,6 +453,11 @@ class SchoolBackend(DurableObject):
                 from backend.platform_api import dispatch
                 callback = lambda: dispatch(handler, method, path, body)
             payload, status = self.database.run(callback)
+            from backend.practice_ai import complete_request
+            payload,status=complete_request(handler,method,path,payload,status)
+            if isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):
+                self.ai_pending=True
+                await self.schedule_trial_cleanup()
             if path=='/api/family/password/reset/request' and method=='POST' and status<400:
                 import time
                 await self.ctx.storage.setAlarm(int(time.time()*1000)+1000)

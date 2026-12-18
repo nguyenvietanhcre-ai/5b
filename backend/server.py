@@ -442,6 +442,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 api = website_dispatch if endpoint.startswith('/api/website/') else staff_dispatch if endpoint.startswith('/api/staff/') else dispatch
             payload, status = api(self, method, endpoint, body)
+            from .practice_ai import complete_request
+            payload,status=complete_request(self,method,endpoint,payload,status)
             if isinstance(payload,dict) and 'authenticated' in payload and getattr(self.server,'local_pilot',None):payload['localPilotEnabled']=True
         except APIError as error:
             self.api_headers = {}

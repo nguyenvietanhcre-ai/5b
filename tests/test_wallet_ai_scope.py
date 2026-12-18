@@ -3,7 +3,6 @@ from unittest.mock import patch
 import test_practice_ai as f
 from backend import platform_api as api,practice_ai as ai,practice_assessment as a,school_catalogue as schools,entitlement_ledger as ledger
 
-@unittest.skipUnless((schools.D/'catalogue-all.json').exists(), 'Private school papers require release QA.')
 class WalletAIScopeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -36,7 +35,7 @@ class WalletAIScopeTests(unittest.TestCase):
    with self.assertRaises(api.APIError)as e:ai.dispatch(c,db,api.read_session(c,db),'POST','/api/v1/practice-ai/jobs/'+job['id']+'/retry',{'confirmed':True})
    self.assertEqual(e.exception.status,404)
   with patch.object(ai,'paid',side_effect=AssertionError('Free must not call paid')):
-   self.assertFalse(ai.step(self.path,grade=lambda *_:None))
+   self.assertFalse(ai.step(self.path,grade=lambda *_:None,job_id='0'*32))
    with self.assertRaises(ai.JobError):ai.process(self.path,job,grade=lambda *_:None)
 
  def test_free_old_overlay_is_projected_back_without_rewriting_answers(self):
@@ -68,17 +67,17 @@ class WalletAIScopeTests(unittest.TestCase):
   c,sid=self.student();eid,expected=self.essay(c,sid)
   c.call(f'exams/{eid}/answers',{'position':1,'answer':'wrong','explanation':'Em trình bày. '*100})
   saved=c.call(f'exams/{eid}')['exam'];self.assertTrue(saved['questions'][0]['isEssay']);self.assertTrue(saved['questions'][0]['hasFinalAnswer']);self.assertEqual(saved['answers']['1'],'wrong');self.assertIn('Em trình bày.',saved['explanations']['1'])
-  result=c.call(f'exams/{eid}/submit',{})['exam'];self.assertEqual(result['aiAssessment']['label'],'Đang chấm');self.assertIsNone(result['score'])
+  result=c.call(f'exams/{eid}/submit',{})['exam'];self.assertEqual(result['aiAssessment']['label'],'Đang chờ chấm');self.assertIsNone(result['score'])
   with api.connect(self.path,True)as db:
    row=api.owned_attempt(db,api.read_session(c,db),eid);jobs=ai.jobs(db,'main',row['id']);self.assertEqual(len(jobs),1);job=dict(jobs[0]);self.assertIn('Đáp số: wrong',job['submission_text'])
    with self.assertRaises(sqlite3.IntegrityError):db.execute('UPDATE practice_essay_drafts SET explanation=?WHERE attempt_id=?',('changed',row['id']))
    db.execute("UPDATE practice_ai_jobs SET state='done',result_json=?WHERE id=?",(api.packed({'score':6,'provider':'openai','status':'done','earnedPoints':'1.2','maxPoints':'2'}),job['id']))
   reviewed=c.call(f'exams/{eid}')['exam'];self.assertEqual(reviewed['questions'][0]['earnedPoints'],'1.2');self.assertIsNotNone(reviewed['score'])
 
- def test_correct_final_answer_never_calls_ai_even_with_explanation(self):
+ def test_correct_final_answer_still_queues_explanation_for_ai(self):
   c,sid=self.student();eid,expected=self.essay(c,sid)
   c.call(f'exams/{eid}/answers',{'position':1,'answer':expected,'explanation':'Bài giải có thể chưa hoàn chỉnh.'})
-  result=c.call(f'exams/{eid}/submit',{})['exam'];self.assertNotIn('aiAssessment',result);self.assertTrue(result['questions'][0]['correct']);self.assertEqual(result['correct'],1);self.assertEqual(result['score'],5)
+  result=c.call(f'exams/{eid}/submit',{})['exam'];self.assertIn('aiAssessment',result);self.assertIsNone(result['questions'][0]['correct']);self.assertEqual(len(result['aiAssessment']['jobs']),1);self.assertIsNone(result['score'])
 
  def test_no_final_answer_requires_written_content_and_blank_is_wrong_without_ai(self):
   c,sid=self.student();eid,_=self.essay(c,sid,True);opened=c.call(f'exams/{eid}')['exam'];self.assertFalse(opened['questions'][0]['hasFinalAnswer'])
@@ -106,7 +105,7 @@ class WalletAIScopeTests(unittest.TestCase):
   with api.connect(self.path)as db:
    row=api.owned_attempt(db,api.read_session(c,db),eid);job=dict(ai.jobs(db,'main',row['id'])[0])
   with patch.object(ai,'paid',side_effect=lambda database,job,op,content,action:action()):
-   state,_,transcript=ai.process(self.path,job,grade=lambda *_:None,ocr=lambda *_:{'text':'Bài giải viết tay','uncertain':False})
+   state,_,transcript=ai.process(self.path,job,grade=lambda *_:None,ocr=lambda *_:{'text':'Bài giải viết tay','uncertain':True})
   self.assertEqual(state,'confirm');self.assertIn('Bài giải viết tay',transcript['text'])
 
  def test_wallet_export_without_explanation_keeps_normal_scoring(self):

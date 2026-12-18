@@ -29,7 +29,7 @@ class MainEssayTests(unittest.TestCase):
    register(db,'main',new_id,sid,attempt['due_at'],3600000);created['id']=str(new_id)
   opened=client.call('exams/'+created['id'])['exam'];self.assertEqual(opened['questions'][0]['responseMode'],'essay')
   client.call('exams/'+created['id']+'/answers',{'position':1,'answer':'0','explanation':'Em trình bày cách tính như sau. '*100})
-  result=client.call('exams/'+created['id']+'/submit',{})['exam'];self.assertIsNone(result['score']);self.assertEqual(result['aiAssessment']['label'],'Đang chấm')
+  result=client.call('exams/'+created['id']+'/submit',{})['exam'];self.assertIsNone(result['score']);self.assertEqual(result['aiAssessment']['label'],'Đang chờ chấm')
   with api.connect(self.path)as db:
    attempt=api.owned_attempt(db,api.read_session(client,db),int(created['id']));self.assertEqual(len(ai.jobs(db,'main',attempt['id'])),1)
-   state=ai.history_states(db,sid,'main');self.assertEqual(state[created['id']]['aiStatus']['label'],'Đang chấm');self.assertIsNone(state[created['id']]['score'])
+   state=ai.history_states(db,sid,'main');self.assertEqual(state[created['id']]['aiStatus']['label'],'Đang chờ chấm');self.assertIsNone(state[created['id']]['score'])

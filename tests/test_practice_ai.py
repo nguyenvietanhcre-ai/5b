@@ -62,7 +62,6 @@ class PracticeAITests(unittest.TestCase):
   result=ai.paid(self.path,row,'grade',b'answer',lambda:count.append(1)or{'score':6})
   self.assertEqual(ai.paid(self.path,row,'grade',b'answer',lambda:count.append(2)),result);self.assertEqual(count,[1])
   with self.assertRaises(ai.JobError):ai.paid(self.path,row,'grade',b'changed',lambda:None)
- @unittest.skipUnless((Path(ai.__file__).parent/'school-exam-data/catalogue-all.json').exists(), 'Private source-paper evidence requires release QA.')
  def test_source_choice_labels_do_not_turn_short_answers_into_essays(self):
   rows=[q for q in assessment.manifest().values()if q['paper']=='amsterdam-2023'and q['originalLabel'].endswith('Câu 11')];self.assertEqual(len(rows),1);self.assertEqual(rows[0]['classification'],'short')
   self.assertEqual(assessment.main_rule({'answerKind':'text'},'typed'),'typed');self.assertEqual(assessment.main_rule({'responseType':'essay'},'typed'),'essay')
@@ -103,5 +102,5 @@ class PracticeAITests(unittest.TestCase):
    self.assertEqual(db.execute('SELECT answers FROM school_exam_attempts WHERE id=?',('q-repair',)).fetchone()[0],'["original"]')
    new=dict(ai.jobs(db,'school','q-repair')[0]);self.assertEqual(new['generation'],2)
   with patch.object(ai,'paid',side_effect=lambda database,job,op,content,action:action()):
-   state,result,transcript=ai.process(self.path,new,grade=lambda *_:None,ocr=lambda *_:{'text':'8 + 5 = 13','uncertain':False})
+   state,result,transcript=ai.process(self.path,new,grade=lambda *_:None,ocr=lambda *_:{'text':'8 + 5 = 13','uncertain':True})
   self.assertEqual(state,'confirm');self.assertIn('8 + 5 = 13',transcript['text'])

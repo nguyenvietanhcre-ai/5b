@@ -99,6 +99,11 @@ def page(db,session,status,cursor=''):
         if not done:r.update(progress[(r['provider'],str(r['attemptId']))])
         r['title']=re.sub(r'\s*(?:[·—-]\s*)?(?:5B-[A-F0-9]{6,}|RETAKE-[a-f0-9]+)\s*$','',r['title'])
         for field in ['attemptId','revision']:r.pop(field,None)
+    from .practice_ai import history_states
+    for kind in ('main','school'):
+        states=history_states(db,sid,kind,[r['id']for r in rows if r['provider']==kind])
+        for r in rows:
+            if r['provider']==kind and r['id']in states:r['aiStatus']=states[r['id']]['aiStatus']
     next_cursor=base64.urlsafe_b64encode(api.packed([rows[-1][k]for k in('priority','time','provider','tie')]).encode()).decode().rstrip('=')if more else None
     return {'items':rows,'nextCursor':next_cursor,'status':status}
 

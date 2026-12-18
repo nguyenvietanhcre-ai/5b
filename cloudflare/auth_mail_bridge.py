@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from sqlite_storage import REQUEST_SCOPE,NeedsExternal
 
-ALLOWED={('POST','https://oauth2.googleapis.com/token'),('GET','https://openidconnect.googleapis.com/v1/userinfo'),('GET','https://api.resend.com/usage'),('POST','https://api.resend.com/emails')}
+ALLOWED={('POST','https://api.openai.com/v1/responses'),('POST','https://oauth2.googleapis.com/token'),('GET','https://openidconnect.googleapis.com/v1/userinfo'),('GET','https://api.resend.com/usage'),('POST','https://api.resend.com/emails')}
 
 def configure(env):
     from backend import family_google,mail_delivery
@@ -31,12 +31,12 @@ def google_lifecycle(event,identity):
     if event=='claimed':scope.crypto[key]=True
     if event=='claimed_here':return bool(scope.crypto.get(key))
 
-def provider(req):
+def provider(req,timeout=15):
     method,url=req.get_method(),req.full_url
     if (method,url)not in ALLOWED:raise ValueError('Provider endpoint not allowed')
     from js import fetch,Request,Object,AbortSignal
     from pyodide.ffi import run_sync,to_js
-    options={'method':method,'headers':dict(req.header_items()),'redirect':'manual','signal':AbortSignal.timeout(15000)}
+    options={'method':method,'headers':dict(req.header_items()),'redirect':'manual','signal':AbortSignal.timeout(int(timeout*1000))}
     if req.data is not None:options['body']=req.data.decode('utf8')
     response=run_sync(fetch(Request.new(url,to_js(options,dict_converter=Object.fromEntries))))
     data=bytearray();reader=response.body.getReader()
@@ -146,3 +146,9 @@ def mail_tick(database):
         def release():
             with api.connect(database,True)as db:db.execute('UPDATE mail_settings SET sender_claim=NULL,sender_until=NULL WHERE id=1 AND sender_claim=?',(claim,))
         database.run(release)
+
+def openai_urlopen(req,timeout=45):
+    # Called only after the job and call reservation have committed.
+    status,data=provider(req,timeout=timeout)
+    if not 200<=status<300:raise HTTPError(req.full_url,status,'Provider rejected request',{},io.BytesIO(data))
+    return io.BytesIO(data)

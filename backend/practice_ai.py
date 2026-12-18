@@ -48,21 +48,21 @@ def jobs(db,kind,attempt):
  if not available(db):return []
  return db.execute('SELECT * FROM practice_ai_jobs WHERE provider=? AND attempt_id=? AND generation=(SELECT max(generation) FROM practice_ai_jobs j WHERE j.provider=practice_ai_jobs.provider AND j.attempt_id=practice_ai_jobs.attempt_id AND j.position=practice_ai_jobs.position) ORDER BY position',(kind,str(attempt))).fetchall()
 
-def history_states(db,sid,kind):
- if not available(db):return {}
+def history_states(db,sid,kind,attempts=None):
+ if not available(db) or attempts==[]:return {}
  table='exam_attempts'if kind=='main'else'school_exam_attempts';exam='a.exam_id'if kind=='main'else'NULL'
- rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+wallet_condition(kind)+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind)).fetchall()
+ rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+('a.exam_id'if kind=='main'else'j.attempt_id')+' IN(SELECT value FROM json_each(?)))AND ('+wallet_condition(kind)+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind,api.packed(attempts if attempts is not None else [r[0]for r in db.execute('SELECT '+('exam_id'if kind=='main'else'id')+' FROM '+table+' WHERE student_id=?',(sid,))]))).fetchall()
  groups={}
  for r in rows:groups.setdefault(str(r['exam_id'])if kind=='main'else r['attempt_id'],[]).append(r['state'])
  result={}
  for key,states in groups.items():
   pending=any(s in('queued','running')for s in states);complete=all(s=='done'for s in states)
-  result[key]={'aiStatus':{'state':'grading'if pending else 'done'if complete else 'attention','label':'Đang chấm'if pending else 'Xem điểm tự luận'if complete else 'Có câu cần kiểm tra'},'score':None}
+  result[key]={'aiStatus':{'state':'grading'if pending else 'done'if complete else 'attention','label':('Đang chấm'if 'running'in states else 'Đang chờ chấm')if pending else 'Xem điểm tự luận'if complete else 'Có câu cần kiểm tra'},'score':None}
  return result
 def view(row):
  result=json.loads(row['result_json'])if row['result_json']else None
  return {'id':row['id'],'position':row['position'],'questionId':row['question_id'],'state':row['state'],
-         'label':'Đang chấm'if row['state']in('queued','running')else 'Cần xác nhận bản đọc'if row['state']=='confirm'else 'Đã chấm'if row['state']=='done'else 'Chưa thể chấm',
+         'label':'Đang chờ chấm'if row['state']=='queued'else 'Đang chấm'if row['state']=='running'else 'Cần xác nhận bản đọc'if row['state']=='confirm'else 'Đã chấm'if row['state']=='done'else 'Chưa thể chấm',
          'result':result,'error':json.loads(row['error_json'])if row['error_json']else None,
          'transcript':json.loads(row['transcript_json'])if row['transcript_json']else None,'generation':row['generation']}
 
@@ -105,14 +105,20 @@ def enqueue(db,kind,attempt,sid,questions,answers,files=None):
   db.execute('INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
              (identity,kind,str(attempt),sid,pos,str(q['id']),api.packed(snapshot),str(answer),'queued',stamp,stamp))
 
+def member_eligible(db,sid):
+ from .learning_update import membership
+ row=db.execute("SELECT s.account_id FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=? AND s.status='active' AND a.status='active'",(sid,)).fetchone()
+ return bool(row and membership(db,row)!='Free')
+
 def school_enqueue(db,row):
  if not wallet_eligible(db,'school',row['id'],row['student_id']):return
+ if not member_eligible(db,row['student_id']):return
  from .school_essay_uploads import metadata
  p=assessment.school_paper(json.loads(row['snapshot']));answers=json.loads(row['answers']);files=metadata(db,row['id'])
  for index,q in enumerate(p['questions']):
   if q.get('responseMode')!='essay':continue
   correct,text=assessment.school_answer_state(q,answers[index])
-  if correct or not text and not any(f['position']==index for f in files):q['responseMode']='typed'
+  if not str(answers[index]).strip() and not text and not any(f['position']==index for f in files):q['responseMode']='typed'
  enqueue(db,'school',row['id'],row['student_id'],p['questions'],answers,files)
 
 def main_questions(db,attempt):
@@ -135,19 +141,20 @@ def main_questions(db,attempt):
  return result
 def main_enqueue(db,attempt):
  if not wallet_eligible(db,'main',attempt['id'],attempt['student_id']):return
+ if not member_eligible(db,attempt['student_id']):return
  from .wallet_essay_uploads import metadata
  files=[{**f,'position':f['position']-1,'id':'main:'+f['id']}for f in metadata(db,attempt['id'])]
  explanations={str(r['position']):r['explanation']for r in db.execute('SELECT position,explanation FROM practice_essay_drafts WHERE attempt_id=?',(attempt['id'],))}
  # Private source images/references are needed only when a pupil supplied
  # an explanation or an active attachment for the essay grading path.
- if not files and not any(text.strip()for text in explanations.values()):return
+ answers={str(r['position']):r['answer']for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?',(attempt['id'],))}
+ if not files and not any(text.strip()for text in explanations.values()) and not any(str(value).strip()for value in answers.values()):return
  qs=main_questions(db,attempt)
  if not any(q['responseMode']=='essay'for q in qs):return
- answers={str(r['position']):r['answer']for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?',(attempt['id'],))}
  for index,q in enumerate(qs):
   if q['responseMode']!='essay':continue
   answer=answers.get(q['id'],'');text=explanations.get(q['id'],'').strip();has_files=any(f['position']==index for f in files)
-  if assessment.answer_correct(q['gradingRule'],answer)or not text and not has_files:
+  if not str(answer).strip() and not text and not has_files:
    q['responseMode']='typed';continue
   answers[q['id']]=('Đáp số: '+answer+'\n'if assessment.has_final_answer(q['gradingRule'])else'')+'Trình bày cách giải:\n'+text
  enqueue(db,'main',attempt['id'],attempt['student_id'],qs,answers,files)
@@ -159,7 +166,7 @@ def attach(db,kind,attempt,result):
  if not rows:return result
  states=[view(r)for r in rows];bypos={r['position']:r for r in rows};pending=any(r['state']in('queued','running')for r in rows)
  if not result.get('questions'):
-  result['aiAssessment']={'state':'grading'if pending else 'attention','label':'Đang chấm'if pending else 'Xem kết quả tự luận','jobs':states};result['score']=None;return result
+  result['aiAssessment']={'state':'grading'if pending else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Xem kết quả tự luận','jobs':states};result['score']=None;return result
  for i,q in enumerate(result.get('questions',[])):
   if i in bypos:
    row=bypos[i];q['aiFeedback']=view(row);q['correct']=None
@@ -181,7 +188,7 @@ def attach(db,kind,attempt,result):
    except Exception:partial=None
    e=partial if partial is not None and partial.is_finite()and 0<=partial<=m else m if q['correct']else Decimal(0)
    earned+=e;q['earnedPoints']=str(e)
- result['aiAssessment']={'state':'grading'if pending else 'done'if complete else 'attention','label':'Đang chấm'if pending else 'Đã chấm'if complete else 'Có câu cần kiểm tra',
+ result['aiAssessment']={'state':'grading'if pending else 'done'if complete else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Đã chấm'if complete else 'Có câu cần kiểm tra',
                           'jobs':states,'weightStatus':'verified'if known else 'unverified','earned':str(earned),'maximum':str(maximum)if known else None,
                           'finalScore':str(earned)if known and complete else None}
  if kind=='main':result['score']=float(earned/maximum*10)if known and complete and maximum else None
@@ -195,12 +202,15 @@ def dispatch(handler,db,session,method,path,body):
  if path.startswith('/api/v1/practice-ai/exams/'):
   from .wallet_essay_uploads import dispatch as files_dispatch
   return files_dispatch(handler,db,session,method,path,body)
- match=re.fullmatch(r'/api/v1/practice-ai/jobs/([a-f0-9]{32})/(confirm|retry|repair|image)',path)
+ match=re.fullmatch(r'/api/v1/practice-ai/jobs/([a-f0-9]{32})/(confirm|retry|repair|image|process)',path)
  if not match or method!=('GET'if match[2]=='image'else 'POST'):raise api.APIError('Không tìm thấy.',404)
  row=db.execute('SELECT * FROM practice_ai_jobs WHERE id=? AND student_id=?',(match[1],session['student_id'])).fetchone()
  if not row or not wallet_eligible(db,row['provider'],row['attempt_id'],session['student_id']):raise api.APIError('Không tìm thấy bài chấm của em.',404)
  from .learning_update import membership
  if membership(db,session)=='Free':raise api.APIError('Chấm AI dành cho hồ sơ VIP/VIP+.',403)
+ if match[2]=='process':
+  if body!={}:raise api.APIError('Yêu cầu chấm không hợp lệ.')
+  return {'_practiceAIProcess':row['id']}
  if match[2]=='image':
   ids=json.loads(row['snapshot_json'])['files']
   image=read_image(db,row,ids[0])if ids else None
@@ -241,15 +251,22 @@ def read_image(db,job,identity):
   return db.execute('SELECT payload,mime FROM practice_essay_attachments WHERE id=?AND attempt_id=?AND position=?AND deleted_at IS NULL',(identity[5:],job['attempt_id'],job['position']+1)).fetchone()
  return db.execute('SELECT payload,mime FROM school_exam_attachments WHERE id=?AND attempt_id=?AND position=?AND deleted_at IS NULL',(identity,job['attempt_id'],job['position'])).fetchone()
 
+def write(database,action):
+ """Commit each phase separately on SQLite and Durable Object storage."""
+ def perform():
+  with api.connect(database,True)as db:return action(db)
+ return database.run(perform)if hasattr(database,'run')else perform()
+
 def paid(database,job,operation,content,action):
- """Use the SAME conservative reservation ledger as the existing AI feature."""
+ """Reserve before IO; a replay must never issue a second provider request."""
  with api.connect(database)as scope:
   if not wallet_eligible(scope,job['provider'],job['attempt_id'],job['student_id']):raise JobError('permission')
- store=Path(database).parent/'ai-feedback-pilot.sqlite3';key='practice:'+job['id'];digest=hashlib.sha256(content).hexdigest();claim=secrets.token_hex(16)
- with api.connect(store,True)as db:
-  # ai_calls has no student data or FK to the separate standalone attempt table.
-  for statement in ai_runtime.SCHEMA.split(';'):
-   if statement.strip():db.execute(statement)
+ store=database if hasattr(database,'run')else Path(database).parent/'ai-feedback-pilot.sqlite3'
+ key='practice:'+job['id'];digest=hashlib.sha256(content).hexdigest();claim=secrets.token_hex(16)
+ def reserve(db):
+  if not hasattr(database,'run'):
+   for statement in ai_runtime.SCHEMA.split(';'):
+    if statement.strip():db.execute(statement)
   old=db.execute('SELECT * FROM ai_calls WHERE attempt_id=? AND operation=?',(key,operation)).fetchone()
   if old:
    if old['state']=='done'and old['digest']==digest:return json.loads(old['result'])
@@ -259,11 +276,18 @@ def paid(database,job,operation,content,action):
    spent=db.execute('SELECT coalesce(sum(reservation),0)FROM ai_calls WHERE created_at LIKE ?',(prefix+'%',)).fetchone()[0]
    if spent+ai_runtime.RESERVATION>limit:raise JobError('budget')
   db.execute('INSERT INTO ai_calls VALUES(?,?,?,?,?,?,?,?)',(key,operation,claim,digest,'running',stamp,ai_runtime.RESERVATION,None))
+  return None
+ cached=write(store,reserve)
+ if cached is not None:return cached
  try:result=action()
  except Exception:
-  with api.connect(store,True)as db:db.execute("UPDATE ai_calls SET state='failed' WHERE attempt_id=? AND operation=? AND claim=?",(key,operation,claim))
+  write(store,lambda db:db.execute("UPDATE ai_calls SET state='failed' WHERE attempt_id=? AND operation=? AND claim=?",(key,operation,claim)))
   raise
- with api.connect(store,True)as db:db.execute("UPDATE ai_calls SET state='done',result=? WHERE attempt_id=? AND operation=? AND claim=?",(api.packed(result),key,operation,claim))
+ # Release the unused reservation only when the bounded provider reports usage.
+ cost=result.get('usage',{}).get('estimatedCost')if isinstance(result,dict)else None
+ import math
+ cost=cost if type(cost)in(int,float)and math.isfinite(cost)and cost>=0 else ai_runtime.RESERVATION
+ write(store,lambda db:db.execute("UPDATE ai_calls SET state='done',result=?,reservation=? WHERE attempt_id=? AND operation=? AND claim=?",(api.packed(result),cost,key,operation,claim)))
  return result
 
 def process(database,job,grade=None,ocr=None):
@@ -277,7 +301,7 @@ def process(database,job,grade=None,ocr=None):
  if not snapshot.get('rubric'):raise JobError('reference')
  if not grade and (not ai_runtime.enabled()or not provider.ready()):raise JobError('unavailable')
  if snapshot['files']and not transcript:
-  chunks=[]
+  chunks=[];uncertain=False
   for index,identity in enumerate(snapshot['files']):
    with api.connect(database)as db:
     image=read_image(db,job,identity)
@@ -294,8 +318,12 @@ def process(database,job,grade=None,ocr=None):
     transcriber=ocr or provider.transcribe
     try:value=paid(database,job,'ocr:'+str(index),raw,lambda:transcriber(raw,image['mime']))
     except (ValueError,OSError):raise JobError('input_image')
-    chunks.append(value['text'])
-  return 'confirm',None,{'text':text+'\n'+'\n'.join(chunks),'notice':'Đối chiếu bản đọc với ảnh đã nộp, sửa lỗi nhận diện rồi xác nhận để chấm.'}
+    chunks.append(value['text']);uncertain=uncertain or value.get('uncertain',True)
+  text=(text+'\n'+'\n'.join(chunks)).strip()
+  transcript={'text':text,'notice':'Nội dung đọc từ ảnh bài làm.'}
+  if uncertain:
+   transcript['notice']='Có chữ hoặc phép tính chưa rõ. Em đối chiếu ảnh, sửa bản đọc rồi xác nhận để chấm.'
+   return 'confirm',None,transcript
  if not text.strip():
   return 'done',{'provider':'empty-submission','score':0,'total':10,'summary':'Câu này không có bài làm được nộp.','criteria':[]},None
  scorer=grade or provider.grade
@@ -305,27 +333,45 @@ def process(database,job,grade=None,ocr=None):
  if result.get('status')!='done'or type(score)not in(int,float)or not 0<=score<=10:
   return 'needs_review',result,None
  result={**result,'earnedPoints':assessment.earned(snapshot['assessment'].get('maxPoints'),score),'maxPoints':snapshot['assessment'].get('maxPoints')}
- return 'done',result,None
+ return 'done',result,transcript
 
-def step(database,grade=None,ocr=None):
- with api.connect(database,True)as db:
-  if not available(db):return False
+def step(database,grade=None,ocr=None,job_id=None):
+ def claim(db):
+  if not available(db):return None
   from .system_settings import require_feature
   try:require_feature(db,'practice_open')
-  except api.APIError:return False
-  # An uncertain network attempt is never silently called a second time.
+  except api.APIError:return None
   from datetime import datetime,timedelta,timezone
   stale=(datetime.now(timezone.utc)-timedelta(minutes=3)).isoformat(timespec='seconds').replace('+00:00','Z')
   db.execute("UPDATE practice_ai_jobs SET state='failed',error_json=?,updated_at=? WHERE state='running' AND updated_at<?",(api.packed(error('interrupted')),api.stamp(),stale))
-  row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.state='queued' AND "+queued_wallet_condition()+" ORDER BY j.created_at,j.id LIMIT 1").fetchone()
-  if not row:return False
-  job=dict(row);db.execute("UPDATE practice_ai_jobs SET state='running',updated_at=? WHERE id=? AND state='queued'",(api.stamp(),row['id']))
+  row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.state='queued' AND (? IS NULL OR j.id=?) AND j.generation=(SELECT max(x.generation) FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position) ORDER BY j.created_at,j.id LIMIT 1",(job_id,job_id)).fetchone()
+  if not row:return None
+  changed=db.execute("UPDATE practice_ai_jobs SET state='running',updated_at=? WHERE id=? AND state='queued'",(api.stamp(),row['id']))
+  return dict(row)if changed.rowcount==1 else None
+ job=write(database,claim)
+ if not job:return False
  try:state,result,transcript=process(database,job,grade,ocr);issue=error('needs_review')if state=='needs_review'else None
  except Exception as exc:
   state='failed';result=transcript=None;issue=error(getattr(exc,'code','provider_error'))
- with api.connect(database,True)as db:
+ def finish(db):
   db.execute("UPDATE practice_ai_jobs SET state=?,result_json=?,error_json=?,transcript_json=coalesce(?,transcript_json),updated_at=? WHERE id=? AND state='running'",(state,api.packed(result)if result else None,api.packed(issue)if issue else None,api.packed(transcript)if transcript else None,api.stamp(),job['id']))
+ write(database,finish)
  return True
+
+def complete_request(handler,method,path,payload,status):
+ """Only a previously authenticated dispatch can authorize processing a job."""
+ if status!=200 or method!='POST' or not re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/process',path):return payload,status
+ identity=payload.get('_practiceAIProcess')if isinstance(payload,dict)else None
+ if not identity:return payload,status
+ database=handler.server.database_path
+ step(database,job_id=identity)
+ # Recheck the live session, owner, membership and CSRF after provider IO.
+ from .platform_api import dispatch as api_dispatch
+ def authorized():return api_dispatch(handler,method,path,{})
+ (database.run(authorized)if hasattr(database,'run')else authorized())
+ with api.connect(database)as db:
+  row=db.execute('SELECT * FROM practice_ai_jobs WHERE id=?',(identity,)).fetchone()
+  return {'job':view(row)},200
 
 def start_worker(database,frozen=lambda:False):
  stop=threading.Event()
