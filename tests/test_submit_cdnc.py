@@ -111,13 +111,15 @@ class SubmitCDNCParityTests(unittest.TestCase):
 
     def test_wrong_native_essay_with_explanation_queues_once_in_same_transaction(self):
         client,sid,shown=self.exam('{"a":"10","b":"19"}',explain=True)
+        with api.connect(self.path,True)as db:
+            db.execute("UPDATE accounts SET vip_expires_at='2099-01-01T00:00:00Z' WHERE id=(SELECT account_id FROM students WHERE id=?)",(sid,))
         state=self.compare(client,sid,shown)
         self.assertEqual(state['attempt'][2:],(.5,2));self.assertEqual(len(state['jobs']),1)
         snapshot=json.loads(state['jobs'][0][5]);self.assertTrue(snapshot['question']['gradingRule']['essay'])
         self.assertIn('5+5=10','\n'.join(snapshot['question']['steps']))
         self.assertEqual(state['jobs'][0][7],'queued')
 
-    def test_correct_native_essay_with_explanation_does_not_queue_ai(self):
+    def test_free_correct_native_essay_with_explanation_keeps_automatic_score(self):
         client,sid,shown=self.exam('{"a":"10","b":"20"}',explain=True)
         state=self.compare(client,sid,shown);self.assertEqual(state['attempt'][2:],(2,2));self.assertEqual(state['jobs'],[])
 
