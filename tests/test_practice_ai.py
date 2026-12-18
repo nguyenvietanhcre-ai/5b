@@ -62,6 +62,7 @@ class PracticeAITests(unittest.TestCase):
   result=ai.paid(self.path,row,'grade',b'answer',lambda:count.append(1)or{'score':6})
   self.assertEqual(ai.paid(self.path,row,'grade',b'answer',lambda:count.append(2)),result);self.assertEqual(count,[1])
   with self.assertRaises(ai.JobError):ai.paid(self.path,row,'grade',b'changed',lambda:None)
+ @unittest.skipUnless((Path(ai.__file__).parent/'school-exam-data/catalogue-all.json').exists(), 'Private source-paper evidence requires release QA.')
  def test_source_choice_labels_do_not_turn_short_answers_into_essays(self):
   rows=[q for q in assessment.manifest().values()if q['paper']=='amsterdam-2023'and q['originalLabel'].endswith('Câu 11')];self.assertEqual(len(rows),1);self.assertEqual(rows[0]['classification'],'short')
   self.assertEqual(assessment.main_rule({'answerKind':'text'},'typed'),'typed');self.assertEqual(assessment.main_rule({'responseType':'essay'},'typed'),'essay')

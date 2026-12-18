@@ -3,6 +3,7 @@ from unittest.mock import patch
 import test_practice_ai as f
 from backend import platform_api as api,practice_ai as ai,practice_assessment as a,school_catalogue as schools,entitlement_ledger as ledger
 
+@unittest.skipUnless((schools.D/'catalogue-all.json').exists(), 'Private school papers require release QA.')
 class WalletAIScopeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
