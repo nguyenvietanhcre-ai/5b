@@ -17,7 +17,7 @@ def reader(handler,*,pool=None):
         finally:
             if not pooled:db.rollback();db.execute('PRAGMA query_only=OFF')
 
-def principal(handler,db,bootstrap=False,study=False):
+def principal(handler,db,bootstrap=False,study=False,*,plans=False):
     if study:return (family._row(handler,db) if family.family_present(handler) else None),api.read_session(handler,db)
     row=None
     if family.family_present(handler):
@@ -25,8 +25,14 @@ def principal(handler,db,bootstrap=False,study=False):
         if not row:return None,None
         family._context(handler,row,required=not bootstrap)
         if row['scope']!='child':
-            if bootstrap:return row,None
-            raise family.access_changed('Hãy chọn con để học.')
+            # Initial navigation has the signed family cookie, before the SPA
+            # knows its context. Only the plan display may bind the parent's
+            # already selected child; learner pages keep their existing gate.
+            if plans and row['scope']=='parent_full' and row['active_profile']=='parent' and not family._parent_expired(row):
+                family._require(row,full=True)
+                if row['selected_student_id']is None:return row,None
+            elif bootstrap:return row,None
+            else:raise family.access_changed('Hãy chọn con để học.')
     if row:
         if family._parent_expired(row):raise family.access_changed('Phiên gia đình đã thay đổi.')
         return row,family._mapped(db,row,family._child(db,row))
@@ -68,7 +74,7 @@ def result(handler,bootstrap=False,study=False,options=False,page_view=None):
     first=True;owner=None
     for _ in range(3):
         with reader(handler) as db:
-            row,session=principal(handler,db,bootstrap,study or page_view=='plans')
+            row,session=principal(handler,db,bootstrap,study,plans=page_view=='plans')
             current=identity(row,session)
             if first:owner=current;first=False
             elif current!=owner:raise family.access_changed('Hồ sơ vừa thay đổi.')
@@ -89,14 +95,14 @@ def result(handler,bootstrap=False,study=False,options=False,page_view=None):
                     inventory=catalogue(db,session,reconcile=False) if session and page_view is None else None
                     snapshot=api.with_qa_arena_metadata(handler,db,(_page_snapshot(db,session,page_view) if page_view else project(db,session,inventory,minimal=options))) if session else {'authenticated':bool(row),'familyParent':bool(row),'csrf':row['csrf_token'] if row else '', 'name':'','account':None,'state':{}}
                     data={'family':family_state,'config':config,'snapshot':snapshot,'practice':inventory}
-                    if session and page_view not in ('identity','entry'):
+                    if session and page_view not in ('identity','entry','plans'):
                         initial=_common_reads(db,session,page_view)
                         if page_view=='profile':initial.update(_profile_reads(handler,db,session,snapshot))
                         data['initialReads']=initial
         if due or maintenance:
             synchronize(handler,bootstrap,owner,due,maintenance,study or page_view=='plans');continue
         with reader(handler) as db:
-            row,session=principal(handler,db,bootstrap,study or page_view=='plans')
+            row,session=principal(handler,db,bootstrap,study,plans=page_view=='plans')
             if identity(row,session)!=owner:raise family.access_changed('Hồ sơ hoặc phiên học vừa thay đổi.')
         return data,200
     raise api.APIError('Quyền học vừa cập nhật. Em hãy thử lại.',409)
