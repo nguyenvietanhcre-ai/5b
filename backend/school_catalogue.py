@@ -126,7 +126,11 @@ def response_values(question,answer):
     if fields is None:return None
     if not isinstance(answer,str):raise api.APIError('Đáp án không hợp lệ.')
     if not answer:return {f['id']:'' for f in fields}
-    if len(fields)==1 and fields[0]['kind']!='explanation' and not answer.lstrip().startswith('{'):values={fields[0]['id']:answer}
+    # An older attempt can store its single short answer as plain text before
+    # the AI overlay adds an explanation field. Preserve that exact answer;
+    # the explanation defaults to blank below, without rewriting the snapshot.
+    short=[f for f in fields if f['kind']!='explanation']
+    if len(short)==1 and not answer.lstrip().startswith('{'):values={short[0]['id']:answer}
     else:
         try:values=json.loads(answer)
         except (ValueError,TypeError):raise api.APIError('Hãy nhập bài làm đúng các ô trả lời.')
