@@ -108,16 +108,23 @@ def page(db,session,status,cursor=''):
     return {'items':rows,'nextCursor':next_cursor,'status':status}
 
 
+def latest_owned(kind):
+    if kind=='main':
+        return "SELECT a.id,ROW_NUMBER()OVER(PARTITION BY COALESCE(r.root_exam_id,a.exam_id)ORDER BY a.id DESC)ordinal FROM exam_attempts a LEFT JOIN study_retakes r ON r.exam_id=a.exam_id AND r.student_id=a.student_id WHERE a.student_id=?"
+    if kind=='school':
+        return "SELECT a.id,ROW_NUMBER()OVER(PARTITION BY COALESCE(r.root_id,a.id)ORDER BY a.rowid DESC)ordinal FROM school_exam_attempts a LEFT JOIN school_exam_retakes_v1 r ON r.attempt_id=a.id AND r.student_id=a.student_id WHERE a.student_id=?"
+    raise ValueError('Unknown history provider')
+
 def _candidates(done):
     status='submitted'if done else'in_progress'
-    return """SELECT CAST(a.exam_id AS TEXT)id,'main'provider,e.title,a.id attemptId,a.submitted_at submittedAt,a.started_at startedAt,
-        CASE WHEN a.total_points>0 THEN 10.0*a.earned_points/a.total_points ELSE NULL END score,
-        COALESCE(a.submitted_at,a.started_at)time,printf('%020d',a.id)tie,
-        COALESCE(a.submitted_at,'')||':'||COALESCE(a.earned_points,'')||':'||COALESCE(a.total_points,'')revision
-        FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=?AND a.status='"""+status+"""'
-        UNION ALL SELECT id,'school',json_extract(snapshot,'$.title'),id,submitted_at,created_at,NULL,
-        COALESCE(submitted_at,created_at),printf('%020d',rowid),CAST(revision AS TEXT)
-        FROM school_exam_attempts WHERE student_id=?AND submitted_at """+('IS NOT NULL'if done else'IS NULL')
+    return ("WITH latest_main AS ("+latest_owned('main')+"),latest_school AS ("+latest_owned('school')+") "+
+        "SELECT CAST(a.exam_id AS TEXT)id,'main'provider,e.title,a.id attemptId,a.submitted_at submittedAt,a.started_at startedAt, "+
+        "CASE WHEN a.total_points>0 THEN 10.0*a.earned_points/a.total_points ELSE NULL END score,COALESCE(a.submitted_at,a.started_at)time,printf('%020d',a.id)tie, "+
+        "COALESCE(a.submitted_at,'')||':'||COALESCE(a.earned_points,'')||':'||COALESCE(a.total_points,'')revision "+
+        "FROM latest_main l JOIN exam_attempts a ON a.id=l.id JOIN exams e ON e.id=a.exam_id WHERE l.ordinal=1 AND a.status='"+status+"' "+
+        "UNION ALL SELECT a.id,'school',json_extract(a.snapshot,'$.title'),a.id,a.submitted_at,a.created_at,NULL, "+
+        "COALESCE(a.submitted_at,a.created_at),printf('%020d',a.rowid),CAST(a.revision AS TEXT)||':official-ai-v1' "+
+        "FROM latest_school l JOIN school_exam_attempts a ON a.id=l.id WHERE l.ordinal=1 AND a.submitted_at "+('IS NOT NULL'if done else'IS NULL'))
 
 
 def _repair_scores(db,sid,rows):

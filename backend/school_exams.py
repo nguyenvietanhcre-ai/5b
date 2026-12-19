@@ -41,8 +41,8 @@ def visible(row,db=None):
     result['index']=cursor[0] if cursor else 0
     attachments=uploads.metadata(db,row['id']) if db is not None else []
     from .practice_assessment import school_paper,free_school_paper
-    from .practice_ai import wallet_eligible
-    p=school_paper(p) if db is not None and wallet_eligible(db,'school',row['id'],row['student_id']) else free_school_paper(p)
+    from .practice_ai import eligible as grading_eligible
+    p=school_paper(p) if db is not None and grading_eligible(db,'school',row['id'],row['student_id']) else free_school_paper(p)
     qs=[];correct=0;graded=0
     expected=['5','15011','4','864','2/7','15','20','30']
     for i,q in enumerate(p['questions']):
@@ -64,14 +64,14 @@ def visible(row,db=None):
             if item.get('answerFields')is not None:item['answerFields'].extend(explanation_fields)
             item['responseMode']=mode
             item['isBankQuestion']=True
-            item['canSubmitExplanation']=bool(mode=='essay'and wallet_eligible(db,'school',row['id'],row['student_id']))
+            item['canSubmitExplanation']=bool(mode=='essay'and grading_eligible(db,'school',row['id'],row['student_id']))
         if submitted:
             auto=mode!='essay' and q.get('grading',{}).get('mode')!='manual'
             if q.get('answerFields') is not None:ok,details=catalogue.response_result(q,answers[i]);item['answerChecks']=details
             else:
                 value=q['grading'].get('expected') if q.get('grading') else q['answer'] if p['kind']=='simulation' else expected[i] if i<8 else None
                 ok=norm(answers[i])==norm(value) if auto else None
-            if mode=='essay'and wallet_eligible(db,'school',row['id'],row['student_id']):
+            if mode=='essay'and grading_eligible(db,'school',row['id'],row['student_id']):
                 from .practice_assessment import school_answer_state
                 direct,text=school_answer_state(q,answers[i])
                 if direct or not text and not item['attachments']:ok=direct;auto=True
@@ -92,7 +92,7 @@ def visible(row,db=None):
         result['dueAt']=datetime.fromtimestamp((result['serverTime']+result['remainingMs'])/1000,timezone.utc).isoformat().replace('+00:00','Z')
     if db is not None and submitted:
         from .practice_ai import attach
-        attach(db,'school',row['id'],result)
+        attach(db,'school',row['id'],result,student_id=row['student_id'])
     from .official_paper_access import summary_only,restrict
     if submitted and summary_only(db,row['student_id'],p):
         for item in result['questions']:restrict(item)
@@ -137,11 +137,12 @@ def dispatch(handler,db,session,method,path,body):
             if available is None or info['completeSource'] or (info['exportableSource'] and not available['exportableSource']):s['availability'][year]=info
         for s in schools.values():s['years'].sort(reverse=True)
         from .practice_ai import history_states
+        from .history_projection import latest_owned
         ai_history=history_states(db,sid,'school')
         from .practice_schools import project
         return {'schools':project(list(schools.values())),
           'profile':json.loads((D/'profile.json').read_text(encoding='utf-8')),
-          'history':[{'id':r['id'],'title':json.loads(r['snapshot'])['title'],'submitted':bool(r['submitted_at']),**ai_history.get(r['id'],{})} for r in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? ORDER BY created_at DESC,id DESC LIMIT 30',(sid,))]}
+          'history':[{'id':r['id'],'title':json.loads(r['snapshot'])['title'],'submitted':bool(r['submitted_at']),**ai_history.get(r['id'],{})} for r in db.execute('SELECT * FROM school_exam_attempts WHERE id IN(SELECT id FROM('+latest_owned('school')+') WHERE ordinal=1) ORDER BY created_at DESC,rowid DESC LIMIT 30',(sid,))]}
     m=re.fullmatch(base+r'/attempts/([a-f0-9]{32})/media/([a-z0-9-]+\.png)',path)
     if m and method=='GET':
         p=json.loads(owned(db,sid,m[1])['snapshot'])
@@ -230,8 +231,8 @@ def dispatch(handler,db,session,method,path,body):
     if method=='POST' and action in ('save','submit'):
         if set(body)!={'answers','revision'} or type(body['revision']) is not int or not isinstance(body['answers'],list):raise api.APIError('Dữ liệu bài làm không hợp lệ.')
         from .practice_assessment import school_paper,free_school_paper
-        from .practice_ai import wallet_eligible
-        p=school_paper(json.loads(r['snapshot'])) if wallet_eligible(db,'school',r['id'],sid) else free_school_paper(json.loads(r['snapshot']));answers=body['answers']
+        from .practice_ai import eligible as grading_eligible
+        p=school_paper(json.loads(r['snapshot'])) if grading_eligible(db,'school',r['id'],sid) else free_school_paper(json.loads(r['snapshot']));answers=body['answers']
         if len(answers)!=len(p['questions']) or any(not isinstance(a,str) or len(a)>(catalogue.response_limit(q) if q.get('answerFields') is not None else 20000 if q.get('responseMode')=='essay' or p['kind']=='official' and i>=8 else 2000) for i,(a,q) in enumerate(zip(answers,p['questions']))):raise api.APIError('Đáp án quá dài hoặc thiếu câu.')
         for a,q in zip(answers,p['questions']):
             if q.get('answerFields') is not None:catalogue.response_values(q,a)

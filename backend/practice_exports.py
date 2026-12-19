@@ -237,7 +237,8 @@ def catalogue(db,session,*,reconcile=True):
         values['schools']=list(merged.values())
     from .practice_sessions import project
     clocks={r['attempt_key']:r for r in db.execute("SELECT * FROM practice_sessions_v3 WHERE student_id=? AND provider='school'",(session['student_id'],))}
-    values['schoolHistory']=[{**project(clocks.get(r['id'])),'id':r['id'],'title':r['title'],'submitted':bool(r['submitted_at'])} for r in db.execute("SELECT id,json_extract(snapshot,'$.title') title,submitted_at FROM school_exam_attempts WHERE student_id=? AND (submitted_at IS NULL OR id IN(SELECT id FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 100)) ORDER BY created_at DESC,id DESC",(session['student_id'],session['student_id']))]
+    from .history_projection import latest_owned
+    values['schoolHistory']=[{**project(clocks.get(r['id'])),'id':r['id'],'title':r['title'],'submitted':bool(r['submitted_at'])} for r in db.execute("SELECT id,json_extract(snapshot,'$.title') title,submitted_at FROM school_exam_attempts WHERE student_id=? AND id IN(SELECT id FROM ("+latest_owned('school')+")WHERE ordinal=1)AND(submitted_at IS NULL OR id IN(SELECT id FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 100))ORDER BY created_at DESC,rowid DESC",(session['student_id'],session['student_id'],session['student_id']))]
     return values
 
 

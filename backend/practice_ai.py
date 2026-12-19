@@ -37,6 +37,23 @@ def wallet_eligible(db,kind,attempt,sid):
  table='exam_attempts' if kind=='main' else 'school_exam_attempts' if kind=='school' else None
  return bool(table and db.execute('SELECT 1 FROM '+table+' a WHERE a.id=? AND a.student_id=? AND ('+wallet_condition(kind)+')',(attempt,sid)).fetchone())
 
+def official_condition(alias='a'):
+ return ("json_extract("+alias+".snapshot,'$.kind')='official' AND EXISTS(SELECT 1 FROM school_paper_versions p WHERE p.paper_key="+alias+".paper_id AND p.kind='official')")
+
+def eligibility_condition(kind,official=False,alias='a'):
+ base=wallet_condition(kind,alias)
+ return '('+base+' OR ('+official_condition(alias)+'))'if kind=='school'and official else base
+
+def eligible(db,kind,attempt,sid):
+ if wallet_eligible(db,kind,attempt,sid):return True
+ if kind!='school' or not member_eligible(db,sid):return False
+ return bool(db.execute('SELECT 1 FROM school_exam_attempts a WHERE a.id=? AND a.student_id=? AND ('+official_condition()+')',(attempt,sid)).fetchone())
+
+def has_work(answer):
+ try:value=json.loads(answer)
+ except(ValueError,TypeError):return bool(str(answer or '').strip())
+ return any(str(v or '').strip()for v in value.values())if isinstance(value,dict)else bool(str(answer or '').strip())
+
 def queued_wallet_condition():
  return "("+" OR ".join("(j.provider='"+kind+"' AND EXISTS(SELECT 1 FROM "+table+" a WHERE a.id=j.attempt_id AND a.student_id=j.student_id AND ("+wallet_condition(kind)+")))"for kind,table in [('main','exam_attempts'),('school','school_exam_attempts')])+")"
 
@@ -51,7 +68,8 @@ def jobs(db,kind,attempt):
 def history_states(db,sid,kind,attempts=None):
  if not available(db) or attempts==[]:return {}
  table='exam_attempts'if kind=='main'else'school_exam_attempts';exam='a.exam_id'if kind=='main'else'NULL'
- rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+('a.exam_id'if kind=='main'else'j.attempt_id')+' IN(SELECT value FROM json_each(?)))AND ('+wallet_condition(kind)+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind,api.packed(attempts if attempts is not None else [r[0]for r in db.execute('SELECT '+('exam_id'if kind=='main'else'id')+' FROM '+table+' WHERE student_id=?',(sid,))]))).fetchall()
+ condition=eligibility_condition(kind,kind=='school'and member_eligible(db,sid))
+ rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+('a.exam_id'if kind=='main'else'j.attempt_id')+' IN(SELECT value FROM json_each(?)))AND ('+condition+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind,api.packed(attempts if attempts is not None else [r[0]for r in db.execute('SELECT '+('exam_id'if kind=='main'else'id')+' FROM '+table+' WHERE student_id=?',(sid,))]))).fetchall()
  groups={}
  for r in rows:groups.setdefault(str(r['exam_id'])if kind=='main'else r['attempt_id'],[]).append(r['state'])
  result={}
@@ -111,14 +129,21 @@ def member_eligible(db,sid):
  return bool(row and membership(db,row)!='Free')
 
 def school_enqueue(db,row):
- if not wallet_eligible(db,'school',row['id'],row['student_id']):return
+ if not eligible(db,'school',row['id'],row['student_id']):return
  if not member_eligible(db,row['student_id']):return
  from .school_essay_uploads import metadata
  p=assessment.school_paper(json.loads(row['snapshot']));answers=json.loads(row['answers']);files=metadata(db,row['id'])
  for index,q in enumerate(p['questions']):
   if q.get('responseMode')!='essay':continue
   correct,text=assessment.school_answer_state(q,answers[index])
-  if not str(answers[index]).strip() and not text and not any(f['position']==index for f in files):q['responseMode']='typed'
+  if not has_work(answers[index]) and not text and not any(f['position']==index for f in files):q['responseMode']='typed'
+ # Source parts such as “the rule above” need their pinned sibling context.
+ originals=[(q.get('id'),q.get('source',{}).get('excerptGroup'),q['problem'])for q in p['questions']]
+ for q in p['questions']:
+  group=q.get('source',{}).get('excerptGroup')
+  if q.get('responseMode')!='essay' or group is None:continue
+  context=[problem for identity,source_group,problem in originals if identity!=q.get('id') and source_group==group]
+  if context:q['problem']='Dữ kiện chung của câu: '+'\n'.join(context)+'\nÝ cần chấm: '+q['problem']
  enqueue(db,'school',row['id'],row['student_id'],p['questions'],answers,files)
 
 def main_questions(db,attempt):
@@ -159,9 +184,16 @@ def main_enqueue(db,attempt):
   answers[q['id']]=('Đáp số: '+answer+'\n'if assessment.has_final_answer(q['gradingRule'])else'')+'Trình bày cách giải:\n'+text
  enqueue(db,'main',attempt['id'],attempt['student_id'],qs,answers,files)
 
-def attach(db,kind,attempt,result):
+def attach(db,kind,attempt,result,student_id=None):
  row=db.execute('SELECT student_id FROM practice_ai_jobs WHERE provider=?AND attempt_id=?LIMIT 1',(kind,str(attempt))).fetchone()
- if not row or not wallet_eligible(db,kind,attempt,row['student_id']):return result
+ if not row:
+  # Read-only recovery hint: only the authenticated POST below can enqueue.
+  if kind=='school'and student_id is not None and member_eligible(db,student_id)and eligible(db,kind,attempt,student_id):
+   answers=result.get('answers',[])
+   work=any(q.get('responseMode')=='essay'and (has_work(answers[i])or q.get('attachments'))for i,q in enumerate(result.get('questions',[])))
+   if work:result['aiAssessment']={'state':'preparing','label':'Đang chuẩn bị chấm','jobs':[],'preparePath':'practice-ai/school/'+str(attempt)+'/prepare','weightStatus':'unverified'}
+  return result
+ if not eligible(db,kind,attempt,row['student_id']):return result
  rows=jobs(db,kind,attempt)
  if not rows:return result
  states=[view(r)for r in rows];bypos={r['position']:r for r in rows};pending=any(r['state']in('queued','running')for r in rows)
@@ -202,10 +234,18 @@ def dispatch(handler,db,session,method,path,body):
  if path.startswith('/api/v1/practice-ai/exams/'):
   from .wallet_essay_uploads import dispatch as files_dispatch
   return files_dispatch(handler,db,session,method,path,body)
+ match=re.fullmatch(r'/api/v1/practice-ai/school/([a-f0-9]{32})/prepare',path)
+ if match and method=='POST':
+  if body!={}:raise api.APIError('Yêu cầu chấm không hợp lệ.')
+  row=db.execute('SELECT * FROM school_exam_attempts WHERE id=? AND student_id=?',(match[1],session['student_id'])).fetchone()
+  if not row or not row['submitted_at']or not eligible(db,'school',row['id'],session['student_id']):raise api.APIError('Không tìm thấy bài cần chấm.',404)
+  if not member_eligible(db,session['student_id']):raise api.APIError('Hồ sơ chưa có quyền chấm AI.',403)
+  school_enqueue(db,row)
+  return {'accepted':True}
  match=re.fullmatch(r'/api/v1/practice-ai/jobs/([a-f0-9]{32})/(confirm|retry|repair|image|process)',path)
  if not match or method!=('GET'if match[2]=='image'else 'POST'):raise api.APIError('Không tìm thấy.',404)
  row=db.execute('SELECT * FROM practice_ai_jobs WHERE id=? AND student_id=?',(match[1],session['student_id'])).fetchone()
- if not row or not wallet_eligible(db,row['provider'],row['attempt_id'],session['student_id']):raise api.APIError('Không tìm thấy bài chấm của em.',404)
+ if not row or not eligible(db,row['provider'],row['attempt_id'],session['student_id']):raise api.APIError('Không tìm thấy bài chấm của em.',404)
  from .learning_update import membership
  if membership(db,session)=='Free':raise api.APIError('Chấm AI dành cho hồ sơ VIP/VIP+.',403)
  if match[2]=='process':
@@ -260,7 +300,7 @@ def write(database,action):
 def paid(database,job,operation,content,action):
  """Reserve before IO; a replay must never issue a second provider request."""
  with api.connect(database)as scope:
-  if not wallet_eligible(scope,job['provider'],job['attempt_id'],job['student_id']):raise JobError('permission')
+  if not eligible(scope,job['provider'],job['attempt_id'],job['student_id']):raise JobError('permission')
  store=database if hasattr(database,'run')else Path(database).parent/'ai-feedback-pilot.sqlite3'
  key='practice:'+job['id'];digest=hashlib.sha256(content).hexdigest();claim=secrets.token_hex(16)
  def reserve(db):
@@ -292,7 +332,7 @@ def paid(database,job,operation,content,action):
 
 def process(database,job,grade=None,ocr=None):
  with api.connect(database)as db:
-  if not wallet_eligible(db,job['provider'],job['attempt_id'],job['student_id']):raise JobError('permission')
+  if not eligible(db,job['provider'],job['attempt_id'],job['student_id']):raise JobError('permission')
  snapshot=json.loads(job['snapshot_json']);q=snapshot['question'];text=job['submission_text'];transcript=json.loads(job['transcript_json'])if job['transcript_json']else None
  with api.connect(database)as db:
   active=db.execute("SELECT s.account_id FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=? AND s.status='active' AND a.status='active'",(job['student_id'],)).fetchone()

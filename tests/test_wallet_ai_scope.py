@@ -20,7 +20,9 @@ class WalletAIScopeTests(unittest.TestCase):
   db.execute('INSERT INTO entitlement_issues_v1(student_id,request_key,request_hash,kind,quantity,payload_json,created_at)VALUES(?,?,?,?,?,?,?)',(sid,key,'scope-test','exam_general',1,api.packed({'examId':exam,'count':3}),api.stamp()))
 
  def test_free_official_restores_original_policy_and_never_queues(self):
-  c,sid=self.student();r=c.call('school-exams/start',{'school':'cau-giay','year':2025,'kind':'official','requestKey':'free-'+secrets.token_hex(12)})['exam']
+  c,sid=self.student()
+  with api.connect(self.path,True)as db:db.execute('UPDATE accounts SET vip_expires_at=NULL WHERE id=(SELECT account_id FROM students WHERE id=?)',(sid,))
+  r=c.call('school-exams/start',{'school':'cau-giay','year':2025,'kind':'official','requestKey':'free-'+secrets.token_hex(12)})['exam']
   self.assertFalse(any(q.get('assessment')for q in r['questions']))
   with api.connect(self.path,True)as db:
    row=db.execute('SELECT * FROM school_exam_attempts WHERE id=?',(r['attemptId'],)).fetchone();p=json.loads(row['snapshot'])

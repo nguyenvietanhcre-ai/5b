@@ -119,7 +119,7 @@
    const label=el('label',q.unit?'Đáp số ('+q.unit+')':'Đáp số');label.htmlFor='school-answer';const input=document.createElement('input');input.id='school-answer';input.className='school-short-answer';input.value=exam.answers[index]||'';input.maxLength=2000;input.autocomplete='off';input.oninput=()=>remember(input.value);answer.append(label,input);
   }
   if(exam.submitted){
-   const detail=el('section');detail.className='school-solution '+(q.correct===null?'is-pending':q.correct?'is-correct':'is-wrong');detail.append(el('h3',q.aiFeedback?(q.aiFeedback.state==='done'?'Điểm câu: '+q.earnedPoints+' / '+q.assessment.maxPoints:q.aiFeedback.label):q.correct===null?'Cần đối chiếu':q.correct?'Đáp số đúng':'Đáp số chưa đúng'));
+   const detail=el('section');detail.className='school-solution '+(q.correct===null?'is-pending':q.correct?'is-correct':'is-wrong');detail.append(el('h3',q.aiFeedback?(q.aiFeedback.state==='done'?(q.earnedPoints!=null?'Điểm câu: '+q.earnedPoints+' / '+q.assessment.maxPoints:'Điểm AI: '+q.aiFeedback.result.score+' / 10'):q.aiFeedback.label):q.correct===null?'Cần đối chiếu':q.correct?'Đáp số đúng':'Đáp số chưa đúng'));
    const toggle=el('button','Xem lời giải');toggle.type='button';toggle.className='btn outline';toggle.setAttribute('aria-expanded','false');const solution=el('div');solution.hidden=true;
    if((q.nativeLesson||q.solutionMode==='summary')&&window.StudySolution){solution.innerHTML=StudySolution.render(q,{reviewActions:false});}else{
    const thinking=el('section'),key=el('section'),steps=el('section');thinking.className='school-thinking';key.className='school-key';steps.className='school-detail';
