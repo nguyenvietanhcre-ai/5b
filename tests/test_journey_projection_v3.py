@@ -158,5 +158,10 @@ class JourneyProjectionTests(unittest.TestCase):
   columns=list(record);self.db.execute('INSERT INTO learning_events('+','.join(columns)+')VALUES('+','.join('?'for _ in columns)+')',[record[k]for k in columns]);when=api.stamp()
   self.db.execute('INSERT INTO learning_event_attempts(id,event_id,student_id,started_at,due_at,submitted_at,first_attempt,earned,maximum,grading_json,published_at)VALUES(?,?,1,?,?,?,1,1,2,?,?)',('qa-batch','qa-batch',when,'2099-01-01T00:00:00Z',when,api.packed([{'score':0},{'score':1}]),when));self.db.commit();self.equal_golden()
   self.assertEqual(self.db.execute("SELECT earned FROM journey_evidence_v3 WHERE attempt_key='event:qa-batch'").fetchone()[0],1)
+ def test_rebuild_reasons_coalesce_without_losing_latest_revision(self):
+  self.equal_golden();generation=self.db.execute('SELECT published_generation FROM journey_build_v3 WHERE student_id=1').fetchone()[0]
+  for reason in('policy-a','policy-b','manual-review'):source.enqueue(self.db,1,'rebuild',reason)
+  rows=self.db.execute("SELECT attempt_id,revision,done_revision FROM journey_work_v3 WHERE student_id=1 AND provider='rebuild'").fetchall();self.assertEqual(len(rows),1);self.assertEqual(rows[0]['attempt_id'],'');self.assertGreater(rows[0]['revision'],rows[0]['done_revision']);self.db.commit();self.equal_golden()
+  self.assertEqual(self.db.execute('SELECT published_generation FROM journey_build_v3 WHERE student_id=1').fetchone()[0],generation+1)
 
 if __name__=='__main__':unittest.main()

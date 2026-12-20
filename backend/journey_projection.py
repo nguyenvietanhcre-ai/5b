@@ -164,6 +164,10 @@ def _tick(db,*,limit=10,fail=False,after_project=None,student_id=None,finalize_d
    if phase=='idle':phase='refs';db.execute("UPDATE journey_build_v3 SET phase='refs'WHERE student_id=?",(sid,))
   refs=[]if row['phase']=='seed'else db.execute('SELECT *FROM journey_refs_v3 WHERE student_id=?AND done=0 ORDER BY ordinal LIMIT ?',(sid,limit)).fetchall();question_units=0
   for work in refs:
+   # Each complete reference has metadata/permission reads in addition to its
+   # evidence batch. Four references keeps the tested SQL budget independent of
+   # how fast a particular host happens to execute the cooperative time check.
+   if projected>=4:break
    if not work['provider'].startswith('_'):checkpoint['content_changed']=True
    if work['provider']in legacy.PROJECTORS:
     count=source.source_limit(db,sid,work['provider'],work['attempt_id'])

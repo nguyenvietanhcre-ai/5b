@@ -67,7 +67,9 @@ def run(port=19980,count=1000,questions=1):
    db.row_factory=sqlite3.Row;db.execute('UPDATE journey_control_v3 SET enabled=0,capture_enabled=0');db.execute('UPDATE learning_event_attempts SET earned=?,grading_json=?WHERE id=?',(wanted*questions,api.packed([{'score':wanted}for _ in range(questions)]),changed));legacy.refresh(db,1,5,finalize_due=False);wanted_dto=legacy._render(db,1,5,db.execute('SELECT *FROM student_journey_state WHERE student_id=1').fetchone());wanted_dto.pop('revision')
   actual_dto=dict(value);actual_dto.pop('revision');assert actual_dto==wanted_dto,'Alarm regrade differs from independent legacy oracle'
   assert other is not None and other<=1
-  assert max(v['metrics']['sql']for v in samples)<=160,'F05 unit SQL budget exceeded'
+  (directory/'SAMPLES.json').write_text(json.dumps(samples,indent=2))
+  worst=max(samples,key=lambda v:v['metrics']['sql'])
+  assert worst['metrics']['sql']<=160,'F05 unit SQL budget exceeded: '+json.dumps(worst)
   assert max(v['metrics']['rowsRead']for v in samples)<=5000,'F05 unit rescanned an unbounded source set'
   report={'passed':True,'actualPythonWorkerd':True,'syntheticOnly':True,'directory':str(directory),'count':count,'questions':questions,'ticks':len(samples),'firstOtherStudentTick':other,'seconds':time.perf_counter()-started,'maxSQL':max(v['metrics']['sql']for v in samples),'maxRowsRead':max(v['metrics']['rowsRead']for v in samples),'maxRowsWritten':max(v['metrics']['rowsWritten']for v in samples),'maxUnitSeconds':max(v['seconds']for v in samples),'restartDuringBuild':restarted,'noPartialSnapshot':True,'goldenDTO':True,'readWrites':0,'paidCalls':0}
   ordered=sorted(v['seconds']for v in samples);report.update(p95UnitSeconds=ordered[int((len(ordered)-1)*.95)],unitsOver200ms=sum(v>.2 for v in ordered),wallBudgetIsCooperative=True)

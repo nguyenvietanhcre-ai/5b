@@ -126,7 +126,8 @@ def source_limit(db,sid,provider,identity):
  return 1
 
 def enqueue(db,sid,provider,identity,hard=True):
- ensure(db,sid);db.execute('UPDATE journey_control_v3 SET clock=clock+1 WHERE id=1');revision=db.execute('SELECT clock FROM journey_control_v3').fetchone()[0]
+ if provider=='rebuild':identity=''
+ ensure(db,sid);db.execute('UPDATE journey_control_v3 SET clock=clock+1 WHERE id=1');revision=db.execute('SELECT clock FROM journey_control_v3 WHERE id=1').fetchone()[0]
  db.execute('UPDATE journey_build_v3 SET source_revision=?,hard_revision=CASE WHEN ?THEN ?ELSE hard_revision END,next_due_ms=0 WHERE student_id=?',(revision,int(hard),revision,sid))
  db.execute('INSERT INTO journey_work_v3 VALUES(?,?,?,?,0,?)ON CONFLICT(student_id,provider,attempt_id)DO UPDATE SET revision=excluded.revision',(sid,provider,str(identity),revision,revision))
 
