@@ -25,18 +25,21 @@ def available(db):
 
 def policy_edge(db,sid):
     now=api.stamp()
-    return db.execute('''SELECT MIN(edge) FROM (
-      SELECT a.vip_expires_at edge FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?
-      UNION ALL SELECT a.vip_plus_expires_at FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?
-      UNION ALL SELECT e.starts_at FROM students s JOIN access_entitlements e ON e.account_id=s.account_id WHERE s.id=?
-      UNION ALL SELECT e.ends_at FROM students s JOIN access_entitlements e ON e.account_id=s.account_id WHERE s.id=?
-      UNION ALL SELECT p.starts_at FROM students s JOIN child_referral_periods p ON p.account_id=s.account_id WHERE s.id=?
-      UNION ALL SELECT p.ends_at FROM students s JOIN child_referral_periods p ON p.account_id=s.account_id WHERE s.id=?
-      UNION ALL SELECT starts_at FROM family_referral_rewards_v4 WHERE student_id=? AND revoked_at IS NULL
-      UNION ALL SELECT ends_at FROM family_referral_rewards_v4 WHERE student_id=? AND revoked_at IS NULL
-      UNION ALL SELECT starts_at FROM family_signup_trials_v1 WHERE student_id=?
-      UNION ALL SELECT ends_at FROM family_signup_trials_v1 WHERE student_id=?
-    ) WHERE edge>?''',(*([sid]*10),now)).fetchone()[0]
+    # Scalar subqueries avoid compound-SELECT limits of hosted SQLite. Each
+    # source still contributes its earliest future edge; old/past edges must
+    # not hide a later boundary from the same source.
+    return db.execute('''SELECT MIN(value) FROM json_each(json_array(
+      (SELECT a.vip_expires_at FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?),
+      (SELECT a.vip_plus_expires_at FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?),
+      (SELECT MIN(e.starts_at)FROM students s JOIN access_entitlements e ON e.account_id=s.account_id WHERE s.id=?AND e.starts_at>?),
+      (SELECT MIN(e.ends_at)FROM students s JOIN access_entitlements e ON e.account_id=s.account_id WHERE s.id=?AND e.ends_at>?),
+      (SELECT MIN(p.starts_at)FROM students s JOIN child_referral_periods p ON p.account_id=s.account_id WHERE s.id=?AND p.starts_at>?),
+      (SELECT MIN(p.ends_at)FROM students s JOIN child_referral_periods p ON p.account_id=s.account_id WHERE s.id=?AND p.ends_at>?),
+      (SELECT MIN(starts_at)FROM family_referral_rewards_v4 WHERE student_id=?AND revoked_at IS NULL AND starts_at>?),
+      (SELECT MIN(ends_at)FROM family_referral_rewards_v4 WHERE student_id=?AND revoked_at IS NULL AND ends_at>?),
+      (SELECT MIN(starts_at)FROM family_signup_trials_v1 WHERE student_id=?AND starts_at>?),
+      (SELECT MIN(ends_at)FROM family_signup_trials_v1 WHERE student_id=?AND ends_at>?)
+    ))WHERE value>?''',(sid,sid,*([sid,now]*8),now)).fetchone()[0]
 
 def capture_batch(db,limit=64):
     """Installed triggers precede this keyset scan; never overwrite newer capture."""

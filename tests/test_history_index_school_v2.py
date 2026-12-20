@@ -1,5 +1,5 @@
 """Owned school history and AI invalidation; synthetic results, no provider IO."""
-import json,secrets,tempfile,unittest
+import json,secrets,sqlite3,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from backend import platform_api as api,history_projection as history,history_index as index,practice_ai as ai,practice_assessment as assessment
@@ -89,5 +89,44 @@ class SchoolIndexTests(unittest.TestCase):
             with patch.object(api,'stamp',side_effect=lambda:clock[0]),patch.object(history,'_score',side_effect=score):
                 index.refresh(db,sid,'school',identity)
                 self.assertFalse(index.usable(db,sid))
+
+class PolicyEdgeLimitsTests(unittest.TestCase):
+    def setUp(self):
+        self.db=sqlite3.connect(':memory:');self.addCleanup(self.db.close)
+        self.db.executescript('''CREATE TABLE students(id INTEGER PRIMARY KEY,account_id INTEGER);
+          CREATE TABLE accounts(id INTEGER PRIMARY KEY,vip_expires_at TEXT,vip_plus_expires_at TEXT);
+          CREATE TABLE access_entitlements(account_id INTEGER,starts_at TEXT,ends_at TEXT);
+          CREATE TABLE child_referral_periods(account_id INTEGER,starts_at TEXT,ends_at TEXT);
+          CREATE TABLE family_referral_rewards_v4(student_id INTEGER,starts_at TEXT,ends_at TEXT,revoked_at TEXT);
+          CREATE TABLE family_signup_trials_v1(student_id INTEGER,starts_at TEXT,ends_at TEXT);
+          INSERT INTO students VALUES(1,11),(2,22);INSERT INTO accounts(id)VALUES(11),(22);''')
+        self.db.setlimit(sqlite3.SQLITE_LIMIT_COMPOUND_SELECT,1)
+        self.addCleanup(patch.stopall);patch.object(api,'stamp',return_value='2030-01-01T00:00:00Z').start()
+
+    def test_each_of_ten_sources_under_single_term_limit(self):
+        with self.assertRaises(sqlite3.OperationalError):self.db.execute('SELECT 1 UNION ALL SELECT 2')
+        sources=[('accounts','id',f)for f in('vip_expires_at','vip_plus_expires_at')]
+        sources +=[(t,owner,f)for t,owner in(('access_entitlements','account_id'),('child_referral_periods','account_id'),('family_referral_rewards_v4','student_id'),('family_signup_trials_v1','student_id'))for f in('starts_at','ends_at')]
+        for table,owner,field in sources:
+            with self.subTest(table=table,field=field):
+                for t in('access_entitlements','child_referral_periods','family_referral_rewards_v4','family_signup_trials_v1'):self.db.execute('DELETE FROM '+t)
+                self.db.execute('UPDATE accounts SET vip_expires_at=NULL,vip_plus_expires_at=NULL')
+                if table=='accounts':self.db.execute('UPDATE accounts SET '+field+'=?WHERE id=11',('2030-02-01T00:00:00Z',))
+                else:self.db.execute('INSERT INTO '+table+'('+owner+','+field+')VALUES(?,?)',(11 if owner=='account_id'else 1,'2030-02-01T00:00:00Z'))
+                self.assertEqual(index.policy_edge(self.db,1),'2030-02-01T00:00:00Z')
+
+    def test_past_rows_do_not_hide_later_boundaries(self):
+        for start,end in(('2029-01-01T00:00:00Z','2029-02-01T00:00:00Z'),('2030-05-01T00:00:00Z','2030-06-01T00:00:00Z'),('2030-03-01T00:00:00Z','2030-04-01T00:00:00Z')):
+            self.db.execute('INSERT INTO access_entitlements VALUES(11,?,?)',(start,end))
+        self.assertEqual(index.policy_edge(self.db,1),'2030-03-01T00:00:00Z')
+        with patch.object(api,'stamp',return_value='2030-03-01T00:00:00Z'):
+            self.assertEqual(index.policy_edge(self.db,1),'2030-04-01T00:00:00Z')
+
+    def test_foreign_revoked_past_and_null_edges_excluded(self):
+        self.db.execute("UPDATE accounts SET vip_expires_at='2030-02-01T00:00:00Z'WHERE id=22")
+        self.db.execute("INSERT INTO child_referral_periods VALUES(22,'2030-02-01T00:00:00Z',NULL)")
+        self.db.execute("INSERT INTO family_referral_rewards_v4 VALUES(1,'2030-02-01T00:00:00Z',NULL,'2029-01-01T00:00:00Z')")
+        self.db.execute("INSERT INTO family_signup_trials_v1 VALUES(1,NULL,'2029-01-01T00:00:00Z')")
+        self.assertIsNone(index.policy_edge(self.db,1))
 
 if __name__=='__main__':unittest.main()

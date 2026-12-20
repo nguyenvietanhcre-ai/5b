@@ -1,5 +1,5 @@
 # Isolated QA entrypoint only. Never included by build_worker.py.
-import contextvars,json,time
+import contextvars,json,re,time
 from types import SimpleNamespace
 from urllib.parse import urlsplit,parse_qs
 from workers import Response
@@ -21,6 +21,10 @@ class Cursor:
 class Storage:
  def __init__(self,real,owner):self.real,self.owner=real,owner;self.sql=self
  def exec(self,sql,*args):
+  # Local Workerd accepts compound policy SQL rejected by the hosted service.
+  # Reject that former shape here too; native regression uses SQLite setlimit.
+  if sql.lstrip().upper().startswith('SELECT MIN(')and'child_referral_periods'in sql and'family_signup_trials_v1'in sql:
+   assert not re.search(r'\bUNION\b',sql,re.I),'Policy-edge query must avoid hosted compound-SELECT limits'
   m=self.owner.metrics.setdefault(ACTION.get(),{'sql':0,'rowsRead':0,'rowsWritten':0,'statements':[]})
   m['sql']+=1;m['statements'].append(sql)
   result=Cursor(self.real.sql.exec(sql,*args),m)
