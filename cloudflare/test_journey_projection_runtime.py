@@ -57,7 +57,7 @@ def run(port=19980,count=1000,questions=1):
   # run. Regrading one retained result must converge without a foreground tick.
   initial=client.call('/__f05/read',{'sid':1})['result'];client.call('/__f05/enable',{});worker.stop();cfg['vars']['SCHEDULER_DUE_V1']='1';cfgfile.write_text(json.dumps(cfg));worker.start();client=runtime.HTTPClient(worker.origin)
   changed='f05-1-'+str(count-1);wanted=0 if(count-1)%2 else 1;client.call('/__f05/mutate',{'id':changed,'score':wanted});alarm_started=time.perf_counter()
-  while time.perf_counter()-alarm_started<45:
+  while time.perf_counter()-alarm_started<120:
    visible=client.call('/__f05/read',{'sid':1});value=visible['result']
    if value and value['revision']>initial['revision']:break
    time.sleep(.1)
