@@ -118,6 +118,8 @@
   "geometry_requests",
   "grades",
   "group_game_requests",
+  "group_game_result_work_v1",
+  "group_game_results_v1",
   "group_game_rewards",
   "group_game_rooms",
   "group_question_snapshots_v1",

@@ -112,7 +112,7 @@ def require_complete(database,release_id):
     return data
 
 def compare(database,release_id,*,max_rows=MAX_ROWS,scope="v3"):
-    if scope not in("v3","history-v2"):raise ValueError("Invalid audit scope")
+    if scope not in("v3","history-v2","games-v1"):raise ValueError("Invalid audit scope")
     if type(max_rows)is not int or not 1<=max_rows<=MAX_ROWS:raise ValueError('Invalid audit batch')
     def check():
         before=require_complete(database,release_id);identity=key(release_id,'compare-'+scope);state=load(database,identity)
@@ -175,6 +175,9 @@ def finalize(database,release_id):
     before=load(database,release_id)
     if 'practice_history_work_v2'not in before['tables']and audit.exists(database,'practice_history_work_v2'):
         from history_release import require_ready
+        require_ready(database,release_id)
+    if 'group_game_result_work_v1'not in before['tables']and audit.exists(database,'group_game_result_work_v1'):
+        from game_results_release import require_ready
         require_ready(database,release_id)
     database.transaction(lambda:Connection(database).execute('UPDATE '+audit.TABLE+' SET is_open=1 WHERE release_id=?',(audit.valid_id(release_id),)))
     return state['report']

@@ -23,6 +23,8 @@ BACKEND_MODULES += ('exam_summary_batch.py',)
 BACKEND_MODULES += ('schema_registry.py',)
 BACKEND_MODULES += ('history_index.py',)
 MODULES += ('history_release.py',)
+BACKEND_MODULES += ('group_game_results.py',)
+MODULES += ('game_results_release.py',)
 
 def vendor_sdk():
     distribution = importlib.metadata.distribution('workers-runtime-sdk')

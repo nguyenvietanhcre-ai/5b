@@ -265,7 +265,14 @@ class SchoolBackend(DurableObject):
                 release_id=getattr(self.env,'RELEASE_ID','')
                 if path.startswith('/__ops/delta-') and (delta_release.MANIFEST is None or getattr(self.env,'RELEASE_DELTA_ID','')!=delta_release.MANIFEST['id']):
                     raise APIError('This tenant is not locked for the staged release.',409)
-                if path == '/__ops/core-progress' and method == 'GET':
+                if path=='/__ops/game-results-disable'and method=='POST':
+                    body=json.loads(await bounded_body(request,256))
+                    if body!={'disable':True}or type(body.get('disable'))is not bool:raise APIError('Invalid game reader control.',400)
+                    from backend import group_game_results
+                    from sqlite_storage import Connection
+                    if not group_game_results.available(Connection(self.database)):raise APIError('Game result model is absent.',409)
+                    payload=self.database.transaction(lambda:group_game_results.disable(Connection(self.database))).get('result')
+                elif path == '/__ops/core-progress' and method == 'GET':
                     payload=core_import.progress(self.database)
                 elif path == '/__ops/delta-state' and method == 'GET':
                     payload=delta_release.state(self.database)
@@ -336,7 +343,7 @@ class SchoolBackend(DurableObject):
                         except Exception as error:
                             if not any(message in str(error).lower()for message in('not implemented','not supported','local mode')):raise
                     payload=bounded_release_audit.begin(self.database,release_id,bookmark)
-                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize','/__ops/sql-release-history','/__ops/sql-release-history-audit','/__ops/sql-release-history-activate') and method=='POST':
+                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize','/__ops/sql-release-history','/__ops/sql-release-history-audit','/__ops/sql-release-history-activate','/__ops/sql-release-games','/__ops/sql-release-games-activate','/__ops/sql-release-games-audit') and method=='POST':
                     payload=json.loads(await bounded_body(request,4096))
                     expected={'releaseId','grade'}if path.endswith('-prepare')else{'releaseId'}
                     if not isinstance(payload,dict)or set(payload)!=expected or not release_id or payload['releaseId']!=release_id:raise APIError('Release identity mismatch.',409)
@@ -369,6 +376,14 @@ class SchoolBackend(DurableObject):
                     elif path.endswith('-history-activate'):
                         from history_release import activate
                         payload=activate(self.database,release_id)
+                    elif path.endswith('-games'):
+                        from game_results_release import prepare
+                        payload=prepare(self.database,release_id)
+                    elif path.endswith('-games-activate'):
+                        from game_results_release import activate
+                        payload=activate(self.database,release_id)
+                    elif path.endswith('-games-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='games-v1')
                     elif path.endswith('-identity'):
                         from identity_diagnostics import check
                         payload=self.database.transaction(lambda:check(self.database)).get('result')

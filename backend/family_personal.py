@@ -98,11 +98,8 @@ def summary(db, session, provider=None,*,grade=None,include_games=True):
     for row in db.execute("SELECT p.outcome,count(*) n FROM duel_players p JOIN duels d ON d.id=p.duel_id WHERE p.student_id=? AND d.status='completed' GROUP BY p.outcome",(sid,)):
         key={'win':'wins','lose':'losses','draw':'draws'}.get(row['outcome'])
         if key:games[key]+=row['n']
-    for row in db.execute("SELECT payload_json FROM group_game_rooms WHERE status='finished' AND mode IN ('capture_flag','animal_race')"):
-        room=json.loads(row[0]);player=next((p for p in room.get('players',[]) if p.get('studentId')==sid),None)
-        if player:
-            key='wins' if room.get('winnerId')==sid else 'losses' if room.get('winnerId') is not None or player.get('forfeited') else 'draws'
-            games[key]+=1
+    from .group_game_results import counts as group_counts
+    for key,value in group_counts(db,sid).items():games[key]+=value
     games['total']=sum(games[k] for k in ('wins','losses','draws'))
     from .study_retake import continuation
     return {'continueStudy':continuation(db,session,provider,grade=grade),'study':counts,'games':games}
