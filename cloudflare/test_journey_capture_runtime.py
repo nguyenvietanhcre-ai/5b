@@ -3,11 +3,12 @@
 Run directly after installing the locked root Node dependencies. No Cloudflare
 credentials, production database, private school inputs or paid AI are used.
 """
-import argparse,json,os,sqlite3,subprocess,tempfile
+import argparse,json,os,sqlite3,subprocess,sys,tempfile
 from pathlib import Path
-from backend.database import BACKEND,execute_sql
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from backend.database import BACKEND,execute_sql
 MIGRATION='0104_journey_capture_target_keys.sql'
 
 def split_sql(sql):
