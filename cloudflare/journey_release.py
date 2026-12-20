@@ -11,7 +11,9 @@ class OracleRollback(Exception):
  def __init__(self,value):self.value=value
 
 def expected(database,sid,grade):
- db=Connection(database);cached=legacy.cached_read(db,sid,grade)
+ db=Connection(database)
+ if source.active(db):raise api.APIError('Independent legacy parity must run before enabling F05.',409)
+ cached=legacy.cached_read(db,sid,grade)
  if cached is not None:return cached
  # A cold/dirty legacy oracle is allowed only when its entire source window is
  # demonstrably small. Large owners require an already sealed legacy cache.

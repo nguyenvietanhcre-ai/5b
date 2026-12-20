@@ -77,6 +77,7 @@ jobs:
           python cloudflare/test_history_index_runtime.py --ledger-only --port 19922
           python cloudflare/test_group_game_results_runtime.py --port 19940
           python cloudflare/test_journey_projection_runtime.py --count 1000 --port 19980
+          python cloudflare/test_journey_projection_runtime.py --count 1 --questions 200 --port 19981
   docker:
     runs-on: ubuntu-latest
     steps:

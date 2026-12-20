@@ -4,7 +4,7 @@ Each source attempt is read in bounded question slices. The event projector uses
 one earlier source representative per current canonical key, preserving the
 baseline predicate without scanning every prior event for every reference.
 """
-import json
+import json,time
 from .content_metadata import Batch
 from .learning_journey import tag
 
@@ -14,7 +14,13 @@ CREATE INDEX journey_event_prior_v3 ON journey_event_sources_v3(student_id,canon
 CREATE TABLE journey_event_source_work_v3(student_id INTEGER PRIMARY KEY,sequence INTEGER,position INTEGER NOT NULL DEFAULT 0,ready INTEGER NOT NULL DEFAULT 0);
 '''
 
+def upsert(db,records):
+ if not records:return
+ columns=','.join("json_extract(value,'$["+str(i)+"]')"for i in range(6))
+ db.execute('INSERT INTO journey_event_sources_v3 SELECT '+columns+' FROM json_each(?)WHERE 1 ON CONFLICT(student_id,attempt_id,position)DO UPDATE SET sequence=excluded.sequence,source_key=excluded.source_key,canonical=excluded.canonical WHERE journey_event_sources_v3.sequence IS NOT excluded.sequence OR journey_event_sources_v3.source_key IS NOT excluded.source_key OR journey_event_sources_v3.canonical IS NOT excluded.canonical',(json.dumps(records),))
+
 def seed_step(db,sid,*,budget=200,max_attempts=10):
+ started=time.perf_counter()
  state=db.execute('SELECT *FROM journey_event_source_work_v3 WHERE student_id=?',(sid,)).fetchone()
  if not state:
   db.execute('INSERT INTO journey_event_source_work_v3(student_id)VALUES(?)',(sid,));state=db.execute('SELECT *FROM journey_event_source_work_v3 WHERE student_id=?',(sid,)).fetchone()
@@ -29,11 +35,11 @@ def seed_step(db,sid,*,budget=200,max_attempts=10):
   spec=json.loads(row['snapshot_json']);all_questions=spec['questions'];part=all_questions[position:position+min(20,budget-questions)]
   lookup=Batch(db,[q['sourceKey']for q in part]);records=[]
   for offset,q in enumerate(part):records.append((sid,row['id'],row['sequence'],position+offset,q['sourceKey'],tag(lookup,q['sourceKey']).get('canonical_key',q['sourceKey'])))
-  for values in records:
-   db.execute('INSERT INTO journey_event_sources_v3 VALUES(?,?,?,?,?,?)ON CONFLICT(student_id,attempt_id,position)DO UPDATE SET sequence=excluded.sequence,source_key=excluded.source_key,canonical=excluded.canonical WHERE journey_event_sources_v3.sequence IS NOT excluded.sequence OR journey_event_sources_v3.source_key IS NOT excluded.source_key OR journey_event_sources_v3.canonical IS NOT excluded.canonical',values)
+  upsert(db,records)
   questions+=len(part);position+=len(part);cursor=row['sequence']
   if position>=len(all_questions):position=0;attempts+=1
   db.execute('UPDATE journey_event_source_work_v3 SET sequence=?,position=?WHERE student_id=?',(cursor,position,sid))
+  if time.perf_counter()-started>=.05:break
  return {'complete':False,'attempts':attempts,'questions':questions}
 
 def refresh_attempt(db,sid,identity,position=0,*,budget=20):
@@ -42,17 +48,19 @@ def refresh_attempt(db,sid,identity,position=0,*,budget=20):
  row=db.execute('SELECT a.rowid sequence,e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=?AND a.id=?',(sid,identity)).fetchone()
  if not row:
   rows=db.execute('SELECT position FROM journey_event_sources_v3 WHERE student_id=?AND attempt_id=?LIMIT ?',(sid,identity,budget)).fetchall()
-  for r in rows:db.execute('DELETE FROM journey_event_sources_v3 WHERE student_id=?AND attempt_id=?AND position=?',(sid,identity,r[0]))
+  if rows:db.execute('DELETE FROM journey_event_sources_v3 WHERE student_id=?AND attempt_id=?AND position IN(SELECT value FROM json_each(?))',(sid,identity,json.dumps([r[0]for r in rows])))
   return {'complete':len(rows)<budget,'position':0,'questions':len(rows)}
  questions=json.loads(row['snapshot_json'])['questions'];part=questions[position:position+budget];lookup=Batch(db,[q['sourceKey']for q in part])
+ records=[]
  for offset,q in enumerate(part):
   values=(sid,identity,row['sequence'],position+offset,q['sourceKey'],tag(lookup,q['sourceKey']).get('canonical_key',q['sourceKey']))
-  db.execute('INSERT INTO journey_event_sources_v3 VALUES(?,?,?,?,?,?)ON CONFLICT(student_id,attempt_id,position)DO UPDATE SET sequence=excluded.sequence,source_key=excluded.source_key,canonical=excluded.canonical WHERE journey_event_sources_v3.sequence IS NOT excluded.sequence OR journey_event_sources_v3.source_key IS NOT excluded.source_key OR journey_event_sources_v3.canonical IS NOT excluded.canonical',values)
+  records.append(values)
+ upsert(db,records)
  position+=len(part)
  if position>=len(questions):
   remaining=budget-len(part)
   old=db.execute('SELECT position FROM journey_event_sources_v3 WHERE student_id=?AND attempt_id=?AND position>=?LIMIT ?',(sid,identity,len(questions),remaining)).fetchall()
-  for r in old:db.execute('DELETE FROM journey_event_sources_v3 WHERE student_id=?AND attempt_id=?AND position=?',(sid,identity,r[0]))
+  if old:db.execute('DELETE FROM journey_event_sources_v3 WHERE student_id=?AND attempt_id=?AND position IN(SELECT value FROM json_each(?))',(sid,identity,json.dumps([r[0]for r in old])))
   return {'complete':len(old)<remaining,'position':position,'questions':len(part)+len(old)}
  return {'complete':False,'position':position,'questions':len(part)}
 

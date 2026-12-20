@@ -262,12 +262,15 @@ def start_worker(path,*,frozen=lambda:False):
     import threading,logging
     stop=threading.Event()
     def loop():
-        while not stop.wait(5):
+        delay=5
+        while not stop.wait(delay):
+            delay=5
             if frozen():continue
             try:
                 with api.connect(path,True)as db:
                     db.defer_learning_flush=True
-                    flush(db,limit=1)
+                    result=flush(db,limit=1)
+                    if isinstance(result,dict)and not result.get('idle')and not result.get('failed'):delay=.1
             except Exception:logging.exception('Journey projection preparation failed')
     worker=threading.Thread(target=loop,name='journey-projection',daemon=True);worker.start();return worker,stop
 

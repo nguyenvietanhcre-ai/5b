@@ -61,5 +61,15 @@ class JourneyReleaseTests(unittest.TestCase):
   self.baseline();self.migrate()
   names=set(json.loads((ROOT/'cloudflare/learning-names.json').read_text()));created=set(re.findall(r'CREATE (?:TABLE|INDEX|TRIGGER) (\w+)',self.script));self.assertTrue(created<=names)
   self.assertEqual(self.storage.db.execute('PRAGMA foreign_key_list(journey_evidence_v3)').fetchall(),[])
+ def test_adaptive_deadline_idle_calendar_pause_and_poison_backoff(self):
+  from background_scheduler import Scheduler
+  self.baseline();self.migrate();self.compare();self.prepare();self.compare('journey-v3');journey_release.activate(self.database,self.key)
+  now=int(api.now().timestamp()*1000);scheduler=Scheduler(self.storage,clock=lambda:now)
+  # Legacy dirty rows remain for compatibility; they do not cause a hot alarm.
+  self.assertGreater(scheduler.source_due('journey'),now+10000)
+  self.storage.db.execute("UPDATE journey_build_v3 SET phase='refs'WHERE student_id=1");self.assertEqual(scheduler.source_due('journey'),now+100)
+  self.storage.db.execute('UPDATE journey_build_v3 SET next_due_ms=?WHERE student_id=1',(now+60000,));self.assertEqual(scheduler.source_due('journey'),now+60000)
+  journey_release.pause(self.database);self.assertIsNone(scheduler.source_due('journey'));journey_release.resume(self.database);self.assertEqual(scheduler.source_due('journey'),now+60000)
+  self.storage.db.execute('UPDATE journey_control_v3 SET academic_year=academic_year-1');self.assertEqual(scheduler.source_due('journey'),now+1)
 
 if __name__=='__main__':unittest.main()

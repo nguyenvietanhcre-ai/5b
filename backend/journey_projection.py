@@ -10,7 +10,7 @@ from . import journey_source_work as source,journey_event_index as event_index,j
 MAP={'learning_evidence':'journey_evidence_v3','student_journey_attempts':'journey_attempts_v3'}
 class Projection:
  journey_projection_stage=True
- def __init__(self,db,offset=0):self.db=db;self.offset=offset;self.writes=0;self.trim=None;self.attempt=None
+ def __init__(self,db,offset=0):self.db=db;self.offset=offset;self.writes=0;self.trim=None;self.attempt=None;self.evidence_values=[];self.evidence_sql=None
  def execute(self,sql,args=()):
   if sql.startswith("SELECT json_extract(j.value,'$.sourceKey') FROM learning_event_attempts p JOIN learning_events e"):
    return event_index.prior_sources(self.db,*args)
@@ -21,13 +21,21 @@ class Projection:
    return self.db.execute('SELECT 1 WHERE EXISTS(SELECT 1 FROM school_exam_attempts WHERE student_id=?AND paper_id=?AND created_at<?LIMIT 1)OR EXISTS(SELECT 1 FROM school_exam_attempts WHERE student_id=?AND paper_id=?AND created_at=?AND rowid<(SELECT rowid FROM school_exam_attempts WHERE id=?)LIMIT 1)',(sid,paper,moment,sid,paper,moment,identity))
   if sql.startswith('INSERT INTO learning_evidence VALUES'):
    self.writes+=1
-   if not self.offset<=self.writes-1<self.offset+200:return None
+   if self.offset<=self.writes-1<self.offset+200:self.evidence_values.append(args);self.evidence_sql=sql
+   return None
   if sql.startswith('DELETE FROM learning_evidence WHERE student_id=? AND attempt_key=?'):
    self.trim=(sql,args);return None
   if sql.startswith('INSERT INTO student_journey_attempts VALUES')or sql.startswith('DELETE FROM student_journey_attempts WHERE'):
    self.attempt=(sql,args);return None
   sql=re.sub(r'\b(?:learning_evidence|student_journey_attempts)\b',lambda m:MAP[m[0]],sql)
   return self.db.execute(sql,args)
+ def apply_evidence(self):
+  if not self.evidence_values:return
+  suffix=self.evidence_sql.split(' ON CONFLICT',1)[1].replace('learning_evidence','journey_evidence_v3')
+  columns=','.join("json_extract(value,'$["+str(i)+"]')"for i in range(11))
+  # ORDER BY preserves the legacy insertion sequence, including equal finished
+  # timestamps and repeated source/skill keys within an imported attempt.
+  self.db.execute('INSERT INTO journey_evidence_v3 SELECT '+columns+' FROM json_each(?)WHERE 1 ORDER BY CAST(key AS INTEGER) ON CONFLICT'+suffix,(api.packed(self.evidence_values),))
  def __getattr__(self,name):return getattr(self.db,name)
 
 def tick(db,*,limit=10,fail=False,after_project=None,student_id=None,finalize_due=True):
@@ -57,7 +65,7 @@ def _tick(db,*,limit=10,fail=False,after_project=None,student_id=None,finalize_d
   args=(args[0],args[1],api.stamp()if finalize_due else'',*args[2:])
   row=db.execute("SELECT b.* FROM journey_build_v3 b WHERE next_due_ms<=?AND(b.phase<>'idle'OR b.metadata_done<>b.metadata_revision OR b.policy_done<>?OR b.due_at<=?OR EXISTS(SELECT 1 FROM journey_work_v3 w WHERE w.student_id=b.student_id AND w.revision>w.done_revision))"+suffix+' ORDER BY queue_ticket,student_id LIMIT 1',args).fetchone()
   if not row:return {'idle':True}
-  sid=row['student_id'];projected=0;stage=Projection(db)
+  sid=row['student_id'];projected=0;question_units=0;evidence_units=0;stage=Projection(db)
   checkpoint=json.loads(row['checkpoint_json']);phase=row['phase'];discovered=0
   grade=source.grade(db,sid)
   if grade is None:
@@ -66,7 +74,7 @@ def _tick(db,*,limit=10,fail=False,after_project=None,student_id=None,finalize_d
    db.execute('UPDATE journey_build_v3 SET phase=?,checkpoint_json=?WHERE student_id=?',(next_phase,api.packed(checkpoint),sid))
    db.execute('UPDATE journey_control_v3 SET clock=clock+1 WHERE id=1')
    db.execute('UPDATE journey_build_v3 SET queue_ticket=(SELECT clock FROM journey_control_v3 WHERE id=1)WHERE student_id=?',(sid,))
-   return {'sid':sid,'references':0,'phase':next_phase,'published':False,'seconds':time.perf_counter()-started}
+   return {'sid':sid,'references':projected+evidence_units,'questions':question_units,'phase':next_phase,'published':False,'seconds':time.perf_counter()-started}
   if phase=='copy':
    phase,checkpoint=source.copy_step(db,row,checkpoint);return save(phase)
   if finalize_due and row['due_at']and row['due_at']<=api.stamp():
@@ -101,7 +109,7 @@ def _tick(db,*,limit=10,fail=False,after_project=None,student_id=None,finalize_d
      target=old[0];checkpoint.update(gc_generation=target,gc_table=0)
     tables=('journey_window_v3','journey_canonical_v3','journey_parts_v3','journey_history_v3','journey_entries_v3','journey_groups_v3','journey_generations_v3','journey_aggregate_work_v3');i=checkpoint['gc_table'];table=tables[i]
     obsolete=db.execute('SELECT rowid FROM '+table+' WHERE student_id=?AND generation=?LIMIT 200',(sid,target)).fetchall()
-    for item in obsolete:db.execute('DELETE FROM '+table+' WHERE rowid=?',(item[0],))
+    if obsolete:db.execute('DELETE FROM '+table+' WHERE rowid IN(SELECT value FROM json_each(?))',(api.packed([item[0]for item in obsolete]),))
     if len(obsolete)<200:
      i+=1;checkpoint['gc_table']=i
      if i==len(tables):checkpoint.pop('gc_generation',None);checkpoint.pop('gc_table',None)
@@ -143,6 +151,7 @@ def _tick(db,*,limit=10,fail=False,after_project=None,student_id=None,finalize_d
    # projectors. It is a separate bounded reference, never a bulk table copy.
    evidence=db.execute("SELECT *FROM journey_work_v3 WHERE student_id=?AND provider='evidence'AND revision>done_revision ORDER BY first_ticket LIMIT 10",(sid,)).fetchall()
    if evidence:
+    evidence_units=len(evidence)
     checkpoint['content_changed']=True
     for item in evidence:
      source.mirror(db,sid,item['attempt_id']);db.execute("UPDATE journey_work_v3 SET done_revision=?WHERE student_id=?AND provider='evidence'AND attempt_id=?AND revision=?",(item['revision'],sid,item['attempt_id'],item['revision']))
@@ -160,18 +169,20 @@ def _tick(db,*,limit=10,fail=False,after_project=None,student_id=None,finalize_d
     count=source.source_limit(db,sid,work['provider'],work['attempt_id'])
     if question_units and question_units+count>200:break
     question_units+=count
-    key=[work['provider'],work['attempt_id'],work['revision']];offset=checkpoint.get('project_offset',0)if checkpoint.get('project_key')==key else 0
-    stage=Projection(db,offset);legacy.PROJECTORS[work['provider']](stage,sid,work['attempt_id']);projected+=1
+    key=[work['provider'],work['attempt_id'],work['revision']];same=checkpoint.get('project_key')==key;offset=checkpoint.get('project_offset',0)if same else 0;trim_cursor=checkpoint.get('trim_cursor')if same else None
+    stage=Projection(db,offset);legacy.PROJECTORS[work['provider']](stage,sid,work['attempt_id']);stage.apply_evidence();projected+=1
     if stage.writes>offset+200:
-     checkpoint.update(project_key=key,project_offset=offset+200);return save('refs')
+     checkpoint.update(project_key=key,project_offset=offset+200,trim_cursor=None);return save('refs')
     if stage.trim:
-     sql,params=stage.trim;condition=sql.split(' WHERE ',1)[1]
-     obsolete=db.execute('SELECT rowid FROM journey_evidence_v3 WHERE '+condition+' LIMIT 200',params).fetchall()
-     for item in obsolete:db.execute('DELETE FROM journey_evidence_v3 WHERE rowid=?',(item[0],))
-     if len(obsolete)==200:checkpoint.update(project_key=key,project_offset=offset);return save('refs')
+     sql,params=stage.trim;valid={tuple(v)for v in json.loads(params[2])}if len(params)>2 else set()
+     tail=''if trim_cursor is None else'AND(source_key,skill_id)>(?,?)';args=params[:2]if trim_cursor is None else(*params[:2],*trim_cursor)
+     records=db.execute('SELECT rowid source_order,source_key,skill_id FROM journey_evidence_v3 WHERE student_id=?AND attempt_key=?'+tail+' ORDER BY source_key,skill_id LIMIT 200',args).fetchall()
+     obsolete=[item['source_order']for item in records if(item['source_key'],item['skill_id'])not in valid]
+     if obsolete:db.execute('DELETE FROM journey_evidence_v3 WHERE rowid IN(SELECT value FROM json_each(?))',(api.packed(obsolete),))
+     if len(records)==200:checkpoint.update(project_key=key,project_offset=stage.writes,trim_cursor=[records[-1]['source_key'],records[-1]['skill_id']]);return save('refs')
     if stage.attempt:
      sql,params=stage.attempt;db.execute(sql.replace('student_journey_attempts','journey_attempts_v3'),params)
-    checkpoint.pop('project_key',None);checkpoint.pop('project_offset',None)
+    checkpoint.pop('project_key',None);checkpoint.pop('project_offset',None);checkpoint.pop('trim_cursor',None)
     if after_project:after_project(db,work)
    if fail:raise RuntimeError('synthetic interruption')
    db.execute('UPDATE journey_work_v3 SET done_revision=?WHERE student_id=?AND provider=?AND attempt_id=?AND revision=?',(work['revision'],sid,work['provider'],work['attempt_id'],work['revision']))

@@ -1,4 +1,4 @@
-# Isolated F03 QA only; build_worker.py never ships this entrypoint.
+# Isolated F05 QA only; build_worker.py never ships this entrypoint.
 import contextvars,json,time
 from types import SimpleNamespace
 from urllib.parse import urlsplit,parse_qs
@@ -41,7 +41,15 @@ class SchoolBackend(ProductionBackend):
   self.metrics['measure']={'sql':0,'rowsRead':0,'rowsWritten':0,'statements':[]};token=ACTION.set('measure')
   try:
    started=time.perf_counter()
-   if '/tick'in path:
+   if path.endswith('/enable'):
+    result=self.database.transaction(lambda:Connection(self.database).execute('UPDATE journey_control_v3 SET enabled=1,processing_enabled=1 WHERE id=1').rowcount).get('result')
+   elif path.endswith('/mutate'):
+    def mutate():
+     db=Connection(self.database);row=db.execute('SELECT maximum FROM learning_event_attempts WHERE id=?',(body['id'],)).fetchone();n=int(row[0]);score=int(body['score']);db.execute('UPDATE learning_event_attempts SET earned=?,grading_json=?WHERE id=?',(n*score,json.dumps([{'score':score}for _ in range(n)]),body['id']));return {'changed':True}
+    result=self.database.transaction(mutate).get('result')
+   elif path.endswith('/state'):
+    result=self.database.run(lambda:dict(Connection(self.database).execute("SELECT phase,next_due_ms,(SELECT next_due_ms FROM background_due_v1 WHERE job='journey')alarm_due FROM journey_build_v3 WHERE student_id=1").fetchone()))
+   elif '/tick'in path:
     def unit():
      with api.connect(self.database,True)as db:return model._tick(db)if path.endswith('unsafe')else model.tick(db)
     result=self.database.transaction(unit).get('result')

@@ -53,8 +53,25 @@ def run(port=19980,count=1000,questions=1):
   else:raise AssertionError('F05 did not converge')
   for sid in(1,2):
    actual=client.call('/__f05/read',{'sid':sid});actual['result'].pop('revision');assert actual['result']==expected[sid],sid;assert actual['metrics']['rowsWritten']==0
+  # Exercise the actual alarm dispatcher after the deterministic manual-budget
+  # run. Regrading one retained result must converge without a foreground tick.
+  initial=client.call('/__f05/read',{'sid':1})['result'];client.call('/__f05/enable',{});worker.stop();cfg['vars']['SCHEDULER_DUE_V1']='1';cfgfile.write_text(json.dumps(cfg));worker.start();client=runtime.HTTPClient(worker.origin)
+  changed='f05-1-'+str(count-1);wanted=0 if(count-1)%2 else 1;client.call('/__f05/mutate',{'id':changed,'score':wanted});alarm_started=time.perf_counter()
+  while time.perf_counter()-alarm_started<45:
+   visible=client.call('/__f05/read',{'sid':1});value=visible['result']
+   if value and value['revision']>initial['revision']:break
+   time.sleep(.1)
+  else:raise AssertionError('F05 alarm did not converge without foreground projection')
+  alarm_elapsed=time.perf_counter()-alarm_started;assert visible['metrics']['rowsWritten']==0
+  with sqlite3.connect(path)as db:
+   db.row_factory=sqlite3.Row;db.execute('UPDATE journey_control_v3 SET enabled=0,capture_enabled=0');db.execute('UPDATE learning_event_attempts SET earned=?,grading_json=?WHERE id=?',(wanted*questions,api.packed([{'score':wanted}for _ in range(questions)]),changed));legacy.refresh(db,1,5,finalize_due=False);wanted_dto=legacy._render(db,1,5,db.execute('SELECT *FROM student_journey_state WHERE student_id=1').fetchone());wanted_dto.pop('revision')
+  actual_dto=dict(value);actual_dto.pop('revision');assert actual_dto==wanted_dto,'Alarm regrade differs from independent legacy oracle'
   assert other is not None and other<=1
+  assert max(v['metrics']['sql']for v in samples)<=160,'F05 unit SQL budget exceeded'
+  assert max(v['metrics']['rowsRead']for v in samples)<=5000,'F05 unit rescanned an unbounded source set'
   report={'passed':True,'actualPythonWorkerd':True,'syntheticOnly':True,'directory':str(directory),'count':count,'questions':questions,'ticks':len(samples),'firstOtherStudentTick':other,'seconds':time.perf_counter()-started,'maxSQL':max(v['metrics']['sql']for v in samples),'maxRowsRead':max(v['metrics']['rowsRead']for v in samples),'maxRowsWritten':max(v['metrics']['rowsWritten']for v in samples),'maxUnitSeconds':max(v['seconds']for v in samples),'restartDuringBuild':restarted,'noPartialSnapshot':True,'goldenDTO':True,'readWrites':0,'paidCalls':0}
+  ordered=sorted(v['seconds']for v in samples);report.update(p95UnitSeconds=ordered[int((len(ordered)-1)*.95)],unitsOver200ms=sum(v>.2 for v in ordered),wallBudgetIsCooperative=True)
+  report.update(actualAlarmRegrade=True,alarmConvergenceSeconds=alarm_elapsed,alarmReadWrites=0)
   (directory/'SAMPLES.json').write_text(json.dumps(samples,indent=2));(directory/'RESULT.json').write_text(json.dumps(report,indent=2));print(json.dumps(report));return report
  finally:
   if worker:worker.stop()

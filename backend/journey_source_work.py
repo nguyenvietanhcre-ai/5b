@@ -36,8 +36,8 @@ def backfill(db,limit=10):
  return len(rows)<limit
 
 def delete_page(db,table,sid,limit=200):
- rows=db.execute('SELECT rowid FROM '+table+' WHERE student_id=?ORDER BY rowid LIMIT ?',(sid,limit)).fetchall()
- for row in rows:db.execute('DELETE FROM '+table+' WHERE rowid=?',(row[0],))
+ rows=db.execute('SELECT rowid FROM '+table+' WHERE student_id=?LIMIT ?',(sid,limit)).fetchall()
+ if rows:db.execute('DELETE FROM '+table+' WHERE rowid IN(SELECT value FROM json_each(?))',(api.packed([row[0]for row in rows]),))
  return len(rows)<limit
 
 def copy_step(db,row,checkpoint):
@@ -52,12 +52,12 @@ def copy_step(db,row,checkpoint):
   valid=old and json.loads(old['payload_json']).get('_projectionVersion')==2
   if valid:db.execute('UPDATE journey_build_v3 SET due_at=?WHERE student_id=?',(old['next_due_at'],sid))
   checkpoint={'initialized':True,'needs_rebuild':not valid};return 'refs'if valid else'reset',checkpoint
- old,new=names[table];tail=''if cursor is None else'AND rowid>?';args=(sid,200)if cursor is None else(sid,cursor,200)
+ old,new=names[table];take=200 if table==0 else 10;tail=''if cursor is None else'AND rowid>?';args=(sid,take)if cursor is None else(sid,cursor,take)
  rows=db.execute('SELECT rowid source_order,*FROM '+old+' WHERE student_id=?'+tail+' ORDER BY rowid LIMIT ?',args).fetchall()
- for record in rows:
-  values=list(record)[1:]if not hasattr(record,'keys')else[record[k]for k in record.keys()if k!='source_order']
-  db.execute('INSERT OR IGNORE INTO '+new+' VALUES('+','.join('?'for _ in values)+')',values)
- if len(rows)<200:table+=1;cursor=None
+ if rows:
+  values=[[record[k]for k in record.keys()if k!='source_order']for record in rows];columns=','.join("json_extract(value,'$["+str(i)+"]')"for i in range(len(values[0])))
+  db.execute('INSERT OR IGNORE INTO '+new+' SELECT '+columns+' FROM json_each(?)ORDER BY CAST(key AS INTEGER)',(api.packed(values),))
+ if len(rows)<take:table+=1;cursor=None
  elif rows:cursor=rows[-1]['source_order']
  checkpoint.update(copy_table=table,copy_cursor=cursor);return 'copy',checkpoint
 

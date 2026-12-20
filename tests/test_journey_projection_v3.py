@@ -153,5 +153,10 @@ class JourneyProjectionTests(unittest.TestCase):
   first=self.event(api.stamp(api.now()-timedelta(minutes=1)));second=self.event(api.stamp(api.now()-timedelta(minutes=1)));self.equal_golden()
   self.db.execute('DELETE FROM learning_event_attempts WHERE id=?',(first,));self.db.commit();self.assertIsNone(model.read(self.db,1,5));self.equal_golden()
   rows=self.db.execute("SELECT first_attempt FROM journey_evidence_v3 WHERE student_id=1 AND attempt_key=?",('event:'+second,)).fetchall();self.assertTrue(rows);self.assertTrue(all(r[0]==1 for r in rows))
+ def test_batched_duplicate_source_keeps_last_score_and_first_insert_order(self):
+  original=self.event(api.stamp(api.now()-timedelta(minutes=1)));old_event=self.db.execute('SELECT e.*FROM learning_events e JOIN learning_event_attempts a ON a.event_id=e.id WHERE a.id=?',(original,)).fetchone();record=dict(old_event);record['id']='qa-batch';spec=json.loads(record['snapshot_json']);spec['questions']*=2;record['snapshot_json']=api.packed(spec)
+  columns=list(record);self.db.execute('INSERT INTO learning_events('+','.join(columns)+')VALUES('+','.join('?'for _ in columns)+')',[record[k]for k in columns]);when=api.stamp()
+  self.db.execute('INSERT INTO learning_event_attempts(id,event_id,student_id,started_at,due_at,submitted_at,first_attempt,earned,maximum,grading_json,published_at)VALUES(?,?,1,?,?,?,1,1,2,?,?)',('qa-batch','qa-batch',when,'2099-01-01T00:00:00Z',when,api.packed([{'score':0},{'score':1}]),when));self.db.commit();self.equal_golden()
+  self.assertEqual(self.db.execute("SELECT earned FROM journey_evidence_v3 WHERE attempt_key='event:qa-batch'").fetchone()[0],1)
 
 if __name__=='__main__':unittest.main()
