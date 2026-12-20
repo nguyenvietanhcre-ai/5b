@@ -550,12 +550,15 @@ def main():
     metadata_worker,metadata_stop=start_metadata_worker(args.database,frozen=website_cutover_frozen)
     from .student_skill_summary import start_worker as start_journey_worker
     journey_worker,journey_stop=start_journey_worker(args.database,frozen=website_cutover_frozen)
+    from .history_index import start_worker as start_history_worker
+    history_worker,history_stop=start_history_worker(args.database,frozen=website_cutover_frozen)
     print(f"Mam Toan (Python): http://{args.host}:{server.server_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        history_stop.set();history_worker.join(timeout=2)
         journey_stop.set();journey_worker.join(timeout=2)
         metadata_stop.set();metadata_worker.join(timeout=2)
         mail_stop.set();mail_worker.join(timeout=20)

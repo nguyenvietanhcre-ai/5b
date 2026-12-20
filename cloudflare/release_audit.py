@@ -12,7 +12,7 @@ import transfer
 
 TABLE='release_audit_baselines'
 RETIRED_EMPTY={'source_papers','source_paper_topics','child_referral_order_pins','family_replacement_pin_locks'}
-DERIVED={'public_metadata_snapshots_v1','student_skill_summary','student_journey_state','student_journey_attempts','student_journey_dirty','student_journey_external','background_due_v1'}
+DERIVED={'public_metadata_snapshots_v1','student_skill_summary','student_journey_state','student_journey_attempts','student_journey_dirty','student_journey_external','background_due_v1','practice_history_sources_v2','practice_history_dirty_v2','practice_history_index_v2','practice_history_work_v2'}
 DERIVED_COLUMNS={'practice_inventory_revision_v1':{'generation'}}
 DERIVED_ADDITIONS={'learning_evidence'}
 def exists(database,table):

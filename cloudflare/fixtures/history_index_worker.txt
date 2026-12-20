@@ -1,0 +1,76 @@
+# Isolated QA entrypoint only. Never included by build_worker.py.
+import contextvars,json,time
+from types import SimpleNamespace
+from urllib.parse import urlsplit,parse_qs
+from workers import Response
+from backend_worker import SchoolBackend as ProductionBackend,Default as ProductionDefault
+ACTION=contextvars.ContextVar('f02_action',default='other')
+
+class Cursor:
+ def __init__(self,real,metric):self.real,self.metric=real,metric;self.columnNames=real.columnNames;self.counted=False
+ def count(self):
+  if not self.counted:self.metric['rowsRead']+=int(self.real.rowsRead);self.metric['rowsWritten']+=int(self.real.rowsWritten);self.counted=True
+ def __iter__(self):
+  try:yield from self.real
+  finally:self.count()
+ def raw(self):
+  try:yield from self.real.raw()
+  finally:self.count()
+ def __getattr__(self,name):return getattr(self.real,name)
+
+class Storage:
+ def __init__(self,real,owner):self.real,self.owner=real,owner;self.sql=self
+ def exec(self,sql,*args):
+  m=self.owner.metrics.setdefault(ACTION.get(),{'sql':0,'rowsRead':0,'rowsWritten':0,'statements':[]})
+  m['sql']+=1;m['statements'].append(sql)
+  result=Cursor(self.real.sql.exec(sql,*args),m)
+  if not list(result.columnNames):result.count()
+  return result
+ def __getattr__(self,name):return getattr(self.real,name)
+
+class SchoolBackend(ProductionBackend):
+ def __init__(self,ctx,env):
+  self.metrics={};self.epoch=time.time_ns();super().__init__(ctx,env)
+  wrapper=Storage(ctx.storage,self);self.ctx=SimpleNamespace(storage=wrapper,id=ctx.id,waitUntil=ctx.waitUntil);self.database.storage=wrapper
+ async def fetch(self,request):
+  path=urlsplit(request.url).path
+  if not path.startswith('/__f02/'):return await super().fetch(request)
+  self.initialize()
+  from backend import platform_api as api,history_projection as history,history_index as index
+  body=json.loads(await request.text())if request.method=='POST'else{}
+  args=parse_qs(urlsplit(request.url).query);sid=int(args.get('sid',[body.get('sid',1)])[0]);done=args.get('status',['completed'])[0]=='completed';cursor=args.get('cursor',[''])[0]
+  key='measure';self.metrics[key]={'sql':0,'rowsRead':0,'rowsWritten':0,'statements':[]};token=ACTION.set(key)
+  try:
+   started=time.monotonic()
+   def read():
+    with api.connect(self.database)as db:
+     if path.endswith('/core'):
+      assert index.usable(db,sid)
+      rows,more=index.page_rows(db,sid,done,json.loads(cursor)if cursor else None)
+      return {'items':rows,'more':more}
+     if path.endswith('/legacy'):return history._legacy_page_rows(db,sid,done,json.loads(cursor)if cursor else None)
+     if path.endswith('/page'):return history.page(db,{'student_id':sid},'completed'if done else'pending',cursor)
+     return dict(db.execute('SELECT * FROM practice_history_work_v2').fetchone())
+   if path.endswith('/mutate'):
+    original=index.refresh
+    if body.get('fail'):
+     def fail(*args,**kwargs):raise ValueError('synthetic projection failure')
+     index.refresh=fail
+    try:
+     def write():
+      with api.connect(self.database,True)as db:
+       db.execute('UPDATE exam_attempts SET earned_points=?WHERE id=?AND student_id=?',(int(body['earned']),int(body['attempt']),sid))
+     self.database.run(write);result={'saved':True}
+    finally:index.refresh=original
+   elif path.endswith('/tick'):
+    def write():
+     with api.connect(self.database,True)as db:index.tick(db,limit=4)
+    self.database.transaction(write);result={'ok':True}
+   else:result=self.database.run(read)
+   return Response.json({'result':result,'metrics':self.metrics[key],'seconds':time.monotonic()-started,'epoch':self.epoch})
+  finally:ACTION.reset(token)
+
+class Default(ProductionDefault):
+ async def fetch(self,request):
+  if urlsplit(request.url).path.startswith('/__f02/'):return await self.env.SCHOOLS.getByName(self.env.TENANT_KEY).fetch(request)
+  return await super().fetch(request)

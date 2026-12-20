@@ -69,7 +69,12 @@ def run(duration=3,port=19860):
    if next(r for r in terminated['ai']if r['id']=='qa-lease')['state']=='done'and next(r for r in terminated['boss']if r['id']=='qa-lease-close')['settled']==1 and terminated['trial']==0 and terminated['dirty']==0 and next(r for r in terminated['mail']if r['id']=='qa-lease-reset')['state']=='accepted':break
    time.sleep(.1)
   else:raise AssertionError('Terminated metadata handler starved other jobs: '+json.dumps(terminated))
-  assert lease_seen,'Committed retry lease was not observed after termination'
+  # The receipt commits with the actual running lease, before the handler
+  # throws. Poll latency must not turn a committed 10-second lease into a
+  # false failure merely because fewer than five seconds remain when read.
+  receipts=terminated.get('abortReceipts',[])
+  assert receipts and all(r['state']=='running'and r['next_due_ms']-r['claim_ms']>=10000 for r in receipts),'Committed retry lease receipt missing or shorter than 10 seconds'
+  (J/'LEASE-RECEIPTS.json').write_text(json.dumps({'pollObservedFiveSecondsRemaining':lease_seen,'committedReceipts':receipts},indent=2))
   client.call('/__f04/control',{'hardAbort':False,'silenceMetadata':True})
   client.call('/__f04/control',{'metadataFail':False,'silenceMetadata':True,'ai':'qa-crash','providerDelay':10000})
   deadline=time.monotonic()+15

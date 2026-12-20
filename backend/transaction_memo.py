@@ -52,6 +52,7 @@ class TransactionMemo:
         self.size = 0
         self.stats = {'hits': 0, 'reads': 0, 'invalidations': 0}
         self.revision = None
+        self.history_changed = False
         self.learning_changed = False
         self.learning_policy_changed = False
         self._schema_capabilities = None
@@ -106,11 +107,27 @@ class TransactionMemo:
             self._schema_inspected=True
         return self._schema_capabilities
 
+    def observe_history(self,sql):
+        if self.history_changed:return
+        from .history_index import available,observes
+        if observes(sql):
+            self.history_start_revision=self.db.execute('SELECT capture_revision FROM practice_history_work_v2 WHERE id=1').fetchone()[0]if available(self)else None
+            self.history_changed=True
+
+    def flush_history(self):
+        if self.history_changed:
+            since=self.history_start_revision;self.history_changed=False
+            if since is not None:
+                from .history_index import flush_transaction
+                flush_transaction(self,since=since,limit=2)
+
     def execute(self, sql, parameters=()):
         from .student_skill_summary import observes,policy_change
         if observes(sql):self.learning_changed=True
         if policy_change(sql):self.learning_policy_changed=True
         clean = sql.lstrip()
+        self.observe_history(sql)
+        if re.fullmatch(r'(?:COMMIT|END)(?: TRANSACTION)?\s*;?',clean,re.I):self.flush_history()
         if re.match(r'(?:CREATE|DROP|ALTER|ATTACH|DETACH)\b',clean,re.I):self._schema_changed=True
         query_only=re.fullmatch(r'PRAGMA\s+query_only\s*=\s*(ON|OFF|1|0)\s*;?',clean,re.I)
         if query_only:self._schema_read_only=query_only[1].upper()in('ON','1')
@@ -156,6 +173,7 @@ class TransactionMemo:
         return Rows(rows, cursor.description)
 
     def executemany(self, sql, parameters):
+        self.observe_history(sql)
         if re.match(r'\s*(?:CREATE|DROP|ALTER|ATTACH|DETACH)\b',sql,re.I):
             self._schema_capabilities=None;self._schema_changed=True;self._schema_inspected=False
         from .student_skill_summary import observes,policy_change
@@ -174,12 +192,14 @@ class TransactionMemo:
         return self.db.executescript(sql)
 
     def commit(self):
+        self.flush_history()
         self._schema_capabilities = None
         self._schema_inspected=False
         self.invalidate()
         return self.db.commit()
 
     def rollback(self):
+        self.history_changed=False
         self._schema_capabilities = None
         self._schema_inspected=False
         self.invalidate()

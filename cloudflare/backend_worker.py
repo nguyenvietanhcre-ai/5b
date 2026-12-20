@@ -200,6 +200,21 @@ class SchoolBackend(DurableObject):
     async def durable_alarm(self):
         from backend import platform_api as api
         scheduler=self.scheduler
+        from backend import history_index
+        with api.connect(self.database)as db:
+            history_due=db.execute('SELECT next_due_ms FROM practice_history_work_v2 WHERE id=1').fetchone()[0]
+        if history_due is not None and history_due<=scheduler.clock():
+            try:
+                def prepare_history():
+                    with api.connect(self.database,True)as db:history_index.tick(db,limit=4)
+                self.database.transaction(prepare_history)
+            except Exception as error:
+                from js import console
+                console.error(json.dumps({'schedulerJob':'history','error':type(error).__name__}))
+                def postpone_history():
+                    with api.connect(self.database,True)as db:
+                        db.execute('UPDATE practice_history_work_v2 SET next_due_ms=? WHERE id=1',(scheduler.clock()+10000,))
+                self.database.transaction(postpone_history)
         for job in scheduler.due_jobs():
             revision=self.database.transaction(lambda:scheduler.claim(job)).get('result')
             if revision is None:continue
@@ -321,7 +336,7 @@ class SchoolBackend(DurableObject):
                         except Exception as error:
                             if not any(message in str(error).lower()for message in('not implemented','not supported','local mode')):raise
                     payload=bounded_release_audit.begin(self.database,release_id,bookmark)
-                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize') and method=='POST':
+                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize','/__ops/sql-release-history','/__ops/sql-release-history-audit','/__ops/sql-release-history-activate') and method=='POST':
                     payload=json.loads(await bounded_body(request,4096))
                     expected={'releaseId','grade'}if path.endswith('-prepare')else{'releaseId'}
                     if not isinstance(payload,dict)or set(payload)!=expected or not release_id or payload['releaseId']!=release_id:raise APIError('Release identity mismatch.',409)
@@ -346,6 +361,14 @@ class SchoolBackend(DurableObject):
                                 flush(db,limit=1,finalize_due=False)
                                 return db.execute('SELECT count(DISTINCT student_id)FROM student_journey_dirty').fetchone()[0]
                         payload={'remainingLearners':self.database.transaction(prepare_one_learner).get('result')}
+                    elif path.endswith('-history'):
+                        from history_release import prepare
+                        payload=prepare(self.database,release_id)
+                    elif path.endswith('-history-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='history-v2')
+                    elif path.endswith('-history-activate'):
+                        from history_release import activate
+                        payload=activate(self.database,release_id)
                     elif path.endswith('-identity'):
                         from identity_diagnostics import check
                         payload=self.database.transaction(lambda:check(self.database)).get('result')

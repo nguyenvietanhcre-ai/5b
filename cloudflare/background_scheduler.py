@@ -24,6 +24,8 @@ class Scheduler:
   return run_sync(operation)
  async def arm(self):
   now=self.clock();due=self.value('SELECT MIN(next_due_ms) AS due FROM background_due_v1')
+  history=self.value('SELECT next_due_ms FROM practice_history_work_v2 WHERE id=1')
+  if history is not None:due=history if due is None else min(due,history)
   wanted=max(now+1,min(now+WATCHDOG,int(due)))if due is not None else now+WATCHDOG
   current=await self.storage.getAlarm()
   if current is None or int(current)>wanted:

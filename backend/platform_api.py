@@ -152,6 +152,7 @@ def connect(path, write=False):
         with path.connect(write) as db:
             memo=TransactionMemo(db,schema_key=schema_key,schema_guard=schema_guard,read_only=getattr(path,'read_only',False))
             yield memo
+            memo.flush_history()
             if memo.learning_changed and not memo.learning_policy_changed and not memo.defer_learning_flush and not getattr(path,'external_journey',False):
                 from .student_skill_summary import flush
                 flush(memo)
@@ -170,6 +171,7 @@ def connect(path, write=False):
             db.execute('BEGIN IMMEDIATE')
         memo=TransactionMemo(db,schema_key=schema_key,schema_guard=schema_guard)
         yield memo
+        memo.flush_history()
         if memo.learning_changed and not memo.learning_policy_changed and not memo.defer_learning_flush:
             from .student_skill_summary import flush
             flush(memo)

@@ -69,7 +69,19 @@ def history_states(db,sid,kind,attempts=None):
  if not available(db) or attempts==[]:return {}
  table='exam_attempts'if kind=='main'else'school_exam_attempts';exam='a.exam_id'if kind=='main'else'NULL'
  condition=eligibility_condition(kind,kind=='school'and member_eligible(db,sid))
- rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+('a.exam_id'if kind=='main'else'j.attempt_id')+' IN(SELECT value FROM json_each(?)))AND ('+condition+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind,api.packed(attempts if attempts is not None else [r[0]for r in db.execute('SELECT '+('exam_id'if kind=='main'else'id')+' FROM '+table+' WHERE student_id=?',(sid,))]))).fetchall()
+ if attempts is not None:
+  # One owned point lookup per selected display id, then only its AI jobs.
+  # Starting at the owner's jobs can scan every older result before filtering.
+  if kind=='main':
+   # Preserve the same member: prefix predicate while using the existing
+   # UNIQUE(student_id,request_key) issue/trial indexes for this page only.
+   for alias in('a','origin'):
+    for issue in('i','t'):
+     condition=condition.replace(alias+".request_key='member:'||"+issue+'.request_key',"substr("+alias+".request_key,1,7)='member:' AND "+issue+'.request_key=substr('+alias+'.request_key,8)')
+  display="a.exam_id=CAST(selected.value AS INTEGER)"if kind=='main'else'a.id=selected.value'
+  rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM json_each(?) selected CROSS JOIN '+table+' a ON '+display+' AND a.student_id=? CROSS JOIN practice_ai_jobs j ON j.provider=? AND j.attempt_id=CAST(a.id AS TEXT) AND j.student_id=a.student_id WHERE CASE WHEN j.id IS NOT NULL THEN ('+condition+')ELSE 0 END AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(api.packed(attempts),sid,kind)).fetchall()
+ else:
+  rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+('a.exam_id'if kind=='main'else'j.attempt_id')+' IN(SELECT value FROM json_each(?)))AND ('+condition+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind,api.packed(attempts if attempts is not None else [r[0]for r in db.execute('SELECT '+('exam_id'if kind=='main'else'id')+' FROM '+table+' WHERE student_id=?',(sid,))]))).fetchall()
  groups={}
  for r in rows:groups.setdefault(str(r['exam_id'])if kind=='main'else r['attempt_id'],[]).append(r['state'])
  result={}

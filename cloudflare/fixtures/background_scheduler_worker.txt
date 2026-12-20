@@ -100,7 +100,20 @@ class SchoolBackend(ProductionBackend):
  async def durable_alarm(self):
   # Model termination outside the dispatcher's per-job exception handler.
   if self.hard_abort and 'metadata'in self.scheduler.due_jobs():
-   revision=self.database.transaction(lambda:self.scheduler.claim('metadata')).get('result')
+   def claim_with_receipt():
+    clock=self.scheduler.clock;observed=[]
+    def measured_clock():
+     value=clock();observed.append(value);return value
+    self.scheduler.clock=measured_clock
+    try:revision=self.scheduler.claim('metadata')
+    finally:self.scheduler.clock=clock
+    if revision is not None:
+     row=self.scheduler.rows("SELECT state,next_due_ms FROM background_due_v1 WHERE job='metadata'")[0]
+     # Last clock sample is the actual instant used by claim's SQL UPDATE,
+     # before any read/receipt overhead; never freeze or fabricate the clock.
+     self.scheduler.execute('INSERT INTO qa_abort_receipts(claim_ms,state,next_due_ms)VALUES(?,?,?)',observed[-1],row['state'],row['next_due_ms'])
+    return revision
+   revision=self.database.transaction(claim_with_receipt).get('result')
    if revision is not None:raise RuntimeError('synthetic termination after committed claim')
   return await super().durable_alarm()
  async def fetch(self,request):
@@ -112,7 +125,8 @@ class SchoolBackend(ProductionBackend):
     self.initialize()
     if path=='/__f04/state':
      sql=self.database.storage.sql
-     return Response.json({'due':[dict(r)for r in sql.exec('SELECT *FROM background_due_v1')],'ai':[dict(r)for r in sql.exec('SELECT id,state,result_json FROM practice_ai_jobs')],'calls':[dict(r)for r in sql.exec('SELECT operation,state FROM ai_calls')],'boss':[dict(r)for r in sql.exec('SELECT id,settled,status,closes_at FROM boss_events')],'dirty':sql.exec('SELECT count(*)AS n FROM student_journey_dirty').one()['n'],'mail':[dict(r)for r in sql.exec('SELECT id,state,attempts FROM mail_outbox')],'trial':sql.exec('SELECT count(*)AS n FROM trial_browsers').one()['n'],'alarm':await self.ctx.storage.getAlarm()})
+     receipts=[dict(r)for r in sql.exec('SELECT *FROM qa_abort_receipts')]if list(sql.exec("SELECT 1 FROM sqlite_master WHERE name='qa_abort_receipts'"))else[]
+     return Response.json({'abortReceipts':receipts,'due':[dict(r)for r in sql.exec('SELECT *FROM background_due_v1')],'ai':[dict(r)for r in sql.exec('SELECT id,state,result_json FROM practice_ai_jobs')],'calls':[dict(r)for r in sql.exec('SELECT operation,state FROM ai_calls')],'boss':[dict(r)for r in sql.exec('SELECT id,settled,status,closes_at FROM boss_events')],'dirty':sql.exec('SELECT count(*)AS n FROM student_journey_dirty').one()['n'],'mail':[dict(r)for r in sql.exec('SELECT id,state,attempts FROM mail_outbox')],'trial':sql.exec('SELECT count(*)AS n FROM trial_browsers').one()['n'],'alarm':await self.ctx.storage.getAlarm()})
     if path=='/__f04/rewards':
      sql=self.database.storage.sql
      return Response.json({'xp':[dict(r)for r in sql.exec('SELECT student_id,xp FROM student_companions')],'rewards':[dict(r)for r in sql.exec('SELECT event_id,student_id,kind,xp FROM boss_rewards')]})
@@ -123,6 +137,7 @@ class SchoolBackend(ProductionBackend):
      self.hard_abort=bool(body.get('hardAbort',self.hard_abort))
      def write():
       with self.database.connect(True)as db:
+       if body.get('hardAbort'):db.execute('CREATE TABLE IF NOT EXISTS qa_abort_receipts(id INTEGER PRIMARY KEY,claim_ms INTEGER NOT NULL,state TEXT NOT NULL,next_due_ms INTEGER NOT NULL)')
        if body.get('ai'):
         identity=body['ai'];db.execute("INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,created_at,updated_at)VALUES(?,'school',?,1,1,'qa','{}','synthetic','queued',?,?)",(identity,identity,stamp,stamp))
        if body.get('mail'):

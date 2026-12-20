@@ -37,6 +37,8 @@ class BackgroundSchedulerTests(unittest.TestCase):
   db.execute("INSERT INTO students(id,student_code,full_name,grade_level)VALUES(1,'F04-QA','Synthetic',5)")
   db.execute("INSERT INTO family_accounts(id,email,password_hash,registration_key,registration_digest,created_at)VALUES(1,'qa@example.test','not-a-login','qa','qa','2026-12-19T00:00:00Z')")
   db.execute('DELETE FROM student_journey_dirty');db.execute('CREATE TABLE qa_marker(id INTEGER PRIMARY KEY)')
+  # F04 assertions start with F02's empty backfill completed.
+  db.execute('UPDATE practice_history_work_v2 SET phase=2,ready=1,next_due_ms=NULL')
   self.database=StorageDatabase(self.storage);self.now=int(time.time()*1000)
   self.scheduler=Scheduler(self.storage,clock=lambda:self.now,await_sync=asyncio.run);self.database.atomic_transaction=self.scheduler.atomic
   self.database.transaction(lambda:None)
