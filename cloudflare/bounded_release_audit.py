@@ -112,7 +112,11 @@ def require_complete(database,release_id):
     return data
 
 def compare(database,release_id,*,max_rows=MAX_ROWS,scope="v3"):
-    if scope not in("v3","history-v2","games-v1"):raise ValueError("Invalid audit scope")
+    if scope not in("v3","history-v2","games-v1","journey-v3","journey-rollback-v3"):raise ValueError("Invalid audit scope")
+    if scope=='journey-rollback-v3':
+        from backend.journey_source_work import control
+        row=control(Connection(database));state=json.loads(row['rollback_json'])if row else{}
+        if not row or not row['rollback_ready']or not state.get('complete')or state.get('releaseId')!=release_id:raise APIError('Complete owned compatibility parity before its audit.',409)
     if type(max_rows)is not int or not 1<=max_rows<=MAX_ROWS:raise ValueError('Invalid audit batch')
     def check():
         before=require_complete(database,release_id);identity=key(release_id,'compare-'+scope);state=load(database,identity)
@@ -139,7 +143,7 @@ def compare(database,release_id,*,max_rows=MAX_ROWS,scope="v3"):
                     index+=1;continue
                 columns={r['name']for r in database.storage.sql.exec('PRAGMA table_info('+audit.quote(name)+')')}
                 if not set(old['columns'])<=columns:state['missing'][name]='old column missing';index+=1;continue
-                if name in audit.DERIVED or(scope=='history-v2'and name=='practice_history_scores_v1'):state['derived'].append(name);index+=1;continue
+                if name in audit.DERIVED or(scope=='history-v2'and name=='practice_history_scores_v1')or(scope=='journey-rollback-v3'and name=='learning_evidence'):state['derived'].append(name);index+=1;continue
                 state['current']=layout(database,name,old['columns'])
             metadata=state['current'];digests=[]
             while processed<max_rows and(processed==0 or time.monotonic()<deadline):
@@ -173,11 +177,17 @@ def finalize(database,release_id):
     if not state or not state.get('complete')or state['report']['status']!='passed':raise APIError('Complete the bounded row audit before opening.',409)
     if not audit.source_proof_complete(database,release_id)and load(database,release_id).get('sourceProofRequired'):raise APIError('Complete the sealed source proof before opening.',409)
     before=load(database,release_id)
+    if audit.exists(database,'journey_control_v3'):
+        from journey_release import require_rollback_open
+        require_rollback_open(database,release_id)
     if 'practice_history_work_v2'not in before['tables']and audit.exists(database,'practice_history_work_v2'):
         from history_release import require_ready
         require_ready(database,release_id)
     if 'group_game_result_work_v1'not in before['tables']and audit.exists(database,'group_game_result_work_v1'):
         from game_results_release import require_ready
+        require_ready(database,release_id)
+    if 'journey_control_v3'not in before['tables']and audit.exists(database,'journey_control_v3'):
+        from journey_release import require_ready
         require_ready(database,release_id)
     database.transaction(lambda:Connection(database).execute('UPDATE '+audit.TABLE+' SET is_open=1 WHERE release_id=?',(audit.valid_id(release_id),)))
     return state['report']

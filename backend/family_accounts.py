@@ -620,6 +620,10 @@ def read_journey_cached(handler):
     # A revoked/changed device or tier cannot receive the previous snapshot.
     with reader(handler)as db:
         if principal(db)!=owner:raise access_changed('Hồ sơ hoặc quyền vừa thay đổi.')
+        from .journey_projection import valid_result
+        if not valid_result(db,result):
+            from .journey_source_work import pending_error
+            raise pending_error()
     return result,200
 
 

@@ -211,6 +211,12 @@ def _due(db,sid,previous):
 
 
 def refresh(db,sid,grade=None,*,finalize_due=True):
+    from .journey_source_work import active
+    if active(db):
+        # GETs never drain references. The durable worker owns bounded units.
+        from .journey_source_work import ensure
+        ensure(db,sid)
+        return
     # Explicit reads/background batches own their bounded work. Do not drain
     # unrelated students again when this connection exits after a refresh.
     if hasattr(db,'defer_learning_flush'):db.defer_learning_flush=True
@@ -245,6 +251,10 @@ def refresh(db,sid,grade=None,*,finalize_due=True):
 
 
 def flush(db,limit=1,*,finalize_due=True):
+    from .journey_source_work import active
+    if active(db):
+        from .journey_projection import tick
+        return tick(db,limit=10,finalize_due=finalize_due)
     if not available(db):return
     for row in db.execute('SELECT DISTINCT student_id FROM student_journey_dirty ORDER BY student_id LIMIT ?',(limit,)).fetchall():refresh(db,row[0],finalize_due=finalize_due)
 
@@ -273,6 +283,13 @@ def read(handler,db,sid,grade):
         else:
             from .learning_journey import legacy_parent_summary
             return legacy_parent_summary(handler,db,sid,grade)
+    if not provider:
+        from .journey_source_work import active,pending_error
+        if active(db):
+            from .journey_projection import read as published
+            result=published(db,sid,grade)
+            if result is None:raise pending_error()
+            return result
     state=db.execute('SELECT s.*,EXISTS(SELECT 1 FROM student_journey_dirty d WHERE d.student_id=s.student_id) dirty FROM student_journey_state s WHERE s.student_id=?',(sid,)).fetchone()
     cached=json.loads(state['payload_json'])if state else{}
     if not state or state['dirty'] or cached.get('_projectionVersion')!=PROJECTION_VERSION or cached.get('_projectionGrade')!=grade or state['next_due_at']and state['next_due_at']<=api.stamp():
@@ -282,6 +299,10 @@ def read(handler,db,sid,grade):
 
 def cached_read(db,sid,grade):
     """No projection work or source-history reads on a stable map GET."""
+    from .journey_source_work import active
+    if active(db):
+        from .journey_projection import read as published
+        return published(db,sid,grade)
     state=db.execute("SELECT s.revision,s.payload_json FROM student_journey_state s WHERE s.student_id=? AND json_extract(s.payload_json,'$._projectionVersion')=? AND json_extract(s.payload_json,'$._projectionGrade')=? AND (s.next_due_at IS NULL OR s.next_due_at>?) AND NOT EXISTS(SELECT 1 FROM student_journey_dirty d WHERE d.student_id=s.student_id)",(sid,PROJECTION_VERSION,grade,api.stamp())).fetchone()
     return _render(db,sid,grade,state)if state else None
 
@@ -299,6 +320,11 @@ def _render(db,sid,grade,state):
 
 def update_task(handler,db,sid,grade,body):
     provider=getattr(handler.server,'local_pilot',None)
+    if not provider:
+        from .journey_source_work import active
+        if active(db):
+            from .journey_projection import update_task as published_update
+            return published_update(db,sid,grade,body)
     if provider and getattr(provider.path,'external_journey',False):
         from .native_journey_projection import synchronize
         synchronize(provider,db,sid)

@@ -64,7 +64,10 @@ class Scheduler:
     lease=self.value("SELECT CAST(strftime('%s',sender_until)AS INTEGER)*1000 AS due FROM mail_settings WHERE id=1")
     if lease is not None:value=max(value,lease)
   elif job=='journey':
-   value=now+10000 if self.value('SELECT 1 AS pending FROM student_journey_dirty LIMIT 1')is not None else None
+   enabled=self.value('SELECT enabled FROM journey_control_v3 WHERE id=1')if self.value("SELECT 1 FROM sqlite_master WHERE type='table'AND name='journey_control_v3'")is not None else False
+   if enabled:
+    value=self.value("SELECT MIN(CASE WHEN b.phase<>'idle'OR b.metadata_done<>b.metadata_revision OR b.policy_done<>(SELECT policy_revision FROM journey_control_v3 WHERE id=1)OR EXISTS(SELECT 1 FROM journey_work_v3 w WHERE w.student_id=b.student_id AND w.revision>w.done_revision)THEN max(?,b.next_due_ms)ELSE max(b.next_due_ms,CAST(strftime('%s',b.due_at)AS INTEGER)*1000)END)AS due FROM journey_build_v3 b WHERE(SELECT processing_enabled FROM journey_control_v3 WHERE id=1)=1 AND(b.phase<>'idle'OR b.metadata_done<>b.metadata_revision OR b.policy_done<>(SELECT policy_revision FROM journey_control_v3 WHERE id=1)OR b.due_at IS NOT NULL OR EXISTS(SELECT 1 FROM journey_work_v3 w WHERE w.student_id=b.student_id AND w.revision>w.done_revision))",now+10000)
+   else:value=now+10000 if self.value('SELECT 1 AS pending FROM student_journey_dirty LIMIT 1')is not None else None
   elif job=='trial':
    value=self.value('SELECT MIN(due)AS due FROM (SELECT MIN(occurred_at+604800000)due FROM trial_events UNION ALL SELECT MIN(expires_at) FROM trial_keep_packages UNION ALL SELECT MIN(CASE WHEN revoked_at IS NOT NULL THEN ? ELSE min(absolute_expires_at,last_activity_at+1800000)END) FROM trial_sessions UNION ALL SELECT MIN(expires_at) FROM trial_counters UNION ALL SELECT MIN(expires_at)+1 FROM trial_browsers WHERE id NOT IN(SELECT browser_id FROM trial_sessions)AND id NOT IN(SELECT browser_id FROM trial_keep_packages)AND id NOT IN(SELECT browser_id FROM trial_counters))',now)
    if value is not None:value=min(value,now+WATCHDOG)

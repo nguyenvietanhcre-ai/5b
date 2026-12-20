@@ -265,7 +265,13 @@ class SchoolBackend(DurableObject):
                 release_id=getattr(self.env,'RELEASE_ID','')
                 if path.startswith('/__ops/delta-') and (delta_release.MANIFEST is None or getattr(self.env,'RELEASE_DELTA_ID','')!=delta_release.MANIFEST['id']):
                     raise APIError('This tenant is not locked for the staged release.',409)
-                if path=='/__ops/game-results-disable'and method=='POST':
+                if path in('/__ops/journey-pause','/__ops/journey-resume')and method=='POST':
+                    body=json.loads(await bounded_body(request,256))
+                    control='pause'if path.endswith('-pause')else'resume'
+                    if body!={control:True}or type(body.get(control))is not bool:raise APIError('Invalid journey control.',400)
+                    from journey_release import pause,resume
+                    payload=(pause if control=='pause'else resume)(self.database)
+                elif path=='/__ops/game-results-disable'and method=='POST':
                     body=json.loads(await bounded_body(request,256))
                     if body!={'disable':True}or type(body.get('disable'))is not bool:raise APIError('Invalid game reader control.',400)
                     from backend import group_game_results
@@ -343,7 +349,7 @@ class SchoolBackend(DurableObject):
                         except Exception as error:
                             if not any(message in str(error).lower()for message in('not implemented','not supported','local mode')):raise
                     payload=bounded_release_audit.begin(self.database,release_id,bookmark)
-                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize','/__ops/sql-release-history','/__ops/sql-release-history-audit','/__ops/sql-release-history-activate','/__ops/sql-release-games','/__ops/sql-release-games-activate','/__ops/sql-release-games-audit') and method=='POST':
+                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize','/__ops/sql-release-history','/__ops/sql-release-history-audit','/__ops/sql-release-history-activate','/__ops/sql-release-games','/__ops/sql-release-games-activate','/__ops/sql-release-games-audit','/__ops/sql-release-journey-v3','/__ops/sql-release-journey-v3-audit','/__ops/sql-release-journey-v3-activate','/__ops/sql-release-journey-v3-rollback','/__ops/sql-release-journey-v3-rollback-audit','/__ops/sql-release-journey-v3-rollback-activate') and method=='POST':
                     payload=json.loads(await bounded_body(request,4096))
                     expected={'releaseId','grade'}if path.endswith('-prepare')else{'releaseId'}
                     if not isinstance(payload,dict)or set(payload)!=expected or not release_id or payload['releaseId']!=release_id:raise APIError('Release identity mismatch.',409)
@@ -368,6 +374,22 @@ class SchoolBackend(DurableObject):
                                 flush(db,limit=1,finalize_due=False)
                                 return db.execute('SELECT count(DISTINCT student_id)FROM student_journey_dirty').fetchone()[0]
                         payload={'remainingLearners':self.database.transaction(prepare_one_learner).get('result')}
+                    elif path.endswith('-journey-v3-rollback'):
+                        from journey_release import rollback_prepare
+                        payload=rollback_prepare(self.database,release_id)
+                    elif path.endswith('-journey-v3-rollback-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='journey-rollback-v3')
+                    elif path.endswith('-journey-v3-rollback-activate'):
+                        from journey_release import rollback_activate
+                        payload=rollback_activate(self.database,release_id)
+                    elif path.endswith('-journey-v3'):
+                        from journey_release import prepare
+                        payload=prepare(self.database,release_id)
+                    elif path.endswith('-journey-v3-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='journey-v3')
+                    elif path.endswith('-journey-v3-activate'):
+                        from journey_release import activate
+                        payload=activate(self.database,release_id)
                     elif path.endswith('-history'):
                         from history_release import prepare
                         payload=prepare(self.database,release_id)

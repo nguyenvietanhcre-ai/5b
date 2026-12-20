@@ -56,7 +56,20 @@
    dialog.addEventListener('close',()=>{urls.forEach(URL.revokeObjectURL);proofDialogs.delete(dialog);dialog.remove();},{once:true});document.body.append(dialog);dialog.showModal();close.focus();
   }
   for(const [key,label]of [['skills','Bản đồ kỹ năng'],['tasks','Kế hoạch ôn'],['history','Sổ tiến bộ']]){const b=btn(label,()=>{active=key;render();},true);b.dataset.tab=key;tabs.append(b);}
-  panel.addEventListener('toggle',async()=>{if(!panel.open||data||loading)return;loading=true;message.textContent='Đang tải hồ sơ…';try{const value=await req();if(!validParent(context))return;data=value;message.textContent='';render();}catch(e){message.textContent=e.message;message.classList.add('error');}finally{loading=false;}});
+  let retryTimer=null,retries=0;
+  const retry=btn('Thử tải lại',()=>{retries=0;return load();},true);retry.hidden=true;panel.append(retry);
+  function schedule(){
+   if(retryTimer||retries>=3||!panel.open||!panel.isConnected||!validParent(context)){retry.hidden=false;return;}
+   const delay=[2000,5000,10000][retries++];retryTimer=setTimeout(()=>{retryTimer=null;if(panel.open&&panel.isConnected&&validParent(context))load();},delay);
+  }
+  async function load(){
+   if(loading||!validParent(context)||!panel.open)return;
+   loading=true;retry.hidden=true;message.classList.remove('error');message.textContent=data?'Đang cập nhật hồ sơ…':'Đang tải hồ sơ…';
+   try{const value=await req();if(!validParent(context)||!panel.isConnected)return;data=value;message.textContent=value.updating?'Đang cập nhật bài mới. Ba mẹ đang xem bản hoàn chỉnh gần nhất.':'';render();if(value.updating)schedule();else retries=0;}
+   catch(e){if(!validParent(context)||!panel.isConnected)return;message.textContent=e.message;if(e.code==='learning_journey_building')schedule();else{message.classList.add('error');retry.hidden=false;}}
+   finally{loading=false;}
+  }
+  panel.addEventListener('toggle',()=>{if(!panel.open){clearTimeout(retryTimer);retryTimer=null;return;}if(!data)load();else if(data.updating)schedule();});
   function render(){
    if(!validParent(context)){body.replaceChildren();data=null;return;}if(!data)return;body.replaceChildren();
    for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.tab===active));
