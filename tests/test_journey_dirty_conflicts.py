@@ -84,8 +84,11 @@ class JourneyDirtyConflictTests(unittest.TestCase):
   self.assertEqual(rows(),before);self.assertEqual(schema(),triggers)
   self.assertEqual(self.db.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertFalse(list(self.db.execute('PRAGMA foreign_key_check')))
  def test_every_queue_trigger_is_guarded_and_queue_shape_is_unchanged(self):
-  triggers=list(self.db.execute("SELECT name,sql FROM sqlite_master WHERE type='trigger' AND sql LIKE '%INSERT%student_journey_dirty%'"))
-  self.assertGreater(len(triggers),40)
+  # Match the write target, not AFTER INSERT ON student_journey_dirty: F04
+  # observes that queue and writes its separate scheduler row.
+  import re
+  triggers=[(name,sql)for name,sql in self.db.execute("SELECT name,sql FROM sqlite_master WHERE type='trigger'")if re.search(r'\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+student_journey_dirty\b',sql,re.I)]
+  self.assertEqual(len(triggers),54)
   for name,sql in triggers:
    with self.subTest(trigger=name):self.assertNotIn('INSERT OR IGNORE',sql);self.assertIn('WHERE NOT EXISTS',sql);self.assertIn('SELECT DISTINCT',sql)
   self.assertEqual([r[1] for r in self.db.execute('PRAGMA table_info(student_journey_dirty)')],['student_id','provider','attempt_id'])

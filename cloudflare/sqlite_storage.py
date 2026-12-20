@@ -301,6 +301,7 @@ class StorageDatabase:
         # let another tenant inherit a former tenant's public source projection.
         self.public_cache_identity = object()
         self._persisted_rooms = {}
+        self.atomic_transaction = None
 
     @contextmanager
     def connect(self, write=False):
@@ -318,6 +319,10 @@ class StorageDatabase:
         outcome = {}
 
         def invoke():
+            # The Workers async storage callback crosses the Python/JS RPC
+            # boundary, which starts a fresh context. Bind this transaction's
+            # existing request scope explicitly, including on nested replay.
+            callback_token = REQUEST_SCOPE.set(scope)
             scope.transaction = True
             try:
                 outcome['result'] = callback()
@@ -333,9 +338,13 @@ class StorageDatabase:
                 raise RuntimeError('Transaction callback aborted')
             finally:
                 scope.transaction = prior
+                REQUEST_SCOPE.reset(callback_token)
 
         try:
-            self.storage.transactionSync(invoke)
+            if not prior and self.atomic_transaction is not None:
+                self.atomic_transaction(invoke)
+            else:
+                self.storage.transactionSync(invoke)
         except Exception:
             if 'error' in outcome:
                 raise outcome['error']

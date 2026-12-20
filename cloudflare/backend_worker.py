@@ -82,12 +82,18 @@ class SchoolBackend(DurableObject):
         self.journey_pending=True
         self.ai_pending=False
         self.boss_alarm_active=False
+        self.scheduler=None
+        self.scheduler_enabled=getattr(env,'SCHEDULER_DUE_V1','0')=='1' and getattr(env,'QA_LEGACY_CONTRACT','0')!='1'
         if getattr(env,'DEMO_GAMES_ENABLED','false')=='true':
             from native_learning import CloudDemoGames
             self.demo_games = CloudDemoGames()
 
     def initialize(self):
         if not self.ready:
+            if self.scheduler_enabled and self.scheduler is None:
+                from background_scheduler import Scheduler
+                self.scheduler=Scheduler(self.ctx.storage)
+                self.database.atomic_transaction=self.scheduler.atomic
             from backend.platform_api import initialize_catalog
             self.database.initialize()
             # A cold isolate must not issue 35 ignored inserts on every start.
@@ -128,6 +134,7 @@ class SchoolBackend(DurableObject):
 
     async def schedule_trial_cleanup(self):
         if getattr(self.env,'QA_LEGACY_CONTRACT','0')=='1':return
+        if self.scheduler is not None:return
         active=bool(list(self.database.storage.sql.exec('SELECT 1 FROM boss_events WHERE settled=0 LIMIT 1')))
         if self.ai_pending or not self.trial_alarm_scheduled or active and not self.boss_alarm_active:
             import time
@@ -149,6 +156,9 @@ class SchoolBackend(DurableObject):
             await self.ctx.storage.setAlarm(int(time.time()*1000)+30000)
             return
         self.initialize()
+        if self.scheduler is not None:
+            await self.durable_alarm()
+            return
         from backend import platform_api as api
         from backend.trial_experience import cleanup
         def expire():
@@ -186,6 +196,49 @@ class SchoolBackend(DurableObject):
             self.public_metadata_pending=False
         self.trial_alarm_scheduled=False
         await self.schedule_trial_cleanup()
+
+    async def durable_alarm(self):
+        from backend import platform_api as api
+        scheduler=self.scheduler
+        for job in scheduler.due_jobs():
+            revision=self.database.transaction(lambda:scheduler.claim(job)).get('result')
+            if revision is None:continue
+            result=True;failed=False
+            try:
+                if job=='boss':
+                    from backend.boss_events import _settle_due
+                    def settle():
+                        with api.connect(self.database,True)as db:
+                            db.defer_learning_flush=True
+                            import time
+                            _settle_due(db,int(time.time()))
+                    self.database.run(settle)
+                elif job=='trial':
+                    from backend.trial_experience import cleanup
+                    def expire():
+                        with api.connect(self.database,True)as db:
+                            db.defer_learning_flush=True;cleanup(db)
+                    self.database.run(expire)
+                elif job=='journey':
+                    from backend.student_skill_summary import flush
+                    def prepare():
+                        with api.connect(self.database,True)as db:
+                            db.defer_learning_flush=True;flush(db,limit=1)
+                    self.database.transaction(prepare)
+                elif job=='metadata':
+                    from backend.public_metadata import warm
+                    result=bool(self.database.transaction(lambda:warm(self.database,grades=(5,1,2,3,4),limit=1)).get('result'))
+                elif job=='mail':result=bool(auth_mail_bridge.mail_tick(self.database))
+                elif job=='ai':
+                    from backend import practice_ai
+                    result=bool(practice_ai.step(self.database))
+            except Exception as error:
+                failed=True
+                from js import console
+                console.error(json.dumps({'schedulerJob':job,'error':type(error).__name__}))
+            self.database.transaction(lambda:scheduler.finish(job,revision,result,failed))
+        async def arm(_txn):await scheduler.arm()
+        await self.ctx.storage.transaction(arm)
 
     async def fetch(self, request):
         path = urlsplit(request.url).path
@@ -354,6 +407,8 @@ class SchoolBackend(DurableObject):
             delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
             if delta_id and not self.delta_is_ready(delta_id):pending_import=True
             if path == '/api/health' and method == 'GET':
+                if self.scheduler_enabled and not pending_import and (not release_id or release_audit.is_open(self.database,release_id)):
+                    self.initialize()
                 return Response.json({'status': 'ok', 'ready': not pending_import and (not release_id or release_audit.is_open(self.database,release_id)),
                                       'backend': 'python-durable-object-sqlite'}, headers={'Cache-Control': 'no-store'})
             if pending_import:
@@ -455,10 +510,10 @@ class SchoolBackend(DurableObject):
             payload, status = self.database.run(callback)
             from backend.practice_ai import complete_request
             payload,status=complete_request(handler,method,path,payload,status)
-            if isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):
+            if self.scheduler is None and isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):
                 self.ai_pending=True
                 await self.schedule_trial_cleanup()
-            if path=='/api/family/password/reset/request' and method=='POST' and status<400:
+            if self.scheduler is None and path=='/api/family/password/reset/request' and method=='POST' and status<400:
                 import time
                 await self.ctx.storage.setAlarm(int(time.time()*1000)+1000)
             if isinstance(payload,dict) and 'authenticated' in payload:payload['localPilotEnabled']=self.learning is not None

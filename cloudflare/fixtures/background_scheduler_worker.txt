@@ -1,0 +1,161 @@
+# QA-only entrypoint, copied into a disposable local Worker; never packaged.
+import asyncio,contextvars,json,time,hashlib
+from types import SimpleNamespace
+from urllib.parse import urlsplit
+from workers import DurableObject,WorkerEntrypoint,Response,Request
+from backend_worker import SchoolBackend as ProductionBackend,Default as ProductionDefault
+from sqlite_storage import REQUEST_SCOPE
+
+ACTION=contextvars.ContextVar('f04_qa_action',default='other')
+TX=contextvars.ContextVar('f04_qa_transaction',default=0)
+
+class Cursor:
+ def __init__(self,real,metrics):self.real,self.metrics=real,metrics;self.columnNames=real.columnNames;self.counted=False
+ def count(self):
+  if not self.counted:
+   self.metrics['rowsRead']+=int(self.real.rowsRead);self.metrics['rowsWritten']+=int(self.real.rowsWritten);self.counted=True
+ def __iter__(self):
+  try:yield from self.real
+  finally:self.count()
+ def raw(self):
+  try:yield from self.real.raw()
+  finally:self.count()
+ def one(self):
+  try:return self.real.one()
+  finally:self.count()
+ def __getattr__(self,name):return getattr(self.real,name)
+
+class Storage:
+ def __init__(self,real,owner):self.real,self.owner=real,owner;self.sql=self
+ def metrics(self):
+  return self.owner.metrics.setdefault(ACTION.get(),{'sql':0,'bossSQL':0,'rowsRead':0,'rowsWritten':0,'getAlarm':0,'setAlarm':0,'transactions':0})
+ def exec(self,sql,*args):
+  m=self.metrics();m['sql']+=1;m['bossSQL']+=int('boss_events'in sql.lower()or'boss_members'in sql.lower())
+  cursor=Cursor(self.real.sql.exec(sql,*args),m)
+  if not list(cursor.columnNames):cursor.count()
+  return cursor
+ def transactionSync(self,callback):
+  def invoke():
+   token=TX.set(TX.get()+1)
+   try:return callback()
+   finally:TX.reset(token)
+  return self.real.transactionSync(invoke)
+ def transaction(self,callback):
+  self.metrics()['transactions']+=1
+  action=ACTION.get()
+  async def invoke(tx):
+   action_token=ACTION.set(action)
+   token=TX.set(TX.get()+1)
+   try:return await callback(tx)
+   finally:TX.reset(token);ACTION.reset(action_token)
+  return self.real.transaction(invoke)
+ def getAlarm(self):self.metrics()['getAlarm']+=1;return self.real.getAlarm()
+ def setAlarm(self,at):self.metrics()['setAlarm']+=1;return self.real.setAlarm(at)
+ def __getattr__(self,name):return getattr(self.real,name)
+
+class SchoolBackend(ProductionBackend):
+ def __init__(self,ctx,env):
+  self.metrics={};self.epoch=time.time_ns();self.provider_delay=0;self.metadata_fail=False;self.hard_abort=False
+  wrapper=Storage(ctx.storage,self)
+  super().__init__(ctx,env)
+  self.ctx=SimpleNamespace(storage=wrapper,id=ctx.id,waitUntil=ctx.waitUntil)
+  self.database.storage=wrapper
+  # Scheduling/rollback tests use a deterministic metadata consumer. Its
+  # business implementation is covered by the unmodified application suite.
+  from backend import public_metadata,practice_ai
+  def warm(*args,**kwargs):
+   if self.metadata_fail:raise RuntimeError('synthetic metadata failure')
+   return 0
+  public_metadata.warm=warm
+  practice_ai.available=lambda db:True
+  practice_ai.eligible=lambda *args:True
+  def process(database,job,grade=None,ocr=None):
+   def provider():
+    scope=REQUEST_SCOPE.get()
+    assert not TX.get()and not(scope and scope.transaction),'Provider inside SQL transaction'
+    rows=list(self.database.storage.sql.exec("SELECT state FROM ai_calls WHERE attempt_id=?AND operation='grade'",'practice:'+job['id']))
+    assert len(rows)==1 and rows[0]['state']=='running','Reservation not committed before IO'
+    from js import fetch,Request as JSRequest,Object
+    from pyodide.ffi import run_sync,to_js
+    options={'method':'POST','headers':{'Content-Type':'application/json'},'body':json.dumps({'job':job['id'],'delay':self.provider_delay})}
+    response=run_sync(fetch(JSRequest.new(self.env.PUBLIC_ORIGIN+'/__f04/provider',to_js(options,dict_converter=Object.fromEntries))))
+    if response.status!=200:raise OSError('synthetic provider failure')
+    return json.loads(run_sync(response.text()))
+   result=practice_ai.paid(database,job,'grade',b'synthetic-f04',provider)
+   return 'done',result,None
+  practice_ai.process=process
+  import auth_mail_bridge
+  def reset_stub(database):
+   def consume():
+    with database.connect(True)as db:
+     row=db.execute("SELECT id FROM mail_outbox WHERE kind='reset'AND state='queued' ORDER BY created_at,id LIMIT 1").fetchone()
+     if not row:return False
+     db.execute("UPDATE mail_outbox SET state='accepted',attempts=attempts+1 WHERE id=?AND state='queued'",(row[0],));return True
+   return database.run(consume)
+  auth_mail_bridge.mail_tick=reset_stub
+ async def alarm(self):
+  token=ACTION.set('alarm')
+  try:return await super().alarm()
+  finally:ACTION.reset(token)
+ async def durable_alarm(self):
+  # Model termination outside the dispatcher's per-job exception handler.
+  if self.hard_abort and 'metadata'in self.scheduler.due_jobs():
+   revision=self.database.transaction(lambda:self.scheduler.claim('metadata')).get('result')
+   if revision is not None:raise RuntimeError('synthetic termination after committed claim')
+  return await super().durable_alarm()
+ async def fetch(self,request):
+  path=urlsplit(request.url).path;token=ACTION.set(path)
+  try:
+   if path=='/__f04/reset-metrics':self.metrics={};return Response.json({'ok':True})
+   if path=='/__f04/metrics':return Response.json({**self.metrics,'_epoch':self.epoch,'_cold':not self.ready})
+   if path.startswith('/__f04/'):
+    self.initialize()
+    if path=='/__f04/state':
+     sql=self.database.storage.sql
+     return Response.json({'due':[dict(r)for r in sql.exec('SELECT *FROM background_due_v1')],'ai':[dict(r)for r in sql.exec('SELECT id,state,result_json FROM practice_ai_jobs')],'calls':[dict(r)for r in sql.exec('SELECT operation,state FROM ai_calls')],'boss':[dict(r)for r in sql.exec('SELECT id,settled,status,closes_at FROM boss_events')],'dirty':sql.exec('SELECT count(*)AS n FROM student_journey_dirty').one()['n'],'mail':[dict(r)for r in sql.exec('SELECT id,state,attempts FROM mail_outbox')],'trial':sql.exec('SELECT count(*)AS n FROM trial_browsers').one()['n'],'alarm':await self.ctx.storage.getAlarm()})
+    if path=='/__f04/rewards':
+     sql=self.database.storage.sql
+     return Response.json({'xp':[dict(r)for r in sql.exec('SELECT student_id,xp FROM student_companions')],'rewards':[dict(r)for r in sql.exec('SELECT event_id,student_id,kind,xp FROM boss_rewards')]})
+    if path=='/__f04/tick':await self.alarm();return Response.json({'ok':True})
+    if path=='/__f04/control':
+     body=json.loads(await request.text());now=int(time.time()*1000);stamp=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())
+     self.provider_delay=int(body.get('providerDelay',self.provider_delay));self.metadata_fail=bool(body.get('metadataFail',self.metadata_fail))
+     self.hard_abort=bool(body.get('hardAbort',self.hard_abort))
+     def write():
+      with self.database.connect(True)as db:
+       if body.get('ai'):
+        identity=body['ai'];db.execute("INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,created_at,updated_at)VALUES(?,'school',?,1,1,'qa','{}','synthetic','queued',?,?)",(identity,identity,stamp,stamp))
+       if body.get('mail'):
+        identity=body['mail'];db.execute("INSERT INTO mail_outbox(id,event_key,kind,family_id,recipient,ref,created_at,expires_at,next_at)VALUES(?,?,'reset',1,'qa@example.test','qa',?,'2099-01-01T00:00:00Z',?)",(identity,identity,stamp,stamp))
+       if body.get('boss'):
+        identity=body['boss'];closes=now//1000+int(body.get('bossSeconds',3));db.execute("INSERT INTO boss_events(id,boss,day,slot,opens_at,closes_at,max_hp,hp,status,bank_revision)VALUES(?,'dog','2026-12-19',?,?,?,100,100,'open','qa')",(identity,identity,now//1000-1,closes))
+        if body.get('reward'):
+         db.execute('INSERT INTO student_companions(student_id,mascot_id,xp)SELECT 1,min(id),0 FROM mascots')
+         db.execute('INSERT INTO boss_members(event_id,student_id,grade,submitted,correct)VALUES(?,1,5,1,1)',(identity,))
+       if body.get('settleAgain'):
+        from backend.boss_core import settle
+        settle(db,body['settleAgain'],now//1000)
+       if body.get('trial'):
+        db.execute("INSERT INTO trial_browsers(id,secret_hash,csrf,created_at,expires_at)VALUES('qa-expire','qa-expire','qa',?,?)",(now,now+500))
+       if body.get('dirty'):db.execute("INSERT INTO student_journey_dirty SELECT 1,'rebuild','qa'WHERE NOT EXISTS(SELECT 1 FROM student_journey_dirty WHERE student_id=1 AND provider='rebuild' AND attempt_id='qa')")
+       if body.get('metadataDue'):db.execute("UPDATE background_due_v1 SET next_due_ms=?,state='pending',revision=revision+1 WHERE job='metadata'",(now+100,))
+       if body.get('silenceMetadata'):db.execute("UPDATE background_due_v1 SET next_due_ms=NULL,state='idle' WHERE job='metadata'")
+     self.database.run(write);return Response.json({'ok':True,'now':now})
+   return await super().fetch(request)
+  finally:ACTION.reset(token)
+
+class FakeProvider(DurableObject):
+ def __init__(self,ctx,env):self.ctx=ctx;ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS qa_calls(job TEXT PRIMARY KEY,n INTEGER NOT NULL)')
+ async def fetch(self,request):
+  if request.method=='GET':return Response.json({'calls':[dict(r)for r in self.ctx.storage.sql.exec('SELECT *FROM qa_calls')]})
+  body=json.loads(await request.text());self.ctx.storage.sql.exec('INSERT INTO qa_calls VALUES(?,1)ON CONFLICT(job)DO UPDATE SET n=n+1',body['job'])
+  await asyncio.sleep(min(15000,max(0,int(body.get('delay',0))))/1000)
+  if body['job']=='qa-fail':return Response.json({'synthetic':True},status=503)
+  return Response.json({'status':'done','score':10,'usage':{'estimatedCost':0.001,'externalCalls':0},'synthetic':True})
+
+class Default(ProductionDefault):
+ async def fetch(self,request):
+  path=urlsplit(request.url).path
+  if path=='/__f04/provider':return await self.env.FAKE.getByName('synthetic').fetch(request)
+  if path.startswith('/__f04/'):return await self.env.SCHOOLS.getByName(self.env.TENANT_KEY).fetch(request)
+  return await super().fetch(request)
