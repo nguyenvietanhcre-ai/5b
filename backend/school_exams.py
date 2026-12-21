@@ -35,6 +35,7 @@ def visible(row,db=None,*,_score_only=False):
     if os.environ.get('MAM_TOAN_SCHOOL_READ_V1')!='1':return _visible_legacy(row,db)
     from .school_read import RenderScope
     paper=json.loads(row['snapshot']);identities=[q['sourceVersionId']for q in paper['questions']if q.get('sourceVersionId')]if paper.get('cdncBank')else[]
+    if not _score_only and len(identities)<2:return _visible_legacy(row,db,_paper=paper)
     guard={}
     with RenderScope(db,identities,bool(row['submitted_at']))as scope:
         value=_visible_legacy(row,db,_paper=paper,_source=scope.reader,_score_only=_score_only,_guard=guard)

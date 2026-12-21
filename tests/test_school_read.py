@@ -8,6 +8,10 @@ from sql_school_fixture import make
 class SchoolReadTests(unittest.TestCase):
     def setUp(self):
         self.flags=patch.dict(os.environ,{'MAM_TOAN_SCHOOL_READ_V1':'1'});self.flags.start();self.addCleanup(self.flags.stop)
+        # All IDs in this fixture are generated QA questions. None belong to
+        # the private official-paper policy; exercise the real Free mapper
+        # with its correct empty lookup instead of requiring private files.
+        self.manifest=patch('backend.school_catalogue.learning_manifest',return_value={'questions':{}});self.manifest.start();self.addCleanup(self.manifest.stop)
         self.f,self.key,self.sid=make(3,asset_bytes=32);self.addCleanup(self.f.doCleanups)
     def row(self,db):return school.owned(db,self.sid,self.key)
     def submit(self,answers=None):
@@ -156,6 +160,14 @@ class SchoolReadTests(unittest.TestCase):
                 with self.assertRaises(ValueError):SourceBatch(db,ids,_max_bind_batch=bad)
             calls.clear();SourceBatch(Recorded(db),ids)
             self.assertTrue(any('json_each'in sql for sql,_ in calls));self.assertFalse(any(' UNION ALL 'in sql for sql,_ in calls))
+    def test_single_full_source_retains_original_read_path(self):
+        self.f.doCleanups();self.f,self.key,self.sid=make(1,asset_bytes=32);self.addCleanup(self.f.doCleanups)
+        with api.connect(self.f.path,False)as db,patch.object(read.RenderScope,'__enter__',side_effect=AssertionError('unneeded single-source snapshot')):
+            row=self.row(db);self.assertEqual(school.visible(row,db),school._visible_legacy(row,db))
+    def test_no_source_full_render_retains_original_read_path(self):
+        with api.connect(self.f.path,False)as db,patch.object(read.RenderScope,'__enter__',side_effect=AssertionError('unneeded source-free snapshot')):
+            row=dict(self.row(db));paper=json.loads(row['snapshot']);paper['cdncBank']=False;row['snapshot']=api.packed(paper)
+            self.assertEqual(school.visible(row,db),school._visible_legacy(row,db))
 
 
 if __name__=='__main__':unittest.main()
