@@ -73,6 +73,8 @@ class SchoolBackend(DurableObject):
         self.ctx, self.env = ctx, env
         self.arena = Arena()
         self.database = StorageDatabase(ctx.storage, self.arena)
+        self.database.resultless_enabled=getattr(env,'MAM_TOAN_SQL_RESULTLESS_V1','0')=='1'
+        if getattr(env,'MAM_TOAN_ARENA_JOURNAL_V1','0')=='1':self.database.enable_room_journal()
         self.database.metrics.configure(enabled=getattr(env,"MAM_TOAN_SQL_METRICS","0")=="1",
                                         live_cursor=getattr(env,"MAM_TOAN_SQL_LIVE_CURSOR_V2","0")=="1")
         import bounded_public_metadata
@@ -596,7 +598,9 @@ class SchoolBackend(DurableObject):
             else:
                 from backend.platform_api import dispatch
                 callback = lambda: dispatch(handler, method, path, body)
-            payload, status = self.database.run(callback)
+            from request_policy import known_writer
+            declared=getattr(self.env,'MAM_TOAN_SQL_KNOWN_WRITERS_V1','0')=='1'and known_writer(method,path)
+            payload, status = self.database.run(callback,known_writer=declared)
             from backend.practice_ai import complete_request
             payload,status=complete_request(handler,method,path,payload,status)
             if self.scheduler is None and isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):

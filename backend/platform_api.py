@@ -1417,7 +1417,9 @@ def _arena_request_locked(handler, db, session, body, snapshot):
                 if any(r['id'] in own and r['status']=='waiting' and r['public'] for r in arena.rooms.values()):
                     raise APIError('Em đang có phòng chờ. Hãy quay lại phòng đó hoặc rời phòng trước.')
     from copy import deepcopy
-    snapshot.update(arena.checkpoint())
+    # The DO's mutation journal owns both SQL and room compensation until its
+    # durable commit. Native keeps its existing checkpoint/commit ownership.
+    if not getattr(arena,'journal_active',lambda:False)():snapshot.update(arena.checkpoint())
     try:
         from .question_bank import arena_questions
         result=arena.handle(payload, question_provider=(qa_source.questions if qa_source is not None else lambda g,d,s: arena_questions(db,g,d,s,academic()[1])))

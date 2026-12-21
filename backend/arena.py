@@ -28,6 +28,10 @@ class Arena:
         self.lock = threading.RLock()
         self.random = random.SystemRandom()
 
+    def _before_room(self,room):
+        before=getattr(self,'before_change',None)
+        if before:before(room)
+
     def checkpoint(self):
         """Copy mutable gameplay state; pinned questions are read-only after admission."""
         with self.lock:
@@ -46,6 +50,7 @@ class Arena:
             # A resumed browser is present now. Renew it before checking idle
             # players so its first request cannot disconnect itself.
             if requested_room and isinstance(token, str) and token in requested_room["players"]:
+                self._before_room(requested_room)
                 requested_room["players"][token]["seen"] = now
             self._cleanup(now)
             if action=='list':
@@ -63,6 +68,7 @@ class Arena:
             player = room["players"][token]
             if action!='leave' and room.get('sourcePool','legacy')!=payload.get('sourcePool','legacy'):
                 raise ArenaError('Nguồn câu của phòng không mở ở địa chỉ truy cập này.',403)
+            self._before_room(room)
             player["seen"] = now
             if action=='accept':
                 if token!=room['host'] or room['status']!='challenged':
@@ -102,6 +108,7 @@ class Arena:
             gone = [key for key, p in room['players'].items()
                     if now - p['seen'] > room['disconnectAfter']]
             if now > room['expiresAt']:
+                self._before_room(room)
                 if room['status'] == 'playing':
                     if self._decided(room):
                         room['status'] = 'finished'
@@ -115,12 +122,16 @@ class Arena:
                 self.retired[room['id']] = room
                 del self.rooms[code]
             elif room['status'] == 'waiting' and now - room['created'] >= 300:
+                self._before_room(room)
                 room.update(status='cancelled')
             elif room['status'] == 'challenged' and now >= room['challengeUntil']:
+                self._before_room(room)
                 room.update(status='cancelled')
             elif room['status'] == 'preparing' and gone:
+                self._before_room(room)
                 room.update(status='cancelled', interrupted=True)
             elif room['status'] == 'playing' and gone and not self._decided(room):
+                self._before_room(room)
                 room.update(status='finished', interrupted=True,
                             endReason='disconnect', abandonedTokens=gone)
             else:
@@ -193,6 +204,7 @@ class Arena:
                 'expiresAt': now + 300 + 30 + 3 + disconnect_after + sum(question_seconds(grade, q['difficulty']) + 6 for q in questions),
             }
             self.rooms[code] = room
+        self._before_room(room)
         token = secrets.token_urlsafe(32)
         room["players"][token] = {"name": name.strip(), "hp": 100, "correct": 0,
                                   "answer": None, "feedback": "", "seen": now, 'answers':{},'emote':None,'emoteUntil':0,'emoteAvailableAt':0,
@@ -205,9 +217,9 @@ class Arena:
                 room.update(status='challenged',challengeUntil=now+30)
         return {"code": room["code"], "token": token}
 
-    @staticmethod
-    def _resolve(room, now, reason):
+    def _resolve(self,room, now, reason):
         if not room['resolved']:
+            self._before_room(room)
             room.update(resolved=True,nextAt=now+3,roundReason=reason)
             if reason == 'timeout':
                 for player in room['players'].values():
@@ -218,6 +230,7 @@ class Arena:
 
     def _tick(self,room,now):
         if room['status']=='preparing' and now>=room['readyAt']:
+            self._before_room(room)
             room.update(status='playing',deadline=now+question_seconds(room['grade'], room['questions'][room['index']]['difficulty']))
         if room['status']!='playing': return
         if not room['resolved']:
@@ -227,6 +240,7 @@ class Arena:
             elif now>=room['deadline']:
                 self._resolve(room,now,'timeout')
         if room['resolved'] and now>=room['nextAt']:
+            self._before_room(room)
             if room['index']==19 or any(p['hp']==0 for p in room['players'].values()):
                 room['status']='finished'
             else:
@@ -271,6 +285,7 @@ class Arena:
         deadline = room.get('defenseUntil') or room['deadline']
         if now >= deadline:
             return
+        self._before_room(room)
         player["answer"] = answer
         player['answers'][room['index']]=answer
         correct = question_correct(question,answer)
@@ -289,11 +304,12 @@ class Arena:
                 opponent['feedback'] = 'Đối thủ chuẩn bị tấn công! Trả lời đúng để giảm sát thương.'
         else:
             player["feedback"] = "Câu trả lời chưa đúng. Đang chờ đối thủ."
-            if all(p['answer'] is not None for p in room['players'].values()): Arena._resolve(room,now,'both_wrong')
+            if all(p['answer'] is not None for p in room['players'].values()): self._resolve(room,now,'both_wrong')
 
     def _settle_attack(self, room, now, defended):
         if room['resolved']:
             return
+        self._before_room(room)
         attacker = room['players'][room['attacker']]
         defender = next(p for p in room['players'].values() if p is not attacker)
         damage = 10 if defended else 20

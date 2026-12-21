@@ -34,6 +34,9 @@ BACKEND_MODULES += ('arena_candidate_reads.py',)
 BACKEND_MODULES += ('progress_reads.py',)
 MODULES += ('journey_release.py',)
 
+MODULES += ('arena_journal.py','request_policy.py')
+BACKEND_MODULES += ('sql_commands.py',)
+
 def vendor_sdk():
     distribution = importlib.metadata.distribution('workers-runtime-sdk')
     if distribution.version != '1.9.6':

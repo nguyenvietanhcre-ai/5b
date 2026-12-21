@@ -122,7 +122,11 @@ class TransactionMemo:
                 from .history_index import flush_transaction
                 flush_transaction(self,since=since,limit=2)
 
-    def execute(self, sql, parameters=()):
+    def execute_discard(self,sql,parameters=()):
+        self.execute(sql,parameters,_discard=True)
+        return None
+
+    def execute(self, sql, parameters=(), *, _discard=False):
         from .student_skill_summary import observes,policy_change
         if observes(sql):self.learning_changed=True
         if policy_change(sql):self.learning_policy_changed=True
@@ -140,7 +144,13 @@ class TransactionMemo:
             # Read-only PRAGMAs are observations, not transaction boundaries.
             pragma_read = clean.upper().startswith('PRAGMA ') and '=' not in clean
             if not pragma_read: self.invalidate()
+            if _discard:
+                if not re.match(r'\s*(INSERT|UPDATE|DELETE|REPLACE)\b',sql,re.I):
+                    raise ValueError('Resultless execution requires an explicitly declared DML command')
+                discard=getattr(self.db,'execute_discard',None)
+                if callable(discard):return discard(sql,parameters)
             return self.db.execute(sql, parameters)
+        if _discard:raise ValueError('A SELECT result cannot be discarded as a DML declaration')
         if not self.db.in_transaction or VOLATILE.search(sql):
             return self.db.execute(sql, parameters)
         revision = getattr(self.db, 'transaction_revision', None)
