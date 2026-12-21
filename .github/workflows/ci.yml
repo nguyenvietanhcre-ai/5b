@@ -12,6 +12,7 @@ env:
   MAM_TOAN_PROGRESS_READ_BATCH_V1: '1'
   MAM_TOAN_REPORT_SNAPSHOT_V1: '1'
   MAM_TOAN_BULK_F14: '1'
+  MAM_TOAN_SCHOOL_READ_V1: '1'
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -84,6 +85,7 @@ jobs:
           python cloudflare/test_boss_board_runtime.py
           python cloudflare/test_native_idle_runtime.py
           python cloudflare/test_bulk_rewards_runtime.py
+          python cloudflare/test_school_read_runtime.py
           python cloudflare/test_adapter_optimized_runtime.py
           python cloudflare/test_runtime.py
           python cloudflare/test_migration_runtime.py

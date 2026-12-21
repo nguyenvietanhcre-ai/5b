@@ -26,8 +26,12 @@ SPECS={
 def normalized(sql):return re.sub(r'\s+',' ',sql).strip()
 
 class SourceBatch:
-    def __init__(self,db,identities,*,preloaded_versions=None):
+    def __init__(self,db,identities,*,preloaded_versions=None,_max_bind_batch=None):
         if not db.in_transaction:raise ValueError('Source transaction required')
+        if _max_bind_batch is not None and(type(_max_bind_batch)is not int or not 1<=_max_bind_batch<=96):raise ValueError('Invalid source bind batch')
+        # The pinned Workerd rejects ten compound terms; use five.
+        # The default JSON strategy is unchanged for every other caller.
+        self._max_bind_batch=min(5,_max_bind_batch)if _max_bind_batch is not None else None
         self.db=db;self.ids=set(identities);self.cache={};self.schema={};self.covered={};self._structure=None
         if preloaded_versions is not None:
             if not set(preloaded_versions)<=self.ids:raise ValueError('Preloaded versions exceed the selected scope')
@@ -50,9 +54,17 @@ class SourceBatch:
             self.cache[key]={None:([],None)};self.covered[key]=set();return self.cache[key]
         select,sep,tail=sql.partition(' FROM ');assert sep
         if sql==NATIVE:select+=", json_extract(payload_json,'$.coreVersionId') AS __batch_core"
-        query=select+', '+field+' AS __lookup_key FROM '+tail.replace(field+'=?',field+' IN(SELECT value FROM json_each(?))')
-        cursor=self.db.execute(query,(json.dumps(sorted(needed)),));desc=cursor.description;groups={}
-        for row in cursor:groups.setdefault(row[-1],[]).append(row)
+        groups={};values=sorted(needed)
+        point=select+', '+field+' AS __lookup_key FROM '+tail
+        if self._max_bind_batch is None:
+            chunks=[(point.replace(field+'=?',field+' IN(SELECT value FROM json_each(?))'),(json.dumps(values),))]
+        else:
+            # Workerd bills the ephemeral IN set too. Bounded UNION ALL keeps
+            # indexed point-lookup reads while crossing the bridge once.
+            chunks=[(' UNION ALL '.join(point for _ in values[i:i+self._max_bind_batch]),values[i:i+self._max_bind_batch])for i in range(0,len(values),self._max_bind_batch)]
+        for query,parameters in chunks:
+            cursor=self.db.execute(query,parameters);desc=cursor.description
+            for row in cursor:groups.setdefault(row[-1],[]).append(row)
         if key not in self.cache:self.cache[key]={}
         self.cache[key].update({value:(rows,desc)for value,rows in groups.items()});self.cache[key][None]=([],desc)
         self.covered.setdefault(key,set()).update(needed)

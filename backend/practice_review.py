@@ -1,6 +1,6 @@
 """Owned review scores, exact school retakes and lightweight history projections."""
 from .schema_capabilities import schema_probe
-import json,secrets
+import json,secrets,os
 from datetime import timedelta
 from . import platform_api as api
 
@@ -23,7 +23,7 @@ def school_score(value):
 
 def school_summary(db,row):
     from .school_exams import visible
-    return school_score(visible(row,db))
+    return school_score(visible(row,db,_score_only=True))if os.environ.get('MAM_TOAN_SCHOOL_READ_V1')=='1'else school_score(visible(row,db))
 
 def main_perfect(db,sid,eid):
     from .study_retake import root_id
