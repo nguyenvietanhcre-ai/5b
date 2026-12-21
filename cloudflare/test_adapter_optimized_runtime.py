@@ -9,7 +9,7 @@ def run():
  def configured(self,*args,**kwargs):
   original(self,*args,**kwargs)
   path=self.project/'wrangler.jsonc';config=json.loads(path.read_text(encoding='utf-8'))
-  config['vars'].update(MAM_TOAN_ARENA_JOURNAL_V1='1',MAM_TOAN_SQL_KNOWN_WRITERS_V1='1',
+  config['vars'].update(MAM_TOAN_ARENA_CANDIDATES_V2='1',MAM_TOAN_ARENA_JOURNAL_V1='1',MAM_TOAN_SQL_KNOWN_WRITERS_V1='1',
    MAM_TOAN_SQL_RESULTLESS_V1='1',MAM_TOAN_SQL_METRICS='1',MAM_TOAN_SQL_LIVE_CURSOR_V2='1')
   path.write_text(json.dumps(config),encoding='utf-8')
  runtime.LocalWorker.__init__=configured

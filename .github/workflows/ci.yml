@@ -8,6 +8,7 @@ permissions:
   contents: read
 env:
   MAM_TOAN_ARENA_READ_BATCH_V1: '1'
+  MAM_TOAN_ARENA_CANDIDATES_V2: '1'
   MAM_TOAN_PROGRESS_READ_BATCH_V1: '1'
   MAM_TOAN_REPORT_SNAPSHOT_V1: '1'
 jobs:

@@ -17,6 +17,24 @@ MAX_ROWS = 4096
 MAX_BYTES = 2 * 1024 * 1024
 
 
+def select_candidates(arena,action,body,grade,source_pool):
+    """Filter metadata reads before prechecking occupants; final admission stays live."""
+    enabled=os.environ.get('MAM_TOAN_ARENA_CANDIDATES_V2')=='1'
+    if enabled and action=='create':return []
+    if enabled and action=='join':
+        code=body.get('code')
+        room=arena.rooms.get(code.upper())if isinstance(code,str)else None
+        return [room]if room and room['status']=='waiting'else []
+    waiting=[room for room in arena.rooms.values()if room['status']=='waiting']
+    if not enabled:return waiting
+    if action!='quick':return waiting
+    required=('id','grade','difficulty','scope','public','players')
+    if any(any(key not in room for key in required)for room in waiting):return waiting
+    return [room for room in waiting if room['public']and len(room['players'])<2
+        and(room['grade'],room['difficulty'],room['scope'],room.get('sourcePool','legacy'))
+        ==(grade,0,body.get('scope','weekly'),source_pool)]
+
+
 def _shape(sql):
     return ''.join(sql.split())
 

@@ -37,6 +37,8 @@ class ArenaBatchAdmissionTests(unittest.TestCase):
 
     def test_quick_uses_actual_batch_and_replay_never_charges_twice(self):
         first,_=self.lobby()
+        self.clock+=1
+        self.clients[3].call('arena',{'action':'create','scope':'weekly','public':True,'requestKey':'qa-eligible-second-public'})
         original=batch.candidate_view;seen=[]
         def observed(db,candidates):
             view=original(db,candidates);seen.append(isinstance(view,batch.CandidateReads));return view

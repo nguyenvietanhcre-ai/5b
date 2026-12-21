@@ -1314,9 +1314,9 @@ def _arena_request_locked(handler, db, session, body, snapshot):
         nonce,fingerprint,replayed=claims.begin(handler,db,session,'duel',action,body)
         if replayed:return replayed
         admission=(nonce,fingerprint)
+        from .arena_candidate_reads import candidate_view,select_candidates
         with arena.lock:
-            candidates=[r for r in arena.rooms.values() if r['status']=='waiting']
-        from .arena_candidate_reads import candidate_view
+            candidates=select_candidates(arena,action,body,grade,payload['sourcePool'])
         candidate_db=candidate_view(db,candidates)
         eligible=[]
         for candidate in candidates:
