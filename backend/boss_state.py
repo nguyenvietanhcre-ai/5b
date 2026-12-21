@@ -13,7 +13,7 @@ def read(handler,db,session,now,grade,active,next_window,scheduled,claim):
     pairs=[*selected,*([(previous['id'],grade)]if previous else[])]
     boards=boss_board.read_many(db,database,pairs)
     packed=api.packed([{'event':event,'grade':g}for event,g in selected])
-    decks={(r['event_id'],r['grade']):r for r in db.execute("SELECT d.event_id,d.grade,d.sha256 FROM json_each(?) j JOIN boss_decks d ON d.event_id=json_extract(j.value,'$.event')AND d.grade=json_extract(j.value,'$.grade')",(packed,)).fetchall()}if selected else{}
+    decks={(r['event_id'],r['grade']):r for r in db.execute("SELECT d.event_id,d.grade,d.sha256 FROM boss_decks d WHERE(d.event_id,d.grade)IN(SELECT json_extract(value,'$.event'),json_extract(value,'$.grade')FROM json_each(?))",(packed,)).fetchall()}if selected else{}
     views={}
     def view(record):
         if record is None:return None
