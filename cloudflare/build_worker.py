@@ -36,6 +36,7 @@ MODULES += ('journey_release.py',)
 
 MODULES += ('arena_journal.py','request_policy.py')
 BACKEND_MODULES += ('sql_commands.py',)
+BACKEND_MODULES += ('game_transport.py',)
 
 def vendor_sdk():
     distribution = importlib.metadata.distribution('workers-runtime-sdk')

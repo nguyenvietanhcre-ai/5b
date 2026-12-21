@@ -3,6 +3,7 @@ const GameSession=(()=>{
  const browser=typeof document!=='undefined',e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let mounted=false,generation=0,current=null,watcher=null,shown=null,admission=null,globalTimer=null,countdownTimer=null,mountProfile=null,pendingGet=null,roomView=null,clockSkew=0,expiryRefresh=null,leaving=null,roomProgress=null,claimVersion=0;
  let liveSocket=null,liveKey='',liveTimer=null,liveLast=0,liveFailures=0,liveProfile=null;
+ let transport=null,transportFlight=null;
  const names={duel:'Đấu trí',capture_flag:'Cướp Cờ',animal_race:'Đua Thú',boss:'Boss chung'};
  const inlineSelector='[data-game-session-inline]';
  const inlineViews=new WeakMap();
@@ -55,12 +56,33 @@ const GameSession=(()=>{
  function ownWaitingRoom(claim){return claim.roomStatus==='waiting'&&observedStatus(claim)==='waiting'&&sameRoute(claim);}
  function stopLive(){clearTimeout(liveTimer);liveTimer=null;liveKey='';liveProfile=null;const socket=liveSocket;liveSocket=null;if(socket){socket.onclose=null;socket.close();}}
  function liveReady(game,id){return liveSocket?.readyState===1&&liveKey===game+':'+id&&sameProfile(liveProfile)&&Date.now()-liveLast<20000;}
+ function transportReady(room){
+  if(transport&&transport.until>Date.now()&&sameProfile(transport.profile))return transport.websocket&&transport.games.includes(room.mode);
+  if(!sameProfile(transportFlight?.profile)){
+   const entry={profile:profile()};transportFlight=entry;
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+   // Capability is public metadata. A legacy401/404 must not invalidate the
+   // learner's authenticated session through the ordinary API error handler.
+   void Promise.resolve().then(()=>fetch('/api/v1/games/capabilities',{credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}})).then(response=>{if(!response.ok)throw Error('Transport capability unavailable');return response.json();}).then(result=>{
+    if(!sameProfile(entry.profile))return;
+    const valid=result?.version===1&&typeof result.websocket==='boolean'&&Array.isArray(result.games);
+    transport={profile:entry.profile,websocket:valid&&result.websocket===true,games:valid?result.games:[],until:Date.now()+(valid?300000:30000)};
+   }).catch(()=>{if(sameProfile(entry.profile))transport={profile:entry.profile,websocket:false,games:[],until:Date.now()+30000};}).finally(()=>{
+    clearTimeout(timeout);
+    if(transportFlight===entry)transportFlight=null;
+    if(roomView&&sameProfile(entry.profile))syncLive(roomView);
+   });
+  }
+  // Polling continues on its existing schedule until capability is explicit.
+  return false;
+ }
  function syncLive(room){
   if(!browser||typeof WebSocket==='undefined'||!room?.id||!childAllowed()||document.hidden||['finished','cancelled','expired'].includes(room.status)){stopLive();return;}
-  const key=room.mode+':'+room.id;if(liveKey===key&&sameProfile(liveProfile))return;stopLive();liveKey=key;liveProfile=profile();
+  const key=room.mode+':'+room.id;if(liveKey===key&&sameProfile(liveProfile))return;if(!transportReady(room)){stopLive();return;}stopLive();liveKey=key;liveProfile=profile();
   const context=liveProfile,encode=value=>btoa(unescape(encodeURIComponent(value||''))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   function connect(){
    if(liveKey!==key||!sameProfile(context)||document.hidden)return;
+   if(!transportReady(room)){stopLive();return;}
    const url=new URL('/api/v1/games/live',location.origin);url.protocol=location.protocol==='https:'?'wss:':'ws:';url.search=new URLSearchParams({game:room.mode,room:room.id});
    const socket=new WebSocket(url,['5bmath-live','csrf.'+encode(context.expectedCsrf),'ctx.'+encode(context.expectedFamilyContext)]);liveSocket=socket;
    socket.onopen=()=>{if(liveSocket!==socket)return;liveFailures=0;liveLast=Date.now();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{game:room.mode,id:String(room.id),resume:true}}));};

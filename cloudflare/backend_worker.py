@@ -647,6 +647,13 @@ class SchoolBackend(DurableObject):
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
         path = urlsplit(request.url).path
+        if path=='/api/v1/games/capabilities':
+            if str(request.method) not in ('GET','HEAD'):
+                return Response.json({'error':'Method not allowed'},status=405,headers={'Cache-Control':'no-store'})
+            from backend.game_transport import capabilities
+            # This Worker has no WebSocket upgrade handler. Answer at the edge
+            # without waking the Durable Object or touching a learner store.
+            return Response.json(capabilities(websocket=False),headers={'Cache-Control':'no-store'})
         if path == '/api/grade':
             stub=self.env.SCHOOLS.getByName(self.env.TENANT_KEY)
             check=await stub.fetch(Request(urlsplit(request.url)._replace(path='/api/site-visibility/check',query='').geturl(),method='GET'))

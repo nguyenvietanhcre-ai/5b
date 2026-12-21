@@ -188,6 +188,9 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith('/api/') and route!='/api/health' and website_cutover_frozen():
             self.api_headers={'Retry-After':'2'}
             self.json_response(503,{'error':'Bản cập nhật cục bộ đang được xác minh. Vui lòng thử lại sau giây lát.'});return
+        if route=='/api/v1/games/capabilities':
+            from .game_transport import capabilities
+            self.json_response(200,capabilities(websocket=True));return
         if route=='/api/v1/games/live':
             try:
                 from .game_live import serve
@@ -302,6 +305,8 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(503,{'error':'Bản cập nhật cục bộ đang được xác minh. Vui lòng thử lại sau giây lát.'});return
         if self.visibility_gate():return
         endpoint = urlsplit(self.path).path
+        if endpoint=='/api/v1/games/capabilities':
+            self.json_response(405,{'error':'Method not allowed'});return
         if endpoint.startswith('/api/staff/question-access'):
             from .question_access import dispatch as access_dispatch
             if access_dispatch(self,self.server.database_path):return
