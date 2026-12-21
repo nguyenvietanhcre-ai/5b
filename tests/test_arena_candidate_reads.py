@@ -17,18 +17,21 @@ from backend.database import initialize
 from backend.learning_update import usage, membership
 
 
-def precheck(db, rooms, handler=None):
+def precheck(db, rooms, handler=None, *, action='quick', body=None, grade=5, source_pool='legacy'):
     """Execute the actual current candidate statements, including policy calls."""
     fn = ast.parse(inspect.getsource(api._arena_request_locked)).body[0]
     entering = next(n for n in fn.body if isinstance(n, ast.If) and ast.unparse(n.test)=='entering')
     statements = entering.body
-    start = next(i for i,n in enumerate(statements) if isinstance(n, ast.With))
+    # Keep the real candidate-reader import even when it precedes the lock.
+    start = min(next(i for i,n in enumerate(statements) if isinstance(n, ast.With)),
+                next(i for i,n in enumerate(statements) if isinstance(n, ast.ImportFrom) and n.module=='arena_candidate_reads'))
     end = next(i for i,n in enumerate(statements) if isinstance(n, ast.Assign) and any(ast.unparse(t)=="payload['_eligibleRoomIds']" for t in n.targets))
     module = ast.Module(body=statements[start:end+1], type_ignores=[])
     ast.fix_missing_locations(module)
     space = dict(api.__dict__)
-    space.update(db=db, arena=SimpleNamespace(lock=threading.RLock(), rooms={str(i):r for i,r in enumerate(rooms)}),
-                 claims=claims, usage=usage, payload={}, handler=handler or SimpleNamespace(server=SimpleNamespace(game_claim_clock=lambda:1000000000000)))
+    space.update(db=db, arena=SimpleNamespace(lock=threading.RLock(), rooms={r.get('code',str(i)):r for i,r in enumerate(rooms)}),
+                 claims=claims, usage=usage, action=action,body=body or {},grade=grade,payload={'sourcePool':source_pool},
+                 handler=handler or SimpleNamespace(server=SimpleNamespace(game_claim_clock=lambda:1000000000000)))
     exec(compile(module, '<actual-arena-candidate-precheck>', 'exec'), space)
     return space['payload']['_eligibleRoomIds']
 
@@ -60,6 +63,17 @@ class CandidateReadsTests(unittest.TestCase):
         path=self.root/(self.id().rsplit('.',1)[1]+'-'+name+'.sqlite3')
         shutil.copy2(self.base,path)
         return path
+
+    def test_selected_single_uses_batch_with_policy_parity_and_flag_rollback(self):
+        path=self.database('selected-single')
+        one=rooms(1);one[0].update(code='QA00000',difficulty=0,scope='weekly',public=True)
+        with api.connect(path,True)as db,patch.dict(os.environ,{'MAM_TOAN_ARENA_READ_BATCH_V1':'1'}):
+            with patch.dict(os.environ,{'MAM_TOAN_ARENA_CANDIDATES_V2':'0'}):
+                self.assertIs(batch.candidate_view(db,one),db)
+                before=precheck(db,one)
+            with patch.dict(os.environ,{'MAM_TOAN_ARENA_CANDIDATES_V2':'1'}):
+                self.assertIsInstance(batch.candidate_view(db,one),batch.CandidateReads)
+                self.assertEqual(precheck(db,one),before)
 
     def compare(self, setup=lambda db:None, selected=None):
         results=[]

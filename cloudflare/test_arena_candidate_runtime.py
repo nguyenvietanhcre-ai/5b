@@ -27,11 +27,17 @@ PROBE='''    async def arena_candidate_probe(self,request):
                     return {t:db.execute('SELECT count(*) FROM '+t).fetchone()[0]for t in('daily_usage','game_claim_requests','game_claims')}
             return Response.json(self.database.run(counts))
         os.environ['MAM_TOAN_ARENA_READ_BATCH_V1']=str(p['flag'])
-        c=self.database.metrics;c.series.clear()
+        os.environ['MAM_TOAN_ARENA_CANDIDATES_V2']=str(p.get('selector',1))
+        c=self.database.metrics
+        c.configure(enabled=False,live_cursor=True)
+        c.configure(enabled=True,live_cursor=True)
         with scope(c,'http.arena'):
             def check():
                 with api.connect(self.database,True)as db:
-                    return precheck(db,rooms(p['n']))
+                    candidates=rooms(p['n'])
+                    if p.get('selection'):
+                        for i,r in enumerate(candidates):r.update(code='QA'+str(i).zfill(5),difficulty=0,scope='weekly',public=i%3==0)
+                    return precheck(db,candidates,action=p.get('action','quick'),body=p.get('body'))
             result=self.database.transaction(check)['result']
         return Response.json({'eligible':len(result),'metrics':c.snapshot()['series']['http.arena']})
 
@@ -53,7 +59,7 @@ def run(port=21420):
     path=worker.project/'runtime/backend_worker.py';v=path.read_text(encoding='utf-8');needle='    async def _fetch(self, request):\n'
     assert v.count(needle)==1
     path.write_text(v.replace(needle,PROBE+needle+"        if urlsplit(request.url).path=='/__ops/arena-candidate-probe':return await self.arena_candidate_probe(request)\n",1),encoding='utf-8')
-    path=worker.project/'wrangler.jsonc';v=json.loads(path.read_text());v['vars'].update(MAM_TOAN_SQL_METRICS='1',MAM_TOAN_ARENA_READ_BATCH_V1='1');path.write_text(json.dumps(v))
+    path=worker.project/'wrangler.jsonc';v=json.loads(path.read_text());v['vars'].update(MAM_TOAN_SQL_METRICS='1',MAM_TOAN_SQL_LIVE_CURSOR_V2='1',MAM_TOAN_ARENA_CANDIDATES_V2='1',MAM_TOAN_ARENA_READ_BATCH_V1='1');path.write_text(json.dumps(v))
     records=[]
     try:
         worker.start();client=runtime.HTTPClient(worker.origin);auth={'Authorization':'Bearer '+token}
@@ -67,6 +73,18 @@ def run(port=21420):
                 pair.append(m);records.append({'n':n,'flag':flag,**r})
             assert pair[1]['rowsRead']<=pair[0]['rowsRead'],(n,pair)
             if n>=50:assert pair[1]['execAttempts']<=64,(n,pair)
+        selection=[]
+        for n in(0,1,50,200,500):
+            for action in('create','join','quick'):
+                pair=[]
+                for flag in(0,1):
+                    r=client.call('/__ops/arena-candidate-probe',{'n':n,'flag':1,'selector':flag,'selection':True,'action':action,'body':{'code':'QA00000'}},headers=auth)
+                    expected=n if flag==0 else 0 if action=='create' else min(1,n) if action=='join' else (n+5)//6
+                    assert r['eligible']==expected,(n,action,flag,r)
+                    m=r['metrics'];assert m['rowsWritten']==m['unknownRows']==m['partialCursors']==0,m
+                    pair.append(m);selection.append({'n':n,'action':action,'selector':flag,**r})
+                assert pair[1]['rowsRead']<=pair[0]['rowsRead'],(n,action,pair)
+                assert pair[1]['execAttempts']<=pair[0]['execAttempts'],(n,action,pair)
         people=[]
         for i in range(3):
             person=runtime.HTTPClient(worker.origin)
@@ -81,7 +99,7 @@ def run(port=21420):
         assert replay['gameClaim']['claimId']==result['gameClaim']['claimId']
         assert client.call('/__ops/arena-candidate-probe',{'summary':True},headers=auth)==counts
         assert counts['daily_usage']==2 and counts['game_claim_requests']==3,counts
-        out={'passed':True,'syntheticOnly':True,'actualLocalWorkerd':True,'records':records,'authenticatedPairingWithTwoWaitingRooms':True,'replayNoDoubleCharge':True,'counts':counts,'paidCalls':0}
+        out={'passed':True,'syntheticOnly':True,'actualLocalWorkerd':True,'records':records,'selection':selection,'liveCounterV2QAOnly':True,'authenticatedPairingWithTwoWaitingRooms':True,'replayNoDoubleCharge':True,'counts':counts,'paidCalls':0}
         (folder/'RESULT.json').write_text(json.dumps(out,indent=2));print(json.dumps({'passed':True,'cases':len(records),'fullHTTPPairReplay':True,'receipt':str(folder/'RESULT.json')}),flush=True)
         return out
     finally:worker.stop()

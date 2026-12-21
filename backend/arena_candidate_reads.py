@@ -229,7 +229,14 @@ def candidate_view(db, candidates):
     stats=getattr(db,'stats',None)
     if not isinstance(stats,dict) or 'invalidations' not in stats: return db
     occupants = sum(len(r['players']) for r in candidates)
-    if occupants <= 1 or occupants > MAX_OCCUPANTS or len(candidates) > 500: return db
+    # A point-selected join still benefits from the existing policy batch.
+    # Falling back to thirteen live reads after narrowing fifty rooms to one
+    # would increase SQL calls even though physical rows decrease. Keep the
+    # legacy small/malformed-fixture path when selection is off or incomplete.
+    selected_single = (os.environ.get('MAM_TOAN_ARENA_CANDIDATES_V2')=='1'
+                       and occupants==1 and len(candidates)==1
+                       and all(k in candidates[0] for k in ('code','difficulty','scope','public')))
+    if (occupants <= 1 and not selected_single) or occupants > MAX_OCCUPANTS or len(candidates) > 500: return db
     # Legacy JSON can carry differently typed IDs. Preserve SQLite affinity
     # semantics through the live reader instead of equating Python map keys.
     if any(type(r['id']) is not str or any(type(p['accountId']) is not int or p['accountId']<=0 for p in r['players'].values()) for r in candidates): return db
