@@ -45,6 +45,7 @@ BACKEND_MODULES += ('boss_board.py','boss_state.py')
 
 
 BACKEND_MODULES += ('background_workers.py',)
+BACKEND_MODULES += ('bulk_sql.py','boss_rewards_batch.py','question_feedback_batch.py')
 
 
 def vendor_sdk():

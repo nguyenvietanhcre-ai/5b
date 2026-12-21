@@ -108,7 +108,7 @@ def _bank(db, revision=None, *, limit=100):
 def _settle_due(db,now):
     rows=db.execute("SELECT id FROM boss_events WHERE settled=0 AND (status='defeated' OR closes_at<=?)",(now,)).fetchall()
     for row in rows:
-        core.settle(db,row['id'],now)
+        core.settle(db,row['id'],now,return_rewards=False)
         for claim in db.execute("SELECT * FROM game_claims WHERE game='boss' AND room_id=?",(row['id'],)).fetchall():
             claims._close(db,claim,'finished')
 

@@ -46,6 +46,7 @@ async def bounded_body(request, limit):
 
 
 def configure(env):
+    os.environ['MAM_TOAN_BULK_F14']=getattr(env,'MAM_TOAN_BULK_F14','0')
     os.environ['MAM_TOAN_IDLE_WORKERS_V1']=getattr(env,'MAM_TOAN_IDLE_WORKERS_V1','0')
     os.environ['MAM_TOAN_BOSS_BOARD_V1']=getattr(env,'MAM_TOAN_BOSS_BOARD_V1','0')
     # All bindings below are fixed per deployed Worker, never request data.
