@@ -81,6 +81,7 @@ jobs:
           python cloudflare/test_sql_meter_live_runtime.py
           python cloudflare/test_report_snapshot_runtime.py
           python cloudflare/test_boss_board_runtime.py
+          python cloudflare/test_native_idle_runtime.py
           python cloudflare/test_adapter_optimized_runtime.py
           python cloudflare/test_runtime.py
           python cloudflare/test_migration_runtime.py
