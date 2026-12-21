@@ -59,4 +59,16 @@ class LiveTests(unittest.TestCase):
         c.configure(enabled=False,live_cursor=False);c.configure(enabled=True,live_cursor=False)
         before=c.snapshot();old.toArray();self.assertEqual(c.snapshot(),before)
 
+    def test_aggregate_overflow_exports_safe_lower_bound_and_loss(self):
+        c=CloudCollector();c.configure(enabled=True,live_cursor=True)
+        data={'loss':False,'dropped':0,'series':{'http.exam':{'rowsRead':float(2**53+1),
+              'rowsWritten':0,'unknownRows':0,'partialCursors':0,'consumeErrors':0}}}
+        c.ledger=SimpleNamespace(snapshot=lambda:data,reset=lambda epoch:None)
+        c.add('http.exam',execAttempts=2**53+1)
+        with patch.dict(sys.modules,{'workers':SimpleNamespace(python_from_rpc=lambda value:value)}):result=c.snapshot()
+        self.assertEqual(result['series']['http.exam']['rowsRead'],2**53-1)
+        self.assertEqual(result['series']['http.exam']['execAttempts'],2**53-1)
+        self.assertEqual(result['rowAccounting'],'lower-bound')
+        self.assertTrue(result['observationLoss'])
+
 if __name__=='__main__':unittest.main()

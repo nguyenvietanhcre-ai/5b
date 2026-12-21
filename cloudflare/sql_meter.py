@@ -64,6 +64,14 @@ class CloudCollector(Collector):
         result['accountingMode'] = ('disabled' if not self.enabled else
                                    'live-cursor-v2' if self.live_cursor else 'legacy-cached-unreliable')
         result['measurementEpoch'] = {'processStartedAt':self.started, 'generation':self.epoch}
+        # JS aggregate counters can exceed Number's exact integer range even
+        # when every individual cursor is valid. Export a saturated lower
+        # bound and loss metadata, never a rounded value presented as exact.
+        for row in result['series'].values():
+            for name, value in list(row.items()):
+                if isinstance(value, int) and not 0 <= value <= 9007199254740991:
+                    row[name] = min(9007199254740991, max(0, value))
+                    self.observation_loss = True
         incomplete = any(row['unknownRows'] or row['partialCursors'] for row in result['series'].values())
         result['rowAccounting'] = ('unreliable' if not self.live_cursor or not self.enabled else
                                    'lower-bound' if incomplete or result['dropped'] or self.observation_loss else 'observed-complete')
