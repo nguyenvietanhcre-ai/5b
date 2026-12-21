@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from backend.sql_metrics import CURRENT, Collector, label_for, safe_add
-from sql_meter import wrap
+from sql_meter import wrap, CloudCollector
 
 
 class NeedsTransaction(BaseException):
@@ -295,7 +295,7 @@ class Connection:
 
 class StorageDatabase:
     def __init__(self, storage, arena=None):
-        self.metrics = Collector(False, engine="workerd")
+        self.metrics = CloudCollector(False, engine="workerd")
         self.storage, self.arena = wrap(storage, self.metrics), arena
         self.schema_epoch=0
         self.schema_snapshot=None

@@ -11,6 +11,11 @@
   "find_additional_modules": true,
   "rules": [
     {
+      "type": "ESModule",
+      "globs": ["**/cursor_stats.mjs"],
+      "fallthrough": false
+    },
+    {
       "type": "Text",
       "globs": [
         "**/*.sql",

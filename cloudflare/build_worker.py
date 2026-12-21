@@ -20,6 +20,7 @@ BACKEND_MODULES = ('__init__.py', '__main__.py', 'admin_catalogue.py', 'admin_na
 
 BACKEND_MODULES += ('sql_metrics.py',)
 MODULES += ('sql_meter.py',)
+MODULES += ('cursor_stats.mjs',)
 BACKEND_MODULES += ('question_source_batch.py',)
 BACKEND_MODULES += ('exam_summary_batch.py',)
 BACKEND_MODULES += ('schema_registry.py',)

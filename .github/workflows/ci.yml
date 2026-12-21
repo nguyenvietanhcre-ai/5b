@@ -74,6 +74,7 @@ jobs:
           python cloudflare/test_arena_candidate_runtime.py
           python cloudflare/test_progress_runtime.py
           python cloudflare/test_sql_metrics_runtime.py
+          python cloudflare/test_sql_meter_live_runtime.py
           python cloudflare/test_runtime.py
           python cloudflare/test_migration_runtime.py
           python cloudflare/test_site_visibility_runtime.py --port 8901

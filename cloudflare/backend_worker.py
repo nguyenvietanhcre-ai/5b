@@ -72,7 +72,8 @@ class SchoolBackend(DurableObject):
         self.ctx, self.env = ctx, env
         self.arena = Arena()
         self.database = StorageDatabase(ctx.storage, self.arena)
-        self.database.metrics.enabled = getattr(env,"MAM_TOAN_SQL_METRICS","0")=="1"
+        self.database.metrics.configure(enabled=getattr(env,"MAM_TOAN_SQL_METRICS","0")=="1",
+                                        live_cursor=getattr(env,"MAM_TOAN_SQL_LIVE_CURSOR_V2","0")=="1")
         import bounded_public_metadata
         bounded_public_metadata.install()
         self.sgk_games = None
@@ -147,6 +148,7 @@ class SchoolBackend(DurableObject):
             self.boss_alarm_active=active
 
     async def alarm(self):
+        self.database.metrics.prepare_reader()
         with metric_scope(self.database.metrics,"job.alarm"):
             return await self._alarm()
 
@@ -271,6 +273,7 @@ class SchoolBackend(DurableObject):
         await self.ctx.storage.transaction(arm)
 
     async def fetch(self, request):
+        self.database.metrics.prepare_reader()
         with metric_scope(self.database.metrics,metric_route(urlsplit(request.url).path)):
             response=await self._fetch(request)
             if response.status>=400:
