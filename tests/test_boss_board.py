@@ -35,6 +35,12 @@ class BoardRevisionTests(unittest.TestCase):
    with patch.object(db,'execute',wraps=db.execute)as execute:
     self.assertTrue(board.enabled(db))
     self.assertFalse(any('sqlite_master'in str(c.args[0]).lower()for c in execute.call_args_list))
+ def test_reuses_checked_memo_identity_and_single_pair_matches_batch(self):
+  with api.connect(self.pool)as db:
+   with patch.object(board,'identity',side_effect=AssertionError('duplicate identity lookup')):
+    one=board.read_many(db,self.path,[('event-qa',5)])
+    many=board.read_many(db,self.path,[('event-qa',5),('event-qa',4)])
+   self.assertEqual(one[('event-qa',5)],many[('event-qa',5)])
  def test_invalidation_only_watched_fields_and_name_global_token(self):
   initial=self.value()
   with sqlite3.connect(self.path)as db:db.execute("UPDATE boss_members SET current_payload='new-private-question'")

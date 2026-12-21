@@ -8,12 +8,21 @@ def read(handler,db,session,now,grade,active,next_window,scheduled,claim):
     pool=claims.pool(handler,db,'boss');official=pool.startswith('sgk-free:')
     previous=db.execute("SELECT e.* FROM boss_events e WHERE(e.settled=1 OR e.closes_at<=? OR e.status='defeated')AND EXISTS(SELECT 1 FROM boss_members m WHERE m.event_id=e.id AND m.grade=?)AND((?=1 AND e.bank_revision LIKE 'sgk-free-%')OR(?=0 AND e.bank_revision NOT LIKE 'sgk-free-%'))ORDER BY e.opens_at DESC,e.id DESC LIMIT 1",(now,grade,official,official)).fetchone()
     records={r['id']:r for r in(scheduled,latest)if r is not None};ids=list(records)
-    members={r['event_id']:r for r in db.execute('SELECT *FROM boss_members WHERE event_id IN(SELECT value FROM json_each(?))AND student_id=?',(api.packed(ids),sid)).fetchall()}if ids else{}
+    if len(ids)==1:
+        member=db.execute('SELECT *FROM boss_members WHERE event_id=? AND student_id=?',(ids[0],sid)).fetchone()
+        members={ids[0]:member}if member is not None else{}
+    else:
+        members={r['event_id']:r for r in db.execute('SELECT *FROM boss_members WHERE event_id IN(SELECT value FROM json_each(?))AND student_id=?',(api.packed(ids),sid)).fetchall()}if ids else{}
     selected=[(key,members[key]['grade']if key in members else grade)for key in ids]
     pairs=[*selected,*([(previous['id'],grade)]if previous else[])]
     boards=boss_board.read_many(db,database,pairs)
-    packed=api.packed([{'event':event,'grade':g}for event,g in selected])
-    decks={(r['event_id'],r['grade']):r for r in db.execute("SELECT d.event_id,d.grade,d.sha256 FROM boss_decks d WHERE(d.event_id,d.grade)IN(SELECT json_extract(value,'$.event'),json_extract(value,'$.grade')FROM json_each(?))",(packed,)).fetchall()}if selected else{}
+    if len(selected)==1:
+        event,g=selected[0]
+        deck=db.execute('SELECT event_id,grade,sha256 FROM boss_decks WHERE event_id=? AND grade=?',(event,g)).fetchone()
+        decks={(event,g):deck}if deck is not None else{}
+    else:
+        packed=api.packed([{'event':event,'grade':g}for event,g in selected])
+        decks={(r['event_id'],r['grade']):r for r in db.execute("SELECT d.event_id,d.grade,d.sha256 FROM boss_decks d WHERE(d.event_id,d.grade)IN(SELECT json_extract(value,'$.event'),json_extract(value,'$.grade')FROM json_each(?))",(packed,)).fetchall()}if selected else{}
     views={}
     def view(record):
         if record is None:return None

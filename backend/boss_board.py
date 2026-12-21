@@ -39,10 +39,19 @@ def read_many(db,database,pairs):
     global _bytes
     pairs=list(dict.fromkeys((str(event),int(grade))for event,grade in pairs))
     if not pairs:return{}
-    packed=json.dumps([{'event':event,'grade':grade}for event,grade in pairs],separators=(',',':'))
-    revisions=db.execute("SELECT json_extract(j.value,'$.event') event_id,json_extract(j.value,'$.grade') grade,e.epoch,e.names_version,v.version FROM json_each(?) j CROSS JOIN boss_board_epoch_v1 e LEFT JOIN boss_board_versions_v1 v ON v.event_id=json_extract(j.value,'$.event')AND v.grade=json_extract(j.value,'$.grade') WHERE e.id=1",(packed,)).fetchall()
+    if len(pairs)==1:
+        event,grade=pairs[0]
+        revisions=db.execute('SELECT ? event_id,? grade,e.epoch,e.names_version,v.version FROM boss_board_epoch_v1 e LEFT JOIN boss_board_versions_v1 v ON v.event_id=? AND v.grade=? WHERE e.id=1',(event,grade,event,grade)).fetchall()
+    else:
+        packed=json.dumps([{'event':event,'grade':grade}for event,grade in pairs],separators=(',',':'))
+        revisions=db.execute("SELECT json_extract(j.value,'$.event') event_id,json_extract(j.value,'$.grade') grade,e.epoch,e.names_version,v.version FROM json_each(?) j CROSS JOIN boss_board_epoch_v1 e LEFT JOIN boss_board_versions_v1 v ON v.event_id=json_extract(j.value,'$.event')AND v.grade=json_extract(j.value,'$.grade') WHERE e.id=1",(packed,)).fetchall()
     if len(revisions)!=len(pairs):raise Unavailable('Boss board metadata is not ready')
-    root,guard=identity(database);share=root is not None and stable_read(db);result={}
+    # api.connect already binds this exact memo to the current DB identity.
+    # Reuse that checked key; do not resolve/stat the same file a second time.
+    if(type(db).__module__,type(db).__name__)==('backend.transaction_memo','TransactionMemo')and vars(db).get('_schema_key')is not None:
+        root,guard=vars(db)['_schema_key'],vars(db)['_schema_guard']
+    else:root,guard=identity(database)
+    share=root is not None and stable_read(db);result={}
     for r in revisions:
         pair=(r['event_id'],r['grade']);key=(root,r['epoch'],r['names_version'],*pair,r['version'])
         if not share:result[pair]=rows(db,*pair);continue
