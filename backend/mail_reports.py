@@ -15,19 +15,27 @@ def snapshot_enabled():
 
 
 @contextmanager
+def read_snapshot(db, *, enabled=True, pooled=False):
+    """Pin a connection only after immutable replay preflight has missed."""
+    query_only_set=False
+    try:
+        if enabled:
+            if not pooled:
+                db.execute('PRAGMA query_only=ON');query_only_set=True
+            if not db.in_transaction:db.execute('BEGIN')
+        yield db
+    finally:
+        if query_only_set:
+            try:db.rollback()
+            finally:db.execute('PRAGMA query_only=OFF')
+
+
+@contextmanager
 def reader(path, *, enabled=None):
     """One read-only SQL snapshot; never spans provider/network I/O."""
     enabled = snapshot_enabled() if enabled is None else enabled
-    pooled = getattr(path, 'read_only', False)
-    with api.connect(path) as db:
-        if enabled:
-            if not pooled:db.execute('PRAGMA query_only=ON')
-            if not db.in_transaction:db.execute('BEGIN')
-        try:yield db
-        finally:
-            if enabled and not pooled:
-                db.rollback()
-                db.execute('PRAGMA query_only=OFF')
+    with api.connect(path) as db,read_snapshot(db,enabled=enabled,pooled=getattr(path,'read_only',False)):
+        yield db
 
 
 def snapshot_eligible(db, fid, email, snapshot):
@@ -74,10 +82,13 @@ def prepare(path, fid, week, runtime=None, at=None):
     # Freeze all facts from the same Sunday-to-Saturday period before approval.
     consistent = snapshot_enabled()
     cutoff = api.stamp() if consistent else None
-    with reader(path, enabled=consistent) as db, ExitStack() as sources:
+    with api.connect(path) as db, ExitStack() as sources:
         old = db.execute('SELECT id FROM mail_reports WHERE family_id=? AND week=?', (fid, week)).fetchone()
         if old:
             return old[0]
+        # Existing snapshots are immutable and need no new source snapshot.
+        # Pin all eligibility/lesson/progress reads after that cheap replay.
+        sources.enter_context(read_snapshot(db,enabled=consistent,pooled=getattr(path,'read_only',False)))
         family = db.execute('SELECT email FROM family_accounts WHERE id=?', (fid,)).fetchone()
         children = eligible(db, fid, family['email']) if family else []
         if not children:

@@ -161,4 +161,27 @@ class ReportSnapshotTests(unittest.TestCase):
     def test_previously_published_scores_remain_visible_for_every_child(self):
         self.assertEqual(self.publication_clock_scores(-1),[10,10])
 
+    def test_immutable_report_replay_keeps_legacy_sql_cost_and_no_writes(self):
+        from backend import sql_metrics as metrics
+        identity=self.prepare();records=[]
+        for flag in('0','1'):
+            collector=metrics.Collector(True,'native')
+            with patch.dict(os.environ,{'MAM_TOAN_REPORT_SNAPSHOT_V1':flag}),patch.object(metrics,'NATIVE',collector):
+                with metrics.scope(collector,'http.staff'):self.assertEqual(self.prepare(),identity)
+            records.append(collector.snapshot()['series']['http.staff'])
+        self.assertEqual(records[1]['execAttempts'],records[0]['execAttempts'])
+        self.assertEqual(records[1]['logicalChanges'],0)
+
+    def test_begin_failure_cleans_query_only_without_masking_error(self):
+        state={'queryOnly':False,'rolledBack':False}
+        class Connection:
+            in_transaction=False
+            def execute(self,sql):
+                if sql=='BEGIN':raise RuntimeError('synthetic begin failure')
+                state['queryOnly']=sql.endswith('ON')
+            def rollback(self):state['rolledBack']=True
+        with self.assertRaisesRegex(RuntimeError,'synthetic begin failure'):
+            with reports.read_snapshot(Connection()):pass
+        self.assertFalse(state['queryOnly']);self.assertTrue(state['rolledBack'])
+
 if __name__=='__main__':unittest.main()
