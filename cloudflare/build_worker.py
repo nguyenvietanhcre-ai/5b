@@ -38,6 +38,9 @@ MODULES += ('arena_journal.py','request_policy.py')
 BACKEND_MODULES += ('sql_commands.py',)
 BACKEND_MODULES += ('game_transport.py',)
 
+BACKEND_MODULES += ('practice_ai_status.py',)
+
+
 def vendor_sdk():
     distribution = importlib.metadata.distribution('workers-runtime-sdk')
     if distribution.version != '1.9.6':

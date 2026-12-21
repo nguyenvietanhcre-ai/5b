@@ -209,9 +209,11 @@ def attach(db,kind,attempt,result,student_id=None):
  if not eligible(db,kind,attempt,row['student_id']):return result
  rows=jobs(db,kind,attempt)
  if not rows:return result
+ from .practice_ai_status import fields as status_fields
+ status=status_fields(rows)
  states=[view(r)for r in rows];bypos={r['position']:r for r in rows};pending=any(r['state']in('queued','running')for r in rows)
  if not result.get('questions'):
-  result['aiAssessment']={'state':'grading'if pending else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Xem kết quả tự luận','jobs':states};result['score']=None;return result
+  result['aiAssessment']={'state':'grading'if pending else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Xem kết quả tự luận','jobs':states,**status};result['score']=None;return result
  for i,q in enumerate(result.get('questions',[])):
   if i in bypos:
    row=bypos[i];q['aiFeedback']=view(row);q['correct']=None
@@ -236,6 +238,7 @@ def attach(db,kind,attempt,result,student_id=None):
  result['aiAssessment']={'state':'grading'if pending else 'done'if complete else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Đã chấm'if complete else 'Có câu cần kiểm tra',
                           'jobs':states,'weightStatus':'verified'if known else 'unverified','earned':str(earned),'maximum':str(maximum)if known else None,
                           'finalScore':str(earned)if known and complete else None}
+ result['aiAssessment'].update(status)
  if kind=='main':result['score']=float(earned/maximum*10)if known and complete and maximum else None
  return result
 
@@ -244,6 +247,14 @@ def dispatch(handler,db,session,method,path,body):
  from .system_settings import require_feature
  require_feature(db,'practice_open')
  if not available(db):raise api.APIError('Chấm tự luận chưa sẵn sàng.',503)
+ status_match=re.fullmatch(r'/api/v1/practice-ai/jobs/([a-f0-9]{32})/status',path)
+ if status_match and method=='GET':
+  row=db.execute('SELECT provider,attempt_id,student_id FROM practice_ai_jobs WHERE id=? AND student_id=?',(status_match[1],session['student_id'])).fetchone()
+  if not row or not eligible(db,row['provider'],row['attempt_id'],session['student_id']):raise api.APIError('Không tìm thấy bài chấm của em.',404)
+  from .learning_update import membership
+  if membership(db,session)=='Free':raise api.APIError('Chấm AI dành cho hồ sơ VIP/VIP+.',403)
+  from .practice_ai_status import read
+  return read(db,row['provider'],row['attempt_id'],session['student_id'])
  if path.startswith('/api/v1/practice-ai/exams/'):
   from .wallet_essay_uploads import dispatch as files_dispatch
   return files_dispatch(handler,db,session,method,path,body)
@@ -397,7 +408,9 @@ def step(database,grade=None,ocr=None,job_id=None):
   from datetime import datetime,timedelta,timezone
   stale=(datetime.now(timezone.utc)-timedelta(minutes=3)).isoformat(timespec='seconds').replace('+00:00','Z')
   _discard_sql(db,"UPDATE practice_ai_jobs SET state='failed',error_json=?,updated_at=? WHERE state='running' AND updated_at<?",(api.packed(error('interrupted')),api.stamp(),stale))
-  row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.state='queued' AND (? IS NULL OR j.id=?) AND j.generation=(SELECT max(x.generation) FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position) ORDER BY j.created_at,j.id LIMIT 1",(job_id,job_id)).fetchone()
+  latest="j.generation=(SELECT max(x.generation) FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)"
+  if job_id is None:row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.state='queued' AND "+latest+" ORDER BY j.created_at,j.id LIMIT 1").fetchone()
+  else:row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.id=? AND j.state='queued' AND "+latest,(job_id,)).fetchone()
   if not row:return None
   changed=db.execute("UPDATE practice_ai_jobs SET state='running',updated_at=? WHERE id=? AND state='queued'",(api.stamp(),row['id']))
   return dict(row)if changed.rowcount==1 else None
