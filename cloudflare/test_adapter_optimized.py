@@ -19,7 +19,7 @@ class WriterContracts(original.StorageTests):
    calls.append(1)
    with self.database.connect()as db:db.execute('SELECT count(*)FROM ledger').fetchone()
    with self.database.connect(True)as db:db.execute("INSERT OR IGNORE INTO ledger VALUES(1,'written')")
-  self.database.metrics.configure(enabled=True)
+  self.database.metrics.configure(enabled=True,live_cursor=False)
   with scope(self.database.metrics,'http.exam'):self.database.run(request,known_writer=True)
   self.assertEqual(len(calls),1);self.assertEqual(self.rows(),[(1,'written')])
   self.assertEqual(self.database.metrics.snapshot()['series']['http.exam']['replays'],0)
@@ -90,6 +90,15 @@ class WriterContracts(original.StorageTests):
   self.assertFalse(self.storage.db.execute('SELECT 1 FROM accounts WHERE id=77').fetchone())
  def test_resultless_select_is_rejected(self):
   with self.assertRaises(ValueError):self.database.run(lambda:discard(TransactionMemo(Connection(self.database)),'SELECT 1'),known_writer=True)
+ def test_forwarded_method_never_bypasses_an_interposed_policy_wrapper(self):
+  raw=Connection(self.database)
+  class Policy:
+   def __getattr__(self,name):return getattr(raw,name)
+   def execute(self,sql,parameters=()):raise api.APIError('synthetic write policy',403)
+  for db in(Policy(),TransactionMemo(Policy())):
+   with self.subTest(wrapper=type(db).__name__):
+    with self.assertRaises(api.APIError):self.database.run(lambda:discard(db,"INSERT INTO ledger VALUES(1,'forbidden')"),known_writer=True)
+  self.assertEqual(self.rows(),[])
 
 class RoutePolicy(unittest.TestCase):
  def test_only_listed_sql_writers_are_selected(self):

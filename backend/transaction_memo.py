@@ -147,8 +147,8 @@ class TransactionMemo:
             if _discard:
                 if not re.match(r'\s*(INSERT|UPDATE|DELETE|REPLACE)\b',sql,re.I):
                     raise ValueError('Resultless execution requires an explicitly declared DML command')
-                discard=getattr(self.db,'execute_discard',None)
-                if callable(discard):return discard(sql,parameters)
+                discard=getattr(type(self.db),'execute_discard',None)
+                if callable(discard):return discard(self.db,sql,parameters)
             return self.db.execute(sql, parameters)
         if _discard:raise ValueError('A SELECT result cannot be discarded as a DML declaration')
         if not self.db.in_transaction or VOLATILE.search(sql):
