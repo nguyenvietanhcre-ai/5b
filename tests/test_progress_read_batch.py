@@ -139,7 +139,16 @@ class ProgressReadBatchTests(unittest.TestCase):
         for identity in('a'*32,'b'*32):self.raw.execute('INSERT INTO school_exam_attempts(id,student_id,request_key,paper_id,snapshot,answers,created_at,due_at,submitted_at)VALUES(?,?,?,?,?,?,?,?,?)',(identity,SID,identity,'qa-school',json.dumps(paper),'["13"]',STAMP,'2099-01-01T00:00:00Z',STAMP))
         self.raw.execute('INSERT INTO learning_question_tags VALUES(?,?,?,?,?,?,?)',('school:qa-school-q1','school-alias','["qa-B"]','','1',None,STAMP))
         before=list(self.raw.execute('SELECT snapshot,answers,submitted_at FROM school_exam_attempts'))
-        rows=[r for r in self.equal()if r['id'].startswith('school:')];self.assertEqual(len(rows),2);self.assertEqual(sum(r['first']for r in rows),1)
+        # This synthetic legacy question has no classified policy record. Give
+        # the real free-presentation reader a synthetic manifest, independent
+        # of private catalogue files and without changing entitlement checks.
+        from backend import school_catalogue
+        policy=self.path.parent/'qa-school-policy';policy.mkdir();(policy/'learning-policy.json').write_text(json.dumps({'version':'qa-progress-only','questions':{}}),encoding='utf-8')
+        school_catalogue._learning_manifest.cache_clear()
+        try:
+            with patch.object(school_catalogue,'D',policy):rows=[r for r in self.equal()if r['id'].startswith('school:')]
+        finally:school_catalogue._learning_manifest.cache_clear()
+        self.assertEqual(len(rows),2);self.assertEqual(sum(r['first']for r in rows),1)
         self.assertTrue(all(r['score']==10 for r in rows));self.assertEqual(before,list(self.raw.execute('SELECT snapshot,answers,submitted_at FROM school_exam_attempts')))
 
 if __name__=='__main__':unittest.main()

@@ -16,6 +16,8 @@ PROBE='''    async def progress_metadata_probe(self,request):
         from backend import platform_api as api,learning_insights as new,qa_f08_insights as old
         from backend.sql_metrics import scope
         from qa_progress_sql_trace import RawOracle
+        from backend import school_catalogue
+        from pathlib import Path
         p=json.loads(await request.text())
         if not self.ready:self.database.initialize();self.ready=True
         os.environ['MAM_TOAN_PROGRESS_READ_BATCH_V1']=str(p['flag'])
@@ -23,6 +25,7 @@ PROBE='''    async def progress_metadata_probe(self,request):
         after=api.stamp(start);before=api.stamp(start+timedelta(seconds=p['n']))
         if p.get('mixed'):after='2026-12-01';before='2027-01-01'
         raw=self.database.storage.sql.inner;trace=RawOracle(raw);self.database.storage.sql.inner=trace
+        original_policy=school_catalogue.D;school_catalogue.D=Path(__file__).with_name('qa_progress_school');school_catalogue._learning_manifest.cache_clear()
         self.database.metrics.series.clear()
         try:
             with scope(self.database.metrics,'http.reports'):
@@ -30,7 +33,8 @@ PROBE='''    async def progress_metadata_probe(self,request):
                     with api.connect(self.database)as db:
                         return (new if p['flag']else old).progress_entries(SimpleNamespace(server=SimpleNamespace()),db,p['sid'],after,before)
                 value=self.database.transaction(read)['result']
-        finally:self.database.storage.sql.inner=raw
+        finally:
+            self.database.storage.sql.inner=raw;school_catalogue.D=original_policy;school_catalogue._learning_manifest.cache_clear()
         digest=hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
         kinds={k:sum(r['id'].startswith(k+':')for r in value)for k in('main','pilot','event','school')}
         return Response.json({'entries':len(value),'questions':sum(v['questionCount']for v in value),'kinds':kinds,'hiddenScores':sum(r['score']is None for r in value),'dtoDigest':digest,'oracle':trace.summary(),'metrics':self.database.metrics.snapshot()['series']['http.reports']})
@@ -59,6 +63,7 @@ def run(port=21520):
     target=worker.project/'runtime/backend/qa_f08_insights.py';target.write_bytes(oracle.read_bytes())
     (worker.project/'runtime/qa_progress_sql_trace.py').write_bytes(Path(__file__).with_name('progress_sql_oracle.py').read_bytes())
     (worker.project/'runtime/qa_progress_sql.mjs').write_bytes(Path(__file__).with_name('progress_sql_oracle.mjs').read_bytes())
+    policy=worker.project/'runtime/qa_progress_school';policy.mkdir();(policy/'learning-policy.json').write_text(json.dumps({'version':'qa-progress-only','questions':{}}))
     path=worker.project/'runtime/backend_worker.py';text=path.read_text();needle='    async def _fetch(self, request):\n';route="        if urlsplit(request.url).path=='/__ops/progress-metadata-probe':return await self.progress_metadata_probe(request)\n"
     assert text.count(needle)==1;path.write_text(text.replace(needle,PROBE+needle+route,1))
     path=worker.project/'wrangler.jsonc';cfg=json.loads(path.read_text());cfg['vars'].update(MAM_TOAN_SQL_METRICS='1',MAM_TOAN_ARENA_READ_BATCH_V1='1',MAM_TOAN_PROGRESS_READ_BATCH_V1='1');cfg['rules'].append({'type':'ESModule','globs':['**/*.mjs'],'fallthrough':True});path.write_text(json.dumps(cfg))
