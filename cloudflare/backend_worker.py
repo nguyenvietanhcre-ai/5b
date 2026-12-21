@@ -12,6 +12,7 @@ from backend.arena import Arena, ArenaError
 from backend.platform_api import APIError
 from sqlite_storage import StorageDatabase
 import crypto_compat
+from backend.sql_metrics import scope as metric_scope, route as metric_route
 import transfer
 import clean_release
 import core_import
@@ -69,6 +70,7 @@ class SchoolBackend(DurableObject):
         self.ctx, self.env = ctx, env
         self.arena = Arena()
         self.database = StorageDatabase(ctx.storage, self.arena)
+        self.database.metrics.enabled = getattr(env,"MAM_TOAN_SQL_METRICS","0")=="1"
         import bounded_public_metadata
         bounded_public_metadata.install()
         self.sgk_games = None
@@ -92,7 +94,7 @@ class SchoolBackend(DurableObject):
         if not self.ready:
             if self.scheduler_enabled and self.scheduler is None:
                 from background_scheduler import Scheduler
-                self.scheduler=Scheduler(self.ctx.storage)
+                self.scheduler=Scheduler(self.database.storage)
                 self.database.atomic_transaction=self.scheduler.atomic
             from backend.platform_api import initialize_catalog
             self.database.initialize()
@@ -143,6 +145,10 @@ class SchoolBackend(DurableObject):
             self.boss_alarm_active=active
 
     async def alarm(self):
+        with metric_scope(self.database.metrics,"job.alarm"):
+            return await self._alarm()
+
+    async def _alarm(self):
         if str(self.ctx.id) != str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
             return
         configure(self.env)
@@ -201,61 +207,76 @@ class SchoolBackend(DurableObject):
         from backend import platform_api as api
         scheduler=self.scheduler
         from backend import history_index
-        with api.connect(self.database)as db:
-            history_due=db.execute('SELECT next_due_ms FROM practice_history_work_v2 WHERE id=1').fetchone()[0]
-        if history_due is not None and history_due<=scheduler.clock():
-            try:
-                def prepare_history():
-                    with api.connect(self.database,True)as db:history_index.tick(db,limit=4)
-                self.database.transaction(prepare_history)
-            except Exception as error:
-                from js import console
-                console.error(json.dumps({'schedulerJob':'history','error':type(error).__name__}))
-                def postpone_history():
-                    with api.connect(self.database,True)as db:
-                        db.execute('UPDATE practice_history_work_v2 SET next_due_ms=? WHERE id=1',(scheduler.clock()+10000,))
-                self.database.transaction(postpone_history)
+        with metric_scope(self.database.metrics,"job.history"):
+            with api.connect(self.database)as db:
+                history_due=db.execute('SELECT next_due_ms FROM practice_history_work_v2 WHERE id=1').fetchone()[0]
+            if history_due is not None and history_due<=scheduler.clock():
+                try:
+                    def prepare_history():
+                        with api.connect(self.database,True)as db:history_index.tick(db,limit=4)
+                    self.database.transaction(prepare_history)
+                except Exception as error:
+                    from js import console
+                    console.error(json.dumps({'schedulerJob':'history','error':type(error).__name__}))
+                    def postpone_history():
+                        with api.connect(self.database,True)as db:
+                            db.execute('UPDATE practice_history_work_v2 SET next_due_ms=? WHERE id=1',(scheduler.clock()+10000,))
+                    self.database.transaction(postpone_history)
         for job in scheduler.due_jobs():
-            revision=self.database.transaction(lambda:scheduler.claim(job)).get('result')
-            if revision is None:continue
-            result=True;failed=False
-            try:
-                if job=='boss':
-                    from backend.boss_events import _settle_due
-                    def settle():
-                        with api.connect(self.database,True)as db:
-                            db.defer_learning_flush=True
-                            import time
-                            _settle_due(db,int(time.time()))
-                    self.database.run(settle)
-                elif job=='trial':
-                    from backend.trial_experience import cleanup
-                    def expire():
-                        with api.connect(self.database,True)as db:
-                            db.defer_learning_flush=True;cleanup(db)
-                    self.database.run(expire)
-                elif job=='journey':
-                    from backend.student_skill_summary import flush
-                    def prepare():
-                        with api.connect(self.database,True)as db:
-                            db.defer_learning_flush=True;flush(db,limit=1)
-                    self.database.transaction(prepare)
-                elif job=='metadata':
-                    from backend.public_metadata import warm
-                    result=bool(self.database.transaction(lambda:warm(self.database,grades=(5,1,2,3,4),limit=1)).get('result'))
-                elif job=='mail':result=bool(auth_mail_bridge.mail_tick(self.database))
-                elif job=='ai':
-                    from backend import practice_ai
-                    result=bool(practice_ai.step(self.database))
-            except Exception as error:
-                failed=True
-                from js import console
-                console.error(json.dumps({'schedulerJob':job,'error':type(error).__name__}))
-            self.database.transaction(lambda:scheduler.finish(job,revision,result,failed))
-        async def arm(_txn):await scheduler.arm()
+            with metric_scope(self.database.metrics,"job."+job):
+                revision=self.database.transaction(lambda:scheduler.claim(job)).get('result')
+                if revision is None:continue
+                result=True;failed=False
+                try:
+                    if job=='boss':
+                        from backend.boss_events import _settle_due
+                        def settle():
+                            with api.connect(self.database,True)as db:
+                                db.defer_learning_flush=True
+                                import time
+                                _settle_due(db,int(time.time()))
+                        self.database.run(settle)
+                    elif job=='trial':
+                        from backend.trial_experience import cleanup
+                        def expire():
+                            with api.connect(self.database,True)as db:
+                                db.defer_learning_flush=True;cleanup(db)
+                        self.database.run(expire)
+                    elif job=='journey':
+                        from backend.student_skill_summary import flush
+                        def prepare():
+                            with api.connect(self.database,True)as db:
+                                db.defer_learning_flush=True;flush(db,limit=1)
+                        self.database.transaction(prepare)
+                    elif job=='metadata':
+                        from backend.public_metadata import warm
+                        result=bool(self.database.transaction(lambda:warm(self.database,grades=(5,1,2,3,4),limit=1)).get('result'))
+                    elif job=='mail':result=bool(auth_mail_bridge.mail_tick(self.database))
+                    elif job=='ai':
+                        from backend import practice_ai
+                        result=bool(practice_ai.step(self.database))
+                except Exception as error:
+                    failed=True
+                    from js import console
+                    console.error(json.dumps({'schedulerJob':job,'error':type(error).__name__}))
+                self.database.transaction(lambda:scheduler.finish(job,revision,result,failed))
+        from backend.sql_metrics import CURRENT
+        telemetry=CURRENT.get()
+        async def arm(_txn):
+            token=CURRENT.set(telemetry)
+            try:await scheduler.arm()
+            finally:CURRENT.reset(token)
         await self.ctx.storage.transaction(arm)
 
     async def fetch(self, request):
+        with metric_scope(self.database.metrics,metric_route(urlsplit(request.url).path)):
+            response=await self._fetch(request)
+            if response.status>=400:
+                from backend.sql_metrics import label_for,safe_add
+                safe_add(self.database.metrics,label_for(self.database.metrics),httpErrors=1)
+            return response
+
+    async def _fetch(self, request):
         path = urlsplit(request.url).path
         method = str(request.method)
         try:
@@ -265,6 +286,8 @@ class SchoolBackend(DurableObject):
                 release_id=getattr(self.env,'RELEASE_ID','')
                 if path.startswith('/__ops/delta-') and (delta_release.MANIFEST is None or getattr(self.env,'RELEASE_DELTA_ID','')!=delta_release.MANIFEST['id']):
                     raise APIError('This tenant is not locked for the staged release.',409)
+                if path=='/__ops/sql-metrics' and method=='GET':
+                    return Response.json(self.database.metrics.snapshot(),headers={'Cache-Control':'no-store'})
                 if path in('/__ops/journey-pause','/__ops/journey-resume')and method=='POST':
                     body=json.loads(await bounded_body(request,256))
                     control='pause'if path.endswith('-pause')else'resume'

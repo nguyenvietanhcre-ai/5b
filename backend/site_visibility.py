@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import sqlite3
+from .sql_metrics import connect as measured_connect
 from contextlib import closing
 from pathlib import Path
 from . import platform_api as api
@@ -22,7 +23,7 @@ def read(path):
     if hasattr(path,'connect'):
         with api.connect(path) as db:return state(db)
     # A status probe must never create a database if storage is unavailable.
-    with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=15)) as db:
+    with closing(measured_connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=15)) as db:
         db.row_factory=sqlite3.Row
         return state(db)
 

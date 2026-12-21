@@ -12,6 +12,8 @@ import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from backend.sql_metrics import CURRENT, Collector, label_for, safe_add
+from sql_meter import wrap
 
 
 class NeedsTransaction(BaseException):
@@ -293,7 +295,8 @@ class Connection:
 
 class StorageDatabase:
     def __init__(self, storage, arena=None):
-        self.storage, self.arena = storage, arena
+        self.metrics = Collector(False, engine="workerd")
+        self.storage, self.arena = wrap(storage, self.metrics), arena
         self.schema_epoch=0
         self.schema_snapshot=None
         self.schema_namespaces={}
@@ -314,6 +317,7 @@ class StorageDatabase:
         own_scope = scope is None
         token = REQUEST_SCOPE.set(RequestScope()) if own_scope else None
         scope = REQUEST_SCOPE.get()
+        telemetry = CURRENT.get()
         prior = scope.transaction
         before_schema=self.schema_epoch
         outcome = {}
@@ -322,6 +326,7 @@ class StorageDatabase:
             # The Workers async storage callback crosses the Python/JS RPC
             # boundary, which starts a fresh context. Bind this transaction's
             # existing request scope explicitly, including on nested replay.
+            telemetry_token = CURRENT.set(telemetry)
             callback_token = REQUEST_SCOPE.set(scope)
             scope.transaction = True
             try:
@@ -339,6 +344,7 @@ class StorageDatabase:
             finally:
                 scope.transaction = prior
                 REQUEST_SCOPE.reset(callback_token)
+                CURRENT.reset(telemetry_token)
 
         try:
             if not prior and self.atomic_transaction is not None:
@@ -422,6 +428,7 @@ class StorageDatabase:
                 self._restore(original)
                 REQUEST_SCOPE.get().crypto[operation.key]=operation.perform()
             for _ in range(8):
+                safe_add(self.metrics,label_for(self.metrics),replays=1)
                 original = self._snapshot()
 
                 def write():

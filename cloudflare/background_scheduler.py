@@ -4,6 +4,7 @@ No provider I/O runs in atomic(). Native worker threads keep their own lifecycle
 The object retains a five-minute recovery watchdog, including while idle.
 """
 import time
+from backend.sql_metrics import CURRENT
 JOBS=('boss','ai','trial','mail','journey','metadata')
 INTERVAL={'boss':10000,'ai':1000,'trial':300000,'mail':300000,'journey':10000,'metadata':10000}
 WATCHDOG=300000
@@ -32,9 +33,15 @@ class Scheduler:
    await self.storage.setAlarm(wanted);self.alarm_calls+=1
   return wanted
  def atomic(self,callback):
+  telemetry=CURRENT.get()
   # This wrapper is installed only on the outer StorageDatabase transaction.
   # Nested transactions retain transactionSync and contain no async alarm call.
   async def commit(_txn):
+   token=CURRENT.set(telemetry)
+   try:return await self._commit(callback)
+   finally:CURRENT.reset(token)
+  self.sync(self.storage.transaction(commit));self.started=True
+ async def _commit(self,callback):
    callback()
    # This marker and all deadlines commit with the source and alarm. Cold
    # requests recover from six durable rows, without re-reading Boss/AI data.
@@ -43,7 +50,6 @@ class Scheduler:
    if ready!=1:self.reconcile_all()
    elif not self.started:self.execute("UPDATE background_due_v1 SET state='pending' WHERE state='running'")
    await self.arm()
-  self.sync(self.storage.transaction(commit));self.started=True
  def put(self,job,due,*,failure=False,expected_revision=None):
   now=self.clock();row=self.rows('SELECT revision,next_due_ms,state FROM background_due_v1 WHERE job=?',job)[0]
   # A metadata edit/new reset while its owner was awaiting I/O cannot be ACKed

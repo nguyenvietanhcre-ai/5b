@@ -68,6 +68,7 @@ jobs:
       - name: Actual Python Workers and Durable Object runtime
         run: |
           python cloudflare/build_worker.py --vendor-sdk
+          python cloudflare/test_sql_metrics_runtime.py
           python cloudflare/test_runtime.py
           python cloudflare/test_migration_runtime.py
           python cloudflare/test_site_visibility_runtime.py --port 8901

@@ -8,6 +8,7 @@ import re
 from collections import OrderedDict
 from collections.abc import Mapping
 from .read_memo import Rows
+from .sql_metrics import memo
 
 VOLATILE = re.compile(r'\b(random|randomblob|changes|total_changes|last_insert_rowid|datetime|julianday|unixepoch|strftime|timediff|current_timestamp|current_date|current_time|date|time)\b', re.I)
 
@@ -154,11 +155,13 @@ class TransactionMemo:
         except TypeError:
             return self.db.execute(sql, parameters)
         if key in self.cache:
+            memo(True)
             self.stats['hits'] += 1
             self.cache.move_to_end(key)
             rows, description, _ = self.cache[key]
             return Rows(rows, description)
         self.stats['reads'] += 1
+        memo(False)
         cursor = self.db.execute(sql, parameters)
         rows = tuple(cursor.fetchmany(self.MAX_ROWS + 1))
         if len(rows) > self.MAX_ROWS:

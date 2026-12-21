@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 from functools import lru_cache
+from .sql_metrics import native_request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as StandardThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, parse_qs, quote
@@ -124,6 +125,9 @@ class Handler(BaseHTTPRequestHandler):
                          self.request_version, str(code), str(size))
 
     def respond(self, status, body, content_type, cache_control="no-store", etag=None):
+        if status >= 400:
+            from .sql_metrics import NATIVE, label_for, safe_add
+            safe_add(NATIVE, label_for(NATIVE), httpErrors=1)
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -161,7 +165,19 @@ class Handler(BaseHTTPRequestHandler):
         self.api_headers={k:v for k,v in visibility.headers(admin).items() if k not in ('Cache-Control','Content-Type')}
         self.respond(status,visibility.page(admin),'text/html; charset=utf-8')
         return True
+    @native_request
     def do_GET(self):
+        if urlsplit(self.path).path == '/__ops/sql-metrics':
+            # Authenticate from configuration only: no visibility or account SQL.
+            import hmac
+            from .sql_metrics import NATIVE
+            expected = os.environ.get('MAM_TOAN_SQL_METRICS_TOKEN','')
+            supplied = self.headers.get('Authorization','')
+            if len(expected)<32 or not supplied.startswith('Bearer ') or not hmac.compare_digest(supplied[7:].encode(),expected.encode()):
+                self.json_response(404, {'error':'API không tồn tại.'})
+            else:
+                self.json_response(200, NATIVE.snapshot())
+            return
         if self.visibility_gate():return
         url = urlsplit(self.path)
         route = unquote(url.path)
@@ -273,11 +289,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
         else:
             self.json_response(404, {"error":"Not found"})
+    @native_request
     def do_HEAD(self):
         self.do_GET()
     def do_other(self):
         if not self.visibility_gate():self.json_response(405,{'error':'Method not allowed'})
     do_PUT=do_PATCH=do_DELETE=do_OPTIONS=do_other
+    @native_request
     def do_POST(self):
         if website_cutover_frozen():
             self.api_headers={'Retry-After':'2'}

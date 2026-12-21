@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import sqlite3
+from .sql_metrics import connect as measured_connect
 import threading
 import time
 from contextlib import contextmanager
@@ -160,7 +161,7 @@ def connect(path, write=False):
     from .database_concurrency import writer
     guard=writer(path) if write else None
     if guard:guard.acquire()
-    try:db = sqlite3.connect(path, timeout=15)
+    try:db = measured_connect(path, timeout=15)
     except BaseException:
         if guard:guard.release()
         raise

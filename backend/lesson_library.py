@@ -11,6 +11,7 @@ import html
 import json
 import re
 import sqlite3
+from .sql_metrics import connect as measured_connect
 from contextlib import contextmanager
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -125,7 +126,7 @@ def validate_document(doc, media):
 
 @contextmanager
 def connect(path):
-    db = sqlite3.connect(path)
+    db = measured_connect(path)
     db.execute('PRAGMA foreign_keys=ON')
     try:
         with db:

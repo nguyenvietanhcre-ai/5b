@@ -1,6 +1,7 @@
 """Bounded SQLite leases for read-heavy game snapshots, never shared concurrently."""
 import queue
 import sqlite3
+from .sql_metrics import connect as measured_connect
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -25,7 +26,7 @@ class GameReadPool:
             if self.closed:raise sqlite3.OperationalError('Game reader closed')
             try:db=self.idle.get_nowait()
             except queue.Empty:
-                db=sqlite3.connect(self.path.resolve().as_uri()+'?mode=rw',uri=True,timeout=15,check_same_thread=False)
+                db=measured_connect(self.path.resolve().as_uri()+'?mode=rw',uri=True,timeout=15,check_same_thread=False)
                 db.row_factory=sqlite3.Row
                 db.execute('PRAGMA foreign_keys=ON')
                 if self.read_only:db.execute('PRAGMA query_only=ON')

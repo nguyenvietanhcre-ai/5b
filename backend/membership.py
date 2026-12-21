@@ -1,13 +1,14 @@
 """Record a server-confirmed VIP purchase once and apply its database triggers."""
 
 import sqlite3
+from .sql_metrics import connect as measured_connect
 from contextlib import closing
 
 
 def record_vip_purchase(path, account_id, payment_ref, months, confirmed_at):
     if not payment_ref or not isinstance(months, int) or isinstance(months, bool) or not 1 <= months <= 120:
         raise ValueError('Invalid confirmed VIP purchase')
-    with closing(sqlite3.connect(path, timeout=15)) as connection:
+    with closing(measured_connect(path, timeout=15)) as connection:
         connection.execute('PRAGMA foreign_keys = ON')
         connection.execute('BEGIN IMMEDIATE')
         with connection:
