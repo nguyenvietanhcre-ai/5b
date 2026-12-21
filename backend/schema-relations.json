@@ -15,6 +15,8 @@
   "auth_sessions",
   "boss_answers",
   "boss_banks",
+  "boss_board_epoch_v1",
+  "boss_board_versions_v1",
   "boss_decks",
   "boss_decoration_selection",
   "boss_decorations",
