@@ -9,6 +9,7 @@ permissions:
 env:
   MAM_TOAN_ARENA_READ_BATCH_V1: '1'
   MAM_TOAN_PROGRESS_READ_BATCH_V1: '1'
+  MAM_TOAN_REPORT_SNAPSHOT_V1: '1'
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -75,6 +76,7 @@ jobs:
           python cloudflare/test_progress_runtime.py
           python cloudflare/test_sql_metrics_runtime.py
           python cloudflare/test_sql_meter_live_runtime.py
+          python cloudflare/test_report_snapshot_runtime.py
           python cloudflare/test_runtime.py
           python cloudflare/test_migration_runtime.py
           python cloudflare/test_site_visibility_runtime.py --port 8901

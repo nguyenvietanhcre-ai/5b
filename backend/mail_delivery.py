@@ -206,8 +206,8 @@ def payload(path, job, at):
         markup = '<p>Mở liên kết dưới đây để tự đặt mật khẩu mới trong 20 phút.</p><p><a href="' + html.escape(link, quote=True) + '">Đặt lại mật khẩu</a></p><p>Nếu không yêu cầu, hãy bỏ qua thư.</p>'
         subject = '5BMath — Đặt lại mật khẩu'
     else:
-        from .mail_reports import render, eligible
-        with api.connect(path) as db:
+        from .mail_reports import render, eligible, reader
+        with reader(path) as db:
             report = db.execute("SELECT * FROM mail_reports WHERE id=? AND state='approved'", (job['ref'],)).fetchone()
             if not report or not eligible(db, job['family_id'], job['recipient']):
                 raise Rejected('report_not_eligible')

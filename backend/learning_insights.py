@@ -1,6 +1,7 @@
 """Compact, evidence-backed charts, first-attempt comparisons and child notices."""
 import json
 from collections import defaultdict
+from contextlib import nullcontext
 from . import platform_api as api
 from .learning_identity import digest,exists
 from .progress_reads import exam_rows,detail_rows
@@ -109,7 +110,8 @@ def progress_entries(handler,db,sid,after=None,before=None,reference=None):
     entries=_exam_entries(db,sid,after=after,before=before,exam_id=reference[1]if reference else None)if not reference or reference[0]=='main'else[]
     provider=getattr(handler.server,'local_pilot',None)
     if provider and (not reference or reference[0]=='pilot'):
-        with api.connect(provider.path) as native:
+        pinned = getattr(handler,'report_pilot_db',None)
+        with (nullcontext(pinned) if pinned is not None else api.connect(provider.path)) as native:
             row=native.execute('SELECT pilot_student_id FROM local_principals WHERE main_student_id=?',(sid,)).fetchone()
             if row:entries.extend(_exam_entries(native,row[0],'pilot',db,after,before))
     condition=' AND a.id=?'if reference else''
@@ -126,7 +128,8 @@ def progress_entries(handler,db,sid,after=None,before=None,reference=None):
             items.append({'topics':topics,'difficulty':q.get('difficulty') or t.get('difficulty') or None,
                           'mode':q['mode'],'maximum':sum(r['maxPoints'] for r in q['rubric']),
                           'canonical':t.get('canonical_key',q['sourceKey'])})
-        published=a['earned'] is not None and a['published_at'] and a['published_at']<=api.stamp()
+        cutoff=getattr(handler,'report_as_of',None)
+        published=a['earned'] is not None and a['published_at'] and a['published_at']<=(cutoff if cutoff is not None else api.stamp())
         kind='event-'+a['kind'];label={'curriculum':'Kiểm tra tháng','clc':'Kiểm tra CLC','graded':'Thi có chấm'}[a['kind']]
         entries.append(_entry('event:'+a['id'],a['title'],kind,label,a['grade'],a['submitted_at'],
                               round(a['earned']/a['maximum']*10,2) if published else None,a['first_attempt'],
