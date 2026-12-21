@@ -13,7 +13,7 @@
     {
       "type": "ESModule",
       "globs": ["**/cursor_stats.mjs"],
-      "fallthrough": false
+      "fallthrough": true
     },
     {
       "type": "Text",

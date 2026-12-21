@@ -1,16 +1,9 @@
 """Transparent root storage proxy; no eager consumption or SQL parsing."""
 import json
-from backend.sql_metrics import Collector, CURRENT, label_for, safe_add
+from backend.sql_metrics import Collector, CURRENT, LABELS, label_for, safe_add
 
 
-_JS_STATS = None
-
-
-def live_stats(cursor):
-    """Pinned SDK's public conversion retains the original live JS cursor."""
-    from workers import python_to_rpc
-    if _JS_STATS is None: raise RuntimeError('SQL statistics accessor unavailable')
-    return _JS_STATS(python_to_rpc(cursor))
+_JS_MODULE = None
 
 
 class CloudCollector(Collector):
@@ -19,22 +12,23 @@ class CloudCollector(Collector):
         super().__init__(enabled, engine, limit)
         self.live_cursor = False
         self.epoch = 0
-        self.counter_reader = live_stats
         self._reader_ready = False
+        self.ledger = None
+        self.observation_loss = False
 
     def prepare_reader(self):
         # Module loading can suspend in the SDK: resolve before any SQL cursor
         # exists, never between exec() and consumption or in transactionSync.
-        global _JS_STATS
+        global _JS_MODULE
         if not self.enabled or not self.live_cursor or self._reader_ready: return
         self._reader_ready = True
-        if self.counter_reader is not live_stats: return
         try:
-            if _JS_STATS is None:
-                from workers import import_from_javascript
-                _JS_STATS = import_from_javascript('cursor_stats.mjs').snapshot
+            from workers import import_from_javascript, python_to_rpc
+            if _JS_MODULE is None:
+                _JS_MODULE = import_from_javascript('cursor_stats.mjs')
+            self.ledger = _JS_MODULE.createLedger(python_to_rpc(sorted(LABELS)),self.limit,self.epoch)
         except Exception:
-            pass  # Each affected cursor marks unknown; business SQL still runs.
+            self.observation_loss = True
 
     def configure(self, *, enabled, live_cursor):
         mode = bool(enabled), bool(live_cursor)
@@ -42,16 +36,38 @@ class CloudCollector(Collector):
             self.epoch += 1
             self.series.clear()
             self.dropped = 0
+            self.observation_loss = False
+            if self.ledger is not None:
+                try:self.ledger.reset(self.epoch)
+                except Exception:self.observation_loss=True
         self.enabled, self.live_cursor = mode
 
     def snapshot(self):
         result = super().snapshot()
+        if self.live_cursor and self.enabled:
+            if self.ledger is None:
+                self.observation_loss = True
+            else:
+                try:
+                    from workers import python_from_rpc
+                    observed = python_from_rpc(self.ledger.snapshot())
+                    self.observation_loss = self.observation_loss or bool(observed['loss'])
+                    result['dropped'] += int(observed['dropped'])
+                    for label, counts in observed['series'].items():
+                        if label not in result['series']:
+                            result['dropped'] += 1
+                            continue
+                        for name in ('rowsRead','rowsWritten','unknownRows','partialCursors','consumeErrors'):
+                            result['series'][label][name] += int(counts[name])
+                except Exception:
+                    self.observation_loss = True
         result['accountingMode'] = ('disabled' if not self.enabled else
                                    'live-cursor-v2' if self.live_cursor else 'legacy-cached-unreliable')
         result['measurementEpoch'] = {'processStartedAt':self.started, 'generation':self.epoch}
         incomplete = any(row['unknownRows'] or row['partialCursors'] for row in result['series'].values())
         result['rowAccounting'] = ('unreliable' if not self.live_cursor or not self.enabled else
-                                   'lower-bound' if incomplete or result['dropped'] else 'observed-complete')
+                                   'lower-bound' if incomplete or result['dropped'] or self.observation_loss else 'observed-complete')
+        result['observationLoss'] = self.observation_loss
         if len(json.dumps(result,separators=(',',':')).encode()) > 65536:
             result['series'] = {}
             result['dropped'] += 1
@@ -67,7 +83,6 @@ class MeterCursor:
         self.partial = True
         self.unknown = False
         self.epoch = getattr(collector, 'epoch', None)
-        self.reader = collector.counter_reader if getattr(collector, 'live_cursor', False) else None
         safe_add(collector, label, partialCursors=1)
         self.sample()
 
@@ -82,7 +97,7 @@ class MeterCursor:
         if self.epoch != getattr(self.collector, 'epoch', None) or not self.collector.enabled:
             return
         try:
-            values = self.reader(self.inner) if self.reader is not None else (self.inner.rowsRead, self.inner.rowsWritten)
+            values = (self.inner.rowsRead, self.inner.rowsWritten)
             read, written = values[0], values[1]
             if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not 0 <= v <= 9007199254740991 or int(v) != v for v in (read,written)):
                 raise ValueError('Invalid SQL cursor statistics')
@@ -163,16 +178,34 @@ class MeterIterator:
 
 
 class MeterSql:
-    def __init__(self, inner, collector): self.inner, self.collector = inner, collector
+    def __init__(self, inner, collector):
+        self.inner, self.collector = inner, collector
+        self.bridge = None
     def __getattr__(self, name): return getattr(self.inner, name)
     def exec(self, *args):
         if not self.collector.enabled: return self.inner.exec(*args)
         label = label_for(self.collector)
         safe_add(self.collector, label, execAttempts=1)
-        try: cursor = self.inner.exec(*args)
+        delegate = self.inner
+        live = False
+        if getattr(self.collector, 'live_cursor', False):
+            try:
+                if self.collector.ledger is None: raise RuntimeError('SQL statistics bridge unavailable')
+                if self.bridge is None:
+                    from workers import python_to_rpc
+                    # SDK1.9.6's own wrapper keeps its argument/result conversion.
+                    # Instantiate its existing type; never patch SDK source.
+                    self.bridge = type(self.inner)(_JS_MODULE.createSqlBridge(python_to_rpc(self.inner),self.collector.ledger))
+                self.bridge.selectLabel(label)
+                delegate = self.bridge
+                live = True
+            except Exception:
+                self.collector.observation_loss = True
+        try: cursor = delegate.exec(*args)
         except BaseException:
             safe_add(self.collector, label, execErrors=1, unknownRows=1)
             raise
+        if live: return cursor
         try: return MeterCursor(cursor, self.collector, label)
         except Exception:
             safe_add(self.collector, label, unknownRows=1)

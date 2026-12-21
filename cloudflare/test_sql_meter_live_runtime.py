@@ -5,8 +5,14 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'cloudflare'),str(ROOT)]
 import test_runtime as runtime
 
-ORACLE='''export function observe(c) {
-  return JSON.stringify({read:c.rowsRead,written:c.rowsWritten});
+ORACLE='''export function tapSql(sql) {
+  let last;
+  class TappedSql {
+    exec(...args) { last=sql.exec(...args);return last; }
+  }
+  return {sql:new TappedSql(),observe() {
+    return JSON.stringify({read:last.rowsRead,written:last.rowsWritten});
+  }};
 }
 '''
 
@@ -16,7 +22,7 @@ PROBE='''    async def f16_live_probe(self, request):
         from sql_meter import MeterCursor
         from sqlite_storage import Connection
         p=json.loads(await request.text())
-        oracle=import_from_javascript('qa_cursor_oracle.mjs').observe
+        helper=import_from_javascript('qa_cursor_oracle.mjs')
         c=self.database.metrics
         s=self.database.storage.sql
         c.configure(enabled=False,live_cursor=True)
@@ -24,14 +30,21 @@ PROBE='''    async def f16_live_probe(self, request):
         list(s.exec('DELETE FROM f16_live'))
         list(s.exec("WITH RECURSIVE q(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM q WHERE n<4999) INSERT INTO f16_live SELECT n,'synthetic-secret@example.test' FROM q"))
         c.configure(enabled=True,live_cursor=True)
+        # Tap the original cursor before the production facade and SDK convert
+        # it; the independent oracle neither consumes nor wraps returned rows.
+        control=helper.tapSql(python_to_rpc(s.inner))
+        from sql_meter import MeterSql
+        s=MeterSql(type(s.inner)(control.sql),c)
+        self.database.storage.sql=s
+        oracle=control.observe
         cases=[]
         for n in (0,1,10,50,200,1000,5000):
             for method in ('next','iter','raw','array','mixed','two-raw','partial','one'):
-                c.series.clear()
+                c.configure(enabled=False,live_cursor=True)
+                c.configure(enabled=True,live_cursor=True)
                 with scope(c,'http.exam'):
                     cursor=s.exec('SELECT n FROM f16_live WHERE n<? ORDER BY n',n)
-                    raw=python_to_rpc(cursor.inner)
-                    initial=json.loads(str(oracle(raw)))
+                    initial=json.loads(str(oracle()))
                     count=0;error=False
                     if method=='next':
                         while True:
@@ -54,12 +67,12 @@ PROBE='''    async def f16_live_probe(self, request):
                     elif method=='one':
                         try:cursor.one();count=1
                         except Exception:error=True
-                    final=json.loads(str(oracle(raw)))
+                    final=json.loads(str(oracle()))
                     measured=c.snapshot()['series']['http.exam']
                     cases.append({'n':n,'method':method,'count':count,'error':error,'initial':initial,
                                   'final':final,'measured':measured})
                     # Re-observation cannot add rows or change position.
-                    before=c.snapshot();cursor.sample();cursor.sample()
+                    before=c.snapshot();c.snapshot();c.snapshot()
                     assert c.snapshot()==before
         # Direct writes, trigger/index work and adapter metadata remain physical
         # statements; collector never executes a replacement query.
@@ -73,11 +86,13 @@ PROBE='''    async def f16_live_probe(self, request):
             for statement in ("UPDATE f16_live SET v='changed' WHERE n=0",
                               "INSERT INTO f16_live(n,v) VALUES(6000,'qa') ON CONFLICT(n) DO UPDATE SET v=excluded.v",
                               'DELETE FROM f16_live WHERE n=6000'):
-                c.series.clear()
+                c.configure(enabled=False,live_cursor=True)
+                c.configure(enabled=True,live_cursor=True)
                 cursor=s.exec(statement);list(cursor)
-                writes.append({'oracle':json.loads(str(oracle(python_to_rpc(cursor.inner)))),
+                writes.append({'oracle':json.loads(str(oracle())),
                                'meter':c.snapshot()['series']['http.staff']})
-        c.series.clear()
+        c.configure(enabled=False,live_cursor=True)
+        c.configure(enabled=True,live_cursor=True)
         with scope(c,'http.staff'):
             self.database.run(lambda:Connection(self.database).execute("UPDATE f16_live SET v='adapter' WHERE n=0"))
         adapter=c.snapshot()
