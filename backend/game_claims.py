@@ -176,8 +176,9 @@ def guard_generation(handler,db,session,body,room_id):
     if row is None or row['claim_id']!=expected or row['room_id']!=room_id:conflict(handler,db,session,'Phiên phòng đã thay đổi. Hãy tiếp tục phòng hiện tại.',row)
 
 def occupants_available(handler,db,game,room_id,student_ids):
+    candidate_claim=getattr(db,'arena_candidate_claim',None)
     for sid in student_ids:
-        row=_row(db,sid)
+        row=candidate_claim(sid) if callable(candidate_claim) else _row(db,sid)
         if row and row['game']=='duel' and row['play_mode']=='bot' and now(handler)>=row['expires_at']:_close(db,row,'expired');row=None
         if row and row['game']=='duel' and row['play_mode']=='human':
             duel=db.execute('SELECT d.status FROM duels d JOIN arena_members m ON m.duel_id=d.id WHERE m.room_id=? AND m.student_id=?',(row['room_id'],sid)).fetchone()

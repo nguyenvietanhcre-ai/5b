@@ -1316,10 +1316,12 @@ def _arena_request_locked(handler, db, session, body, snapshot):
         admission=(nonce,fingerprint)
         with arena.lock:
             candidates=[r for r in arena.rooms.values() if r['status']=='waiting']
+        from .arena_candidate_reads import candidate_view
+        candidate_db=candidate_view(db,candidates)
         eligible=[]
         for candidate in candidates:
-            students=[db.execute('SELECT id FROM students WHERE account_id=?',(p['accountId'],)).fetchone() for p in candidate['players'].values()]
-            if claims.occupants_available(handler,db,'duel',candidate['id'],[s[0] for s in students if s]):eligible.append(candidate['id'])
+            students=[candidate_db.execute('SELECT id FROM students WHERE account_id=?',(p['accountId'],)).fetchone() for p in candidate['players'].values()]
+            if claims.occupants_available(handler,candidate_db,'duel',candidate['id'],[s[0] for s in students if s]):eligible.append(candidate['id'])
         # Public queues are consent to start. Skip ineligible hosts without
         # changing their room, charging either player, or exposing the reason.
         eligible_public=[]
@@ -1327,12 +1329,12 @@ def _arena_request_locked(handler, db, session, body, snapshot):
             if candidate['id'] not in eligible:continue
             good=True
             for player in candidate['players'].values():
-                record=db.execute('SELECT id student_id,account_id FROM students WHERE account_id=?',(player['accountId'],)).fetchone()
+                record=candidate_db.execute('SELECT id student_id,account_id FROM students WHERE account_id=?',(player['accountId'],)).fetchone()
                 if not record:good=False;break
                 try:
-                    _require_arena_available(db,record['student_id'])
-                    budget=usage(db,record)['human']
-                    already=db.execute("SELECT 1 FROM daily_usage WHERE student_id=? AND category='human' AND request_key=?",(record['student_id'],candidate['id'])).fetchone()
+                    _require_arena_available(candidate_db,record['student_id'])
+                    budget=usage(candidate_db,record)['human']
+                    already=candidate_db.execute("SELECT 1 FROM daily_usage WHERE student_id=? AND category='human' AND request_key=?",(record['student_id'],candidate['id'])).fetchone()
                     if not already and budget['limit'] is not None and budget['used']>=budget['limit']:good=False
                 except APIError:good=False
             if good:eligible_public.append(candidate['id'])

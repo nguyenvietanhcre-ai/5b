@@ -50,6 +50,7 @@ def configure(env):
     os.environ['MAM_TOAN_PUBLIC_ORIGIN'] = env.PUBLIC_ORIGIN
     os.environ['MAM_TOAN_CLEAN_LIBRARY'] = getattr(env,'MAM_TOAN_CLEAN_LIBRARY','0')
     os.environ['MAM_TOAN_CURRICULUM_SAMPLES'] = getattr(env,'MAM_TOAN_CURRICULUM_SAMPLES','0')
+    os.environ['MAM_TOAN_ARENA_READ_BATCH_V1'] = getattr(env,'MAM_TOAN_ARENA_READ_BATCH_V1','0')
     os.environ['MAM_TOAN_RESET_BASE_URL'] = env.PUBLIC_ORIGIN
     auth_mail_bridge.configure(env)
     from backend import ai_provider

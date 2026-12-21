@@ -29,6 +29,7 @@ BACKEND_MODULES += ('group_game_results.py',)
 MODULES += ('game_results_release.py',)
 BACKEND_MODULES += ('journey_projection.py','journey_aggregate.py','journey_source_work.py','journey_event_index.py','journey_main_index.py')
 BACKEND_MODULES += ('journey_compatibility.py',)
+BACKEND_MODULES += ('arena_candidate_reads.py',)
 MODULES += ('journey_release.py',)
 
 def vendor_sdk():
