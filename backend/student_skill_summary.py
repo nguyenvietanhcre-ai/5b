@@ -259,6 +259,8 @@ def flush(db,limit=1,*,finalize_due=True):
     for row in db.execute('SELECT DISTINCT student_id FROM student_journey_dirty ORDER BY student_id LIMIT ?',(limit,)).fetchall():refresh(db,row[0],finalize_due=finalize_due)
 
 def start_worker(path,*,frozen=lambda:False):
+    from .background_workers import selected, start_journey
+    if selected(path):return start_journey(path, frozen)
     import threading,logging
     stop=threading.Event()
     def loop():

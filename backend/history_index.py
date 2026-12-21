@@ -205,6 +205,8 @@ def page_rows(db,sid,done,cursor):
     return result[:12],len(result)>12
 
 def start_worker(path,*,frozen=lambda:False):
+    from .background_workers import selected, start_history
+    if selected(path):return start_history(path, frozen)
     import threading,logging
     stop=threading.Event()
     def loop():

@@ -399,8 +399,9 @@ def process(database,job,grade=None,ocr=None):
  result={**result,'earnedPoints':assessment.earned(snapshot['assessment'].get('maxPoints'),score),'maxPoints':snapshot['assessment'].get('maxPoints')}
  return 'done',result,transcript
 
-def step(database,grade=None,ocr=None,job_id=None):
+def step(database,grade=None,ocr=None,job_id=None,*,frozen=lambda:False):
  def claim(db):
+  if frozen():return None
   if not available(db):return None
   from .system_settings import require_feature
   try:require_feature(db,'practice_open')
@@ -440,6 +441,8 @@ def complete_request(handler,method,path,payload,status):
   return {'job':view(row)},200
 
 def start_worker(database,frozen=lambda:False):
+ from .background_workers import selected, start_ai
+ if selected(database):return start_ai(database, frozen)
  stop=threading.Event()
  def run():
   import os

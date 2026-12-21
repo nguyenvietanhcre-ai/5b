@@ -229,6 +229,7 @@ def run_once(path, at=None, transport=None, frozen=lambda: False):
         return False
     claim = secrets.token_hex(16)
     with api.connect(path, True) as db:
+        if frozen():return False
         settings = db.execute('SELECT * FROM mail_settings WHERE id=1').fetchone()
         if settings['sender_until'] and settings['sender_until'] > stamp(at):
             return False
@@ -305,6 +306,8 @@ def run_once(path, at=None, transport=None, frozen=lambda: False):
 
 
 def start_worker(path, frozen=lambda: False, runtime=None):
+    from .background_workers import selected, start_mail
+    if selected(path):return start_mail(path, frozen, runtime)
     stop = threading.Event()
     def loop():
         while not stop.wait(1):

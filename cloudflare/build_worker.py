@@ -44,6 +44,9 @@ BACKEND_MODULES += ('practice_ai_status.py',)
 BACKEND_MODULES += ('boss_board.py','boss_state.py')
 
 
+BACKEND_MODULES += ('background_workers.py',)
+
+
 def vendor_sdk():
     distribution = importlib.metadata.distribution('workers-runtime-sdk')
     if distribution.version != '1.9.6':

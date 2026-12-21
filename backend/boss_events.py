@@ -53,6 +53,8 @@ def badges(db,sid):
 
 def start_cleanup_worker(database_path, *, frozen=lambda: False, interval_seconds=1):
     """Settle expired events even if no player keeps a browser open."""
+    from .background_workers import selected, start_boss
+    if selected(database_path):return start_boss(database_path, frozen, interval_seconds)
     stop=threading.Event()
     def run():
         while not stop.wait(interval_seconds):
