@@ -1,6 +1,5 @@
 """Batch the existing Boss award policy; only newly inserted ledger earns XP."""
-from collections import defaultdict
-from .bulk_sql import BIND_LIMIT, consecutive_groups, insert_rows
+from .bulk_sql import insert_rows
 
 
 def reward_rows(db, event_id, wanted):
@@ -69,18 +68,11 @@ def settle(db, event_id, now, *, return_rewards=True):
     new_awards = [row for row in awards if (row[1], row[2]) not in known]
     insert_rows(db, 'INSERT OR IGNORE INTO boss_rewards(event_id,student_id,kind,xp)',
                 new_awards, require_all=True)
-    totals = defaultdict(int)
+    # Preserve each award's account-revision trigger and cap behavior. Point
+    # updates also avoid the extra physical reads of multi-row triggered SQL.
     for _,sid,_,xp in new_awards:
-        totals[sid] += xp
-    if totals:
-        updated = 0
-        for group in consecutive_groups(totals.items(), (BIND_LIMIT - 2) // 2):
-            sql = 'UPDATE student_companions SET xp=MIN(1000000000,xp+CASE student_id '
-            sql += ' '.join('WHEN ? THEN ?' for _ in group) + ' ELSE 0 END)'
-            sql += ' WHERE student_id BETWEEN ? AND ?'
-            result = db.execute(sql, [v for pair in group for v in pair] + [group[0][0],group[-1][0]])
-            updated += result.rowcount
-        if updated != len(totals):
+        result=db.execute('UPDATE student_companions SET xp=MIN(1000000000,xp+?) WHERE student_id=?',(xp,sid))
+        if result.rowcount!=1:
             raise ValueError('Missing student mascot; cannot settle reward')
     db.execute('UPDATE boss_events SET settled=1 WHERE id=?', (event_id,))
     if not return_rewards:

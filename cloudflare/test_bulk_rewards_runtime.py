@@ -22,10 +22,10 @@ PROBE='''    async def bulk_f14_probe(self,request):
             def setup():
                 with api.connect(native,True)as db:
                     # All tables below belong to this disposable empty QA DO.
-                    names=['question_feedback_notices_v1','question_withdrawals_v1','question_reports_v1','staff_users','students','boss_rewards','boss_decorations','boss_answers','boss_issued','boss_members','boss_events','student_companions']
+                    names=['question_feedback_notices_v1','question_withdrawals_v1','question_reports_v1','staff_users','boss_rewards','boss_decorations','boss_answers','boss_issued','boss_members','boss_events','student_companions','students','accounts']
                     for name in names:db.execute('DROP TABLE IF EXISTS '+name)
                     for statement in p['schema']:db.execute(statement)
-                    order=['students','staff_users','boss_events','student_companions','boss_members','boss_issued','boss_answers','boss_rewards','boss_decorations','question_reports_v1','question_withdrawals_v1','question_feedback_notices_v1']
+                    order=['accounts','students','staff_users','boss_events','student_companions','boss_members','boss_issued','boss_answers','boss_rewards','boss_decorations','question_reports_v1','question_withdrawals_v1','question_feedback_notices_v1']
                     for name in order:
                         rows=p['rows'].get(name,[])
                         if rows:
@@ -60,7 +60,7 @@ PROBE='''    async def bulk_f14_probe(self,request):
 
 def payload(db):
     names=[r[0]for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
-    return {'schema':[r[0]for r in db.execute("SELECT sql FROM sqlite_master WHERE type='table' ORDER BY rowid")],
+    return {'schema':[r[0]for r in db.execute("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name!='boss_day_test' ORDER BY rowid")],
             'rows':{name:[list(r)for r in db.execute('SELECT *FROM '+name)]for name in names},'tables':names}
 
 
@@ -92,7 +92,7 @@ def run(port=23220):
                 assert arms[0]['digest']==arms[1]['digest']and arms[0]['value']==arms[1]['value'],(facts,arms)
                 records.append({'case':facts,'before':arms[0],'after':arms[1]})
                 (folder/'RUNNING.json').write_text(json.dumps(records,indent=2),encoding='utf-8')
-                if not DIAGNOSTIC:assert arms[1]['oracle']['read']<=arms[0]['oracle']['read'],(facts,[(v['metric'],v['oracle'])for v in arms])
+                if not DIAGNOSTIC:assert arms[1]['oracle']['read']<=arms[0]['oracle']['read'],(facts,[(v['metric'],{k:v['oracle'][k]for k in('read','written','cursors')})for v in arms])
                 print(json.dumps({'case':facts,'oldSQL':arms[0]['metric']['execAttempts'],'newSQL':arms[1]['metric']['execAttempts'],'oldRows':arms[0]['oracle']['read'],'newRows':arms[1]['oracle']['read']}),flush=True)
         out={'passed':not DIAGNOSTIC,'diagnosticOnly':DIAGNOSTIC,'actualWorkerd':True,'records':records,'syntheticOnly':True,'liveDataUsed':False,'liveCounterV2QAOnly':True,'independentCursorOracle':True,'scope':'thin root and namespaced policy tables; not full learning-seed initialization','paidCalls':0}
         (folder/'RESULT.json').write_text(json.dumps(out,indent=2),encoding='utf-8');print(json.dumps({'passed':True,'receipt':str(folder/'RESULT.json')}),flush=True)

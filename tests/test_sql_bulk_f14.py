@@ -25,6 +25,12 @@ def boss_fixture(n, seed=0, status='defeated', day='2026-12-22', partial=False, 
         CREATE TABLE student_companions(student_id INTEGER PRIMARY KEY,xp INTEGER NOT NULL);
         CREATE TABLE boss_decorations(event_id TEXT,student_id INTEGER,boss TEXT,awarded_at INTEGER,
                                      expires_at INTEGER,PRIMARY KEY(event_id,student_id));
+        CREATE TABLE accounts(id INTEGER PRIMARY KEY,revision INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE students(id INTEGER PRIMARY KEY,full_name TEXT,account_id INTEGER);
+        CREATE TRIGGER companion_admin_profile_revision AFTER UPDATE OF xp ON student_companions
+        WHEN NEW.xp<>OLD.xp BEGIN
+          UPDATE accounts SET revision=revision+1 WHERE id=(SELECT account_id FROM students WHERE id=NEW.student_id);
+        END;
         CREATE INDEX boss_day_test ON boss_events(day,opens_at,id);
     ''')
     db.execute("INSERT INTO boss_events VALUES('e','Boss',?,'current',100,200,100,0,?,1,0)",(day,status))
@@ -33,6 +39,8 @@ def boss_fixture(n, seed=0, status='defeated', day='2026-12-22', partial=False, 
         db.execute('INSERT INTO boss_events VALUES(?,?,?,?,?,?,100,100,\'expired\',NULL,1)',
                    (identity,'Boss',day,identity,opens,opens+100))
     for sid in range(1,n+1):
+        db.execute('INSERT INTO accounts(id)VALUES(?)',(sid,))
+        db.execute('INSERT INTO students VALUES(?,?,?)',(sid,'QA '+str(sid),sid))
         submitted=rng.choice([0,1,2,3]) if seed else 2
         correct=rng.randint(0,submitted) if seed else 1
         db.execute('INSERT INTO boss_members(event_id,student_id,grade,submitted,correct,answer_seconds) VALUES(?,?,?,?,?,?)',
@@ -137,6 +145,15 @@ class BossBulkTests(unittest.TestCase):
         related=db.execute('SELECT *FROM question_reports_v1 ORDER BY id DESC').fetchall()
         with db:feedback_batch.decide_related(spy,related,'accepted','QA message','core',{'id':1})
         self.assertLessEqual(max(spy.binds),96);self.assertGreater(max(spy.binds),80)
+
+    def test_revision_golden_at_each_cap_boundary(self):
+        for xp,revision in [(0,5),(999999999,2),(1000000000,1)]:
+            db=boss_fixture(2);self.addCleanup(db.close)
+            db.execute('UPDATE student_companions SET xp=?',(xp,))
+            db.execute("UPDATE boss_members SET answer_seconds=0 WHERE event_id='e'")
+            db.execute('UPDATE accounts SET revision=1');db.commit()
+            with db:boss_batch.settle(db,'e',300)
+            self.assertEqual(db.execute('SELECT revision FROM accounts WHERE id=1').fetchone()[0],revision)
 
 
 def feedback_fixture(n,seed=0,conflicts=True):
