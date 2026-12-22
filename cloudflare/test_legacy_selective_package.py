@@ -237,6 +237,20 @@ class HistoryOrder(unittest.TestCase):
                 self.assertTrue(any(('legacy_school_history_owner_page_v1' in p for p in plans)), plans)
                 self.assertTrue(db.execute("SELECT 1 FROM sqlite_master WHERE name='school_exam_owner'").fetchone())
 
+class PointReaderContract(unittest.TestCase):
+    def test_selected_single_host_preserves_live_policy_shortcuts_without_probe_SQL(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        source=(MODULES/'backend/arena_candidate_reads.py').read_text(encoding='utf-8')
+        node=next(n for n in ast.parse(source).body if isinstance(n,ast.FunctionDef)and n.name=='candidate_view')
+        batch=Mock(side_effect=AssertionError('Single-host policy must not preload unrelated metadata'))
+        space={'os':SimpleNamespace(environ={'MAM_TOAN_ARENA_READ_BATCH_V1':'1','MAM_TOAN_ARENA_CANDIDATES_V2':'1'}),'MAX_OCCUPANTS':1000,'CandidateReads':batch}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),'<actual-point-reader>','exec'),space)
+        db=SimpleNamespace(in_transaction=True,transaction_revision=1,stats={'invalidations':0},execute=Mock(side_effect=AssertionError('Point routing must execute zero preliminary SQL')))
+        room={'id':'synthetic-point','code':'SYNONE','difficulty':0,'scope':'weekly','public':True,'players':{'host':{'accountId':7}}}
+        self.assertIs(space['candidate_view'](db,[room]),db)
+        db.execute.assert_not_called();batch.assert_not_called()
+
 class PackageContracts(unittest.TestCase):
     def test_exact_reviewed_scope_and_every_module_digest(self):
         manifest=json.loads((PACKAGE/'patch.json').read_text());entries={**manifest['changed'],**manifest['added']}
