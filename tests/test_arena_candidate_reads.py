@@ -176,7 +176,9 @@ class CandidateReadsTests(unittest.TestCase):
         with patch.dict(os.environ,{'MAM_TOAN_ARENA_READ_BATCH_V1':'1'}):
             view=batch.candidate_view(db,rooms(12));self.assertIsInstance(view,batch.CandidateReads)
             for stamp in('2026-12-19T23:59:59Z','2026-12-20T00:00:00Z','2026-12-21T00:00:00Z','2026-12-22T00:00:00Z'):
-                with patch.object(api,'stamp',return_value=stamp):
+                # learning_update imports stamp directly; patch both aliases so
+                # this synthetic boundary never depends on the wall clock.
+                with patch.object(api,'stamp',return_value=stamp),patch('backend.learning_update.stamp',return_value=stamp):
                     old=[membership(db,{'account_id':11001+i})for i in range(12)]
                     new=[membership(view,{'account_id':11001+i})for i in range(12)]
                     self.assertEqual(old,new,stamp)
