@@ -2,7 +2,7 @@
 const fields=['rowsRead','rowsWritten','partialCursors','unknownRows','consumeErrors'];
 function record(ledger,epoch,label,counts){
   if(epoch!==ledger.epoch)return;
-  try{ledger.add(epoch,label,counts);}catch{ledger.loss=true;}
+  try{ledger.add(epoch,label,counts);}catch{try{ledger.loss=true;}catch{}}
 }
 
 class Ledger {
@@ -19,6 +19,9 @@ class Ledger {
       row=Object.fromEntries(fields.map(name=>[name,0]));this.totals.set(label,row);
     }
     for(const field of fields)if(counts[field])row[field]+=counts[field];
+    // Ordinary cursors count SQL failures in Python. Complete-result reads
+    // report theirs separately; this internal key is absent when unused.
+    if(counts.fastExecErrors)row.fastExecErrors=(row.fastExecErrors||0)+counts.fastExecErrors;
   }
   snapshot() {
     return {dropped:this.dropped,loss:this.loss,series:Object.fromEntries(Array.from(this.totals,([label,row])=>[label,{...row}]))};
@@ -98,3 +101,86 @@ class SqlBridge {
 
 export function createLedger(labels,limit,epoch){return new Ledger(labels,limit,epoch);}
 export function createSqlBridge(sql,ledger){return new SqlBridge(sql,ledger);}
+
+// The adapter already consumes every row. Small results cross the SDK once;
+// large results continue the same caller-owned cursor with a bounded prefix.
+const bulkRows=5000,bulkBytes=2*1024*1024;
+function rowBytes(row){
+  let size=64+row.length*8;
+  for(const value of row){
+    if(typeof value==='string')size+=32+4*value.length;
+    else if(value instanceof ArrayBuffer||ArrayBuffer.isView(value))size+=32+value.byteLength;
+    else if(value===null||typeof value==='number'||typeof value==='bigint'||typeof value==='boolean')size+=16;
+    else return Infinity;
+  }
+  return size;
+}
+class BufferedRawRows {
+  #prefix;#index=0;#raw;#sample;#done=false;
+  constructor(prefix,raw,sample){this.#prefix=prefix;this.#raw=raw;this.#sample=sample;}
+  [Symbol.iterator](){return this;}
+  next(){
+    if(this.#index<this.#prefix.length){
+      const value=this.#prefix[this.#index];this.#prefix[this.#index++]=null;
+      return{done:false,value};
+    }
+    if(this.#done)return{done:true};
+    try{
+      const value=this.#raw.next();this.#done=value.done===true;
+      this.#sample(this.#done);return value;
+    }catch(error){this.#sample(false,true);throw error;}
+  }
+}
+class BulkSqlBridge {
+  #sql;#ledger;
+  constructor(sql,ledger=null){this.#sql=sql;this.#ledger=ledger;}
+  execRawScoped(label,...args){
+    let ledger=this.#ledger,epoch;
+    if(ledger){
+      try{epoch=ledger.epoch;label=ledger.labels.has(label)?label:'unscoped';}
+      catch{try{ledger.loss=true;}catch{}ledger=null;}
+    }
+    let cursor;
+    try{cursor=this.#sql.exec(...args);}
+    catch(error){
+      if(ledger)record(ledger,epoch,label,{fastExecErrors:1,unknownRows:1});
+      throw error;
+    }
+    let read=0,written=0,partial=false,unknown=false;
+    const sample=(complete,error=false)=>{
+      if(!ledger)return;
+      try{if(epoch!==ledger.epoch)return;}
+      catch{try{ledger.loss=true;}catch{}return;}
+      const counts={};
+      if(error)counts.consumeErrors=1;
+      if(!complete&&!partial){partial=true;counts.partialCursors=1;}
+      if(complete&&partial){partial=false;counts.partialCursors=-1;}
+      try{
+        const r=cursor.rowsRead,w=cursor.rowsWritten;
+        if(!Number.isSafeInteger(r)||r<read||!Number.isSafeInteger(w)||w<written)
+          throw new TypeError('Invalid cursor statistics');
+        counts.rowsRead=r-read;counts.rowsWritten=w-written;read=r;written=w;
+      }catch{if(!unknown){unknown=true;counts.unknownRows=1;}}
+      record(ledger,epoch,label,counts);
+    };
+    let names,rows=[],raw,bytes=0;
+    try{
+      names=cursor.columnNames;raw=cursor.raw();
+      while(true){
+        const value=raw.next();
+        if(value.done)break;
+        rows.push(value.value);bytes+=rowBytes(value.value);
+        if(rows.length>bulkRows||bytes>bulkBytes){
+          // Continue the SAME cursor through the SDK, including buffered rows.
+          // This bounds the extra JS result buffer and never re-executes SQL.
+          sample(false);
+          return[names,new BufferedRawRows(rows,raw,sample)];
+        }
+      }
+    }
+    catch(error){sample(false,true);throw error;}
+    sample(true);
+    return[names,rows];
+  }
+}
+export function createBulkSqlBridge(sql,ledger=null){return new BulkSqlBridge(sql,ledger);}

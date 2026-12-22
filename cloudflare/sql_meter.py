@@ -16,10 +16,17 @@ class CloudCollector(Collector):
         self.ledger = None
         self.observation_loss = False
 
-    def prepare_reader(self):
+    def prepare_reader(self, force_module=False):
         # Module loading can suspend in the SDK: resolve before any SQL cursor
         # exists, never between exec() and consumption or in transactionSync.
         global _JS_MODULE
+        if force_module and _JS_MODULE is None:
+            try:
+                from workers import import_from_javascript
+                _JS_MODULE = import_from_javascript('cursor_stats.mjs')
+            except Exception:
+                self.observation_loss = True
+                return
         if not self.enabled or not self.live_cursor or self._reader_ready: return
         self._reader_ready = True
         try:
@@ -52,6 +59,9 @@ class CloudCollector(Collector):
                     from workers import python_from_rpc
                     observed = python_from_rpc(self.ledger.snapshot())
                     self.observation_loss = self.observation_loss or bool(observed['loss'])
+                    if any(row['execAttempts'] and label not in observed['series']
+                           for label,row in result['series'].items()):
+                        self.observation_loss = True
                     result['dropped'] += int(observed['dropped'])
                     for label, counts in observed['series'].items():
                         if label not in result['series']:
@@ -59,6 +69,7 @@ class CloudCollector(Collector):
                             continue
                         for name in ('rowsRead','rowsWritten','unknownRows','partialCursors','consumeErrors'):
                             result['series'][label][name] += int(counts[name])
+                        result['series'][label]['execErrors'] += int(counts.get('fastExecErrors',0))
                 except Exception:
                     self.observation_loss = True
         result['accountingMode'] = ('disabled' if not self.enabled else
@@ -190,7 +201,34 @@ class MeterSql:
         self.inner, self.collector = inner, collector
         self.bridge = None
         self.scoped_exec = None
+        self.materialized_bridge = None
+        self.materialized_exec = None
+        self.materialized_mode = None
     def __getattr__(self, name): return getattr(self.inner, name)
+    def materialize(self, *args):
+        """None means unavailable BEFORE SQL; dispatched SQL is never retried.
+
+        The caller already requires full materialization. The JS reader records
+        SQL and consume failures separately and retains no result in its ledger.
+        """
+        c = self.collector
+        try:
+            if _JS_MODULE is None or c.enabled and (not c.live_cursor or c.ledger is None):
+                raise RuntimeError('Complete-result SQL bridge unavailable')
+            mode = (c.enabled,c.epoch,id(c.ledger) if c.enabled else 0)
+            if mode != self.materialized_mode or not callable(self.materialized_exec):
+                from workers import python_to_rpc
+                bridge = type(self.inner)(_JS_MODULE.createBulkSqlBridge(python_to_rpc(self.inner),c.ledger if c.enabled else None))
+                method = bridge.execRawScoped
+                if not callable(method): raise TypeError('Complete-result SQL method unavailable')
+                self.materialized_bridge,self.materialized_exec,self.materialized_mode = bridge,method,mode
+        except Exception:
+            c.observation_loss = True
+            return None
+        label = label_for(c) if c.enabled else None
+        if c.enabled: safe_add(c,label,execAttempts=1)
+        result = self.materialized_exec(label,*args)
+        return result[0],result[1]
     def exec(self, *args):
         if not self.collector.enabled: return self.inner.exec(*args)
         label = label_for(self.collector)

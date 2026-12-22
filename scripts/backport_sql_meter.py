@@ -1,4 +1,4 @@
-"""Reproduce the meter-only patch for the pinned public legacy bundle.
+"""Reproduce SQL observation and complete-result reads for the pinned public legacy bundle.
 
 This stages local files only. It never uploads, migrates, imports tenant data,
 changes bindings or reads a Cloudflare credential. Private deployed assets stay
@@ -22,7 +22,7 @@ ADDED = {'backend/sql_metrics.py': 'backend/sql_metrics.py',
          'cursor_stats.mjs': 'cloudflare/cursor_stats.mjs'}
 # Static wrapper from the independently tested legacy candidate.
 FETCH_WRAPPER = '''    async def fetch(self, request):
-        self.database.metrics.prepare_reader()
+        self.database.metrics.prepare_reader(force_module=self.database.bulk_read)
         label=metric_route(urlsplit(request.url).path)
         with metric_scope(self.database.metrics,label):
             if urlsplit(request.url).path=='/__ops/sql-metrics':
@@ -60,9 +60,13 @@ def replace_once(code, before, after):
 def transform_adapter(code):
     code = replace_once(code, 'from pathlib import Path\n',
                         'from pathlib import Path\nfrom sql_meter import wrap, CloudCollector\n')
-    return replace_once(code, '        self.storage, self.arena = storage, arena',
+    code = replace_once(code, '        self.storage, self.arena = storage, arena',
                         '        self.metrics = CloudCollector()\n'
+                        '        self.bulk_read = False\n'
                         '        self.storage, self.arena = wrap(storage,self.metrics), arena')
+
+    return replace_once(code, '            cursor = self.database.storage.sql.exec(sql, *values)\n            names = list(cursor.columnNames)\n            rows = list(cursor.raw())',
+                        '            materialized = self.database.storage.sql.materialize(sql,*values) if self.database.bulk_read else None\n            if materialized is None:\n                cursor = self.database.storage.sql.exec(sql, *values)\n                names = list(cursor.columnNames)\n                rows = list(cursor.raw())\n            else:\n                names,rows = materialized')
 
 
 def transform_worker(code):
@@ -71,9 +75,11 @@ def transform_worker(code):
                         'from backend.sql_metrics import scope as metric_scope, route as metric_route, safe_add\n')
     line = '        self.database = StorageDatabase(ctx.storage, self.arena)'
     code = replace_once(code, line, line + "\n        self.database.metrics.configure(enabled=getattr(env,'MAM_TOAN_SQL_METRICS','0')=='1',live_cursor=getattr(env,'MAM_TOAN_SQL_LIVE_CURSOR_V2','0')=='1')")
+    config = "        self.database.metrics.configure(enabled=getattr(env,'MAM_TOAN_SQL_METRICS','0')=='1',live_cursor=getattr(env,'MAM_TOAN_SQL_LIVE_CURSOR_V2','0')=='1')"
+    code = replace_once(code, config, config + "\n        self.database.bulk_read = getattr(env,'MAM_TOAN_SQL_LEGACY_BULK_READ_V1','0')=='1'")
     code = replace_once(code, '    async def alarm(self):\n',
                         "    async def alarm(self):\n"
-                        "        self.database.metrics.prepare_reader()\n"
+                        "        self.database.metrics.prepare_reader(force_module=self.database.bulk_read)\n"
                         "        with metric_scope(self.database.metrics,'job.alarm'):\n"
                         "            return await self._unmetered_alarm()\n\n"
                         "    async def _unmetered_alarm(self):\n")

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createLedger,createSqlBridge} from './cursor_stats.mjs';
+import {createLedger,createSqlBridge,createBulkSqlBridge} from './cursor_stats.mjs';
 
 const labels=['http.exam','job.history','unscoped'];
 function fixture(n=3) {
@@ -148,5 +148,74 @@ test('scoped exec error preserves original error without retry',()=>{
 test('scoped unknown label is bounded unscoped',()=>{
   const f=fixture();f.bridge.execScoped('secret-label','x').toArray();
   assert.equal(row(f,'unscoped').rowsRead,3);assert(!JSON.stringify(f.ledger.snapshot()).includes('secret-label'));
+});
+function arrayRaw(rows,onEnd=()=>{}){let i=0,ended=false;return{next(){if(i<rows.length)return{done:false,value:rows[i++]};if(!ended){ended=true;onEnd();}return{done:true};}};}
+test('complete result preserves data and keeps only scalar statistics',()=>{
+  const ledger=createLedger(labels,256,1),rows=[[1,'private-row',null,new Uint8Array([0,255])]];let calls=0;
+  const root={exec(sql,bind){calls++;assert.equal(sql,'private SQL');assert.equal(bind,'private bind');return{columnNames:['n','v','z','b'],rowsRead:7,rowsWritten:2,raw(){return arrayRaw(rows);}};}};
+  const value=createBulkSqlBridge(root,ledger).execRawScoped('http.exam','private SQL','private bind');
+  assert.equal(calls,1);assert.deepEqual(value[1],rows);assert.deepEqual(value[0],['n','v','z','b']);
+  assert.deepEqual(ledger.snapshot().series['http.exam'],{rowsRead:7,rowsWritten:2,partialCursors:0,unknownRows:0,consumeErrors:0});
+  const text=JSON.stringify(ledger.snapshot());for(const secret of ['private SQL','private bind','private-row'])assert(!text.includes(secret));
+});
+test('disabled complete-result reader never inspects statistics',()=>{
+  let calls=0,stats=0;const rows=[[1]];
+  const root={exec(){calls++;return{columnNames:['n'],get rowsRead(){stats++;throw Error('stats');},get rowsWritten(){stats++;throw Error('stats');},raw(){return arrayRaw(rows);}};}};
+  assert.deepEqual(createBulkSqlBridge(root).execRawScoped(null,'x')[1],rows);assert.equal(calls,1);assert.equal(stats,0);
+});
+test('complete-result SQL failure is counted once and preserves exception',()=>{
+  const ledger=createLedger(labels,256,1),error=Error('original SQL error');let calls=0;
+  const bridge=createBulkSqlBridge({exec(){calls++;throw error;}},ledger);
+  assert.throws(()=>bridge.execRawScoped('http.exam','x'),e=>e===error);assert.equal(calls,1);
+  const row=ledger.snapshot().series['http.exam'];assert.equal(row.fastExecErrors,1);assert.equal(row.unknownRows,1);assert.equal(row.consumeErrors,0);assert.equal(row.partialCursors,0);
+});
+test('complete-result consume failure is partial and never retried',()=>{
+  const ledger=createLedger(labels,256,1),error=Error('original consume error');let calls=0,consumes=0;
+  const bridge=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return{next(){consumes++;throw error;}};}};}},ledger);
+  assert.throws(()=>bridge.execRawScoped('http.exam','x'),e=>e===error);assert.equal(calls,1);assert.equal(consumes,1);
+  const row=ledger.snapshot().series['http.exam'];assert.equal(row.rowsRead,1);assert.equal(row.consumeErrors,1);assert.equal(row.partialCursors,1);assert.equal(row.fastExecErrors,undefined);
+});
+test('bad final statistics cannot discard a successfully consumed result',()=>{
+  const ledger=createLedger(labels,256,1),rows=[[1]];let calls=0;
+  const root={exec(){calls++;return{columnNames:['n'],get rowsRead(){throw Error('stats');},rowsWritten:0,raw(){return arrayRaw(rows);}};}};
+  assert.deepEqual(createBulkSqlBridge(root,ledger).execRawScoped('http.exam','x')[1],rows);assert.equal(calls,1);
+  assert.equal(ledger.snapshot().series['http.exam'].unknownRows,1);assert.equal(ledger.snapshot().series['http.exam'].partialCursors,0);
+});
+test('complete-result observation cannot pollute a reset epoch',()=>{
+  const ledger=createLedger(labels,256,1),rows=[[1]];let calls=0;
+  const root={exec(){calls++;return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw(rows,()=>ledger.reset(2));}};}};
+  assert.deepEqual(createBulkSqlBridge(root,ledger).execRawScoped('http.exam','x')[1],rows);assert.equal(calls,1);assert.deepEqual(ledger.snapshot().series,{});
+});
+test('ledger failure never replays or loses a complete result',()=>{
+  const ledger=createLedger(labels,256,1),rows=[[1]];let calls=0;ledger.add=()=>{throw Error('collector');};
+  const root={exec(){calls++;return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw(rows);}};}};
+  assert.deepEqual(createBulkSqlBridge(root,ledger).execRawScoped('http.exam','x')[1],rows);assert.equal(calls,1);assert.equal(ledger.loss,true);
+});
+function largeFixture(n,blobBytes=0,failAfter=-1){
+  const ledger=createLedger(labels,256,1),rows=Array.from({length:n},(_,i)=>[i,blobBytes?new Uint8Array(blobBytes):i]);
+  const error=Error('original tail error');let index=0,calls=0;
+  const root={exec(){calls++;return{columnNames:['n','v'],get rowsRead(){return index;},rowsWritten:0,raw(){return{next(){if(index===failAfter)throw error;if(index===n)return{done:true};return{done:false,value:rows[index++]};}};}};}};
+  return{ledger,rows,error,bridge:createBulkSqlBridge(root,ledger),get calls(){return calls;},get read(){return index;}};
+}
+test('row budget streams the same cursor and includes buffered rows exactly once',()=>{
+  const f=largeFixture(6000),value=f.bridge.execRawScoped('http.exam','x');
+  assert(!Array.isArray(value[1]));assert.equal(f.calls,1);assert.equal(f.read,5001);assert.equal(f.ledger.snapshot().series['http.exam'].partialCursors,1);
+  assert.deepEqual(Array.from(value[1]),f.rows);assert.equal(f.calls,1);
+  const row=f.ledger.snapshot().series['http.exam'];assert.equal(row.rowsRead,6000);assert.equal(row.partialCursors,0);
+});
+test('byte budget streams large BLOB rows without a second SQL statement',()=>{
+  const f=largeFixture(40,65536),value=f.bridge.execRawScoped('http.exam','x');
+  assert(!Array.isArray(value[1]));assert(f.read>0&&f.read<40);assert.equal(f.calls,1);
+  assert.deepEqual(Array.from(value[1]),f.rows);assert.equal(f.calls,1);
+  assert.equal(f.ledger.snapshot().series['http.exam'].rowsRead,40);assert.equal(f.ledger.snapshot().series['http.exam'].partialCursors,0);
+});
+test('streaming tail failure preserves original error and partial observation',()=>{
+  const f=largeFixture(6000,0,5001),value=f.bridge.execRawScoped('http.exam','x');
+  assert.throws(()=>Array.from(value[1]),error=>error===f.error);assert.equal(f.calls,1);
+  const row=f.ledger.snapshot().series['http.exam'];assert.equal(row.rowsRead,5001);assert.equal(row.consumeErrors,1);assert.equal(row.partialCursors,1);
+});
+test('streaming tail from an old epoch cannot alter a new measurement',()=>{
+  const f=largeFixture(6000),value=f.bridge.execRawScoped('http.exam','x');f.ledger.reset(2);
+  assert.deepEqual(Array.from(value[1]),f.rows);assert.equal(f.calls,1);assert.deepEqual(f.ledger.snapshot().series,{});
 });
 console.log(JSON.stringify({passed:true,tests,syntheticOnly:true}));
