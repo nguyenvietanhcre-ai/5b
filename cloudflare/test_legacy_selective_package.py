@@ -251,6 +251,32 @@ class PointReaderContract(unittest.TestCase):
         self.assertIs(space['candidate_view'](db,[room]),db)
         db.execute.assert_not_called();batch.assert_not_called()
 
+class InternalShortcutContract(unittest.TestCase):
+    def test_skipped_paid_rows_fall_through_live_after_entitlement_expiry(self):
+        from types import SimpleNamespace
+        from datetime import datetime,timezone
+        source=(MODULES/'backend/arena_candidate_reads.py').read_text()
+        tree=ast.parse(source);tree.body=[n for n in tree.body if not isinstance(n,ast.ImportFrom)or n.level==0]
+        api=SimpleNamespace(time=SimpleNamespace(time=lambda:0),now=lambda:datetime(2026,12,22,tzinfo=timezone.utc),VN=timezone.utc,stamp=lambda:'2026-12-22T00:00:00Z',packed=json.dumps)
+        ns={'api':api};exec(compile(tree,'<actual-candidate-module>','exec'),ns)
+        raw=sqlite3.connect(':memory:');self.addCleanup(raw.close);raw.row_factory=sqlite3.Row
+        raw.executescript("CREATE TABLE students(id INTEGER,account_id INTEGER);CREATE TABLE game_claims(student_id INTEGER,claim_id TEXT,game TEXT,play_mode TEXT,room_id TEXT,expires_at INTEGER);CREATE TABLE arena_discipline_events(student_id INTEGER,occurred_at REAL,is_strike INTEGER,cooldown_until REAL,kind TEXT);CREATE TABLE daily_usage(student_id INTEGER,day TEXT,category TEXT,request_key TEXT);CREATE TABLE access_entitlements(account_id INTEGER,starts_at TEXT,ends_at TEXT);CREATE TABLE child_referral_periods(account_id INTEGER,tier TEXT,starts_at TEXT,ends_at TEXT);CREATE TABLE accounts(id INTEGER,vip_plus_expires_at TEXT,vip_expires_at TEXT);CREATE TABLE system_settings(name TEXT,value_json TEXT,revision INTEGER);INSERT INTO system_settings VALUES('platform','{}',1);")
+        for aid in(1,2):
+            raw.execute('INSERT INTO students VALUES(?,?)',(aid+10,aid));raw.execute('INSERT INTO accounts VALUES(?,?,?)',(aid,'2099-01-01T00:00:00Z',None));raw.execute('INSERT INTO access_entitlements VALUES(?,?,?)',(aid,'2026-01-01T00:00:00Z','2027-01-01T00:00:00Z'))
+        class DB:
+            in_transaction=True;transaction_revision=1;stats={'invalidations':0}
+            def execute(self,*a):return raw.execute(*a)
+        db=DB();rooms=[{'id':str(aid),'players':{str(aid):{'accountId':aid}}}for aid in(1,2)]
+        view=ns['CandidateReads'](db,rooms)
+        self.assertEqual(view.paid_aids,set())
+        # Original resolver's second timestamp can cross the cached entitlement.
+        at='2028-01-01T00:00:00Z'
+        self.assertIsNone(view.execute('SELECT 1 FROM access_entitlements WHERE account_id=? AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)',(1,at,at)).fetchone())
+        self.assertEqual(view.execute('SELECT vip_plus_expires_at FROM accounts WHERE id=?',(1,)).fetchone()[0],'2099-01-01T00:00:00Z')
+        view.execute("UPDATE accounts SET vip_plus_expires_at=NULL WHERE id=1")
+        self.assertFalse(view.valid)
+        self.assertIsNone(view.execute('SELECT vip_plus_expires_at FROM accounts WHERE id=?',(1,)).fetchone()[0])
+
 class PackageContracts(unittest.TestCase):
     def test_exact_reviewed_scope_and_every_module_digest(self):
         manifest=json.loads((PACKAGE/'patch.json').read_text());entries={**manifest['changed'],**manifest['added']}

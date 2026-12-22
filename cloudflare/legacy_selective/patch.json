@@ -1,6 +1,6 @@
 {
   "baseTreeSHA256": "8a85c6ac07accc4b8631af8fd917b16732123aa834147c95221c73976ffe8ce5",
-  "candidateTreeSHA256": "8d4c40c0cbc2f6b99571d4cc5375654255ba7c0694663bdfbcbe7c3e6249cf56",
+  "candidateTreeSHA256": "dbdfc65f5df02e30c021757471edc83fd39f954db0d375f3025b225480b3afb3",
   "changed": {
     "backend/arena.py": "88a204d3142ba515a20c1ae1358a0515aa607443392fa1b4697c1ef145b04c59",
     "backend/family_personal.py": "7c78917820a8cef28ceb20ccc2fe1afda25388fb1eee1f15674d43f27913e858",
@@ -14,7 +14,7 @@
   },
   "added": {
     "arena_journal.py": "85ee776135fa11282c17133febf841a4e7d45dfdc33818618c6617f97c6caf3c",
-    "backend/arena_candidate_reads.py": "d93b810245c7ccbd80fdb9521b6c153039cf6a14a917c5ea1231a1a379809eaf",
+    "backend/arena_candidate_reads.py": "800f0d54d9c34506d0cd99d34b516542c0379ec2df35954a7e8c8ab92d30331f",
     "backend/group_game_results.py": "42d8ad01046b3d9c3b6c50353cdd4197113776354849294c6a5cc983e24e75ff",
     "backend/legacy_class_records.py": "f2b25a4e2334569a731ef88893abc896ccc0283ad4c596f49128ae3d5d3ac7f2",
     "backend/legacy_staff_profiles.py": "98d0c6fd32da66c4213e15577d7cd2938842fa20675f438e5990edbb6e911a0f",

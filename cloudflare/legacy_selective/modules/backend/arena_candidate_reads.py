@@ -109,9 +109,16 @@ class CandidateReads:
         pairs = list(dict.fromkeys((self.students[p['accountId']], r['id']) for r in candidates for p in r['players'].values() if p['accountId'] in self.students))
         self.pairs = set(pairs)
         self.charged = {(r['student_id'], r['request_key']) for r in self.load("SELECT d.student_id,d.request_key FROM json_each(?) pair JOIN daily_usage d ON d.student_id=json_extract(pair.value,'$[0]') AND d.category='human' AND d.request_key=json_extract(pair.value,'$[1]')", pairs)}
-        self.accounts = {r['id']: r for r in self.load('SELECT id,vip_plus_expires_at,vip_expires_at FROM accounts WHERE id IN(SELECT value FROM json_each(?))', accounts)}
         self.entitlements = self.group(self.load('SELECT account_id,starts_at,ends_at FROM access_entitlements WHERE account_id IN(SELECT value FROM json_each(?))', accounts), 'account_id')
-        self.child_rewards = self.group(self.load('SELECT account_id,tier,starts_at,ends_at FROM child_referral_periods WHERE account_id IN(SELECT value FROM json_each(?))', accounts), 'account_id')
+        at = api.stamp()
+        # membership exits at an active internal entitlement. Avoid unused paid
+        # rows, but never answer a paid lookup from an intentionally absent map:
+        # those reads fall through live if time crosses an entitlement boundary.
+        self.paid_aids = {aid for aid in accounts if not any(
+            r['starts_at'] <= at and (r['ends_at'] is None or r['ends_at'] > at)
+            for r in self.entitlements.get(aid, ()))}
+        self.accounts = {r['id']: r for r in self.load('SELECT id,vip_plus_expires_at,vip_expires_at FROM accounts WHERE id IN(SELECT value FROM json_each(?))', self.paid_aids)}
+        self.child_rewards = self.group(self.load('SELECT account_id,tier,starts_at,ends_at FROM child_referral_periods WHERE account_id IN(SELECT value FROM json_each(?))', self.paid_aids), 'account_id')
         self.settings = self.one("SELECT value_json,revision FROM system_settings WHERE name='platform'")
         self.revision = self.current_revision()
 
@@ -138,6 +145,34 @@ class CandidateReads:
     def load(self, sql, values, tail=()):
         if any('FROM '+name+' ' in sql+' ' or 'JOIN '+name+' ' in sql+' ' for name in self.empty): return
         values = list(values)
+        if len(values) <= 5:
+            in_ids = 'IN(SELECT value FROM json_each(?))'
+            pair_duel = "SELECT m.student_id,m.room_id,d.status FROM arena_members m JOIN duels d ON d.id=m.duel_id WHERE m.student_id=? AND m.room_id=?"
+            pair_usage = "SELECT d.student_id,d.request_key FROM daily_usage d WHERE d.student_id=? AND d.category='human' AND d.request_key=?"
+            # Keep each branch on the legacy equality lookup. IN-list and json_each
+            # materialization can add physical rows even when no business row matches.
+            # All SQL templates are fixed application strings; IDs remain bindings.
+            for offset in range(0, len(values), 5):
+                selected = values[offset:offset+5]
+                if in_ids in sql:
+                    point = sql.replace(in_ids, '= ?')
+                    args = tuple(v for item in selected for v in (item, *tail))
+                elif 'JOIN arena_members m' in sql:
+                    point = pair_duel
+                    args = tuple(v for pair in selected for v in pair)
+                elif 'JOIN daily_usage d' in sql:
+                    point = pair_usage
+                    args = tuple(v for pair in selected for v in pair)
+                else:
+                    raise ValueError('Unknown candidate batch template')
+                query = 'SELECT * FROM (' + ' UNION ALL '.join(point for _ in selected) + ') LIMIT ?'
+                cursor = self.read_db.execute(query, (*args, MAX_ROWS - self.row_count + 1))
+                rows = cursor.fetchall()
+                self.account(rows)
+                names = tuple(c[0] for c in cursor.description)
+                for row in rows: yield Record(names, row)
+
+            return
         in_ids = 'SELECT value FROM json_each(?)'
         chunk = CHUNK if in_ids in sql else PAIR_CHUNK
         for offset in range(0, len(values), chunk):
@@ -161,7 +196,7 @@ class CandidateReads:
     def invalidate(self):
         self.valid = False
         # No rights or payload map survives a reconciliation write.
-        for name in ('empty','students','sids','account_ids','aids','pairs','claims','human_pairs','duels','discipline','counts','charged','accounts','entitlements','child_rewards','settings'):
+        for name in ('empty','students','sids','account_ids','aids','paid_aids','pairs','claims','human_pairs','duels','discipline','counts','charged','accounts','entitlements','child_rewards','settings'):
             if hasattr(self, name): setattr(self, name, None)
 
     def __getattr__(self, name): return getattr(self.db, name)
@@ -201,16 +236,16 @@ class CandidateReads:
                 return _rows(('1',), [(1,)] if (aid,p[1]) in self.charged else [])
         if key == 'SELECT1FROMaccess_entitlementsWHEREaccount_id=?ANDstarts_at<=?AND(ends_atISNULLORends_at>?)' and aid in self.aids:
             return _rows(('1',), [(1,)] if any(r['starts_at']<=p[1] and (r['ends_at'] is None or r['ends_at']>p[2]) for r in self.entitlements.get(aid, ())) else [])
-        if key in ('SELECTvip_plus_expires_atFROMaccountsWHEREid=?','SELECTvip_expires_atFROMaccountsWHEREid=?') and aid in self.aids:
+        if key in ('SELECTvip_plus_expires_atFROMaccountsWHEREid=?','SELECTvip_expires_atFROMaccountsWHEREid=?') and aid in self.paid_aids:
             column='vip_plus_expires_at'if key.startswith('SELECTvip_plus')else'vip_expires_at'
             row=self.accounts.get(aid)
             return _rows((column,),[(row[column],)]if row else [])
-        if key == 'SELECTvip_plus_expires_at,vip_expires_atFROMaccountsWHEREid=?' and aid in self.aids:
+        if key == 'SELECTvip_plus_expires_at,vip_expires_atFROMaccountsWHEREid=?' and aid in self.paid_aids:
             a = self.accounts.get(aid)
             return _rows(('vip_plus_expires_at','vip_expires_at'), [(a['vip_plus_expires_at'],a['vip_expires_at'])] if a else [])
-        if key == 'SELECTtierFROMchild_referral_periodsWHEREaccount_id=?ANDstarts_at<=?ANDends_at>?' and aid in self.aids:
+        if key == 'SELECTtierFROMchild_referral_periodsWHEREaccount_id=?ANDstarts_at<=?ANDends_at>?' and aid in self.paid_aids:
             return _rows(('tier',), [(r['tier'],) for r in self.child_rewards.get(aid, ()) if r['starts_at'] is not None and r['ends_at'] is not None and r['starts_at']<=p[1] and r['ends_at']>p[2]])
-        if key == 'SELECTa.id,a.vip_expires_at,a.vip_plus_expires_atFROMaccountsaJOINstudentssONs.account_id=a.idWHEREs.id=?' and aid in self.sids:
+        if key == 'SELECTa.id,a.vip_expires_at,a.vip_plus_expires_atFROMaccountsaJOINstudentssONs.account_id=a.idWHEREs.id=?' and aid in self.sids and self.account_ids[aid] in self.paid_aids:
             account_id = self.account_ids[aid]
             a = self.accounts.get(account_id)
             return _rows(('id','vip_expires_at','vip_plus_expires_at'), [(a['id'],a['vip_expires_at'],a['vip_plus_expires_at'])] if a else [])
