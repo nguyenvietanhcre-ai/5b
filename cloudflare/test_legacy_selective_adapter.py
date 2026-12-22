@@ -11,8 +11,12 @@ import importlib.util
 sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'cloudflare'))
 from backend.arena import Arena
 from backend.platform_api import APIError
-spec=importlib.util.spec_from_file_location('legacy_storage_under_test',SOURCE/'sqlite_storage.py');storage=importlib.util.module_from_spec(spec);sys.modules[spec.name]=storage;spec.loader.exec_module(storage)
-spec=importlib.util.spec_from_file_location('legacy_writer_policy_under_test',SOURCE/'request_policy.py');policy=importlib.util.module_from_spec(spec);spec.loader.exec_module(policy);known_writer=policy.known_writer
+# Compile the immutable artifacts directly: SourceFileLoader writes __pycache__
+# into MODULES on CI and would correctly violate the exact package-scope test.
+spec=importlib.util.spec_from_file_location('legacy_storage_under_test',SOURCE/'sqlite_storage.py');storage=importlib.util.module_from_spec(spec);sys.modules[spec.name]=storage
+exec(compile((SOURCE/'sqlite_storage.py').read_text(encoding='utf-8'),str(SOURCE/'sqlite_storage.py'),'exec'),storage.__dict__)
+spec=importlib.util.spec_from_file_location('legacy_writer_policy_under_test',SOURCE/'request_policy.py');policy=importlib.util.module_from_spec(spec)
+exec(compile((SOURCE/'request_policy.py').read_text(encoding='utf-8'),str(SOURCE/'request_policy.py'),'exec'),policy.__dict__);known_writer=policy.known_writer
 
 class Cursor:
     def __init__(self,cursor):self.columnNames=[r[0]for r in cursor.description or()];self.rows=cursor.fetchall()
