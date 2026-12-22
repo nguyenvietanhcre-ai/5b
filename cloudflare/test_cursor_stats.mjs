@@ -90,4 +90,63 @@ test('row and blob values preserve reference and types',()=>{
   const result=bridge.exec('x').toArray();assert.equal(result[0],bytes);assert.equal(result[1],null);
   assert.equal(result[2],9223372036854775807n);assert.equal(result[3],'🍀');
 });
+test('native identity and fresh descriptors retained',()=>{
+  const f=fixture(),cur=f.bridge.exec('x');assert.equal(cur,f.raw);
+  const other=fixture();other.bridge.exec('x');
+  const nativePrototype=Object.getPrototypeOf(cur);
+  assert.equal(nativePrototype,Object.prototype);
+  assert.equal(Object.getOwnPropertyDescriptor(cur,'next').enumerable,false);
+  assert.equal(cur[Symbol.iterator](),cur);
+  assert.equal(cur.raw()[Symbol.iterator]().next().value[0],0);
+  cur.toArray();assert.equal(row(f).rowsRead,3);
+});
+test('raw array nested next errors counted once',()=>{
+  const failure=new Error('original failure');
+  const source={rowsRead:0,rowsWritten:0,next(){throw failure;},
+    raw(){return{next(){return source.next();},toArray(){return Array.from(this);},[Symbol.iterator](){return this;}};}};
+  const ledger=createLedger(labels,256,1),bridge=createSqlBridge({exec(){return source;}},ledger);
+  bridge.selectLabel('http.exam');const cur=bridge.exec('x');
+  assert.throws(()=>cur.raw().toArray(),error=>error===failure);
+  assert.equal(ledger.snapshot().series['http.exam'].consumeErrors,1);
+  assert.equal(ledger.snapshot().series['http.exam'].partialCursors,1);
+});
+test('sealed cursors preserve rows and report incomplete statistics',()=>{
+  for(const seal of[Object.preventExtensions,Object.freeze]){
+    let consumed=0;
+    const source=seal(Object.assign(Object.create({toArray(){consumed++;return[7];}}),{rowsRead:0,rowsWritten:0}));
+    const ledger=createLedger(labels,256,1);const bridge=createSqlBridge({exec(){return source;}},ledger);
+    bridge.selectLabel('http.exam');const cur=bridge.exec('x');
+    assert.equal(cur,source);assert.equal(consumed,0);assert.deepEqual(cur.toArray(),[7]);
+    const row=ledger.snapshot().series['http.exam'];assert.equal(row.unknownRows,1);assert.equal(row.partialCursors,1);
+  }
+});
+test('failed partial installation restores every original own descriptor',()=>{
+  const source={rowsRead:0,rowsWritten:0,next(){return{done:true};},toArray(){return[];}};
+  Object.defineProperty(source,'one',{value(){return 1;},configurable:false,writable:false});
+  const before=Object.getOwnPropertyDescriptors(source);
+  const ledger=createLedger(labels,256,1),bridge=createSqlBridge({exec(){return source;}},ledger);
+  bridge.selectLabel('http.exam');assert.equal(bridge.exec('x'),source);
+  assert.deepEqual(Object.getOwnPropertyDescriptors(source),before);
+  assert.equal(ledger.snapshot().series['http.exam'].unknownRows,1);
+});
+test('unknown label maps to unscoped without text or binds',()=>{
+  const f=fixture();f.bridge.selectLabel('private-profile-token');f.bridge.exec('secret-sql','secret-bind').toArray();
+  assert.equal(row(f,'unscoped').rowsRead,3);
+  assert(!JSON.stringify(f.ledger.snapshot()).includes('secret'));
+  assert(!JSON.stringify(f.ledger.snapshot()).includes('private'));
+});
+test('scoped exec forwards original arguments once and captures its own label',()=>{
+  const f=fixture();const cur=f.bridge.execScoped('job.history','synthetic-query','synthetic-bind');
+  f.bridge.exec('another-query').toArray();cur.toArray();
+  assert.equal(f.calls,2);assert.equal(row(f).rowsRead,3);assert.equal(row(f,'job.history').rowsRead,3);
+  assert(!JSON.stringify(f.ledger.snapshot()).includes('synthetic'));
+});
+test('scoped exec error preserves original error without retry',()=>{
+  const f=fixture();assert.throws(()=>f.bridge.execScoped('http.exam','exec-error'),/native exec error/);
+  assert.equal(f.calls,1);assert.deepEqual(f.ledger.snapshot().series,{});
+});
+test('scoped unknown label is bounded unscoped',()=>{
+  const f=fixture();f.bridge.execScoped('secret-label','x').toArray();
+  assert.equal(row(f,'unscoped').rowsRead,3);assert(!JSON.stringify(f.ledger.snapshot()).includes('secret-label'));
+});
 console.log(JSON.stringify({passed:true,tests,syntheticOnly:true}));

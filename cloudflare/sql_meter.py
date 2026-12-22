@@ -189,6 +189,7 @@ class MeterSql:
     def __init__(self, inner, collector):
         self.inner, self.collector = inner, collector
         self.bridge = None
+        self.scoped_exec = None
     def __getattr__(self, name): return getattr(self.inner, name)
     def exec(self, *args):
         if not self.collector.enabled: return self.inner.exec(*args)
@@ -204,12 +205,16 @@ class MeterSql:
                     # SDK1.9.6's own wrapper keeps its argument/result conversion.
                     # Instantiate its existing type; never patch SDK source.
                     self.bridge = type(self.inner)(_JS_MODULE.createSqlBridge(python_to_rpc(self.inner),self.collector.ledger))
-                self.bridge.selectLabel(label)
-                delegate = self.bridge
+                if self.scoped_exec is None:
+                    # Resolve before executing SQL: an unavailable telemetry
+                    # method falls back to the original physical exec once.
+                    scoped_exec = self.bridge.execScoped
+                    if not callable(scoped_exec): raise TypeError('SQL observation unavailable')
+                    self.scoped_exec = scoped_exec
                 live = True
             except Exception:
                 self.collector.observation_loss = True
-        try: cursor = delegate.exec(*args)
+        try: cursor = self.scoped_exec(label, *args) if live else delegate.exec(*args)
         except BaseException:
             safe_add(self.collector, label, execErrors=1, unknownRows=1)
             raise

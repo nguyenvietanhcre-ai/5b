@@ -6,11 +6,11 @@ sys.path[:0]=[str(ROOT/'cloudflare'),str(ROOT)]
 import test_runtime as runtime
 
 ORACLE='''export function tapSql(sql) {
-  let last;
+  let last,calls=0;
   class TappedSql {
-    exec(...args) { last=sql.exec(...args);return last; }
+    exec(...args) { calls++;last=sql.exec(...args);return last; }
   }
-  return {sql:new TappedSql(),observe() {
+  return {sql:new TappedSql(),executions(){return calls;},observe() {
     return JSON.stringify({read:last.rowsRead,written:last.rowsWritten});
   }};
 }
@@ -39,7 +39,7 @@ PROBE='''    async def f16_live_probe(self, request):
         oracle=control.observe
         cases=[]
         for n in (0,1,10,50,200,1000,5000):
-            for method in ('next','iter','raw','array','mixed','two-raw','partial','one'):
+            for method in ('next','iter','raw','raw-array','array','mixed','two-raw','partial','one'):
                 c.configure(enabled=False,live_cursor=True)
                 c.configure(enabled=True,live_cursor=True)
                 with scope(c,'http.exam'):
@@ -53,6 +53,7 @@ PROBE='''    async def f16_live_probe(self, request):
                             count+=1
                     elif method=='iter':count=len(list(cursor))
                     elif method=='raw':count=len(list(cursor.raw()))
+                    elif method=='raw-array':count=len(cursor.raw().toArray())
                     elif method=='array':count=len(cursor.toArray())
                     elif method=='mixed':
                         value=cursor.raw().next();count+=int(not value.done)
@@ -74,6 +75,47 @@ PROBE='''    async def f16_live_probe(self, request):
                     # Re-observation cannot add rows or change position.
                     before=c.snapshot();c.snapshot();c.snapshot()
                     assert c.snapshot()==before
+        # Telemetry method resolution fails before SQL, on every retry too.
+        from types import SimpleNamespace
+        fallback_cases=[]
+        original_bridge,original_exec=s.bridge,s.scoped_exec
+        for bad in(SimpleNamespace(),SimpleNamespace(execScoped='not-callable')):
+            s.bridge=bad;s.scoped_exec=None
+            for _ in range(2):
+                c.configure(enabled=False,live_cursor=True);c.configure(enabled=True,live_cursor=True)
+                with scope(c,'http.exam'):
+                    before_execs=int(control.executions())
+                    rows=s.exec('SELECT n FROM f16_live WHERE n<10 ORDER BY n').toArray()
+                    observed=c.snapshot()
+                    assert len(rows)==10 and int(control.executions())==before_execs+1
+                    assert observed['observationLoss']and observed['rowAccounting']=='lower-bound'
+                    assert observed['series']['http.exam']['execAttempts']==1
+                    assert observed['series']['http.exam']['execErrors']==0
+                    fallback_cases.append({'once':True,'returnedRows':10,'observationLoss':True})
+        s.bridge,s.scoped_exec=original_bridge,original_exec
+        # Late raw/native cursors cannot pollute a reset epoch, including errors.
+        c.configure(enabled=False,live_cursor=True)
+        c.configure(enabled=True,live_cursor=True)
+        with scope(c,'http.exam'):
+            old=s.exec('SELECT n FROM f16_live WHERE n<10 ORDER BY n');old.next()
+            old_raw=s.exec('SELECT n FROM f16_live WHERE n<10 ORDER BY n').raw();old_raw.next()
+        c.configure(enabled=False,live_cursor=True)
+        c.configure(enabled=True,live_cursor=True)
+        reset_snapshot=c.snapshot()
+        assert len(old.toArray())==9 and len(old_raw.toArray())==9
+        try:old.one()
+        except Exception:pass
+        assert c.snapshot()==reset_snapshot
+        # An abandoned current cursor is lower-bound until the caller drains it.
+        from backend.sql_metrics import CURRENT
+        scope_token=CURRENT.set(None)
+        unscoped=s.exec('SELECT n FROM f16_live WHERE n<10 ORDER BY n')
+        assert c.snapshot()['rowAccounting']=='lower-bound'
+        unscoped.raw().toArray()
+        complete=c.snapshot();assert complete['rowAccounting']=='observed-complete'
+        assert complete['series']['unscoped']['execAttempts']==1
+        CURRENT.reset(scope_token)
+        extended={'lateRawAndNativeEpochIsolated':True,'unscopedComplete':complete,'fallbackCases':fallback_cases}
         # Direct writes, trigger/index work and adapter metadata remain physical
         # statements; collector never executes a replacement query.
         c.configure(enabled=False,live_cursor=True)
@@ -109,7 +151,7 @@ PROBE='''    async def f16_live_probe(self, request):
         c.configure(enabled=False,live_cursor=True)
         rolled_back=int(s.exec('SELECT count(*) n FROM f16_audit WHERE v=-1').one()['n'])
         c.configure(enabled=True,live_cursor=True)
-        return Response.json({'cases':cases,'writes':writes,'adapter':adapter,'rollbackRows':rolled_back,'metrics':result})
+        return Response.json({'cases':cases,'writes':writes,'adapter':adapter,'rollbackRows':rolled_back,'metrics':result,'extended':extended})
 
 '''
 

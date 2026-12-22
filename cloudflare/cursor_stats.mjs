@@ -25,63 +25,74 @@ class Ledger {
   }
 }
 
-class MeteredCursor {
-  #cursor;#ledger;#label;#epoch;
-  #read=0;#written=0;#partial=true;#unknown=false;
-  constructor(cursor,ledger,label) {
-    this.#cursor=cursor;this.#ledger=ledger;this.#label=label;this.#epoch=ledger.epoch;
-    record(ledger,this.#epoch,label,{partialCursors:1});this.sample(false);
-  }
-  get columnNames(){return this.#cursor.columnNames;}
-  get rowsRead(){return this.#cursor.rowsRead;}
-  get rowsWritten(){return this.#cursor.rowsWritten;}
-  sample(complete) {
-    if(this.#epoch!==this.#ledger.epoch)return;
+// Observation closures belong to the original caller-owned cursor. The ledger
+// retains only scalar aggregates; it cannot keep a cursor, row, SQL or bind alive.
+// Native cursor identity and the SDK's normal conversion path are preserved.
+function observe(cursor,ledger,label) {
+  const epoch=ledger.epoch;
+  let read=0,written=0,partial=true,unknown=false,depth=0;
+  record(ledger,epoch,label,{partialCursors:1});
+  function sample(complete,error=false) {
+    if(epoch!==ledger.epoch)return;
+    const counts={};
+    if(error)counts.consumeErrors=1;
     try {
-      const read=this.#cursor.rowsRead,written=this.#cursor.rowsWritten;
-      if(!Number.isSafeInteger(read)||read<this.#read||!Number.isSafeInteger(written)||written<this.#written)
+      const r=cursor.rowsRead,w=cursor.rowsWritten;
+      if(!Number.isSafeInteger(r)||r<read||!Number.isSafeInteger(w)||w<written)
         throw new TypeError('Invalid cursor statistics');
-      record(this.#ledger,this.#epoch,this.#label,{rowsRead:read-this.#read,rowsWritten:written-this.#written});
-      this.#read=read;this.#written=written;
+      counts.rowsRead=r-read;counts.rowsWritten=w-written;read=r;written=w;
+    }catch{if(!unknown){unknown=true;counts.unknownRows=1;}}
+    if(complete&&partial){partial=false;counts.partialCursors=-1;}
+    record(ledger,epoch,label,counts);
+  }
+  function unsupported(){
+    if(!unknown){unknown=true;record(ledger,epoch,label,{unknownRows:1});}
+  }
+  function install(target,raw=false) {
+    const names=raw?['next','toArray']:['next','toArray','one','raw'];
+    const previous=[];
+    try {
+      for(const name of names) {
+        const method=target[name];if(typeof method!=='function')continue;
+        previous.push([name,Object.getOwnPropertyDescriptor(target,name)]);
+        Object.defineProperty(target,name,{configurable:true,writable:true,enumerable:false,value:function(...args){
+          const outer=depth++===0;
+          try {
+            const value=Reflect.apply(method,target,args);
+            if(name==='raw')install(value,true);
+            if(outer)sample(name==='toArray'||name==='one'||name==='next'&&value.done===true);
+            return value;
+          }catch(error){if(outer)sample(false,true);throw error;}
+          finally{depth--;}
+        }});
+      }
+      if(!previous.length)unsupported();
     }catch{
-      if(!this.#unknown){this.#unknown=true;record(this.#ledger,this.#epoch,this.#label,{unknownRows:1});}
-    }
-    if(complete&&this.#partial){this.#partial=false;record(this.#ledger,this.#epoch,this.#label,{partialCursors:-1});}
-  }
-  consume(callback,complete) {
-    try{
-      const value=callback();this.sample(complete?true:value.done===true);return value;
-    }catch(error){
-      record(this.#ledger,this.#epoch,this.#label,{consumeErrors:1});this.sample(false);throw error;
+      // A sealed cursor or failed descriptor must not change business behavior.
+      // Undo every own-property change and never re-execute/consume the query.
+      for(const[name,descriptor]of previous) {
+        try{if(descriptor)Object.defineProperty(target,name,descriptor);else delete target[name];}
+        catch{ledger.loss=true;}
+      }
+      unsupported();
     }
   }
-  next(){return this.consume(()=>this.#cursor.next(),false);}
-  toArray(){return this.consume(()=>this.#cursor.toArray(),true);}
-  one(){return this.consume(()=>this.#cursor.one(),true);}
-  raw(){
-    try{return new MeteredRaw(this.#cursor.raw(),this);}
-    catch(error){record(this.#ledger,this.#epoch,this.#label,{consumeErrors:1});this.sample(false);throw error;}
-  }
-  [Symbol.iterator](){return this;}
-}
-
-class MeteredRaw {
-  #inner;#owner;
-  constructor(inner,owner){this.#inner=inner;this.#owner=owner;}
-  next(){return this.#owner.consume(()=>this.#inner.next(),false);}
-  toArray(){return this.#owner.consume(()=>this.#inner.toArray(),true);}
-  [Symbol.iterator](){return this;}
+  install(cursor);sample(false);return cursor;
 }
 
 class SqlBridge {
   #sql;#ledger;#label='unscoped';
   constructor(sql,ledger){this.#sql=sql;this.#ledger=ledger;}
   selectLabel(label){this.#label=this.#ledger.labels.has(label)?label:'unscoped';}
-  exec(...args){
-    // Exactly one physical exec, including when telemetry construction fails.
+  exec(...args){return this.execScoped(this.#label,...args);}
+  execScoped(label,...args){
+    // Label and query cross Python->JS together. The native SQL receives only
+    // the original statement/binds, exactly once, before any observer setup.
     const cursor=this.#sql.exec(...args);
-    try{return new MeteredCursor(cursor,this.#ledger,this.#label);}
-    catch{record(this.#ledger,this.#ledger.epoch,this.#label,{unknownRows:1});return cursor;}
+    try{
+      label=this.#ledger.labels.has(label)?label:'unscoped';
+      return observe(cursor,this.#ledger,label);
+    }catch{record(this.#ledger,this.#ledger.epoch,label,{unknownRows:1});return cursor;}
   }
 }
 
