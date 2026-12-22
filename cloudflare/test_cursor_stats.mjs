@@ -218,4 +218,25 @@ test('streaming tail from an old epoch cannot alter a new measurement',()=>{
   const f=largeFixture(6000),value=f.bridge.execRawScoped('http.exam','x');f.ledger.reset(2);
   assert.deepEqual(Array.from(value[1]),f.rows);assert.equal(f.calls,1);assert.deepEqual(f.ledger.snapshot().series,{});
 });
+test('bound complete reader resolves category before SQL and forwards arguments once',()=>{
+  const ledger=createLedger(labels,256,1);let calls=0;
+  const root={exec(...args){calls++;assert.deepEqual(args,['synthetic SQL',7]);return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw([[7]]);}};}};
+  const bound=createBulkSqlBridge(root,ledger).forLabel('http.exam');assert.equal(calls,0);
+  assert.deepEqual(bound.execRaw('synthetic SQL',7),[['n'],[[7]]]);assert.equal(calls,1);
+  assert.equal(ledger.snapshot().series['http.exam'].rowsRead,1);
+});
+test('bound complete reader sanitizes unknown category and preserves original SQL error',()=>{
+  const ledger=createLedger(labels,256,1),error=Error('original error');let calls=0;
+  const bound=createBulkSqlBridge({exec(){calls++;throw error;}},ledger).forLabel('synthetic-secret-label');
+  assert.equal(calls,0);assert.throws(()=>bound.execRaw('x'),e=>e===error);assert.equal(calls,1);
+  assert.equal(ledger.snapshot().series.unscoped.fastExecErrors,1);assert(!JSON.stringify(ledger.snapshot()).includes('synthetic-secret-label'));
+});
+test('bound large reader keeps same cursor tail and epoch isolation',()=>{
+  const f=largeFixture(6000),bound=f.bridge.forLabel('http.exam'),value=bound.execRaw('x');f.ledger.reset(2);
+  assert.deepEqual(Array.from(value[1]),f.rows);assert.equal(f.calls,1);assert.deepEqual(f.ledger.snapshot().series,{});
+});
+test('disabled bound reader does not inspect stats',()=>{
+  let calls=0;const bound=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],get rowsRead(){throw Error('stats');},get rowsWritten(){throw Error('stats');},raw(){return arrayRaw([[1]]);}};}}).forLabel('http.exam');
+  assert.deepEqual(bound.execRaw('x')[1],[[1]]);assert.equal(calls,1);
+});
 console.log(JSON.stringify({passed:true,tests,syntheticOnly:true}));

@@ -16,6 +16,24 @@ class CloudCollector(Collector):
         self.ledger = None
         self.observation_loss = False
 
+    def record_exec_attempt(self, label):
+        """Bounded scalar update on Cloud's synchronous single-isolate path.
+
+        No await, JS/RPC, user payload or cached row reference occurs here.
+        Native-engine callers retain the inherited locking implementation.
+        First use/overflow retains Collector.add's initialization and limits.
+        """
+        if not self.enabled:return
+        try:
+            label=label if label in LABELS else 'unscoped'
+            row=self.series.get(label)
+            if self.engine!='workerd' or row is None:
+                self.add(label,execAttempts=1)
+            else:
+                row['execAttempts']+=1
+        except Exception:
+            self.observation_loss=True
+
     def prepare_reader(self, force_module=False):
         # Module loading can suspend in the SDK: resolve before any SQL cursor
         # exists, never between exec() and consumption or in transactionSync.
@@ -204,6 +222,10 @@ class MeterSql:
         self.materialized_bridge = None
         self.materialized_exec = None
         self.materialized_mode = None
+        self.materialized_bindings = {}
+        try:note=collector.record_exec_attempt
+        except Exception:note=None
+        self.note_exec=note if callable(note) else lambda label:safe_add(collector,label,execAttempts=1)
     def __getattr__(self, name): return getattr(self.inner, name)
     def materialize(self, *args):
         """None means unavailable BEFORE SQL; dispatched SQL is never retried.
@@ -212,6 +234,8 @@ class MeterSql:
         SQL and consume failures separately and retains no result in its ledger.
         """
         c = self.collector
+        label = label_for(c) if c.enabled else None
+        if c.enabled:label=label if label in LABELS else 'unscoped'
         try:
             if _JS_MODULE is None or c.enabled and (not c.live_cursor or c.ledger is None):
                 raise RuntimeError('Complete-result SQL bridge unavailable')
@@ -222,17 +246,31 @@ class MeterSql:
                 method = bridge.execRawScoped
                 if not callable(method): raise TypeError('Complete-result SQL method unavailable')
                 self.materialized_bridge,self.materialized_exec,self.materialized_mode = bridge,method,mode
+                self.materialized_bindings.clear()
+            method=self.materialized_bindings.get(label)
+            if method is None:
+                if len(self.materialized_bindings)>=len(LABELS)+1:raise RuntimeError('Bound reader category limit')
+                try:factory=self.materialized_bridge.forLabel
+                except Exception:factory=None
+                if callable(factory):
+                    binding=type(self.inner)(factory(label))
+                    method=binding.execRaw
+                    if not callable(method):raise TypeError('Bound complete-result SQL method unavailable')
+                else:
+                    # Backward-compatible optional optimization, before SQL.
+                    scoped=self.materialized_exec
+                    method=lambda *values:scoped(label,*values)
+                self.materialized_bindings[label]=method
         except Exception:
             c.observation_loss = True
             return None
-        label = label_for(c) if c.enabled else None
-        if c.enabled: safe_add(c,label,execAttempts=1)
-        result = self.materialized_exec(label,*args)
+        if c.enabled:self.note_exec(label)
+        result = method(*args)
         return result[0],result[1]
     def exec(self, *args):
         if not self.collector.enabled: return self.inner.exec(*args)
         label = label_for(self.collector)
-        safe_add(self.collector, label, execAttempts=1)
+        self.note_exec(label)
         delegate = self.inner
         live = False
         if getattr(self.collector, 'live_cursor', False):

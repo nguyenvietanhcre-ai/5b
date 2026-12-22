@@ -27,7 +27,7 @@ class Ledger:
 
 
 class Module:
-    def __init__(self): self.builds = 0; self.bad_method = False
+    def __init__(self): self.builds = 0; self.bad_method = False; self.binds = 0; self.no_binding = False
     def createLedger(self, *args): return Ledger()
     def createBulkSqlBridge(self, native, ledger):
         self.builds += 1
@@ -43,7 +43,10 @@ class Module:
                 raise
             if ledger: ledger.add(label, rowsRead=cursor.rowsRead, rowsWritten=cursor.rowsWritten)
             return [cursor.columnNames, rows]
-        return SimpleNamespace(execRawScoped=invoke)
+        def bind(label):
+            self.binds += 1
+            return SimpleNamespace(execRaw=lambda *args:invoke(label,*args))
+        return SimpleNamespace(execRawScoped=invoke,forLabel=None if self.no_binding else bind)
 
 
 class EagerMeterTests(unittest.TestCase):
@@ -126,6 +129,29 @@ class EagerMeterTests(unittest.TestCase):
         self.c.configure(enabled=False, live_cursor=True); self.sql.materialize('x')
         self.assertEqual(self.module.builds, 3)
         self.assertEqual(self.raw.calls, 4)
+
+    def test_bound_categories_resolve_once_each_and_clear_on_epoch(self):
+        for label in ('http.exam','http.family','http.exam'):
+            with scope(self.c,label):self.sql.materialize('x')
+        self.assertEqual(self.module.binds,2);self.assertEqual(len(self.sql.materialized_bindings),2)
+        self.c.configure(enabled=False,live_cursor=True);self.c.configure(enabled=True,live_cursor=True)
+        with scope(self.c,'http.exam'):self.sql.materialize('x')
+        self.assertEqual(self.module.binds,3);self.assertEqual(set(self.sql.materialized_bindings),{'http.exam'})
+        self.assertEqual(self.raw.calls,4)
+
+    def test_missing_optional_binding_falls_back_before_single_dispatch(self):
+        self.module.no_binding=True
+        with scope(self.c,'http.exam'):self.sql.materialize('x')
+        self.assertEqual(self.raw.calls,1);self.assertEqual(self.module.binds,0)
+        self.assertEqual(self.data()['execAttempts'],1);self.assertFalse(self.c.observation_loss)
+
+    def test_unknown_context_label_is_not_retained_in_bound_cache(self):
+        from backend.sql_metrics import CURRENT
+        token=CURRENT.set((self.c,'synthetic-private-identity'))
+        try:self.sql.materialize('x')
+        finally:CURRENT.reset(token)
+        self.assertEqual(set(self.sql.materialized_bindings),{'unscoped'})
+        self.assertNotIn('synthetic-private-identity',str(self.c.snapshot()))
 
     def test_unavailable_module_never_imports_or_executes_inside_reader(self):
         with patch.object(meter, '_JS_MODULE', None):

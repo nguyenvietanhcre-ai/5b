@@ -134,6 +134,15 @@ class BufferedRawRows {
 class BulkSqlBridge {
   #sql;#ledger;
   constructor(sql,ledger=null){this.#sql=sql;this.#ledger=ledger;}
+  forLabel(label){
+    // Resolve a bounded category once; keep no SQL, binds, rows or cursor.
+    let fixed=null;
+    if(this.#ledger){
+      try{fixed=this.#ledger.labels.has(label)?label:'unscoped';}
+      catch{fixed='unscoped';try{this.#ledger.loss=true;}catch{}}
+    }
+    return{execRaw:(...args)=>this.execRawScoped(fixed,...args)};
+  }
   execRawScoped(label,...args){
     let ledger=this.#ledger,epoch;
     if(ledger){
