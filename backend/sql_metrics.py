@@ -51,7 +51,7 @@ LABELS = frozenset(route(p) for p in ('/__ops/sql-metrics','/__ops/x','/api/heal
     '/api/v1/practice-ai/x','/api/v1/school-exams/x','/api/v1/exams/x','/api/v1/practice-sessions/x',
     '/api/v1/boss/x','/api/v1/group-games/x','/api/v1/arena','/api/local-pilot/x','/api/family/x',
     '/api/trial/x','/api/staff/x','/api/website/x','/api/v1/x','/x',
-    '/api/v1/practice-history','/api/v1/learning-journey','/api/staff/weekly-reports')) | {'unscoped','overflow'} | {'job.'+j for j in JOBS}
+    '/api/v1/practice-history','/api/v1/learning-journey','/api/staff/weekly-reports')) | {'unscoped','overflow','batch.sql','batch.clock'} | {'job.'+j for j in JOBS}
 
 
 class Collector:

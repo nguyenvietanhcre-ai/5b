@@ -111,6 +111,10 @@ class Application:
             from .process_pool_recovery import create as create_pool
             use_sql_process=os.environ.get('MAM_TOAN_SQL_PROCESS','1')!='0'
             self.read_process_count=int(os.environ.get('MAM_TOAN_BOOTSTRAP_PROCESSES','3'))
+            from .sql_metrics import NATIVE
+            if NATIVE.enabled and os.environ.get('MAM_TOAN_SQL_PROCESS_METRICS_V1')=='1':
+                from .native_process_metrics import Registry
+                runtime.sql_metrics_registry=Registry({'bootstrap_workers':self.read_process_count,**({'sql_workers':1}if use_sql_process else{})})
             self.bootstrap_workers=create_pool(self,'bootstrap_workers')
             if use_sql_process:
                 self.sql_workers=create_pool(self,'sql_workers')
@@ -124,8 +128,9 @@ class Application:
                 if event['type']=='lifespan.startup':
                     if self.bootstrap_workers:
                         from .capacity_worker import ready
-                        await asyncio.gather(*(asyncio.get_running_loop().run_in_executor(self.bootstrap_workers,ready) for _ in range(self.read_process_count)))
-                        if self.sql_workers:await asyncio.get_running_loop().run_in_executor(self.sql_workers,ready)
+                        from .process_pool_recovery import observed
+                        await asyncio.gather(*(observed(self,'bootstrap_workers',self.bootstrap_workers,ready) for _ in range(self.read_process_count)))
+                        if self.sql_workers:await observed(self,'sql_workers',self.sql_workers,ready)
                     if self.bootstrap_workers:
                         from .wallet_maintenance import run as maintain_wallets
                         self.wallet_task=asyncio.create_task(maintain_wallets(self))

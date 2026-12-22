@@ -1,11 +1,13 @@
 """One SQL-only process. Arena, checkout and live game state stay in the owner."""
 from dataclasses import dataclass
 from . import platform_api as api
+from .native_process_metrics import operation_scope
 
 @dataclass(frozen=True)
 class Operation:
     action:str
     payload:tuple
+    @operation_scope
     def __call__(self,runtime):
         from .asgi_server import RequestHandler
         if self.action=='export':
