@@ -2,11 +2,39 @@
 import math,os,threading
 from dataclasses import dataclass
 from functools import wraps
-from .sql_metrics import FIELDS,LABELS,NATIVE,route,scope
+from .sql_metrics import FIELDS,LABELS,NATIVE,CURRENT,route,scope
 
 _sequence=0
 _sequence_lock=threading.Lock()
 LANES=frozenset(('bootstrap_workers','sql_workers'))
+_IPC_FIELDS=tuple(n for n in FIELDS if n not in('rowsRead','rowsWritten','unknownRows','partialCursors'))
+# Labels and field names are finite; int counters have at most16 decimal digits,
+# duration floats at most32 JSON characters, and every histogram has7 entries.
+# The IPC projection therefore fits the export cap without JSON-encoding every
+# successful business response merely to rediscover this bound.
+assert len(LABELS)*(96+sum(len(n)+24 for n in _IPC_FIELDS)+2*64+7*24)+256<65536
+
+def ipc_snapshot():
+    with NATIVE.lock:
+        if NATIVE.engine!='native' or len(NATIVE.series)>len(LABELS):raise ValueError('Invalid process metrics')
+        rows={}
+        for label,counts in NATIVE.series.items():
+            if label not in LABELS:raise ValueError('Invalid metric label')
+            row={}
+            for name in _IPC_FIELDS:
+                value=counts.get(name,0)
+                if type(value)is not int or not 0<=value<=9007199254740991:raise ValueError('Invalid metric integer')
+                row[name]=value
+            for name in('elapsedMs','maxMs'):
+                value=counts.get(name,0.0)
+                if type(value)not in(int,float)or not math.isfinite(value)or value<0:raise ValueError('Invalid metric duration')
+                row[name]=float(value)
+            buckets=counts.get('latencyBuckets',())
+            if len(buckets)!=7 or any(type(v)is not int or not 0<=v<=9007199254740991 for v in buckets):raise ValueError('Invalid histogram')
+            row['latencyBuckets']=list(buckets);rows[label]=row
+        dropped=NATIVE.dropped
+        if type(dropped)is not int or not 0<=dropped<=9007199254740991:raise ValueError('Invalid dropped count')
+        return {'engine':'native','series':rows,'dropped':dropped,'truncated':False}
 
 @dataclass(frozen=True)
 class WorkerResult:
@@ -23,7 +51,7 @@ def invoke(fn,args):
     observation=None
     try:
         global _sequence
-        snapshot=NATIVE.snapshot()
+        snapshot=ipc_snapshot()
         with _sequence_lock:
             _sequence+=1;sequence=_sequence
         observation={'process':(os.getpid(),NATIVE.started),'sequence':sequence,'snapshot':snapshot}
@@ -37,6 +65,9 @@ def operation_scope(fn):
             return fn(self,*args,**kwargs)
         payload=self.payload
         label=route(payload[0]['path'])if payload and type(payload[0])is dict and type(payload[0].get('path'))is str else'batch.sql'
+        current=CURRENT.get()
+        if current and current[0]is NATIVE and current[1]==label:
+            return fn(self,*args,**kwargs)
         with scope(NATIVE,label):return fn(self,*args,**kwargs)
     return measured
 

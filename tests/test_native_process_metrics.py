@@ -1,5 +1,6 @@
 """Prototype-only contracts. Not evidence until explicitly run after Cloud perf."""
 import importlib.util,json,sys,threading,unittest
+from unittest.mock import patch
 from pathlib import Path
 from backend.sql_metrics import Collector
 from backend import native_process_metrics as m
@@ -73,4 +74,36 @@ class Contracts(unittest.TestCase):
   r=m.Registry({'sql_workers':1});obs=observation();g=r.begin('sql_workers');r.finish('sql_workers',g,obs)
   obs['snapshot']['series']['http.exam']['execAttempts']=1234
   self.assertEqual(r.snapshot(snapshot())['series']['http.exam']['execAttempts'],1)
+class ProjectionAndScopeContracts(unittest.TestCase):
+ def test_same_batch_scope_is_not_counted_twice_and_other_routes_are_preserved(self):
+  from backend.sql_metrics import scope,CURRENT
+  c=Collector(True);calls=[]
+  class Operation:
+   payload=(1,)
+   @m.operation_scope
+   def call(self):calls.append(1);return CURRENT.get()
+  op=Operation()
+  with patch.object(m,'NATIVE',c),patch.dict('os.environ',{'MAM_TOAN_SQL_PROCESS_METRICS_V1':'1'}):
+   with scope(c,'batch.sql'):self.assertEqual(op.call(),(c,'batch.sql'))
+   self.assertEqual(c.snapshot()['series']['batch.sql']['scopes'],1)
+   op.payload=({'path':'/api/v1/exams/0'},)
+   with scope(c,'batch.sql'):self.assertEqual(op.call(),(c,'http.exam'))
+  self.assertEqual(len(calls),2);self.assertEqual(c.snapshot()['series']['http.exam']['scopes'],1)
+ def test_compact_ipc_projection_is_scalar_bounded_and_does_not_keep_source_maps(self):
+  c=Collector(True)
+  from backend.sql_metrics import LABELS
+  for label in LABELS:c.add(label,execAttempts=9007199254740991,duration=1e300)
+  c.series['http.exam']['not_a_metric']='synthetic-secret-query'
+  with patch.object(m,'NATIVE',c):small=m.ipc_snapshot()
+  self.assertLess(len(json.dumps(small).encode()),65536);self.assertNotIn('synthetic-secret-query',json.dumps(small))
+  self.assertNotIn('units',small);self.assertNotIn('processStartedAt',small)
+  c.series['http.exam']['execAttempts']=1
+  self.assertEqual(small['series']['http.exam']['execAttempts'],9007199254740991)
+  self.assertEqual(m.scalar_snapshot(small)['series'],small['series'])
+ def test_invalid_ipc_counters_fail_open_after_one_business_execution(self):
+  c=Collector(True);c.add('http.exam',execAttempts=1);c.series['http.exam']['execAttempts']=2**53
+  value={'result':'synthetic-value'};calls=[]
+  def success():calls.append(1);return value
+  with patch.object(m,'NATIVE',c):result=m.invoke(success,())
+  self.assertIs(result.value,value);self.assertEqual(calls,[1]);self.assertIsNone(result.observation)
 if __name__=='__main__':unittest.main(verbosity=2)
