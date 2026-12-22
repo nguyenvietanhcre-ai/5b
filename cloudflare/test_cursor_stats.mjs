@@ -239,4 +239,63 @@ test('disabled bound reader does not inspect stats',()=>{
   let calls=0;const bound=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],get rowsRead(){throw Error('stats');},get rowsWritten(){throw Error('stats');},raw(){return arrayRaw([[1]]);}};}}).forLabel('http.exam');
   assert.deepEqual(bound.execRaw('x')[1],[[1]]);assert.equal(calls,1);
 });
+
+test('bound scalar recorder reuses one counter row across many statements',()=>{
+  const ledger=createLedger(labels,256,1);let calls=0,lookups=0;
+  const get=ledger.totals.get.bind(ledger.totals);ledger.totals.get=(key)=>{lookups++;return get(key);};
+  const bound=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],rowsRead:2,rowsWritten:0,raw(){return arrayRaw([[1]]);}};}},ledger).forLabel('http.exam');
+  assert.equal(calls,0);assert.equal(ledger.totals.size,0);
+  for(let i=0;i<100;i++)assert.deepEqual(bound.execRaw('private SQL')[1],[[1]]);
+  assert.equal(calls,100);assert.equal(lookups,1);assert.equal(ledger.snapshot().series['http.exam'].rowsRead,200);
+});
+test('same bound recorder refreshes its row after a reset',()=>{
+  const ledger=createLedger(labels,256,1);let calls=0;
+  const bound=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw([[1]]);}};}},ledger).forLabel('http.exam');
+  bound.execRaw('x');const prior=ledger.totals.get('http.exam');ledger.reset(2);bound.execRaw('x');
+  assert.equal(calls,2);assert.notEqual(ledger.totals.get('http.exam'),prior);assert.equal(prior.rowsRead,1);assert.equal(ledger.snapshot().series['http.exam'].rowsRead,1);
+});
+test('creating bound scalar categories changes no counters or SQL',()=>{
+  const ledger=createLedger(labels,256,1);let calls=0;const bridge=createBulkSqlBridge({exec(){calls++;throw Error('unreachable');}},ledger);
+  bridge.forLabel('http.exam');bridge.forLabel('private-profile-token');assert.equal(calls,0);assert.deepEqual(ledger.snapshot().series,{});
+});
+test('bound scalar overflow stays bounded for each attempted observation',()=>{
+  const ledger=createLedger(labels,1,1),root={exec(){return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw([[1]]);}};}},bridge=createBulkSqlBridge(root,ledger);
+  const a=bridge.forLabel('http.exam'),b=bridge.forLabel('job.history');a.execRaw('x');b.execRaw('x');b.execRaw('x');
+  assert.equal(ledger.totals.size,1);assert.equal(ledger.dropped,2);assert.equal(ledger.snapshot().series['http.exam'].rowsRead,1);
+  ledger.reset(2);b.execRaw('x');assert.equal(ledger.dropped,0);assert.equal(ledger.snapshot().series['job.history'].rowsRead,1);
+});
+test('bound scalar map failure preserves rows and never retries SQL',()=>{
+  const ledger=createLedger(labels,256,1);let calls=0;ledger.totals.get=()=>{throw Error('counter map');};
+  const bound=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw([[1]]);}};}},ledger).forLabel('http.exam');
+  assert.deepEqual(bound.execRaw('private SQL')[1],[[1]]);assert.equal(calls,1);assert.equal(ledger.loss,true);
+});
+test('bound scalar row failure cannot replace a successful SQL result',()=>{
+  const ledger=createLedger(labels,256,1),value={rowsWritten:0,partialCursors:0,unknownRows:0,consumeErrors:0};let calls=0;
+  Object.defineProperty(value,'rowsRead',{enumerable:true,get(){return 0;},set(){throw Error('counter row');}});ledger.totals.set('http.exam',value);
+  const bound=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw([[1]]);}};}},ledger).forLabel('http.exam');
+  assert.deepEqual(bound.execRaw('x')[1],[[1]]);assert.equal(calls,1);assert.equal(ledger.loss,true);
+});
+test('bound scalar streaming failure records one original cursor',()=>{
+  const f=largeFixture(6000,0,5001),value=f.bridge.forLabel('http.exam').execRaw('x');
+  assert.throws(()=>Array.from(value[1]),e=>e===f.error);assert.equal(f.calls,1);
+  const r=f.ledger.snapshot().series['http.exam'];assert.equal(r.rowsRead,5001);assert.equal(r.partialCursors,1);assert.equal(r.consumeErrors,1);
+});
+test('bound scalar unknown final statistics preserve fully consumed data',()=>{
+  const ledger=createLedger(labels,256,1);let calls=0;
+  const bound=createBulkSqlBridge({exec(){calls++;return{columnNames:['n'],rowsRead:NaN,rowsWritten:0,raw(){return arrayRaw([[1]]);}};}},ledger).forLabel('http.exam');
+  assert.deepEqual(bound.execRaw('x')[1],[[1]]);assert.equal(calls,1);const r=ledger.snapshot().series['http.exam'];assert.equal(r.unknownRows,1);assert.equal(r.partialCursors,0);
+});
+test('bound scalar validates a fixed category once without keeping private labels',()=>{
+  const ledger=createLedger(labels,256,1);let validations=0;const has=ledger.labels.has.bind(ledger.labels);ledger.labels.has=(label)=>{validations++;return has(label);};
+  const bound=createBulkSqlBridge({exec(){return{columnNames:['n'],rowsRead:1,rowsWritten:0,raw(){return arrayRaw([[1]]);}};}},ledger).forLabel('private-profile-token');
+  for(let i=0;i<100;i++)bound.execRaw('private SQL','private bind');
+  assert.equal(validations,1);assert.equal(ledger.snapshot().series.unscoped.rowsRead,100);assert(!JSON.stringify(ledger.snapshot()).includes('private'));
+});
+test('bound scalar zero-row SQL and SQL failure share accurate error semantics',()=>{
+  const ledger=createLedger(labels,256,1),error=Error('native original');let calls=0;
+  const bound=createBulkSqlBridge({exec(sql){calls++;if(sql==='bad')throw error;return{columnNames:['n'],rowsRead:0,rowsWritten:0,raw(){return arrayRaw([]);}};}},ledger).forLabel('http.exam');
+  assert.deepEqual(bound.execRaw('empty')[1],[]);assert.throws(()=>bound.execRaw('bad'),e=>e===error);assert.equal(calls,2);
+  const r=ledger.snapshot().series['http.exam'];assert.equal(r.rowsRead,0);assert.equal(r.fastExecErrors,1);assert.equal(r.unknownRows,1);assert.equal(r.consumeErrors,0);assert.equal(r.partialCursors,0);
+});
+
 console.log(JSON.stringify({passed:true,tests,syntheticOnly:true}));

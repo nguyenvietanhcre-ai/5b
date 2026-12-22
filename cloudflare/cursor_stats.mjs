@@ -131,46 +131,81 @@ class BufferedRawRows {
     }catch(error){this.#sample(false,true);throw error;}
   }
 }
+// A bound recorder holds scalar counters only. No per-SQL counts object,
+// label validation, map lookup or field iterator is needed after first use.
+function emitScalars(ledger,notify,epoch,r,w,p,u,c,e){
+  if(!ledger||!notify)return;
+  try{notify(epoch,r,w,p,u,c,e);}
+  catch{try{ledger.loss=true;}catch{}}
+}
+function scalarRecorder(ledger,label){
+  let row=null,rowEpoch;
+  return(epoch,read=0,written=0,partial=0,unknown=0,consume=0,fastError=0)=>{
+    try{
+      if(epoch!==ledger.epoch)return;
+      if(rowEpoch!==epoch||row===null){
+        row=ledger.totals.get(label);rowEpoch=epoch;
+        if(!row){
+          if(ledger.totals.size>=ledger.limit){row=null;ledger.dropped++;return;}
+          row=Object.fromEntries(fields.map(name=>[name,0]));ledger.totals.set(label,row);
+        }
+      }
+      if(read)row.rowsRead+=read;
+      if(written)row.rowsWritten+=written;
+      if(partial)row.partialCursors+=partial;
+      if(unknown)row.unknownRows+=unknown;
+      if(consume)row.consumeErrors+=consume;
+      if(fastError)row.fastExecErrors=(row.fastExecErrors||0)+fastError;
+    }catch{row=null;try{ledger.loss=true;}catch{}}
+  };
+}
 class BulkSqlBridge {
   #sql;#ledger;
   constructor(sql,ledger=null){this.#sql=sql;this.#ledger=ledger;}
   forLabel(label){
-    // Resolve a bounded category once; keep no SQL, binds, rows or cursor.
     let fixed=null;
     if(this.#ledger){
       try{fixed=this.#ledger.labels.has(label)?label:'unscoped';}
       catch{fixed='unscoped';try{this.#ledger.loss=true;}catch{}}
     }
-    return{execRaw:(...args)=>this.execRawScoped(fixed,...args)};
+    const notify=this.#ledger?scalarRecorder(this.#ledger,fixed):null;
+    return{execRaw:(...args)=>this.#read(notify,...args)};
   }
   execRawScoped(label,...args){
+    let ledger=this.#ledger,notify=null;
+    if(ledger){
+      try{
+        label=ledger.labels.has(label)?label:'unscoped';
+        notify=(epoch,read,written,partial,unknown,consume,fastError)=>record(ledger,epoch,label,
+          {rowsRead:read,rowsWritten:written,partialCursors:partial,unknownRows:unknown,consumeErrors:consume,fastExecErrors:fastError});
+      }catch{try{ledger.loss=true;}catch{}}
+    }
+    return this.#read(notify,...args);
+  }
+  #read(notify,...args){
     let ledger=this.#ledger,epoch;
     if(ledger){
-      try{epoch=ledger.epoch;label=ledger.labels.has(label)?label:'unscoped';}
+      try{epoch=ledger.epoch;}
       catch{try{ledger.loss=true;}catch{}ledger=null;}
     }
     let cursor;
     try{cursor=this.#sql.exec(...args);}
-    catch(error){
-      if(ledger)record(ledger,epoch,label,{fastExecErrors:1,unknownRows:1});
-      throw error;
-    }
+    catch(error){emitScalars(ledger,notify,epoch,0,0,0,1,0,1);throw error;}
     let read=0,written=0,partial=false,unknown=false;
     const sample=(complete,error=false)=>{
-      if(!ledger)return;
+      if(!ledger||!notify)return;
       try{if(epoch!==ledger.epoch)return;}
       catch{try{ledger.loss=true;}catch{}return;}
-      const counts={};
-      if(error)counts.consumeErrors=1;
-      if(!complete&&!partial){partial=true;counts.partialCursors=1;}
-      if(complete&&partial){partial=false;counts.partialCursors=-1;}
+      let dr=0,dw=0,dp=0,du=0;
+      if(!complete&&!partial){partial=true;dp=1;}
+      if(complete&&partial){partial=false;dp=-1;}
       try{
         const r=cursor.rowsRead,w=cursor.rowsWritten;
         if(!Number.isSafeInteger(r)||r<read||!Number.isSafeInteger(w)||w<written)
           throw new TypeError('Invalid cursor statistics');
-        counts.rowsRead=r-read;counts.rowsWritten=w-written;read=r;written=w;
-      }catch{if(!unknown){unknown=true;counts.unknownRows=1;}}
-      record(ledger,epoch,label,counts);
+        dr=r-read;dw=w-written;read=r;written=w;
+      }catch{if(!unknown){unknown=true;du=1;}}
+      emitScalars(ledger,notify,epoch,dr,dw,dp,du,error?1:0,0);
     };
     let names,rows=[],raw,bytes=0;
     try{
@@ -180,16 +215,12 @@ class BulkSqlBridge {
         if(value.done)break;
         rows.push(value.value);bytes+=rowBytes(value.value);
         if(rows.length>bulkRows||bytes>bulkBytes){
-          // Continue the SAME cursor through the SDK, including buffered rows.
-          // This bounds the extra JS result buffer and never re-executes SQL.
           sample(false);
           return[names,new BufferedRawRows(rows,raw,sample)];
         }
       }
-    }
-    catch(error){sample(false,true);throw error;}
-    sample(true);
-    return[names,rows];
+    }catch(error){sample(false,true);throw error;}
+    sample(true);return[names,rows];
   }
 }
 export function createBulkSqlBridge(sql,ledger=null){return new BulkSqlBridge(sql,ledger);}
