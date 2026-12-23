@@ -136,6 +136,27 @@ def label_for(collector):
     return current[1] if current and current[0] is collector else 'unscoped'
 
 
+def native_count(label, field, value):
+    """Single scalar Native update, retaining the collector lock and bounds.
+
+    Read statements and empty fetches need no zero-delta update. Existing
+    series avoid allocating and forwarding a kwargs mapping for each counter.
+    First use and cardinality overflow still use Collector.add.
+    """
+    if not NATIVE.enabled or value == 0: return
+    try:
+        if field not in ('execAttempts','execErrors','fetchedRows','logicalChanges') or type(value) is not int: return
+        label = label if label in LABELS else 'unscoped'
+        with NATIVE.lock:
+            row = NATIVE.series.get(label)
+            if row is None:
+                NATIVE.add(label, **{field:value})
+            else:
+                row[field] += value
+    except Exception:
+        pass  # Observation must never change a business result or exception.
+
+
 def memo(hit):
     current = CURRENT.get()
     if current: safe_add(*current, **({'memoHits':1} if hit else {'memoMisses':1}))
@@ -165,17 +186,17 @@ class NativeCursor(sqlite3.Cursor):
 
     def _run(self, fn, args, kwargs):
         self._meter_label = label_for(NATIVE)
-        safe_add(NATIVE, self._meter_label, execAttempts=1)
+        native_count(self._meter_label, 'execAttempts', 1)
         before = self.connection.total_changes
         try: return fn(*args, **kwargs)
         except BaseException:
-            safe_add(NATIVE, self._meter_label, execErrors=1)
+            native_count(self._meter_label, 'execErrors', 1)
             raise
         finally:
-            safe_add(NATIVE, self._meter_label, logicalChanges=self.connection.total_changes-before)
+            native_count(self._meter_label, 'logicalChanges', self.connection.total_changes-before)
 
     def _rows(self, n):
-        safe_add(NATIVE, getattr(self,'_meter_label',label_for(NATIVE)), fetchedRows=n)
+        native_count(getattr(self,'_meter_label',None) or label_for(NATIVE), 'fetchedRows', n)
 
     def fetchone(self):
         row = super().fetchone(); self._rows(int(row is not None)); return row
