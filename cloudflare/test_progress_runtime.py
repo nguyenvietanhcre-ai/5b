@@ -27,6 +27,10 @@ PROBE='''    async def progress_metadata_probe(self,request):
         raw=self.database.storage.sql.inner;trace=RawOracle(raw);self.database.storage.sql.inner=trace
         original_policy=school_catalogue.D;school_catalogue.D=Path(__file__).with_name('qa_progress_school');school_catalogue._learning_manifest.cache_clear()
         self.database.metrics.series.clear()
+        # Both arms must evaluate live membership predicates at the same second.
+        # Otherwise a clock tick changes SQL bind keys and TransactionMemo hits.
+        original_now=api.now;business_as_of=datetime(2026,12,23,0,tzinfo=timezone.utc)
+        api.now=lambda:business_as_of
         try:
             with scope(self.database.metrics,'http.reports'):
                 def read():
@@ -34,10 +38,11 @@ PROBE='''    async def progress_metadata_probe(self,request):
                         return (new if p['flag']else old).progress_entries(SimpleNamespace(server=SimpleNamespace()),db,p['sid'],after,before)
                 value=self.database.transaction(read)['result']
         finally:
+            api.now=original_now
             self.database.storage.sql.inner=raw;school_catalogue.D=original_policy;school_catalogue._learning_manifest.cache_clear()
         digest=hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
         kinds={k:sum(r['id'].startswith(k+':')for r in value)for k in('main','pilot','event','school')}
-        return Response.json({'entries':len(value),'questions':sum(v['questionCount']for v in value),'kinds':kinds,'hiddenScores':sum(r['score']is None for r in value),'dtoDigest':digest,'oracle':trace.summary(),'metrics':self.database.metrics.snapshot()['series']['http.reports']})
+        return Response.json({'businessAsOf':api.stamp(business_as_of),'entries':len(value),'questions':sum(v['questionCount']for v in value),'kinds':kinds,'hiddenScores':sum(r['score']is None for r in value),'dtoDigest':digest,'oracle':trace.summary(),'metrics':self.database.metrics.snapshot()['series']['http.reports']})
 
 '''
 
@@ -87,6 +92,8 @@ def run(port=21520):
             r=client.call('/__ops/progress-metadata-probe',{'flag':flag,'n':1000,'sid':SID,'mixed':True},headers=auth);mixed.append({'flag':flag,**r})
             assert r['kinds']=={'main':1000,'pilot':0,'event':2,'school':2}and r['hiddenScores']==1,r
             assert r['metrics']['rowsWritten']==r['metrics']['unknownRows']==r['metrics']['partialCursors']==0,r
+        (folder/'MIXED-ORACLE.json').write_text(json.dumps(mixed,indent=2))
+        assert mixed[0]['businessAsOf']==mixed[1]['businessAsOf']=='2026-12-23T00:00:00Z'
         assert mixed[0]['dtoDigest']==mixed[1]['dtoDigest']
         assert mixed[1]['metrics']['rowsRead']<=mixed[0]['metrics']['rowsRead']and mixed[1]['metrics']['execAttempts']<=mixed[0]['metrics']['execAttempts'],mixed
         foreign=client.call('/__ops/progress-metadata-probe',{'flag':1,'n':1000,'sid':SID+1,'mixed':True},headers=auth);assert foreign['entries']==0,foreign
