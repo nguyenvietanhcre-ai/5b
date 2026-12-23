@@ -16,4 +16,4 @@ def run():
  try:return runtime.run(22450)
  finally:runtime.LocalWorker.__init__=original
 
-if __name__=='__main__':run()
+if __name__=='__main__':raise SystemExit(run())

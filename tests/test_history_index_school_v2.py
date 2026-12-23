@@ -90,6 +90,27 @@ class SchoolIndexTests(unittest.TestCase):
                 index.refresh(db,sid,'school',identity)
                 self.assertFalse(index.usable(db,sid))
 
+    def test_matrix_upgrade_refreshes_old_null_score_without_regrading(self):
+        client,sid,identity,paper=self.legacy(submitted=False)
+        shown=client.call('school-exams/attempts/'+identity)['exam']
+        saved=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['0'],'revision':shown['revision']})['exam']
+        job=saved['aiAssessment']['jobs'][0]['id']
+        from backend import database
+        with patch.object(ai,'paid',side_effect=AssertionError('No paid call')):
+            with api.connect(self.path,True)as db:
+                db.execute("UPDATE practice_ai_jobs SET state='done',snapshot_json=json_set(snapshot_json,'$.assessment.maxPoints',NULL),result_json=? WHERE id=?",(api.packed({'score':6,'summary':'Original feedback'}),job))
+                self.ready(db)
+                # The old version cached NULL because its AI snapshot had no
+                # points, even though the source question has a known weight.
+                db.execute("UPDATE practice_history_index_v2 SET score=NULL,source_revision='old-policy' WHERE student_id=?",(sid,))
+                before={table:[tuple(r)for r in db.execute('SELECT *FROM '+table)]for table in('school_exam_attempts','practice_ai_jobs')}
+                migration=Path(index.__file__).parent/'migrations/0105_school_matrix_score_refresh.sql'
+                database.execute_sql(db,migration.read_text(encoding='utf8'))
+                self.assertFalse(index.usable(db,sid))
+                index.flush(db,limit=32)
+                self.assertTrue(index.usable(db,sid));self.assertEqual(index.page_rows(db,sid,True,None)[0][0]['score'],6)
+                for table,rows in before.items():self.assertEqual([tuple(r)for r in db.execute('SELECT *FROM '+table)],rows)
+
 class PolicyEdgeLimitsTests(unittest.TestCase):
     def setUp(self):
         self.db=sqlite3.connect(':memory:');self.addCleanup(self.db.close)

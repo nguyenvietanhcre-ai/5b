@@ -90,6 +90,8 @@ jobs:
           python cloudflare/test_progress_runtime.py
           python cloudflare/test_sql_metrics_runtime.py
           python cloudflare/test_sql_meter_live_runtime.py
+          python cloudflare/test_unified_auth_runtime.py
+          python cloudflare/test_content_release_runtime.py
           python cloudflare/test_report_snapshot_runtime.py
           python cloudflare/test_boss_board_runtime.py
           python cloudflare/test_native_idle_runtime.py

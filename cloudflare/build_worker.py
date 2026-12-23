@@ -35,6 +35,7 @@ BACKEND_MODULES += ('progress_reads.py',)
 MODULES += ('journey_release.py',)
 
 MODULES += ('arena_journal.py','request_policy.py')
+MODULES += ('content_release.py',)
 BACKEND_MODULES += ('sql_commands.py',)
 BACKEND_MODULES += ('game_transport.py',)
 
@@ -47,6 +48,10 @@ BACKEND_MODULES += ('boss_board.py','boss_state.py')
 BACKEND_MODULES += ('background_workers.py',)
 BACKEND_MODULES += ('bulk_sql.py','boss_rewards_batch.py','question_feedback_batch.py')
 BACKEND_MODULES += ('school_read.py',)
+
+# Shared canonical core used by the Native and Worker release. These helpers
+# are imported lazily by the current scorer and process adapters.
+BACKEND_MODULES += ('matrix_scoring.py', 'native_process_metrics.py')
 
 
 def vendor_sdk():
@@ -191,7 +196,7 @@ def build(include_sdk=False):
             shutil.copytree(ROOT/name,TARGET/name)
     else:
         print('Private learning inputs absent: base-runtime CI only; native release requires private-data QA.')
-    for name in ('clean-source-manifest.json','core-manifest.json','delta-manifest.json'):
+    for name in ('clean-source-manifest.json','core-manifest.json','delta-manifest.json','content-release-manifest.json'):
         source=ROOT/'cloudflare'/name
         if source.exists():shutil.copy2(source,TARGET/name)
     school=backend/'school-exam-data';school.mkdir(exist_ok=True)

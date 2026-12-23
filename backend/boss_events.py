@@ -278,7 +278,7 @@ def dispatch(handler,method,path,body):
             return claims.remember(handler,db,session,nonce,sig,row,result),200
         if method=='POST' and path in (BASE+'/answer',BASE+'/advance'):
             event_id=body.get('eventId');request_id=body.get('requestKey')
-            if not isinstance(event_id,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}-(?:sang|toi|test\d{4})',event_id):raise api.APIError('Mã sự kiện không hợp lệ.')
+            if not isinstance(event_id,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}-(?:sang|toi|test\d{4}|test-h(?:[01][0-9]|2[0-3]))',event_id):raise api.APIError('Mã sự kiện không hợp lệ.')
             valid=bool(claim and claim['game']=='boss' and claim['room_id']==event_id and body.get('claimId')==claim['claim_id'])
             prior=None
             if path.endswith('/answer'):

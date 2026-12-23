@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),api=PlatformAPI,E=SolutionView.escape;
+ const displayPoints=v=>Number.isFinite(Number(v))?String(Number(Number(v).toFixed(2))):'…';
  const el=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
  let schools=[],exam=null,index=0,epoch=0,busy=false,chain=Promise.resolve(),timer=null,context='',ready=false,lastAuto=0,startRequest=null,uploadJob=null;
  let saving=null,cursorPending=null;
@@ -27,7 +28,8 @@
  const action=fn=>()=>{act(fn).catch(()=>{});};
  function fieldValues(q,answer){
   const fields=q.answerFields||[];let values={};try{values=JSON.parse(answer||'{}');if(!values||typeof values!=='object'||Array.isArray(values))values={};}catch{}
-  if(fields.length===1&&fields[0].kind!=='explanation'&&!String(answer||'').trim().startsWith('{'))values[fields[0].id]=answer||'';
+  const short=fields.filter(f=>f.kind!=='explanation');
+  if(short.length===1&&!String(answer||'').trim().startsWith('{'))values[short[0].id]=answer||'';
   return Object.fromEntries(fields.map(f=>[f.id,typeof values[f.id]==='string'?values[f.id]:'']));
  }
  const done=i=>{const q=exam.questions[i];if(q.attachments?.length)return true;if(!q.answerFields)return Boolean(String(exam.answers[i]||'').trim());const values=fieldValues(q,exam.answers[i]);return q.answerFields.every(f=>values[f.id].trim());};
@@ -119,12 +121,13 @@
    const label=el('label',q.unit?'Đáp số ('+q.unit+')':'Đáp số');label.htmlFor='school-answer';const input=document.createElement('input');input.id='school-answer';input.className='school-short-answer';input.value=exam.answers[index]||'';input.maxLength=2000;input.autocomplete='off';input.oninput=()=>remember(input.value);answer.append(label,input);
   }
   if(exam.submitted){
-   const detail=el('section');detail.className='school-solution '+(q.correct===null?'is-pending':q.correct?'is-correct':'is-wrong');detail.append(el('h3',q.aiFeedback?(q.aiFeedback.state==='done'?(q.earnedPoints!=null?'Điểm câu: '+q.earnedPoints+' / '+q.assessment.maxPoints:'Điểm AI: '+q.aiFeedback.result.score+' / 10'):q.aiFeedback.label):q.correct===null?'Cần đối chiếu':q.correct?'Đáp số đúng':'Đáp số chưa đúng'));
+   const detail=el('section');detail.className='school-solution '+(q.correct===null?'is-pending':q.correct?'is-correct':'is-wrong');detail.append(el('h3',q.aiFeedback?(q.aiFeedback.state==='done'&&Number.isFinite(q.aiFeedback.result?.score)?(q.earnedPoints!=null?'Điểm câu: '+displayPoints(q.earnedPoints)+' / '+displayPoints(q.assessment.maxPoints):'Điểm AI: '+q.aiFeedback.result.score+' / 10'):q.aiFeedback.label):q.correct===null?'Cần đối chiếu':q.correct?'Đáp số đúng':'Đáp số chưa đúng'));
    const toggle=el('button','Xem lời giải');toggle.type='button';toggle.className='btn outline';toggle.setAttribute('aria-expanded','false');const solution=el('div');solution.hidden=true;
    if((q.nativeLesson||q.solutionMode==='summary')&&window.StudySolution){solution.innerHTML=StudySolution.render(q,{reviewActions:false});}else{
    const thinking=el('section'),key=el('section'),steps=el('section');thinking.className='school-thinking';key.className='school-key';steps.className='school-detail';
    thinking.append(el('h4','Định hướng tư duy'),el('p','Em thử nghĩ: '+q.method+' giúp liên hệ những dữ kiện nào trong đề?'));key.append(el('h4','Điểm mấu chốt'),el('p',q.method));steps.append(el('h4','Bài giải chi tiết'));
    for(const s of q.steps)steps.append(el('p',s));steps.append(el('p','Đáp số: '+q.answer));for(const [i,r] of (q.rationales||[]).entries())steps.append(el('p',String.fromCharCode(65+i)+': '+r));solution.append(thinking,key,steps);}
+   if(q.aiFeedback&&window.PracticeAI?.renderFeedback){const feedback=el('div');feedback.innerHTML=PracticeAI.renderFeedback(q.aiFeedback);solution.append(feedback);}
    toggle.onclick=()=>{solution.hidden=!solution.hidden;toggle.setAttribute('aria-expanded',String(!solution.hidden));toggle.textContent=solution.hidden?'Xem lời giải':'Ẩn lời giải';};detail.append(toggle,solution);answer.append(detail);if(window.QuestionActions){const actions=document.createElement('div');actions.innerHTML=QuestionActions.markup({provider:'school',attemptId:exam.attemptId,position:index+1},q);solution.append(actions);}void window.QuestionActions?.refreshNotices();
   }
   $('previous').onclick=()=>navigate(index-1);$('next').onclick=()=>navigate(index+1);progress();controls();

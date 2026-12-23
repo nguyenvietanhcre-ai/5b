@@ -294,6 +294,17 @@ class SchoolBackend(DurableObject):
         method = str(request.method)
         try:
             configure(self.env)
+            if path=='/__ops/content-release':
+                transfer.authorize(self.env,request.headers,importing=False)
+                if method!='POST':raise APIError('Content control requires POST.',405)
+                if str(self.ctx.id)!=str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
+                    raise APIError('Content release tenant mismatch.',409)
+                release_id=getattr(self.env,'RELEASE_ID','')
+                if not release_id or release_audit.is_open(self.database,release_id):
+                    raise APIError('Content release requires the application gate closed.',409)
+                from content_release import dispatch as content_control
+                payload=content_control(self.database,getattr(self.env,'MAM_TOAN_CONTENT_RELEASE_ID',''),await bounded_body(request,1024*1024))
+                return Response.json(payload,headers={'Cache-Control':'no-store'})
             if path.startswith('/__ops/'):
                 transfer.authorize(self.env, request.headers, importing=method == 'POST')
                 release_id=getattr(self.env,'RELEASE_ID','')

@@ -3,7 +3,6 @@
 Callers hold the same SQLite writer transaction as admission/consumption. Room
 state determines human occupancy; BOT checkpoints are explicitly unranked demo.
 """
-from .sql_commands import discard as _discard_sql
 import hashlib,hmac,json,re,secrets,time,math
 from copy import deepcopy
 from urllib.parse import urlsplit,parse_qs
@@ -36,8 +35,8 @@ def signature(game,action,body,source):
     return hashlib.sha256(api.packed([game,action,source,value]).encode()).hexdigest()
 def _row(db,sid):return db.execute('SELECT * FROM game_claims WHERE student_id=?',(sid,)).fetchone()
 def _close(db,row,status='finished'):
-    _discard_sql(db,'DELETE FROM game_claims WHERE student_id=? AND claim_id=?',(row['student_id'],row['claim_id']))
-    _discard_sql(db,'UPDATE game_claim_requests SET status=? WHERE student_id=? AND claim_id=?',(status,row['student_id'],row['claim_id']))
+    db.execute('DELETE FROM game_claims WHERE student_id=? AND claim_id=?',(row['student_id'],row['claim_id']))
+    db.execute('UPDATE game_claim_requests SET status=? WHERE student_id=? AND claim_id=?',(status,row['student_id'],row['claim_id']))
 
 def public(handler,db,row,*,summary=False):
     if row is None:return None
@@ -81,7 +80,7 @@ def bind(handler,db,session,game,play_mode,room_id,source,payload,expires):
     if existing and (existing['game'],existing['room_id'],existing['play_mode'])==(game,room_id,play_mode):return existing
     if existing:conflict(handler,db,session,row=existing)
     cid=secrets.token_hex(16)
-    _discard_sql(db,'INSERT INTO game_claims VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    db.execute('INSERT INTO game_claims VALUES (?,?,?,?,?,?,?,?,?,?,?)',
         (session['student_id'],session['account_id'],cid,game,play_mode,room_id,source,api.packed(payload),clock,clock,expires))
     return _row(db,session['student_id'])
 
@@ -166,7 +165,7 @@ def remember(handler,db,session,nonce,sig,row,result):
     clock=now(handler)
     require_new_admission(db,session['student_id'],row['game'],row['room_id'],clock)
     stored=deepcopy(result);stored.pop('token',None);stored.pop('gameClaim',None)
-    _discard_sql(db,'INSERT INTO game_claim_requests VALUES (?,?,?,?,?,?,?,?,?)',
+    db.execute('INSERT INTO game_claim_requests VALUES (?,?,?,?,?,?,?,?,?)',
         (session['student_id'],nonce,sig,row['claim_id'],row['game'],row['room_id'],'active',api.packed(stored),clock))
     result['gameClaim']=public(handler,db,row);return result
 
@@ -253,7 +252,7 @@ def bot_start(handler,db,session,body,questions,source_metadata=None):
         {'resumeUrl':'/tran-dau/?bot='+room_id,'initial':initial,'state':{},'checkpointRevision':0,'idleGraceMs':grace,'hardExpiresAt':hard},min(clock+grace,hard))
     # Use claim identity for the URL and immutable browser checkpoint identity.
     payload=json.loads(row['payload_json']);payload['resumeUrl']='/tran-dau/?bot='+row['claim_id']
-    _discard_sql(db,'UPDATE game_claims SET payload_json=? WHERE student_id=?',(api.packed(payload),session['student_id']));row=_row(db,session['student_id'])
+    db.execute('UPDATE game_claims SET payload_json=? WHERE student_id=?',(api.packed(payload),session['student_id']));row=_row(db,session['student_id'])
     result={'status':'started','questions':bank,'botRules':{'level':1,'ranked':False,'xpAward':0,'normalAccuracy':'existing-neutral-level'},'gradingMode':'client-demo','ranked':False,'xpAward':0}
     if source_metadata:result['questionSource']=source_metadata
     result['botBattle']=public(handler,db,row)['botBattle']
@@ -302,7 +301,7 @@ def checkpoint(handler,db,session,body,row):
         if index==previous and previous_state.get('resolved') is True and clean.get('resolved') is False:conflict(handler,db,session,'Câu BOT đã chốt không thể mở lại.',row)
         payload['state']={**payload.get('state',{}),**clean};payload['checkpointRevision']+=1
     clock=now(handler);expires=min(clock+payload['idleGraceMs'],payload['hardExpiresAt'])
-    _discard_sql(db,'UPDATE game_claims SET payload_json=?,updated_at=?,expires_at=? WHERE student_id=? AND claim_id=?',
+    db.execute('UPDATE game_claims SET payload_json=?,updated_at=?,expires_at=? WHERE student_id=? AND claim_id=?',
         (api.packed(payload),clock,expires,session['student_id'],row['claim_id']))
 
 def peek_summary(handler,db,session):

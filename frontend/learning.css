@@ -1226,3 +1226,5 @@ body.learning-mode .solution.is-wrong>.solution-question-title{color:#9d493c}
 .boss-damage-table th,.boss-damage-table td{border:1px solid #c5d5bf;padding:10px 6px;text-align:left;overflow-wrap:anywhere}
 .boss-damage-table thead{background:#1F6248;color:#fff}.boss-damage-table .boss-top-1{background:#ffedb7}.boss-damage-table .boss-top-2{background:#e9efed}.boss-damage-table .boss-top-3{background:#ffe0c7}
 .boss-damage-table th:first-child,.boss-damage-table td:first-child{white-space:nowrap}
+
+.practice-ai-inline{margin-top:16px;padding:16px;border:1px solid #C7D8BE;border-radius:16px;background:#FFF9ED;line-height:1.65;overflow-wrap:anywhere}.practice-ai-inline h4{margin:0 0 8px;color:#1F6248}.practice-ai-inline ul{padding-left:22px}.practice-ai-inline li+li{margin-top:8px}

@@ -81,7 +81,7 @@ def refresh(db,sid,provider,root):
             row=db.execute('''SELECT a.id,'school'provider,json_extract(a.snapshot,'$.title')title,a.id attemptId,
               a.submitted_at submittedAt,a.created_at startedAt,NULL score,
               COALESCE(a.submitted_at,a.created_at)time,printf('%020d',a.rowid)tie,
-              CAST(a.revision AS TEXT)||':official-ai-v1'revision,json_extract(a.snapshot,'$.kind')paperKind FROM school_exam_attempts a WHERE a.id=?AND a.student_id=?''',(aid,sid)).fetchone()
+              CAST(a.revision AS TEXT)||':school-matrix-20261221-v2'revision,json_extract(a.snapshot,'$.kind')paperKind FROM school_exam_attempts a WHERE a.id=?AND a.student_id=?''',(aid,sid)).fetchone()
         if row is None:raise RuntimeError('History capture points to missing owned attempt')
         done=bool(row['submittedAt']);score=None;perfect=False;jobs=[]
         # Capture the next boundary before rendering. If time crosses it while

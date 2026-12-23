@@ -123,7 +123,7 @@ def _candidates(done):
         "COALESCE(a.submitted_at,'')||':'||COALESCE(a.earned_points,'')||':'||COALESCE(a.total_points,'')revision "+
         "FROM latest_main l JOIN exam_attempts a ON a.id=l.id JOIN exams e ON e.id=a.exam_id WHERE l.ordinal=1 AND a.status='"+status+"' "+
         "UNION ALL SELECT a.id,'school',json_extract(a.snapshot,'$.title'),a.id,a.submitted_at,a.created_at,NULL, "+
-        "COALESCE(a.submitted_at,a.created_at),printf('%020d',a.rowid),CAST(a.revision AS TEXT)||':official-ai-v1' "+
+        "COALESCE(a.submitted_at,a.created_at),printf('%020d',a.rowid),CAST(a.revision AS TEXT)||':school-matrix-20261221-v2' "+
         "FROM latest_school l JOIN school_exam_attempts a ON a.id=l.id WHERE l.ordinal=1 AND a.submitted_at "+('IS NOT NULL'if done else'IS NULL'))
 
 

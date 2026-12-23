@@ -18,7 +18,7 @@ def points(value):
 
 def metadata(question):
  source=manifest().get(question.get('id'),{})
- maximum=points(question.get('maxPoints',source.get('maxPoints')))
+ maximum=points(question.get('maxPoints'))or points(source.get('maxPoints'))
  return {'version':VERSION,'maxPoints':str(maximum)if maximum is not None else None,
          'pointStatus':'verified'if maximum is not None else 'unverified',
          'classification':source.get('classification'),'sourceNote':source.get('reason','')}
@@ -71,7 +71,8 @@ def school_question(question):
  return q
 
 def school_paper(paper):
- return {**paper,'questions':[school_question(q)for q in paper['questions']]}
+ from .matrix_scoring import apply
+ return apply({**paper,'questions':[school_question(q)for q in paper['questions']]})
 
 
 def free_school_paper(paper):

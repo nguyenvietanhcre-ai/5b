@@ -1,5 +1,4 @@
 """Durable per-question AI feedback. Network work never holds the learning writer."""
-from .sql_commands import discard as _discard_sql
 from .schema_capabilities import schema_probe
 import hashlib,json,re,secrets,threading,time
 from pathlib import Path
@@ -133,7 +132,7 @@ def enqueue(db,kind,attempt,sid,questions,answers,files=None):
   images=[f['id']for f in files or [] if f['position']==pos]
   snapshot={'question':q,'assessment':q.get('assessment',assessment.metadata(q)),'files':images,'rubric':assessment.rubric(q)}
   stamp=api.stamp();identity=secrets.token_hex(16)
-  _discard_sql(db,'INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+  db.execute('INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
              (identity,kind,str(attempt),sid,pos,str(q['id']),api.packed(snapshot),str(answer),'queued',stamp,stamp))
 
 def member_eligible(db,sid):
@@ -211,35 +210,43 @@ def attach(db,kind,attempt,result,student_id=None):
  if not rows:return result
  from .practice_ai_status import fields as status_fields
  status=status_fields(rows)
- states=[view(r)for r in rows];bypos={r['position']:r for r in rows};pending=any(r['state']in('queued','running')for r in rows)
+ states=[view(r)for r in rows];bypos={r['position']:r for r in rows};views={v['position']:v for v in states};pending=any(r['state']in('queued','running')for r in rows)
  if not result.get('questions'):
   result['aiAssessment']={'state':'grading'if pending else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Xem kết quả tự luận','jobs':states,**status};result['score']=None;return result
  for i,q in enumerate(result.get('questions',[])):
   if i in bypos:
-   row=bypos[i];q['aiFeedback']=view(row);q['correct']=None
+   row=bypos[i];q['aiFeedback']=views[i];q['correct']=None
    if kind=='main':q['responseMode']='essay'
-   q['assessment']=json.loads(row['snapshot_json'])['assessment']
- maximum=Decimal(0);earned=Decimal(0);known=True;complete=all(r['state']=='done'for r in rows)
+   saved=json.loads(row['snapshot_json'])['assessment'];current=q.get('assessment',{})
+   # Render newly resolved source/matrix weights without changing the pinned
+   # grading context or stored provider result of an older submission.
+   q['assessment']={**saved,**current}if assessment.points(current.get('maxPoints'))is not None else saved
+ maximum=Decimal(0);earned=Decimal(0);known=True;complete=all(r['state']=='done'and 0<=r['position']<len(result['questions'])for r in rows)
  for i,q in enumerate(result.get('questions',[])):
   m=assessment.points(q.get('assessment',{}).get('maxPoints'))
   if m is None:known=False;continue
   maximum+=m
   if i in bypos:
-   v=json.loads(bypos[i]['result_json'])if bypos[i]['result_json']else None
-   e=assessment.earned(m,v['score'])if v and v.get('score')is not None else None
+   v=views[i]['result'];score=v.get('score')if isinstance(v,dict)else None
+   e=assessment.earned(m,score)if bypos[i]['state']=='done'and type(score)in(int,float)else None
+   if e is None:complete=False
    if e is not None:earned+=Decimal(e)
    q['earnedPoints']=e
+   if isinstance(v,dict):v.update(earnedPoints=e,maxPoints=str(m))
   elif q.get('correct')is not None:
    partial=q.get('earnedPoints')
    try:partial=Decimal(str(partial))if partial is not None else None
    except Exception:partial=None
    e=partial if partial is not None and partial.is_finite()and 0<=partial<=m else m if q['correct']else Decimal(0)
    earned+=e;q['earnedPoints']=str(e)
+  else:complete=False
+ normalized=float(earned/maximum*10)if known and complete and maximum else None
  result['aiAssessment']={'state':'grading'if pending else 'done'if complete else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Đã chấm'if complete else 'Có câu cần kiểm tra',
                           'jobs':states,'weightStatus':'verified'if known else 'unverified','earned':str(earned),'maximum':str(maximum)if known else None,
-                          'finalScore':str(earned)if known and complete else None}
+                          'finalScore':str(earned)if known and complete else None,'normalizedScore':normalized,
+                          'scorePolicy':result.get('scorePolicy')}
  result['aiAssessment'].update(status)
- if kind=='main':result['score']=float(earned/maximum*10)if known and complete and maximum else None
+ if kind=='main':result['score']=normalized
  return result
 
 def dispatch(handler,db,session,method,path,body):
@@ -282,7 +289,7 @@ def dispatch(handler,db,session,method,path,body):
   return {'_binary':bytes(image['payload']),'contentType':image['mime'],'disposition':'inline; filename="answer-reading"'}
  if match[2]=='confirm':
   if row['state']!='confirm' or set(body)!={'text'} or not isinstance(body['text'],str)or not 1<=len(body['text'].strip())<=20000:raise api.APIError('Hãy xác nhận bản đọc hợp lệ.',409)
-  _discard_sql(db,"UPDATE practice_ai_jobs SET submission_text=?,state='queued',updated_at=? WHERE id=? AND state='confirm'",(body['text'].strip(),api.stamp(),row['id']))
+  db.execute("UPDATE practice_ai_jobs SET submission_text=?,state='queued',updated_at=? WHERE id=? AND state='confirm'",(body['text'].strip(),api.stamp(),row['id']))
  elif match[2]=='repair':
   if row['state']!='failed' or json.loads(row['error_json'])['action']!='student' or set(body)!={'image','requestKey'}or not isinstance(body['requestKey'],str)or not re.fullmatch(r'[A-Za-z0-9_-]{8,80}',body['requestKey']):raise api.APIError('Chỉ thay ảnh cho câu đang lỗi đọc tệp.',409)
   from .ai_runtime import normalize_image
@@ -294,15 +301,15 @@ def dispatch(handler,db,session,method,path,body):
   used=db.execute('SELECT coalesce(sum(size),0) FROM '+table+' WHERE attempt_id=?',(row['attempt_id'],)).fetchone()[0]
   used+=db.execute('SELECT coalesce(sum(u.size),0)FROM practice_ai_uploads u JOIN practice_ai_jobs j ON j.id=u.job_id WHERE j.attempt_id=?AND j.student_id=?',(row['attempt_id'],row['student_id'])).fetchone()[0]
   if used+len(raw)>32*1024*1024:raise api.APIError('Bài đã đạt giới hạn lưu ảnh; cần giáo viên kiểm tra.',413)
-  _discard_sql(db,'INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,created_at,updated_at,generation)VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(identity,row['provider'],row['attempt_id'],row['student_id'],row['position'],row['question_id'],api.packed(snapshot),row['submission_text'],'queued',stamp,stamp,latest+1))
-  _discard_sql(db,'INSERT INTO practice_ai_uploads VALUES(?,?,?,?,?,?,?)',(attachment,identity,mime,raw,len(raw),hashlib.sha256(raw).hexdigest(),stamp))
+  db.execute('INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,created_at,updated_at,generation)VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(identity,row['provider'],row['attempt_id'],row['student_id'],row['position'],row['question_id'],api.packed(snapshot),row['submission_text'],'queued',stamp,stamp,latest+1))
+  db.execute('INSERT INTO practice_ai_uploads VALUES(?,?,?,?,?,?,?)',(attachment,identity,mime,raw,len(raw),hashlib.sha256(raw).hexdigest(),stamp))
  else:
   if body!={'confirmed':True}or row['state']!='failed' or json.loads(row['error_json'])['action']!='retry':raise api.APIError('Lượt này không thể tự gửi lại.',409)
   latest=db.execute('SELECT max(generation) FROM practice_ai_jobs WHERE provider=? AND attempt_id=? AND position=?',(row['provider'],row['attempt_id'],row['position'])).fetchone()[0]
   if latest!=row['generation']:
    newer=db.execute('SELECT * FROM practice_ai_jobs WHERE provider=? AND attempt_id=? AND position=? AND generation=?',(row['provider'],row['attempt_id'],row['position'],latest)).fetchone();return {'job':view(newer)}
   identity=secrets.token_hex(16);stamp=api.stamp()
-  _discard_sql(db,'INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,transcript_json,created_at,updated_at,generation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',(identity,row['provider'],row['attempt_id'],row['student_id'],row['position'],row['question_id'],row['snapshot_json'],row['submission_text'],'queued',row['transcript_json'],stamp,stamp,latest+1))
+  db.execute('INSERT INTO practice_ai_jobs(id,provider,attempt_id,student_id,position,question_id,snapshot_json,submission_text,state,transcript_json,created_at,updated_at,generation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',(identity,row['provider'],row['attempt_id'],row['student_id'],row['position'],row['question_id'],row['snapshot_json'],row['submission_text'],'queued',row['transcript_json'],stamp,stamp,latest+1))
  return {'accepted':True}
 
 class JobError(Exception):
@@ -339,7 +346,7 @@ def paid(database,job,operation,content,action):
   for prefix,limit in ((stamp[:10],1),(stamp[:7],5)):
    spent=db.execute('SELECT coalesce(sum(reservation),0)FROM ai_calls WHERE created_at LIKE ?',(prefix+'%',)).fetchone()[0]
    if spent+ai_runtime.RESERVATION>limit:raise JobError('budget')
-  _discard_sql(db,'INSERT INTO ai_calls VALUES(?,?,?,?,?,?,?,?)',(key,operation,claim,digest,'running',stamp,ai_runtime.RESERVATION,None))
+  db.execute('INSERT INTO ai_calls VALUES(?,?,?,?,?,?,?,?)',(key,operation,claim,digest,'running',stamp,ai_runtime.RESERVATION,None))
   return None
  cached=write(store,reserve)
  if cached is not None:return cached
@@ -408,7 +415,7 @@ def step(database,grade=None,ocr=None,job_id=None,*,frozen=lambda:False):
   except api.APIError:return None
   from datetime import datetime,timedelta,timezone
   stale=(datetime.now(timezone.utc)-timedelta(minutes=3)).isoformat(timespec='seconds').replace('+00:00','Z')
-  _discard_sql(db,"UPDATE practice_ai_jobs SET state='failed',error_json=?,updated_at=? WHERE state='running' AND updated_at<?",(api.packed(error('interrupted')),api.stamp(),stale))
+  db.execute("UPDATE practice_ai_jobs SET state='failed',error_json=?,updated_at=? WHERE state='running' AND updated_at<?",(api.packed(error('interrupted')),api.stamp(),stale))
   latest="j.generation=(SELECT max(x.generation) FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)"
   if job_id is None:row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.state='queued' AND "+latest+" ORDER BY j.created_at,j.id LIMIT 1").fetchone()
   else:row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.id=? AND j.state='queued' AND "+latest,(job_id,)).fetchone()
@@ -421,7 +428,7 @@ def step(database,grade=None,ocr=None,job_id=None,*,frozen=lambda:False):
  except Exception as exc:
   state='failed';result=transcript=None;issue=error(getattr(exc,'code','provider_error'))
  def finish(db):
-  _discard_sql(db,"UPDATE practice_ai_jobs SET state=?,result_json=?,error_json=?,transcript_json=coalesce(?,transcript_json),updated_at=? WHERE id=? AND state='running'",(state,api.packed(result)if result else None,api.packed(issue)if issue else None,api.packed(transcript)if transcript else None,api.stamp(),job['id']))
+  db.execute("UPDATE practice_ai_jobs SET state=?,result_json=?,error_json=?,transcript_json=coalesce(?,transcript_json),updated_at=? WHERE id=? AND state='running'",(state,api.packed(result)if result else None,api.packed(issue)if issue else None,api.packed(transcript)if transcript else None,api.stamp(),job['id']))
  write(database,finish)
  return True
 

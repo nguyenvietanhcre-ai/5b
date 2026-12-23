@@ -19,11 +19,7 @@ def render_pdf(document,*,include_solutions,frontend):
         from reportlab.pdfbase.ttfonts import TTFont
         from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,PageBreak,Image,Table,TableStyle,KeepTogether
         from reportlab.graphics import renderPDF
-        import sys
-        if sys.platform=='emscripten':
-            from .svg_pdf import svg2rlg
-        else:
-            from svglib.svglib import svg2rlg
+        from svglib.svglib import svg2rlg
     except ImportError as error:raise api.APIError('Máy chủ này chưa hỗ trợ PDF. Tải PDF hiện chỉ mở trên bản Python/Docker cục bộ.',503) from error
     frontend=Path(frontend);font=frontend/'print-art/DejaVuSans.ttf';bold_font=frontend/'print-art/DejaVuSans-Bold.ttf';watermark=frontend/'print-art/mam-sach-3d.png';logo=frontend/'5bmath-logo.svg'
     if not all(p.is_file() for p in [font,bold_font,watermark,logo]):raise api.APIError('Thiếu tài sản in chính thức; chưa tạo PDF.',503)

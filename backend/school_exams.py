@@ -56,7 +56,14 @@ def _visible_legacy(row,db=None,*,_paper=None,_source=None,_score_only=False,_gu
     from .practice_ai import eligible as grading_eligible
     grading_allowed=db is not None and grading_eligible(db,'school',row['id'],row['student_id'])
     if _guard is not None:_guard['grading_allowed']=grading_allowed
-    p=school_paper(p)if grading_allowed else free_school_paper(p)
+    if grading_allowed:p=school_paper(p)
+    else:
+        from .matrix_scoring import apply
+        from .practice_assessment import metadata
+        p=free_school_paper(p)
+        for q in p['questions']:q['assessment']=metadata(q)
+        p=apply(p)
+    result['scorePolicy']=p['scorePolicy']
     qs=[];correct=0;graded=0
     expected=['5','15011','4','864','2/7','15','20','30']
     for i,q in enumerate(p['questions']):
@@ -107,6 +114,13 @@ def _visible_legacy(row,db=None,*,_paper=None,_source=None,_score_only=False,_gu
         earned=[school_points(q,a)for q,a in zip(p['questions'],answers)]
         for item,value in zip(qs,earned):item['earnedPoints']=str(value)if value is not None else None
         result.update(score=float(sum(v for v in earned if v is not None)),maxScore=p['maxScore'],scorePending=any(v is None for v in earned))
+    if submitted:
+        from .matrix_scoring import total
+        result['weightedScore']=total(qs)
+    if not grading_allowed:
+        # Use source/matrix weights for the score while preserving the Free
+        # question DTO and its original non-AI input policy.
+        for item in qs:item['assessment']={}
     from .practice_sessions import projection
     if db is not None:result.update(projection(db,'school',row['id']))
     if result.get('runState')=='running':

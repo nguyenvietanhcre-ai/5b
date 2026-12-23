@@ -17,6 +17,9 @@ def school_score(value):
         maximum=float(ai.get('maximum')or 0)
         return 10*float(ai['earned'])/maximum if maximum else None
     if value.get('scorePending')or value.get('ungraded',0):return None
+    if 'scorePolicy'in value:
+        policy=value['scorePolicy']
+        if policy.get('required')or policy.get('state')=='ready':return value.get('weightedScore')
     if value.get('maxScore'):
         return 10*float(value.get('score',0))/float(value['maxScore'])
     return 10*value.get('correct',0)/len(value['questions'])if value.get('questions')else None

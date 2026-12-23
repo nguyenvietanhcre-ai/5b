@@ -42,6 +42,18 @@ def install(db):
 def slots(day):
     """Approved schedule, Vietnam local time."""
     weekday = day.weekday()
+    # Explicit local test mode uses separate event keys, preserving the
+    # approved schedule and all historical/shared Boss rows when disabled.
+    if os.environ.get('MAM_TOAN_BOSS_TEST_HOURLY') == '1':
+        result = []
+        for hour in range(24):
+            start = datetime(day.year, day.month, day.day, hour, tzinfo=VN)
+            label = f'test-h{hour:02d}'
+            result.append({'id': f'{day.isoformat()}-{label}', 'day': day.isoformat(),
+                           'slot': label, 'boss': BOSSES[weekday], 'super': weekday >= 5,
+                           'opens_at': int(start.timestamp()),
+                           'closes_at': int((start + timedelta(minutes=30)).timestamp())})
+        return result
     windows = [('toi', 19, 30, 20 if weekday < 5 else 30)]
     if weekday >= 5:
         windows.insert(0, ('sang', 9, 0, 30))

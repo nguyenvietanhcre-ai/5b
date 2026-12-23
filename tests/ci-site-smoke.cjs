@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const {chromium}=require('playwright');
-const H=path.resolve(__dirname,'../work/ci-site-smoke'),B=(process.env.BASE_URL||'http://127.0.0.1:8765').replace(/\/$/,''),edge=process.argv.includes('--edge'),out=path.join(H,'artifacts',edge?'edge':'chrome');fs.mkdirSync(out,{recursive:true});
+const H=process.env.FIVEBMATH_BROWSER_EVIDENCE?path.resolve(process.env.FIVEBMATH_BROWSER_EVIDENCE):path.resolve(__dirname,'../work/ci-site-smoke'),B=(process.env.BASE_URL||'http://127.0.0.1:8765').replace(/\/$/,''),edge=process.argv.includes('--edge'),out=path.join(H,'artifacts',edge?'edge':'chrome');fs.mkdirSync(out,{recursive:true});
 const sizes=[[320,720],[390,844],[844,390],[768,1024],[1024,768],[1440,900]];
 (async()=>{const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'}:{})}),cases=[],errors=[];
 try{const c=await browser.newContext({serviceWorkers:'block'});await c.route('**/*',r=>new URL(r.request().url()).origin===B?r.continue():r.abort());const p=await c.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(e.message));

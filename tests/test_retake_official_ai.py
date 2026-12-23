@@ -86,8 +86,13 @@ class CauGiay2021Tests(unittest.TestCase):
   else:values[11]=answer
   result=client.call('school-exams/attempts/'+paper['attemptId']+'/submit',{'answers':values,'revision':paper['revision']})['exam'];jobs=result['aiAssessment']['jobs'];self.assertEqual(len(jobs),1);self.assertEqual(jobs[0]['position'],11)
   with api.connect(self.path)as db:
-   job=ai.jobs(db,'school',paper['attemptId'])[0];snapshot=json.loads(job['snapshot_json']);self.assertIn('hai hộp',snapshot['rubric']['prompt']);self.assertTrue(snapshot['rubric']['rubric']);self.assertIsNone(snapshot['assessment']['maxPoints'])
+   job=ai.jobs(db,'school',paper['attemptId'])[0];snapshot=json.loads(job['snapshot_json']);self.assertIn('hai hộp',snapshot['rubric']['prompt']);self.assertTrue(snapshot['rubric']['rubric'])
+   # The user now authorizes the existing school matrix for missing source
+   # part weights: this is one of two equal parts of a two-point question.
+   self.assertEqual(float(snapshot['assessment']['maxPoints']),1)
+   self.assertEqual(snapshot['assessment']['scoringBasis']['basis'],'source-and-school-matrix')
   with patch.object(ai,'paid',side_effect=lambda db,j,op,content,action:action()):ai.step(self.path,job_id=jobs[0]['id'],grade=lambda *_:{'provider':'openai','status':'done','score':10,'summary':'Lập luận bất biến số dư đúng.'})
-  result=client.call('school-exams/attempts/'+paper['attemptId'])['exam'];self.assertEqual(result['questions'][11]['aiFeedback']['result']['score'],10);self.assertEqual(result['aiAssessment']['state'],'done');self.assertIsNone(result['reviewScore'])
+  result=client.call('school-exams/attempts/'+paper['attemptId'])['exam'];self.assertEqual(result['questions'][11]['aiFeedback']['result']['score'],10);self.assertEqual(result['aiAssessment']['state'],'done');self.assertEqual(result['reviewScore'],1)
+  rows=client.call('practice-history?status=completed')['items'];self.assertEqual(next(r for r in rows if r['id']==paper['attemptId'])['score'],1)
 
 if __name__=='__main__':unittest.main()

@@ -176,7 +176,8 @@ class Handler(BaseHTTPRequestHandler):
             if len(expected)<32 or not supplied.startswith('Bearer ') or not hmac.compare_digest(supplied[7:].encode(),expected.encode()):
                 self.json_response(404, {'error':'API không tồn tại.'})
             else:
-                self.json_response(200, NATIVE.snapshot())
+                from .native_process_metrics import snapshot_for
+                self.json_response(200, snapshot_for(getattr(self,'server',None)))
             return
         if self.visibility_gate():return
         url = urlsplit(self.path)
