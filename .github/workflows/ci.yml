@@ -32,6 +32,7 @@ jobs:
       - name: Full Python suite
         run: |
           mkdir -p work
+          python scripts/check_pages_backend.py --self-test
           python scripts/check_read_queries.py
           python -m pip install -r requirements-pdf.txt -r requirements-pdf-test.txt
           python -m unittest discover -s tests -v
