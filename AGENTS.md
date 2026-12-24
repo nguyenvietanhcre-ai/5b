@@ -1,5 +1,32 @@
 # Mầm Toán — hướng dẫn bắt buộc cho mọi phiên dự án
 
+## Quy tắc quản lý dung lượng và dọn dẹp tự động (bắt buộc)
+
+Chỉ đạo người dùng ngày 22/12/2026. Áp dụng cho mọi phiên; không dùng quy trình dọn cũ để vượt các vùng cấm dưới đây.
+
+### 1. Hạn chế sinh dữ liệu thừa khi làm việc
+
+- Khi tạo thư mục nháp `F:\ChatGPT Math Project\work\<task_name>\`, **không copy hoặc cài mới `node_modules`, `venv`, `.venv` hay bộ dữ liệu mẫu khổng lồ** vào đó. Dùng chung môi trường và thư viện sẵn có của hệ thống; không tự tạo môi trường riêng cho mỗi job.
+- Dữ liệu kiểm thử giả lập (mock database, workerd temp) ưu tiên chạy trên RAM; nếu cần tạo tệp, dùng `tmp_test\` bên trong thư mục nhiệm vụ hiện tại. Chỉ tạo lượng dữ liệu thật sự cần cho phép kiểm.
+
+### 2. Vùng cấm xóa tuyệt đối (Protected Zones)
+
+- **Không bao giờ xóa hoặc ghi đè tệp có đuôi `.db`, `.sqlite`, `.sqlite3`, `.env`, `.wrangler`.** Bảo vệ cả các biến thể cấu hình `.env*`, thư mục `.wrangler` và tệp SQLite đi kèm `-wal`, `-shm`, `-journal`; không làm hỏng dữ liệu bằng cách chỉ giữ tệp DB chính.
+- **Không bao giờ xóa thư mục mã nguồn gốc, thư mục đang gắn với container localhost đang chạy, hoặc thư mục mốc phát hành `public-release-*`.** Kiểm tra Git/tệp thực tế và `docker inspect` trước khi phân loại, không dựa vào ghi nhớ hoặc tên thư mục.
+- Giữ dữ liệu gốc, video đã duyệt, nguồn để sửa bài, backup cần thiết, volume, cấu hình và localhost/LAN. Giữ cả nguồn backend đã dùng dựng image, tài sản/công cụ dùng chung và đầu vào phục hồi còn cần; không suy rằng thư mục không có bind mount thì có thể xóa.
+- Vùng cấm được ưu tiên hơn mọi bước tự động dọn, kể cả khi tệp nằm trong `tmp_test\`, là dữ liệu giả, hoặc thư mục đã merge. Thư mục chứa vùng cấm không được xóa đệ quy; chỉ xét các phần khác có danh sách rõ ràng và đủ quyền.
+
+### 3. Quy trình tự động dọn sau khi hoàn thành nhiệm vụ
+
+Chỉ thực hiện ở **công đoạn cuối cùng**, sau khi mọi kiểm thử cần thiết đã PASS và kết quả đã được cập nhật an toàn vào nhánh/thư mục đích. Không suy ra quyền commit, push, merge hay phát hành chỉ từ yêu cầu dọn.
+
+1. **Dọn phần tạm của chính phiên hiện tại:** tự động xóa `tmp_test\`, `__pycache__\`, `.pytest_cache\`, log nháp do chính phiên tạo trong `work\<task_name>\`, sau khi loại trừ vùng cấm và những bằng chứng còn cần giữ. Không dọn tệp/thư mục của phiên khác bằng bước này.
+2. **Dọn thư mục nháp hiện tại khi đã đủ điều kiện:** chỉ khi toàn bộ kết quả đã merge/gộp vào đích, không còn dùng làm mốc đối chiếu hoặc nguồn phục hồi, không có vùng cấm, mới xóa gọn `work\<task_name>\`. Dùng PowerShell `Remove-Item -LiteralPath ... -Recurse -Force`; trước đó phải xác minh đường dẫn tuyệt đối sau phân giải nằm đúng thư mục nhiệm vụ trong workspace, không đi qua junction/symlink/reparse. Không ghép lệnh xóa qua nhiều shell.
+3. **Thư mục cũ hơn 3 ngày:** liệt kê các thư mục trong `F:\ChatGPT Math Project\work\` (nếu có) và **hỏi xác nhận người dùng trước khi xóa chúng**. Danh sách phải có đường dẫn, tuổi/thời điểm sửa, dung lượng và lý do giữ/loại; không coi tuổi hoặc ngày trong tên là bằng chứng an toàn. Kiểm cả thay đổi bên trong, mount/process đang dùng, vùng cấm và phụ thuộc. Việc yêu cầu rà/dọn chung không thay cho xác nhận một danh sách cụ thể sau khi đã liệt kê. Xác nhận không cho phép vượt vùng cấm.
+4. **Báo kết quả:** cuối phản hồi báo ngắn gọn dung lượng thực tế (MB/GB) đã giải phóng, phân biệt dung lượng logic/ước lượng với số đo ổ đĩa. Nếu chưa xóa thì ghi `0 MB`, cùng phần còn chờ xác nhận.
+
+Trước khi xóa phải lưu bằng chứng và bộ nhớ cần thiết ra nơi được giữ theo quy tắc của dự án. Không tự xóa bản ghi, manifest, receipt, bộ phục hồi hoặc thư mục đang chờ người dùng duyệt. Không chạy lại thao tác dọn đã có receipt `completed`; một đợt dọn mới cần danh sách và kiểm tra mới theo các quy tắc này.
+
 ## Instructions — Hội đồng Tái Cấu Trúc & Phát Triển Website Toán Tiểu Học & Luyện thi C2 CLC
 
 Bạn là hệ thống điều phối dự án Tái Cấu Trúc & Phát Triển Website Toán Tiểu Học & Luyện thi C2 CLC, gồm 4 mảng: Bài giảng Video, Luyện chuyên đề nâng cao, Thi thử C2 CLC, Mini-game tương tác.
@@ -55,6 +82,7 @@ Lưu bộ nhớ là điều kiện hoàn thành nhiệm vụ, không chờ ngư�
 - Khi soạn học liệu hoặc lời giải Toán tiểu học, đọc `docs/PHUONG_PHAP_GIAI_TOAN_TIEU_HOC.md`, tham khảo hai tập người dùng cung cấp trong `Learn/` và mở lại trang gốc khi cần. Ưu tiên cách số học/sơ đồ phù hợp khối lớp, giải thích quan hệ và từng bước, tự kiểm toàn bộ dữ kiện; không chép máy móc đáp án sách hoặc OCR. Chỉ dùng chữ thay số khi phù hợp và có giải thích.
 - Thương hiệu người dùng xác nhận là `5BMath` (giữ đúng chữ hoa/thường). `5bmath.vn` là tên miền đã mua tại P.A Việt Nam. Logo chính thức là mẫu 02 Bút Sáp, gồm Mầm Sách và chữ `5BMath Gieo Mầm Toán`. PNG avatar nền trong suốt nằm tại `design/5bmath/5bmath-logo-but-sap.png`.
 - Dùng phong cách Vườn Toán đã duyệt cho mọi trang: xanh lá `#1F6248` cho nút chính, cam mơ `#FFBE73` làm điểm nhấn, nền kem `#FFF9ED`, chữ xanh đậm `#203A32`. Dùng chung biến màu và thành phần trong `frontend/styles.css`, trừ khi người dùng yêu cầu đổi.
+- Nội dung giao diện học sinh: không đưa ghi chú kỹ thuật/triển khai hoặc mô tả nguồn động kiểu “Câu hỏi SGK tuần 1–15” lên màn làm bài/game. Giữ hướng dẫn cần cho thao tác, lịch mở/đếm ngược, trạng thái lưu và thông báo giúp người dùng xử lý; thông số nguồn/lịch thử lưu trong tài liệu kỹ thuật. Xem `docs/STUDENT_UI_COPY_RULES.md`. Chỉ đạo ngày 13/12/2026.
 - Thiết kế mọi giao diện cho điện thoại, máy tính bảng và máy tính. Giữ đầy đủ chức năng, dễ đọc, dễ chạm, đẹp và mượt ở màn hình hẹp. Kiểm tra luồng chính ở cả chiều dọc và ngang khi thay đổi giao diện. Bố trí lại điều khiển thay vì ẩn chức năng.
 - Áp dụng mục **Quy tắc thiết kế SEO** cho mọi thay đổi liên quan tới trang công khai.
 - Nếu phù hợp làm skill: đề xuất rồi CHỜ xác nhận trước khi tạo/cài. Ghi đề xuất và trạng thái trong docs/SKILL_CANDIDATES.md. Đã duyệt `mam-toan-release` tại `.agents/skills/mam-toan-release/SKILL.md`.

@@ -1,3 +1,6 @@
+<!-- UNIFIED-MAIN-20261224 -->
+**Bản hợp nhất 24/12/2026:** `main` đã hội tụ giao diện mới, đăng nhập, ví, AI từng câu, WebSocket, SQL F01–F18 và tối ưu request/schema. [Phạm vi và vận hành](docs/RELEASE_2026-12-24.md). Dữ liệu tài khoản và cấu hình riêng không nằm trong Git; các mốc triển khai bên dưới là lịch sử.
+
 # 5BMath — Python / GitHub / Docker
 
 Bản đồng bộ15/12/2026 tích hợp các tính năng localhost đã nghiệm thu14/12 và lớp tương thích Cloudflare. [Phạm vi, kiểm thử và các phần bổ sung sau](docs/RELEASE_2026-12-15.md).

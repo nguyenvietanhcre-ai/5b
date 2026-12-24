@@ -1,3 +1,6 @@
+<!-- UNIFIED-MAIN-20261224 -->
+**Bản hợp nhất 24/12/2026:** `main` đã hội tụ giao diện mới, đăng nhập, ví, AI từng câu, WebSocket, SQL F01–F18 và tối ưu request/schema. [Phạm vi và vận hành](RELEASE_2026-12-24.md). Dữ liệu tài khoản và cấu hình riêng không nằm trong Git; các mốc triển khai bên dưới là lịch sử.
+
 # 5BMath — bộ nhớ hiện hành
 
 Cập nhật ngày 12/11/2026, Asia/Saigon. Mỗi phiên đọc AGENTS.md, README.md, SESSION_LOG.md và docs/chat/README.md; kiểm lại Git và runtime trước thao tác. Lịch sử bộ nhớ trước khi rút gọn giữ cục bộ trong [bản chụp](chat/2026-11-12-project-memory-before-review-release.md). Giữ nguyên SESSION_LOG.
