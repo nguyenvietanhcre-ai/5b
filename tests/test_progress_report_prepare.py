@@ -80,7 +80,7 @@ class ProgressCachedSchoolTests(unittest.TestCase):
     def test_two_retained_school_attempts_keep_cached_ai_and_answers(self):
         client,sid,identity,_=self.legacy(submitted=False)
         first=client.call('school-exams/attempts/'+identity)['exam']
-        result=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['0'],'revision':first['revision']})['exam']
+        result=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['{"answer":"0","explanation":"Bài trình bày QA để kiểm tra kết quả cũ trong báo cáo tuần."}'],'revision':first['revision']})['exam']
         with api.connect(self.path,True)as db:db.execute("UPDATE practice_ai_jobs SET state='done',result_json=?WHERE id=?",(api.packed({'score':6,'provider':'openai','status':'done','earnedPoints':'1.2','maxPoints':'2','summary':'Fake cached feedback'}),result['aiAssessment']['jobs'][0]['id']))
         retry=client.call('school-exams/attempts/'+identity+'/retake',{'requestKey':secrets.token_hex(12)})['exam'];client.call('school-exams/attempts/'+retry['attemptId']+'/submit',{'answers':[''],'revision':retry['revision']})
         handler=type('Handler',(),{'server':type('Server',(),{})()})()

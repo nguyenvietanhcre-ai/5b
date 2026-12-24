@@ -8,7 +8,7 @@
         inactive:'Phiên học sinh đã thay đổi.',
     };
     const buttonStates = new WeakMap();
-    const refreshInterval = 15000;
+    const refreshInterval = 60000;
 
     function setDisabled(button, base) {
         if (!button) return;

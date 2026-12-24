@@ -260,7 +260,7 @@ def dispatch(handler,method,path,body):
                 if not revision.startswith('sgk-free-') and not db.execute('SELECT 1 FROM boss_banks WHERE revision=? AND active=1',(revision,)).fetchone():raise api.APIError('Nguồn câu vừa cập nhật. Em hãy thử lại.',409)
                 if revision.startswith('sgk-free-'):
                     identities=tuple(q['questionVersionId'] for q in bank)
-                    count=db.execute("SELECT count(*) FROM question_versions WHERE status='published' AND id IN ("+','.join('?' for _ in identities)+')',identities).fetchone()[0]
+                    count=db.execute("SELECT count(*) FROM question_versions WHERE status='published' AND id IN (SELECT value FROM json_each(?))",(api.packed(identities),)).fetchone()[0]
                     if count!=len(identities):raise api.APIError('Nguồn câu vừa được điều chỉnh. Em hãy thử lại.',409)
             elif existing['deck_mode'] and not db.execute('SELECT 1 FROM boss_decks WHERE event_id=? AND grade=?',(active['id'],grade)).fetchone():
                 raise api.APIError('Chưa có đủ 30 câu cho khối của em trong lượt này.',503)

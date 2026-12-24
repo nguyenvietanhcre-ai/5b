@@ -72,7 +72,7 @@ class WalletAIScopeTests(unittest.TestCase):
   saved=c.call(f'exams/{eid}')['exam'];self.assertTrue(saved['questions'][0]['isEssay']);self.assertTrue(saved['questions'][0]['hasFinalAnswer']);self.assertEqual(saved['answers']['1'],'wrong');self.assertIn('Em trình bày.',saved['explanations']['1'])
   result=c.call(f'exams/{eid}/submit',{})['exam'];self.assertEqual(result['aiAssessment']['label'],'Đang chờ chấm');self.assertIsNone(result['score'])
   with api.connect(self.path,True)as db:
-   row=api.owned_attempt(db,api.read_session(c,db),eid);jobs=ai.jobs(db,'main',row['id']);self.assertEqual(len(jobs),1);job=dict(jobs[0]);self.assertIn('Đáp số: wrong',job['submission_text'])
+   row=api.owned_attempt(db,api.read_session(c,db),eid);jobs=ai.jobs(db,'main',row['id']);self.assertEqual(len(jobs),1);job=dict(jobs[0]);self.assertNotIn('Đáp số:',job['submission_text']);self.assertEqual(job['submission_text'],('Em trình bày. '*100).strip())
    with self.assertRaises(sqlite3.IntegrityError):db.execute('UPDATE practice_essay_drafts SET explanation=?WHERE attempt_id=?',('changed',row['id']))
    db.execute("UPDATE practice_ai_jobs SET state='done',result_json=?WHERE id=?",(api.packed({'score':6,'provider':'openai','status':'done','earnedPoints':'1.2','maxPoints':'2'}),job['id']))
   reviewed=c.call(f'exams/{eid}')['exam'];self.assertEqual(reviewed['questions'][0]['earnedPoints'],'1.2');self.assertIsNotNone(reviewed['score'])

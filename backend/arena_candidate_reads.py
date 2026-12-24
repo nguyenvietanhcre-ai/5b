@@ -107,6 +107,10 @@ class CandidateReads:
         self.child_rewards = self.group(self.load('SELECT account_id,tier,starts_at,ends_at FROM child_referral_periods WHERE account_id IN(SELECT value FROM json_each(?))', accounts), 'account_id')
         self.rewards = self.group(self.load('SELECT s.account_id qa_account_id,r.* FROM family_referral_rewards_v4 r JOIN students s ON s.id=r.student_id WHERE s.account_id IN(SELECT value FROM json_each(?)) AND r.revoked_at IS NULL AND r.starts_at IS NOT NULL', accounts), 'qa_account_id')
         self.trials = self.group(self.load("SELECT t.* FROM family_signup_trials_v1 t JOIN students s ON s.id=t.student_id JOIN accounts a ON a.id=s.account_id WHERE t.student_id IN(SELECT value FROM json_each(?)) AND s.status='active' AND a.status='active'", self.sids), 'student_id') if trials_installed else {}
+        self.admin_trial_adjustments = {}
+        edited=[r['student_id']for rows in self.trials.values()for r in rows if (r['policy_version']or'').endswith(':admin-wallet-v1')]
+        if edited:
+            self.admin_trial_adjustments={(r[0],r[1]):r[2]for r in self.load('SELECT e.student_id,e.kind,sum(e.delta) FROM admin_wallet_edits_v1 e JOIN family_signup_trials_v1 t ON t.student_id=e.student_id AND t.family_id=e.trial_family_id AND t.starts_at=e.trial_starts_at AND t.ends_at=e.trial_ends_at WHERE e.student_id IN(SELECT value FROM json_each(?)) GROUP BY e.student_id,e.kind',edited)}
         self.settings = self.one("SELECT value_json,revision FROM system_settings WHERE name='platform'")
         self.revision = self.current_revision()
 
@@ -156,7 +160,7 @@ class CandidateReads:
     def invalidate(self):
         self.valid = False
         # No rights or payload map survives a reconciliation write.
-        for name in ('empty','students','sids','account_ids','aids','pairs','claims','human_pairs','duels','boss_ids','bosses','discipline','counts','charged','accounts','entitlements','child_rewards','rewards','trials','settings'):
+        for name in ('empty','students','sids','account_ids','aids','pairs','claims','human_pairs','duels','boss_ids','bosses','discipline','counts','charged','accounts','entitlements','child_rewards','rewards','trials','admin_trial_adjustments','settings'):
             if hasattr(self, name): setattr(self, name, None)
 
     def __getattr__(self, name): return getattr(self.db, name)

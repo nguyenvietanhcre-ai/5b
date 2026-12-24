@@ -169,7 +169,7 @@ def build(include_sdk=False):
     backend.mkdir(exist_ok=True)
     for name in BACKEND_MODULES:
         shutil.copy2(ROOT / 'backend' / name, backend / name)
-    for name in ('schema-relations.json', 'learning-catalog.json', 'nickname-policy.json', 'trial-content.json', 'learning-skill-catalogue.json', 'cdnc-blueprints.json', 'cdnc-response-variants.json', 'cdnc-rubrics.json', 'cdnc-school-topic-policy.json', 'practice-topic-groups.json', 'sgk-lesson-links-v1.json', 'sgk-lesson-supplement-v1.json'):
+    for name in ('schema-relations.json', 'learning-catalog.json', 'nickname-policy.json', 'trial-content.json', 'learning-skill-catalogue.json', 'cdnc-blueprints.json', 'cdnc-response-variants.json', 'cdnc-rubrics.json', 'cdnc-school-topic-policy.json', 'practice-topic-groups.json', 'sgk-lesson-links-v1.json', 'sgk-lesson-supplement-v1.json','signup-trial-pool.json'):
         if name == 'sgk-lesson-supplement-v1.json' and not (ROOT / 'backend' / name).exists():
             continue  # Private package is required and checked by release QA.
         shutil.copy2(ROOT / 'backend' / name, backend / name)
@@ -215,6 +215,11 @@ def build(include_sdk=False):
     shutil.copy2(ROOT / 'frontend' / 'demo-rectangle.svg', TARGET / 'frontend' / 'demo-rectangle.svg')
     print(f'Worker runtime staged: {TARGET}')
 
+
+
+# Request lifecycle and authenticated small draft beacons.
+BACKEND_MODULES += ('presence.py','draft_beacon.py','signup_trial_pool.py','admin_account_wallets.py')
+MODULES += ('game_stream.py',)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

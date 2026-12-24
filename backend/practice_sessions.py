@@ -3,7 +3,8 @@ import re,time
 from datetime import datetime,timezone
 from . import platform_api as api
 
-LEASE_SECONDS=18
+LEASE_SECONDS=135
+HEARTBEAT_MS=45000
 def row(db,provider,key):
     return db.execute('SELECT * FROM practice_sessions_v3 WHERE provider=? AND attempt_key=?',(provider,str(key))).fetchone()
 def projection(db,provider,key):
@@ -13,7 +14,7 @@ def project(r):
     if not r:return {}
     clock=time.time();live=r['state']=='running' and clock<=r['lease_until']
     left=max(0,r['remaining_ms']-int((clock-r['checkpoint_at'])*1000)) if live else r['remaining_ms']
-    return {'runState':r['state'] if r['state']!='running' or live else 'paused','remainingMs':left,'totalMs':r['total_ms'],'serverTime':int((clock if live else r['checkpoint_at'])*1000)}
+    return {'runState':r['state'] if r['state']!='running' or live else 'paused','remainingMs':left,'totalMs':r['total_ms'],'serverTime':int((clock if live else r['checkpoint_at'])*1000),'heartbeatIntervalMs':HEARTBEAT_MS,'leaseSeconds':LEASE_SECONDS,'presenceIncluded':True}
 def paused(db,provider,key):return projection(db,provider,key).get('runState')=='paused'
 def expired(db,provider,key,due):
     view=projection(db,provider,key)
@@ -48,4 +49,7 @@ def dispatch(db,session,method,path,body):
         deadline=datetime.fromtimestamp(clock+left/1000,timezone.utc).isoformat().replace('+00:00','Z')
         if provider=='main':db.execute('UPDATE exam_attempts SET due_at=? WHERE id=?',(deadline,attempt['id']))
         # School snapshots pin their original deadline. The sidecar owns resumed time.
+    if state=='running':
+        from .presence import touch
+        touch(db,session)
     return projection(db,provider,key)

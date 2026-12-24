@@ -2,8 +2,14 @@
 const GameSession=(()=>{
  const browser=typeof document!=='undefined',e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let mounted=false,generation=0,current=null,watcher=null,shown=null,admission=null,globalTimer=null,countdownTimer=null,mountProfile=null,pendingGet=null,roomView=null,clockSkew=0,expiryRefresh=null,leaving=null,roomProgress=null,claimVersion=0;
- let liveSocket=null,liveKey='',liveTimer=null,liveLast=0,liveFailures=0,liveProfile=null;
+ let livePing=null,liveSocket=null,liveKey='',liveTimer=null,liveLast=0,liveFailures=0,liveProfile=null;
  let transport=null,transportFlight=null;
+ const hintKey='5bmath-game-active-v2';
+ function hint(){try{const value=JSON.parse(localStorage.getItem(hintKey)||'null');return value&&value.owner===owner()&&value.childId===(PlatformAPI.familyState?.activeProfile?.childId||null)&&Date.now()-value.at<3600000?value:null;}catch{return null;}}
+ function keepHint(claim){try{if(claim?.claimId&&!closedStatuses.includes(claim.roomStatus)){localStorage.setItem(hintKey,JSON.stringify({owner:owner(),childId:PlatformAPI.familyState?.activeProfile?.childId||null,claimId:claim.claimId,roomId:claim.roomId,game:claim.game,playMode:claim.playMode,status:claim.roomStatus,at:Date.now()}));}else localStorage.removeItem(hintKey);}catch{}}
+ const gameRoute=()=>/\/(?:dau-tri|phong-dau|tran-dau)\/$/.test(location.pathname);
+ function claimedRoom(){return current?.claimId&&!(current.game==='duel'&&current.playMode==='bot')?{id:current.roomId,mode:current.game,status:current.roomStatus}:null;}
+ function scheduleGlobal(){clearTimeout(globalTimer);globalTimer=null;if(!mounted||document.hidden||(!current&&!hint()))return;globalTimer=setTimeout(async()=>{await refreshGlobal();scheduleGlobal();},30000);}
  const names={duel:'Đấu trí',capture_flag:'Cướp Cờ',animal_race:'Đua Thú',boss:'Boss chung'};
  const inlineSelector='[data-game-session-inline]';
  const inlineViews=new WeakMap();
@@ -18,11 +24,11 @@ const GameSession=(()=>{
  function accept(claim){
   claimVersion++;
   if(current?.claimId!==claim?.claimId)roomProgress=null;
-  current=claim||null;
+  current=claim||null;keepHint(current);
   if(Number.isFinite(claim?.serverTime))clockSkew=claim.serverTime-Date.now();
   if(!current||current.claimId!==expiryRefresh)expiryRefresh=null;
   if(browser)try{sessionStorage.setItem('5bmath-game-claim',JSON.stringify({owner:owner(),claim:current}));}catch{}
-  if(browser&&mounted)show(current);
+  if(browser&&mounted){show(current);syncLive(roomView||claimedRoom());scheduleGlobal();}
   return current;
  }
  async function get(options={}){
@@ -50,12 +56,12 @@ const GameSession=(()=>{
   const known=roomProgress?.claimId===claim.claimId?roomProgress.phase:null;
   if(known==='closed'||closedStatuses.includes(status)||closedStatuses.includes(observed))return 'closed';
   if(known==='started'||claim.playMode==='bot'||startedStatuses.includes(status)||startedStatuses.includes(observed))return 'started';
-  if(status==='waiting'||status==='challenged')return status;
+  if(status==='waiting'&&claim.roomReady)return 'ready';if(status==='waiting'||status==='challenged')return status;
   return 'unknown';
  }
  function ownWaitingRoom(claim){return claim.roomStatus==='waiting'&&observedStatus(claim)==='waiting'&&sameRoute(claim);}
- function stopLive(){clearTimeout(liveTimer);liveTimer=null;liveKey='';liveProfile=null;const socket=liveSocket;liveSocket=null;if(socket){socket.onclose=null;socket.close();}}
- function liveReady(game,id){return liveSocket?.readyState===1&&liveKey===game+':'+id&&sameProfile(liveProfile)&&Date.now()-liveLast<20000;}
+ function stopLive(){clearInterval(livePing);livePing=null;clearTimeout(liveTimer);liveTimer=null;liveKey='';liveProfile=null;const socket=liveSocket;liveSocket=null;if(socket){socket.onclose=null;socket.close();}}
+ function liveReady(game,id){return liveSocket?.readyState===1&&liveKey===game+':'+id&&sameProfile(liveProfile)&&Date.now()-liveLast<75000;}
  function transportReady(room){
   if(transport&&transport.until>Date.now()&&sameProfile(transport.profile))return transport.websocket&&transport.games.includes(room.mode);
   if(!sameProfile(transportFlight?.profile)){
@@ -70,7 +76,7 @@ const GameSession=(()=>{
    }).catch(()=>{if(sameProfile(entry.profile))transport={profile:entry.profile,websocket:false,games:[],until:Date.now()+30000};}).finally(()=>{
     clearTimeout(timeout);
     if(transportFlight===entry)transportFlight=null;
-    if(roomView&&sameProfile(entry.profile))syncLive(roomView);
+    if(sameProfile(entry.profile))syncLive(roomView||claimedRoom());
    });
   }
   // Polling continues on its existing schedule until capability is explicit.
@@ -85,17 +91,17 @@ const GameSession=(()=>{
    if(!transportReady(room)){stopLive();return;}
    const url=new URL('/api/v1/games/live',location.origin);url.protocol=location.protocol==='https:'?'wss:':'ws:';url.search=new URLSearchParams({game:room.mode,room:room.id});
    const socket=new WebSocket(url,['5bmath-live','csrf.'+encode(context.expectedCsrf),'ctx.'+encode(context.expectedFamilyContext)]);liveSocket=socket;
-   socket.onopen=()=>{if(liveSocket!==socket)return;liveFailures=0;liveLast=Date.now();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{game:room.mode,id:String(room.id),resume:true}}));};
-   socket.onmessage=event=>{if(liveSocket!==socket||!sameProfile(context))return;liveLast=Date.now();let update;try{update=JSON.parse(event.data);}catch{}document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{game:room.mode,id:String(room.id),common:update?.type==='boss-common'?update.common:null}}));};
+   socket.onopen=()=>{if(liveSocket!==socket)return;liveFailures=0;liveLast=Date.now();clearInterval(livePing);livePing=setInterval(()=>{if(liveSocket===socket&&socket.readyState===1&&!document.hidden){if(Date.now()-liveLast>75000){socket.close();return;}socket.send('ping');if(Math.floor(Date.now()/30000)%2===0)socket.send('verify');}},30000);document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{game:room.mode,id:String(room.id),resume:true}}));};
+   socket.onmessage=event=>{if(liveSocket!==socket||!sameProfile(context))return;liveLast=Date.now();if(event.data==='pong'||event.data==='verified')return;if(mounted&&current&&!sameRoute(current))void get({summary:true}).catch(()=>{});let update;try{update=JSON.parse(event.data);}catch{}document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{game:room.mode,id:String(room.id),common:update?.type==='boss-common'?update.common:null}}));};
    socket.onerror=()=>{};
-   socket.onclose=()=>{if(liveSocket!==socket)return;liveSocket=null;if(liveKey!==key||!sameProfile(context))return;liveFailures++;liveTimer=setTimeout(connect,Math.min(30000,1000*2**Math.min(5,liveFailures))+Math.random()*500);};
+   socket.onclose=()=>{if(liveSocket!==socket)return;clearInterval(livePing);livePing=null;liveSocket=null;if(liveKey!==key||!sameProfile(context))return;liveFailures++;liveTimer=setTimeout(connect,Math.min(30000,1000*2**Math.min(5,liveFailures))+Math.random()*500);};
   }
   connect();
  }
- function reconnect(){if(!mounted||document.hidden||!sameProfile(mountProfile))return;const room=roomView;stopLive();if(room)syncLive(room);void refreshGlobal();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{resume:true}}));}
+ function reconnect(){if(!mounted||document.hidden||!sameProfile(mountProfile))return;const room=roomView||claimedRoom();stopLive();if(room)syncLive(room);void refreshGlobal();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{resume:true}}));}
  if(browser)window.addEventListener('online',reconnect);
  function setRoomView(room){
-  liveLast=Date.now();syncLive(room);
+  liveLast=Date.now();syncLive(room||claimedRoom());
   roomView=room?{id:room.id==null?null:String(room.id),code:room.code,mode:room.mode,status:room.status,owner:owner()}:null;
   if(browser&&mounted)show(current);
  }
@@ -139,11 +145,11 @@ const GameSession=(()=>{
    shown=claim;const node=anchor(),canResume=claim.sourceAvailable!==false;
    node.dataset.minimized='false';node.innerHTML=`<div class="game-session-heading"><strong>Đang trong trận ${e(names[claim.game]||'Trò chơi')}</strong></div><div class="game-session-details"><div class="actions">${actionButtons(canResume)}</div><p data-game-claim-feedback role="status">${e(message||'')}</p></div>`;return;
   }
-  if((phase!=='waiting'&&phase!=='challenged')||ownWaitingRoom(claim)){hide();return;}
+  if(!['waiting','challenged','ready'].includes(phase)||ownWaitingRoom(claim)){hide();return;}
   shown=claim;
-  const node=anchor(),small=collapsed(claim),canResume=claim.sourceAvailable!==false;
+  const node=anchor(),small=phase==='ready'?false:collapsed(claim),canResume=claim.sourceAvailable!==false;
   node.dataset.minimized=String(small);
-  node.innerHTML=`<div class="game-session-heading"><strong>${e(names[claim.game]||'Trò chơi')} · ${phase==='waiting'?'Phòng đang chờ':'Phòng đang mở'}</strong><button type="button" class="btn outline" ${small?'data-game-claim-expand':'data-game-claim-minimize'} aria-label="${small?'Mở thông tin phòng':'Thu gọn thông tin phòng'}">${small?'Mở':'Thu gọn'}</button></div>${small?'':`<div class="game-session-details"><p>${e(message||'Tiếp tục phòng hiện có hoặc chủ động rời phòng trước khi đổi trò chơi.')}</p>${!canResume?'<p>Nguồn câu chưa mở ở địa chỉ này. Em vẫn có thể rời phòng.</p>':''}${phase==='waiting'?`${Number.isFinite(claim.waitingExpiresAt)?'<p>Phòng tự đóng sau <strong data-game-claim-countdown role="timer">…</strong></p>':''}<small>Rời phòng chờ không bị tính bỏ trận.</small>`:''}<div class="actions">${actionButtons(canResume)}</div><p data-game-claim-feedback role="status"></p></div>`}`;tickCountdown();
+  node.innerHTML=`<div class="game-session-heading"><strong>${e(names[claim.game]||'Trò chơi')} · ${phase==='ready'?'Đã đủ bạn · Về phòng để bắt đầu':phase==='waiting'?'Phòng đang chờ':'Phòng đang mở'}</strong><button type="button" class="btn outline" ${small?'data-game-claim-expand':'data-game-claim-minimize'} aria-label="${small?'Mở thông tin phòng':'Thu gọn thông tin phòng'}">${small?'Mở':'Thu gọn'}</button></div>${small?'':`<div class="game-session-details"><p>${e(message||'Tiếp tục phòng hiện có hoặc chủ động rời phòng trước khi đổi trò chơi.')}</p>${!canResume?'<p>Nguồn câu chưa mở ở địa chỉ này. Em vẫn có thể rời phòng.</p>':''}${phase==='waiting'?`${Number.isFinite(claim.waitingExpiresAt)?'<p>Phòng tự đóng sau <strong data-game-claim-countdown role="timer">…</strong></p>':''}<small>Rời phòng chờ không bị tính bỏ trận.</small>`:''}<div class="actions">${actionButtons(canResume)}</div><p data-game-claim-feedback role="status"></p></div>`}`;tickCountdown();
  }
  function conflict(error){const claim=error?.details?.gameClaim||error?.gameClaim||error?.claim;if(error?.status===409||claim){if(claim)accept(claim);show(claim,error?.message||error?.error);return true;}return false;}
  async function resume(claim){
@@ -163,8 +169,8 @@ const GameSession=(()=>{
  function unwatch(){if(watcher){watcher.alive=false;clearInterval(watcher.timer);clearTimeout(watcher.saveTimer);watcher=null;}}
  function backupLegacy(){if(!browser)return;const raw=sessionStorage.getItem('5bmath-bot-battle');if(!raw)return;try{if(!JSON.parse(raw).gameClaimId&&!sessionStorage.getItem('5bmath-legacy-bot-backup:'+owner()))sessionStorage.setItem('5bmath-legacy-bot-backup:'+owner(),raw);}catch{}}
  function unmount(){stopLive();generation++;mounted=false;mountProfile=null;clearInterval(globalTimer);clearInterval(countdownTimer);globalTimer=null;countdownTimer=null;unwatch();current=null;roomView=null;roomProgress=null;leaving=null;hide();syncInline();if(browser)try{sessionStorage.removeItem('5bmath-game-claim');}catch{}}
- async function refreshGlobal(){if(!mounted||document.hidden)return null;if(current&&sameRoute(current)&&liveReady(current.game,current.roomId))return current;if(!sameProfile(mountProfile)){unmount();return null;}try{return await get({summary:true});}catch(error){if(error.name!=='AbortError'&&mounted&&shown){const note=document.querySelector('#game-session-floating [data-game-claim-feedback]');if(note)note.innerHTML='Chưa cập nhật được phòng. <button type="button" class="btn outline" data-game-claim-retry>Thử lại</button>';}return null;}}
- async function mount(){if(!childAllowed()){unmount();return null;}if(mounted&&sameProfile(mountProfile)){show(current);return current;}unmount();mounted=true;mountProfile=profile();backupLegacy();globalTimer=setInterval(refreshGlobal,15000);countdownTimer=setInterval(tickCountdown,1000);return refreshGlobal();}
+ async function refreshGlobal(){if(!mounted||document.hidden)return null;if(!current&&!hint()&&!gameRoute())return null;if(current&&liveReady(current.game,current.roomId))return current;if(!sameProfile(mountProfile)){unmount();return null;}try{return await get({summary:true});}catch(error){if(error.name!=='AbortError'&&mounted&&shown){const note=document.querySelector('#game-session-floating [data-game-claim-feedback]');if(note)note.innerHTML='Chưa cập nhật được phòng. <button type="button" class="btn outline" data-game-claim-retry>Thử lại</button>';}return null;}}
+ async function mount(){try{if(!hint()){const legacy=JSON.parse(sessionStorage.getItem('5bmath-game-claim')||'null');if(legacy?.owner===owner()&&legacy.claim?.claimId)keepHint(legacy.claim);}}catch{}if(!childAllowed()){unmount();return null;}if(mounted&&sameProfile(mountProfile)){show(current);return current;}unmount();mounted=true;mountProfile=profile();backupLegacy();countdownTimer=setInterval(tickCountdown,1000);if(!hint()&&!gameRoute())return null;const value=await refreshGlobal();scheduleGlobal();return value;}
  async function admit(kind,values,send){if(admission?.busy){if(admission.kind===kind)return admission.promise;throw Error('Đang kiểm tra yêu cầu bắt đầu trước đó. Em hãy chờ một chút.');}const key=JSON.stringify(values);if(!admission||admission.kind!==kind||admission.key!==key)admission={kind,key,requestKey:requestKey(),busy:false};const active=admission;active.busy=true;active.promise=(async()=>{try{const result=await send(active.requestKey);if(!result.gameClaim?.claimId)throw Error('Máy chủ chưa xác nhận quyền giữ phòng. Hãy tải lại trang trước khi bắt đầu.');if(result.gameClaim)accept(result.gameClaim);admission=null;return result;}catch(error){if(error.status===409)admission=null;conflict(error);throw error;}finally{active.busy=false;}})();return active.promise;}
  function checkpoint(state){const value={...state};for(const key of ['questions','id','grade','mode','botLevel','gameClaimId','gameClaimRevision'])delete value[key];return value;}
  async function validateBot(state){if(!state?.gameClaimId){const raw=sessionStorage.getItem('5bmath-bot-battle');if(raw&&!sessionStorage.getItem('5bmath-legacy-bot-backup:'+owner()))sessionStorage.setItem('5bmath-legacy-bot-backup:'+owner(),raw);const claim=await get();if(claim){show(claim,'Có một trận đang mở. Phiên luyện Bot cũ không thể tiếp tục với cơ chế phòng mới.');return null;}show(null,'Phiên luyện Bot cũ không thể tiếp tục với cơ chế phòng mới. Dữ liệu cũ đã được giữ lại. Em có thể về sảnh và chủ động bắt đầu lượt mới theo hạn mức hiện có.');return null;}const claim=await get();if(!claim||claim.claimId!==state.gameClaimId||claim.game!=='duel'||claim.playMode!=='bot'||claim.sourceAvailable===false){show(claim,'Phiên luyện này không còn quyền điều khiển phòng. Tiếp tục phòng hiện có để đồng bộ.');return null;}if(claim.checkpointRevision>0&&state.gameClaimRevision!==claim.checkpointRevision){show(claim,'Tiến độ đã được cập nhật ở phiên khác. Tiếp tục trận đang mở để đồng bộ; chưa bắt đầu lượt mới.');return null;}return claim;}
@@ -206,10 +212,12 @@ const GameSession=(()=>{
  }
  async function releaseBot(state,reason){unwatch();if(!state?.gameClaimId)return;try{const result=await request('game-claim',{action:'release',claimId:state.gameClaimId,reason});accept(result.claim);}catch(error){if(error.status===409){const claim=await get();if(claim?.claimId!==state.gameClaimId)return;}throw error;}}
  if(browser){
-  window.addEventListener('focus',()=>refreshGlobal());
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive();else{if(roomView)syncLive(roomView);refreshGlobal();document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{resume:true}}));}});
-  window.addEventListener('family-access-invalidated',unmount);
-  window.addEventListener('family-profile-changed',unmount);
+  window.addEventListener('focus',()=>{if(!current&&!hint())return;if(window.BackgroundWork)window.BackgroundWork.resume('game-claim',()=>refreshGlobal());else void refreshGlobal();});
+  window.addEventListener('storage',event=>{if(event.key===hintKey&&mounted){if(hint())void refreshGlobal();else{current=null;stopLive();hide();clearTimeout(globalTimer);}}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive();else{if(roomView||claimedRoom())syncLive(roomView||claimedRoom());if(current||hint()){if(window.BackgroundWork)window.BackgroundWork.resume('game-claim',()=>refreshGlobal());else void refreshGlobal();scheduleGlobal();}document.dispatchEvent(new CustomEvent('5bmath-game-change',{detail:{resume:true}}));}});
+  window.addEventListener('family-access-invalidated',()=>{keepHint(null);unmount();});
+  window.addEventListener('family-profile-changed',()=>{keepHint(null);unmount();});
+  window.addEventListener('family-guest',()=>{keepHint(null);unmount();});
   window.addEventListener('family-state-updated',()=>{if(mounted&&!sameProfile(mountProfile))unmount();});
   document.addEventListener('click',async event=>{
    if(!(event.target instanceof Element)||!mounted||!sameProfile(mountProfile)||!current)return;

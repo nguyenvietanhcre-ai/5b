@@ -64,15 +64,55 @@
   const owner=signature()+':'+raw;if(followupHandled===owner)return;followupHandled=owner;
   try{const ref=JSON.parse(raw);if(ref.provider!=='school')return;const u=new URL(location.href);u.searchParams.delete('followup');history.replaceState(null,'',u);void open('practice',ref);}catch{}
  }
+ const historyIcons={clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2',arrow:'M4 12h15m-6-6 6 6-6 6',chevron:'m9 6 6 6-6 6'};
+ const historyIcon=kind=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${historyIcons[kind]}"/></svg>`;
+ function historyTitle(item){
+   if(item.provider!=='school')return item.title;
+   const parts=String(item.title).split(' - ');
+   if(parts.length>1&&/-[A-F0-9]{6,}$/i.test(parts.at(-1)))parts.pop();
+   return parts.join(' - ');
+ }
+ function historyCard(item,owner){
+   const title=historyTitle(item);
+   const href=item.provider==='school'?'/de-theo-truong/#'+encodeURIComponent(item.id):(item.submitted?'/ket-qua-thi/':'/lam-de/')+'?id='+encodeURIComponent(item.id),a=document.createElement('a');
+   a.className='practice-exam-card list-row '+(item.submitted?'layout-completed-card':'layout-pending-card');a.href=href;a.dataset.practiceConfirm=item.submitted?'review':'resume';a.dataset.examTitle=title;
+   if(item.submitted){
+     const score=item.score===null?esc(item.aiStatus?.label||'Chưa có điểm'):esc(item.score.toLocaleString('vi-VN',{minimumFractionDigits:0,maximumFractionDigits:2}));
+     a.innerHTML=`<strong class="practice-history-score layout-history-score ${item.score===null?'is-ungraded':item.perfect?'is-perfect':''}">${score}</strong><div class="layout-history-title"><strong>${esc(title)}</strong><small>${esc(new Date(item.time).toLocaleDateString('vi-VN'))}</small></div><span class="layout-history-arrow">${historyIcon('chevron')}</span>`;
+   }else{
+     const seconds=Math.floor(Math.max(0,item.remainingMs||0)/1000),remaining=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+     a.innerHTML=`<span class="layout-history-clock">${historyIcon('clock')}</span><div class="layout-history-title"><strong>${esc(title)}</strong><small>${esc(item.answeredCount||0)}/${esc(item.totalQuestions||0)} câu đã làm</small></div><span class="layout-history-time">${historyIcon('clock')} Còn ${remaining}</span><span class="layout-history-arrow">${historyIcon('arrow')}</span>`;
+   }
+   a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const d=modal(item.submitted?'Xem lại đề':'Làm tiếp đề');d.innerHTML=`<p>${esc(title)}</p><div class="actions"><button type="button" class="btn outline" data-no>Hủy bỏ</button><button type="button" class="btn dark" data-yes>Đồng ý</button></div>`;d.querySelector('[data-no]').onclick=()=>dialog.close();d.querySelector('[data-yes]').onclick=()=>{if(owner===signature())location.assign(href);};};return a;
+ }
  async function loadHistory(){
-  queueMicrotask(resumeFollowup);
-  unmount();const owner=signature();
-  for(const status of ['pending','completed']){
-   const box=document.querySelector('#question-history-'+status);if(!box)continue;let cursor='',loading=false,ended=false;const seen=new Set();box.innerHTML='<div data-history-list></div><button type="button" class="btn outline" data-history-next>Đang tải…</button>';const list=box.querySelector('[data-history-list]'),next=box.querySelector('button');
-   function size(){const rows=[...list.children].slice(0,3);if(rows.length){const css=getComputedStyle(box),inset=['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'].reduce((n,k)=>n+(parseFloat(css[k])||0),0);box.style.maxHeight=Math.ceil(rows.at(-1).getBoundingClientRect().bottom-rows[0].getBoundingClientRect().top+inset)+'px';}}
-   async function more(){if(loading||ended||!box.isConnected||owner!==signature())return;loading=true;next.disabled=true;try{const r=await request('practice-history?status='+status+(cursor?'&cursor='+encodeURIComponent(cursor):''));if(!box.isConnected||owner!==signature())return;for(const item of r.items){const key=item.provider+':'+item.id;if(seen.has(key))continue;seen.add(key);const href=item.provider==='school'?'/de-theo-truong/#'+encodeURIComponent(item.id):(item.submitted?'/ket-qua-thi/':'/lam-de/')+'?id='+encodeURIComponent(item.id),a=document.createElement('a');a.className='practice-exam-card list-row';a.href=href;a.dataset.practiceConfirm=item.submitted?'review':'resume';a.dataset.examTitle=item.title;a.innerHTML=`<div><strong>${esc(item.title)}</strong><small>${item.submitted?esc(new Date(item.time).toLocaleString('vi-VN')):esc(`${item.answeredCount||0}/${item.totalQuestions||0} câu · Còn ${Math.floor(Math.max(0,item.remainingMs||0)/60000)}:${String(Math.floor(Math.max(0,item.remainingMs||0)/1000)%60).padStart(2,'0')}`)}</small></div>${item.submitted?`<strong class="practice-history-score ${item.perfect?'is-perfect':''}">${item.score===null?esc(item.aiStatus?.label||'Chưa có điểm'):esc(Number(item.score.toFixed(2)))}${item.score===null?'':'<small>/10</small>'}</strong>`:'<span aria-hidden="true">›</span>'}`;a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const d=modal(item.submitted?'Xem lại đề':'Làm tiếp đề');d.innerHTML=`<p>${esc(item.title)}</p><div class="actions"><button type="button" class="btn outline" data-no>Hủy bỏ</button><button type="button" class="btn dark" data-yes>Đồng ý</button></div>`;d.querySelector('[data-no]').onclick=()=>dialog.close();d.querySelector('[data-yes]').onclick=()=>{if(owner===signature())location.assign(href);};};list.append(a);}cursor=r.nextCursor;ended=!cursor;next.hidden=ended;next.textContent='Xem thêm';if(!list.children.length)list.innerHTML='<p>Chưa có đề trong danh sách này.</p>';size();}catch(error){next.textContent='Thử tải lại';next.hidden=false;}finally{loading=false;next.disabled=false;}}
-   next.onclick=()=>void more();box.onscroll=()=>{if(box.scrollTop+box.clientHeight>=box.scrollHeight-30)void more();};const observer=new ResizeObserver(size);observer.observe(list);historyObservers.push(observer);void more();
-  }
+   queueMicrotask(resumeFollowup);unmount();const owner=signature();
+   for(const status of ['pending','completed']){
+     const box=document.querySelector('#question-history-'+status);if(!box)continue;const completed=status==='completed',expand=document.querySelector(completed?'#practice-history-expand':'#practice-pending-expand');
+     let cursor='',loading=false,ended=false,expanded=false;const seen=new Set();
+     box.innerHTML='<div data-history-list></div><button type="button" class="btn outline" data-history-next>Đang tải…</button>';
+     const list=box.querySelector('[data-history-list]'),next=box.querySelector('[data-history-next]');
+     const valid=()=>box.isConnected&&owner===signature();
+     async function more(){
+       if(loading||ended||!valid())return;loading=true;next.disabled=true;if(expand)expand.disabled=true;
+       try{
+         const params=new URLSearchParams({status,limit:expanded?'12':'3'});if(completed)params.set('order','recent');if(cursor)params.set('cursor',cursor);
+         const result=await request('practice-history?'+params);if(!valid())return;
+         for(const item of result.items){const key=item.provider+':'+item.id;if(seen.has(key))continue;seen.add(key);list.append(historyCard(item,owner));}
+         cursor=result.nextCursor;ended=!cursor;
+         if(!list.children.length)list.innerHTML='<p>Chưa có đề trong danh sách này.</p>';
+         if(expand)expand.hidden=ended&&!expanded;next.hidden=ended||!expanded;next.textContent='Xem thêm';
+         if(!completed){const section=box.closest('#practice-pending');if(section)section.hidden=!seen.size;}
+       }catch(error){if(valid()){next.textContent='Thử tải lại';next.hidden=false;}}finally{loading=false;next.disabled=false;if(expand)expand.disabled=false;}
+     }
+     next.onclick=()=>void more();
+     if(expand)expand.onclick=()=>{
+       if(loading)return;
+       if(expanded){expanded=false;expand.setAttribute('aria-expanded','false');expand.childNodes[0].textContent='Xem tất cả ';list.replaceChildren();seen.clear();cursor='';ended=false;void more();return;}
+       expanded=true;expand.setAttribute('aria-expanded','true');expand.childNodes[0].textContent='Thu gọn ';void more();
+     };
+     void more();
+   }
  }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-question-action]');if(!b)return;const reference=JSON.parse(b.closest('[data-question-reference]').dataset.questionReference);void open(b.dataset.questionAction,reference);});
  addEventListener('family-profile-changed',()=>{dialog?.close();document.querySelector('#question-notice-bell')?.remove();unmount();});addEventListener('family-guest',()=>{dialog?.close();document.querySelector('#question-notice-bell')?.remove();unmount();});

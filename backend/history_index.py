@@ -185,24 +185,25 @@ def stale_attempts(db,sid):
       UNION SELECT provider,attempt_key FROM practice_history_index_v2
       WHERE student_id=?AND policy_due_at<=?''',(sid,sid,api.stamp()))]
 
-def page_rows(db,sid,done,cursor):
+def page_rows(db,sid,done,cursor,*,recent=False,limit=12):
     # Separate priority branches preserve the composite index's order and avoid
     # scanning skipped cursor pages through an OR predicate.
     result=[];priorities=(0,1)if done else(0,)
     for priority in priorities:
-        if cursor and priority<cursor[0]:continue
+        if cursor and not recent and priority<cursor[0]:continue
         condition='';args=[sid,int(done),priority]
-        if cursor and priority==cursor[0]:
+        if cursor and (recent or priority==cursor[0]):
             condition=' AND(sort_time,provider,tie)<(?,?,?)';args.extend(cursor[1:])
-        args.append(13-len(result))
+        args.append(limit+1 if recent else limit+1-len(result))
         result.extend(dict(r)for r in db.execute('''SELECT display_exam_id id,provider,title,
           CASE WHEN provider='main'THEN CAST(attempt_key AS INTEGER)ELSE attempt_key END attemptId,
           submitted_at submittedAt,started_at startedAt,score,sort_time time,tie,source_revision revision,
           priority perfect,priority,completed submitted FROM practice_history_index_v2
           WHERE student_id=?AND completed=?AND priority=?'''+condition+' ORDER BY sort_time DESC,provider DESC,tie DESC LIMIT ?',args))
-        if len(result)==13:break
+        if not recent and len(result)==limit+1:break
+    if recent:result.sort(key=lambda row:(row['time'],row['provider'],row['tie']),reverse=True)
     for r in result:r['perfect']=bool(r['perfect']);r['submitted']=bool(r['submitted'])
-    return result[:12],len(result)>12
+    return result[:limit],len(result)>limit
 
 def start_worker(path,*,frozen=lambda:False):
     from .background_workers import selected, start_history

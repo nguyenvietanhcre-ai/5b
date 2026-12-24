@@ -198,6 +198,8 @@ def initialize_catalog(path):
         for name in MASCOT_NAMES.values():
             db.execute('INSERT OR IGNORE INTO mascots(name) VALUES (?)', (name,))
         db.executemany('INSERT OR IGNORE INTO mascot_levels(level,min_xp) VALUES (?,?)', [(n,(n-1)*20) for n in range(1,16)])
+        from .signup_trial_pool import install
+        install(db)
 
 
 def seed_catalog(path):
@@ -484,6 +486,8 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
     submitted = attempt['status'] == 'submitted'
     from .practice_ai import wallet_eligible
     ai_eligible=wallet_eligible(db,'main',attempt['id'],attempt['student_id'])
+    from .practice_ai import member_eligible
+    writing_available=ai_eligible and (submitted or member_eligible(db,attempt['student_id']))
     explanations={str(r['position']):r['explanation'] for r in db.execute('SELECT position,explanation FROM practice_essay_drafts WHERE attempt_id=?',(attempt['id'],))} if ai_eligible else {}
     from .wallet_essay_uploads import metadata as essay_files
     attached_files=essay_files(db,attempt['id']) if ai_eligible else []
@@ -502,6 +506,7 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
     answers = {str(r['position']):r['answer'] for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?', (attempt['id'],))}
     pins={r['position']:r for r in db.execute('SELECT * FROM practice_exam_items WHERE exam_id=?',(attempt['exam_id'],))} if schema_probe(db,'practice_exam_items','table').fetchone() else {}
     questions = []
+    writing_policy=bool(submitted and schema_probe(db,'main_submission_policy_v1','table').fetchone()and db.execute('SELECT 1 FROM main_submission_policy_v1 WHERE attempt_id=?',(attempt['id'],)).fetchone())
     awarded_points=dict(db.execute('SELECT position,awarded_points FROM exam_answers WHERE attempt_id=?',(attempt['id'],))) if submitted else {}
     item_rows=db.execute('SELECT i.position,i.max_points AS item_max_points,i.options_json AS exam_options_json,v.*,q.question_code,t.title topic_title FROM exam_items i '
                           'JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id '
@@ -528,7 +533,8 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
         from .practice_assessment import main_rule,metadata
         item_mode=main_rule(rule,item_mode)
         question['responseMode']=item_mode
-        question['isEssay']=ai_eligible and item_mode=='essay'
+        question['isEssay']=writing_available and item_mode=='essay'
+        if question['isEssay']and(not submitted or writing_policy):question['writingOnly']=True
         question['hasFinalAnswer']=__import__('backend.practice_assessment',fromlist=['has_final_answer']).has_final_answer(rule)
         if ai_eligible:question['attachments']=[f for f in attached_files if f['position']==row['position']]
         question['assessment']={'maxPoints':str(rule.get('maxPoints',row['item_max_points'])),'version':'practice-essay-20261210-v1'}
@@ -572,6 +578,9 @@ def exam_view(db, attempt, summary=False, *, annotations=None):
         if attempt['grade_level'] in (1,2):
             visual=visuals.get('version:'+str(row['id']))
             if visual:question['visual']={**json.loads(visual),'examId':attempt['exam_id'],'position':row['position']}
+        if submitted and question.get('writingOnly'):
+            question['correct']=False if not explanations.get(str(row['position']),'').strip()and not question.get('attachments')else None
+            question['earnedPoints']='0'
         questions.append(question)
     assets = [dict(r) for r in db.execute('SELECT DISTINCT m.* FROM media_assets m JOIN question_assets a ON a.asset_id=m.id '
                                          'JOIN exam_items i ON i.question_version_id=a.question_version_id WHERE i.exam_id=?', (attempt['exam_id'],))]
@@ -618,6 +627,9 @@ def submit(db, attempt):
     finish(db,'main',attempt['exam_id'])
     from .practice_ai import wallet_eligible
     weighted=wallet_eligible(db,'main',attempt['id'],attempt['student_id'])
+    from .practice_ai import member_eligible
+    writing_only=weighted and member_eligible(db,attempt['student_id'])
+    if writing_only:db.execute('INSERT OR IGNORE INTO main_submission_policy_v1 VALUES(?,?)',(attempt['id'],stamp()))
     earned = 0;total = 0
     # Pins belong to the whole immutable exam, not a separate schema/read lookup
     # for every question. Answers and clock still come from this writer snapshot.
@@ -642,6 +654,7 @@ def submit(db, attempt):
             from .cdnc_answers import score_ratio
             ratio=score_ratio(answer,rule)
             if weighted:maximum=float(points(row['max_points'])or row['max_points'])
+        if writing_only and mode=='essay':correct=0;ratio=None
         award=maximum*(float(ratio) if ratio is not None else correct)
         total+=maximum;earned+=award
         answer_rows.append((attempt['id'],attempt['exam_id'],row['position'],packed({'answer':answer}),award))
@@ -864,10 +877,10 @@ def vietnam_activity(rows):
 
 def plan_view(db,session):
     from .learning_update import membership
-    from .signup_trials import snapshot as trial
+    from .signup_trials import snapshot as trial,benefit_snapshot
     account=db.execute('SELECT id,login_identifier,vip_expires_at,vip_plus_expires_at FROM accounts WHERE id=?',(session['account_id'],)).fetchone()
     result=identity_view(db,session)
-    result['account'].update(membership=membership(db,session),vipExpiresAt=account['vip_expires_at'],vipPlusExpiresAt=account['vip_plus_expires_at'],signupTrial=trial(db,session['student_id']))
+    result['account'].update(membership=membership(db,session),vipExpiresAt=account['vip_expires_at'],vipPlusExpiresAt=account['vip_plus_expires_at'],signupTrial=trial(db,session['student_id']),signupBenefit=benefit_snapshot(db,session['student_id']))
     return result
 
 
@@ -886,7 +899,7 @@ def identity_view(db, session):
     from .family_accounts import learning_payload
     return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'name':safe_nickname(profile['full_name']),
             'account':{'id':session['account_id'],'login':profile['login_identifier']},'partial':True,
-            'state':{'birthYear':session['birth_year'],'completed':completed,
+            'state':{'birthYear':session['public_birth_year'] if 'public_birth_year' in session.keys() else session['birth_year'],'completed':completed,
                      'mascot':mascot_code(companion['name'] if companion else None),
                      'points':companion['xp'] if companion else 0,
                      'theme':theme if theme in LEARNING_THEMES else DEFAULT_THEME}})
@@ -913,7 +926,7 @@ def published_lessons(db,grade):
 
 
 def state_view(db, session, review=False, read_only=False, personal_provider=None, practice_only=False, exam_summaries=False, page_view=None):
-    from .signup_trials import snapshot as signup_trial_snapshot
+    from .signup_trials import snapshot as signup_trial_snapshot,benefit_snapshot
     from .family_features import companion_remaining
     from .mascot_unlocks import owned as owned_mascots
     from .boss_events import badges as boss_badges
@@ -958,7 +971,12 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
             if summaries:summaries.history=ai_history
         exams[str(row['exam_id'])] = exam_list_item(db,row,clocks.get(str(row['exam_id'])),ai_history.get(str(row['exam_id']))) if practice_only or exam_summaries else summaries.view(row)if row['status']=='submitted'and row['exam_id']in summaries.lineage else exam_view(db,row,summary=True)
     active = next((eid for eid,exam in exams.items() if not exam.get('submittedAt')),'')
-    companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?',(sid,)).fetchone()
+    if page_view=='study' and isinstance(session,dict) and 'mascot_name' in session:
+        # Family identity already joins the selected child's avatar for the
+        # footer. The lesson library needs no separate companion query.
+        companion={'name':session['mascot_name'],'xp':session['mascot_xp'] or 0}
+    else:
+        companion = db.execute('SELECT c.xp,m.name FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE student_id=?',(sid,)).fetchone()
     preferences = db.execute('SELECT * FROM learning_preferences WHERE student_id=?',(sid,)).fetchone()
     from .public_article_progress import merge
     if page_view in(None,'dashboard','study'):merge(completed,preferences)
@@ -987,13 +1005,13 @@ def state_view(db, session, review=False, read_only=False, personal_provider=Non
     unlocked=owned_mascots(db,sid)if page_view in(None,'profile')else[]
     badges=boss_badges(db,sid)if page_view in(None,'profile')else[]
     return learning_payload(session, {'authenticated':True,'csrf':session['csrf_token'],'features':settings(db),'arenaDiscipline':arena_discipline(db,sid)if page_view in(None,'arena','battle-result')else None,'name':safe_nickname(db.execute('SELECT full_name FROM students WHERE id=?',(sid,)).fetchone()[0]),
-            'account':{'id':aid,'login':current['login_identifier'],'membership':membership,'signupTrial':signup_trial_snapshot(db,sid),'vipExpiresAt':current['vip_expires_at'],'vipPlusExpiresAt':current['vip_plus_expires_at'],'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges,
+            'account':{'id':aid,'login':current['login_identifier'],'membership':membership,'signupTrial':signup_trial_snapshot(db,sid),'signupBenefit':benefit_snapshot(db,sid),'vipExpiresAt':current['vip_expires_at'],'vipPlusExpiresAt':current['vip_plus_expires_at'],'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges,
                        'notifications':notification_page['rows'],'notificationUnreadCount':notification_page['unreadCount'],
                        'notificationTotal':notification_page['total'],'classes':classes if internal else [],'usage':usage(db,session)if page_view in(None,'dashboard','arena')else{},
                        'classroomUnread':unread_summary(db,session)if membership=='SVip'else{'total':0,'assignments':0,'fees':0,'classes':{}}},
             'personalSummary': personal_summary(db,session,personal_provider,grade=grade,include_games=False) if page_view=='profile' else personal_summary(db,session,personal_provider,grade=grade) if not practice_only and page_view in (None,'dashboard') else None,
             'questionBankReady': None if page_view not in (None,'dashboard') else bool(db.execute("SELECT 1 FROM questions q JOIN question_versions v ON v.question_id=q.id JOIN topics t ON t.id=q.topic_id WHERE q.grade_id=? AND v.status='published' AND t.client_key IS NOT NULL LIMIT 1", (grade,)).fetchone()),
-            'lessons':lessons,'state':{'birthYear':session['birth_year'],'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges,
+            'lessons':lessons,'state':{'birthYear':session['public_birth_year'] if 'public_birth_year' in session.keys() else session['birth_year'],'companionChangesRemaining':remaining,'unlockedMascots':unlocked,'bossBadges':badges,
             'grade':grade,'week':academic()[1],
             'mascot':mascot_code(companion['name'] if companion else None),'points':companion['xp'] if companion else 0,
             'theme':theme if theme in LEARNING_THEMES else DEFAULT_THEME,
@@ -1518,6 +1536,9 @@ def read_needs_maintenance(handler, path):
 
 
 def dispatch(handler, method, path, body=None):
+    if path.endswith('/scratch/beacon'):
+        from .draft_beacon import normalize
+        path,body=normalize(handler,method,path,body)
     if path.startswith('/api/v1/free-sgk/'):
         from .sgk_free_bank import dispatch as sgk_dispatch
         return sgk_dispatch(handler,method,path,body)
@@ -1698,7 +1719,7 @@ def dispatch(handler, method, path, body=None):
         if method=='GET' and path=='/api/v1/practice-history':
             from .practice_history import page as history_page
             query=parse_qs(urlsplit(handler.path).query)
-            return history_page(db,session,query.get('status',['completed'])[0],query.get('cursor',[''])[0]),200
+            return history_page(db,session,query.get('status',['completed'])[0],query.get('cursor',[''])[0],order=query.get('order',['priority'])[0],limit=query.get('limit',[12])[0]),200
         if path=='/api/v1/session' and method=='GET' and parse_qs(urlsplit(handler.path).query).get('view')==['plans']:return plan_view(db,session),200
         if path == '/api/v1/learning-journey' or path.startswith('/api/v1/learning-journey/'):
             from .learning_journey import learner
@@ -1985,14 +2006,8 @@ def dispatch(handler, method, path, body=None):
         elif method=='POST' and path=='/api/v1/arena':
             return arena_request(handler,db,session,body),200
         elif method=='POST' and path=='/api/v1/heartbeat':
-            latest=db.execute('SELECT * FROM online_intervals WHERE student_id=? ORDER BY id DESC LIMIT 1',(session['student_id'],)).fetchone()
-            current=stamp()
-            if latest and latest['ended_at'] is None and latest['last_seen_at']>=stamp(now()-timedelta(seconds=75)):
-                db.execute('UPDATE online_intervals SET last_seen_at=? WHERE id=?',(current,latest['id']))
-            else:
-                if latest and latest['ended_at'] is None:
-                    db.execute('UPDATE online_intervals SET ended_at=last_seen_at WHERE id=?',(latest['id'],))
-                db.execute('INSERT INTO online_intervals(student_id,started_at,last_seen_at) VALUES (?,?,?)',(session['student_id'],current,current))
+            from .presence import touch
+            touch(db,session)
             return {'status':'saved'},200
         elif method=='POST' and re.fullmatch(r'/api/v1/notifications/\d+/read',path):
             from .notifications import read_notice

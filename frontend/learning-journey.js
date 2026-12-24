@@ -165,7 +165,7 @@
   queue=queue.catch(()=>{}).then(async()=>{if(attempt!==current)return;const result=await api('/attempts/'+current.id+'/save',{revision:current.revision,answers});if(attempt!==current)return;current.revision=result.attempt.revision;dirty=JSON.stringify(current.answers)!==signature;document.querySelector('#journey-save-state').textContent=dirty?'Đang lưu thay đổi…':'Đã lưu';});
   queue.catch(e=>{const s=document.querySelector('#journey-save-state');if(s){s.textContent='Chưa lưu: '+e.message;s.classList.add('error');}});return queue;
  }
- function changeAnswer(value){attempt.answers[String(index)]=value;dirty=true;document.querySelector('#journey-save-state').textContent='Đang lưu…';clearTimeout(saveTimer);saveTimer=setTimeout(saveDraft,600);}
+ function changeAnswer(value){attempt.answers[String(index)]=value;dirty=true;document.querySelector('#journey-save-state').textContent='Đang lưu…';clearTimeout(saveTimer);saveTimer=setTimeout(saveDraft,10000);}
  function renderAttempt(){
   resetTimer();const host=content(),a=attempt,q=a.questions[index];host.replaceChildren();const back=btn('← Danh sách kiểm tra',async()=>{await saveDraft();location.hash='';await studentHome();},true);host.append(back,node('h2',a.title),node('p',a.first?'Lần làm đầu — không mở gợi ý hoặc đồ dùng hỗ trợ.':'Ôn lại — không tham gia bảng xếp hạng.','journey-meta'));
   const msg=status();host.append(msg);
@@ -254,14 +254,14 @@
   const full=requireRows||location.pathname==='/tai-khoan/'||Boolean(document.querySelector('[data-journey-personal]'));
   const identity=noticeIdentity();if(!identity){paintNoticeBadges();return null;}
   if(noticePending){const data=await noticePending;return full&&!data?.rows?loadNotices(force,true):data;}
-  if(!force&&noticeCache&&sameNoticeOwner(noticeCache)&&(!full||noticeCache.data.rows)&&Date.now()-noticeCache.at<30000){paintPersonalNotices();return noticeCache.data;}
-  if(!force&&Date.now()-lastNoticeTry<5000&&(!full||noticeCache?.data.rows))return null;lastNoticeTry=Date.now();
-  const pending=(async()=>{try{const data=await PlatformAPI.request(full?'learning-journey/notifications':'learning-journey/notification-count',undefined,{owner:identity.owner,expectedFamilyContext:identity.context});if(!sameNoticeOwner(identity))return null;noticeCache={...identity,data,at:Date.now()};paintPersonalNotices();return data;}catch(e){if(sameNoticeOwner(identity))for(const host of document.querySelectorAll('[data-journey-feed]')){host.replaceChildren(node('p','Chưa tải được thông báo. Con vẫn có thể mở danh sách kiểm tra.','j-subtitle'));}}finally{if(noticePending===pending)noticePending=null;}})();noticePending=pending;return pending;
+  if(!force&&noticeCache&&sameNoticeOwner(noticeCache)&&(!full||noticeCache.data.rows)&&Date.now()-noticeCache.at<300000){paintPersonalNotices();return noticeCache.data;}
+  if(Date.now()-lastNoticeTry<1000&&(!full||noticeCache?.data.rows))return null;lastNoticeTry=Date.now();
+  const pending=(async()=>{try{const read=()=>PlatformAPI.request(full?'learning-journey/notifications':'learning-journey/notification-count',undefined,{owner:identity.owner,expectedFamilyContext:identity.context});const data=full?await read():await(global.BackgroundWork?.readCount('journey',read,{force})||read());if(!data)return null;if(!sameNoticeOwner(identity))return null;noticeCache={...identity,data,at:Date.now()};paintPersonalNotices();return data;}catch(e){if(sameNoticeOwner(identity))for(const host of document.querySelectorAll('[data-journey-feed]')){host.replaceChildren(node('p','Chưa tải được thông báo. Con vẫn có thể mở danh sách kiểm tra.','j-subtitle'));}}finally{if(noticePending===pending)noticePending=null;}})();noticePending=pending;return pending;
  }
  async function readNoticeRows(rows){
   if(!rows.length)return;const identity=noticeIdentity();if(!identity)throw Error('Hồ sơ học sinh vừa thay đổi.');
   const data=await PlatformAPI.request('learning-journey/notifications/read',{keys:rows.map(r=>r.key)},{owner:identity.owner,expectedFamilyContext:identity.context});
-  if(!sameNoticeOwner(identity))throw Error('Hồ sơ học sinh vừa thay đổi.');noticeCache={...identity,data,at:Date.now()};paintPersonalNotices();
+  if(!sameNoticeOwner(identity))throw Error('Hồ sơ học sinh vừa thay đổi.');noticeCache={...identity,data,at:Date.now()};global.BackgroundWork?.publish('journey',data);paintPersonalNotices();
  }
  async function acknowledgeNotice(kind,id){const data=await loadNotices(false,true);if(!data)return;const rows=data.rows.filter(r=>r.unread&&(kind==='result'?r.attemptId===id:r.eventId===id));await readNoticeRows(rows);}
  function paintPersonalNotices(){
@@ -278,8 +278,10 @@
  }
  for(const event of ['family-access-invalidated','family-profile-changed','family-guest'])addEventListener(event,clearNoticeCache);
  addEventListener('family-state-updated',()=>{if(noticeCache&&!sameNoticeOwner(noticeCache))clearNoticeCache();loadNotices();});
- addEventListener('focus',()=>loadNotices(true));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadNotices(true);});
- setInterval(()=>{if(document.visibilityState==='visible')loadNotices(true);},60000);
+ addEventListener('focus',()=>loadNotices());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadNotices();});
+ addEventListener('5bmath-count-shared',event=>{const identity=noticeIdentity();if(event.detail?.scope!=='journey'||!identity)return;noticeCache={...identity,data:event.detail.value,at:Date.now()};paintNoticeBadges();});
+ addEventListener('5bmath-count-invalidated',event=>{if(event.detail?.scope==='journey'){noticeCache=null;lastNoticeTry=0;loadNotices(true);}});
+ setInterval(()=>{if(document.visibilityState==='visible')loadNotices();},300000);
 
  async function boot(){
   if(document.querySelector('#journey-student')){try{await global.FamilyProfiles?.init();const s=await PlatformAPI.request('session?view=identity');if(!s.authenticated)throw Error('Em hãy đăng nhập và chọn hồ sơ học sinh.');if(PlatformAPI.familyState?.activeProfile?.type==='parent')throw Error('Chọn hồ sơ học sinh để mở kiểm tra trong mục Cá nhân.');const route=async()=>{const id=new URLSearchParams(location.hash.slice(1)).get('attempt');try{if(id&&/^[a-f0-9]{32}$/.test(id))await openAttempt(id);else{await studentHome();const eventId=new URLSearchParams(location.hash.slice(1)).get('event');if(eventId)document.getElementById('journey-event-'+eventId)?.scrollIntoView({block:'start'});}}catch(e){content().replaceChildren(node('p',e.message,'journey-status error'),link('Mở gia đình','/gia-dinh/'));}};addEventListener('hashchange',route);await route();}catch(e){content().replaceChildren(node('p',e.message,'journey-status error'),link('Mở gia đình','/gia-dinh/'));}}

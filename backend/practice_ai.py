@@ -128,7 +128,8 @@ def enqueue(db,kind,attempt,sid,questions,answers,files=None):
   answer=answers[pos]if isinstance(answers,list)else answers.get(str(q['id']),'')
   try:values=json.loads(answer)
   except(ValueError,TypeError):values=None
-  if isinstance(values,dict):answer='\n'.join(str(k)+': '+str(v)for k,v in values.items()if str(v).strip())
+  if q.get('writingOnly')and kind=='school':answer=assessment.presentation_text(q,answer)
+  elif isinstance(values,dict):answer='\n'.join(str(k)+': '+str(v)for k,v in values.items()if str(v).strip())
   images=[f['id']for f in files or [] if f['position']==pos]
   snapshot={'question':q,'assessment':q.get('assessment',assessment.metadata(q)),'files':images,'rubric':assessment.rubric(q)}
   stamp=api.stamp();identity=secrets.token_hex(16)
@@ -144,11 +145,11 @@ def school_enqueue(db,row):
  if not eligible(db,'school',row['id'],row['student_id']):return
  if not member_eligible(db,row['student_id']):return
  from .school_essay_uploads import metadata
- p=assessment.school_paper(json.loads(row['snapshot']));answers=json.loads(row['answers']);files=metadata(db,row['id'])
+ p=assessment.school_paper(assessment.school_submission_policy(db,row));answers=json.loads(row['answers']);files=metadata(db,row['id'])
  for index,q in enumerate(p['questions']):
   if q.get('responseMode')!='essay':continue
   correct,text=assessment.school_answer_state(q,answers[index])
-  if not has_work(answers[index]) and not text and not any(f['position']==index for f in files):q['responseMode']='typed'
+  if not (text if q.get('writingOnly')else has_work(answers[index])) and not any(f['position']==index for f in files):q['responseMode']='typed'
  # Source parts such as “the rule above” need their pinned sibling context.
  originals=[(q.get('id'),q.get('source',{}).get('excerptGroup'),q['problem'])for q in p['questions']]
  for q in p['questions']:
@@ -185,15 +186,17 @@ def main_enqueue(db,attempt):
  # Private source images/references are needed only when a pupil supplied
  # an explanation or an active attachment for the essay grading path.
  answers={str(r['position']):r['answer']for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?',(attempt['id'],))}
- if not files and not any(text.strip()for text in explanations.values()) and not any(str(value).strip()for value in answers.values()):return
+ if not files and not any(text.strip()for text in explanations.values()):return
  qs=main_questions(db,attempt)
  if not any(q['responseMode']=='essay'for q in qs):return
  for index,q in enumerate(qs):
   if q['responseMode']!='essay':continue
   answer=answers.get(q['id'],'');text=explanations.get(q['id'],'').strip();has_files=any(f['position']==index for f in files)
-  if not str(answer).strip() and not text and not has_files:
+  if not text and not has_files:
    q['responseMode']='typed';continue
-  answers[q['id']]=('Đáp số: '+answer+'\n'if assessment.has_final_answer(q['gradingRule'])else'')+'Trình bày cách giải:\n'+text
+  q['writingOnly']=True
+  # Main answers use a separate explanation column, already plain reasoning.
+  answers[q['id']]=text
  enqueue(db,'main',attempt['id'],attempt['student_id'],qs,answers,files)
 
 def attach(db,kind,attempt,result,student_id=None):
@@ -202,7 +205,7 @@ def attach(db,kind,attempt,result,student_id=None):
   # Read-only recovery hint: only the authenticated POST below can enqueue.
   if kind=='school'and student_id is not None and member_eligible(db,student_id)and eligible(db,kind,attempt,student_id):
    answers=result.get('answers',[])
-   work=any(q.get('responseMode')=='essay'and (has_work(answers[i])or q.get('attachments'))for i,q in enumerate(result.get('questions',[])))
+   work=any(q.get('responseMode')=='essay'and ((assessment.presentation_text(q,answers[i])if q.get('writingOnly')else has_work(answers[i]))or q.get('attachments'))for i,q in enumerate(result.get('questions',[])))
    if work:result['aiAssessment']={'state':'preparing','label':'Đang chuẩn bị chấm','jobs':[],'preparePath':'practice-ai/school/'+str(attempt)+'/prepare','weightStatus':'unverified'}
   return result
  if not eligible(db,kind,attempt,row['student_id']):return result

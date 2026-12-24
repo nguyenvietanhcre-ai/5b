@@ -66,6 +66,10 @@ def coverage(db,school,student_id=None,*,infos=None):
     return {'id':SLUGS[code],'code':code,'name':bp['school_name'],'ready':selected is not None,'totalQuestions':bp['total_questions'],'duration':bp['duration_minutes'],'missingPositions':[p for p,ids in pool.items()if not ids],'blueprintHash':digest,'candidates':pool}
 
 def status(db,student_id):
+    from . import signup_trials,signup_trial_pool
+    if signup_trial_pool.is_fixed(signup_trials.current(db,student_id)):
+        values=signup_trial_pool.inventory(db,student_id,5)
+        return {'schools':values['schools'],'questionCount':0}
     keys=('id','code','name','ready','totalQuestions','duration')
     schools=[];infos=candidate_infos(db,student_id)
     from .practice_schools import SCHOOLS,project
@@ -104,7 +108,15 @@ def build(db,school,student_id):
     from . import cdnc_assembly,cdnc_semantics
     infos=candidate_infos(db,student_id)
     usage={r[0]+'|'+r[1]+'|'+r[2]:r[3]for r in db.execute("SELECT c.question_type,c.practice_level,c.sub_topic_code,count(*) FROM school_exam_attempts a,json_each(a.snapshot,'$.questions') j JOIN cdnc_question_versions_v1 c ON c.version_id=json_extract(j.value,'$.sourceVersionId') WHERE a.id IN(SELECT id FROM school_exam_attempts WHERE student_id=?AND json_extract(snapshot,'$.blueprint.school_code')=? ORDER BY created_at DESC,id DESC LIMIT 10) GROUP BY c.question_type,c.practice_level,c.sub_topic_code",(student_id,code))}
-    selected,assembly=cdnc_assembly.allocate(bp,infos,cdnc_semantics.records(db),usage=usage)
+    from . import signup_trials,signup_trial_pool
+    trial=signup_trials.current(db,student_id)
+    if signup_trial_pool.is_fixed(trial):
+        vids=signup_trial_pool.school_selection(db,code)
+        from .learning_identity import fresh_versions
+        if len(fresh_versions(db,student_id,vids,allow_signup_trial=True))!=len(vids):raise api.APIError('Bộ đề dùng thử đã được cấp trước đó. Em có thể mở lại trong lịch sử.',409)
+        if len(vids)!=len(bp['slots']):raise api.APIError('Bộ dùng thử không khớp ma trận trường. Chưa trừ lượt.',409)
+        selected={s['pos']:vid for s,vid in zip(bp['slots'],vids)};assembly={'mode':'fixed-signup-trial','revision':signup_trial_pool.revision()}
+    else:selected,assembly=cdnc_assembly.allocate(bp,infos,cdnc_semantics.records(db),usage=usage)
     if selected is None:raise api.APIError('Chưa đủ câu phù hợp để tạo trọn đề của trường này. Chưa trừ lượt; em có thể chọn nội dung luyện tập khác.',409)
     rules={x['rule_id']:x for x in rubric['scoring_rules']};questions=[]
     for slot in bp['slots']:
@@ -128,7 +140,12 @@ def start(db,session,body):
     from .practice_schools import require
     require(code)
     from .signup_trials import current
-    if current(db,sid):raise api.APIError('Đề dùng lượt tặng cần lấy từ kho dùng thử riêng. Em hãy mở mục Luyện tập.',403)
+    trial=current(db,sid)
+    from .signup_trial_pool import is_fixed
+    if trial and not is_fixed(trial):raise api.APIError('Đề dùng lượt tặng cần lấy từ kho dùng thử riêng. Em hãy mở mục Luyện tập.',403)
+    if trial:
+        from .signup_trials import check
+        check(db,sid,'exam_school',1)
     from .learning_update import membership
     if membership(db,session)=='Free':raise api.APIError('Đề C2 CLC dành cho gói VIP trở lên.',403)
     if db.execute('SELECT count(*)FROM school_exam_attempts WHERE student_id=?AND created_at>?',(sid,api.stamp(api.now()-timedelta(hours=1)))).fetchone()[0]>=20:raise api.APIError('Em hãy tiếp tục đề đang làm.',429)
@@ -136,10 +153,13 @@ def start(db,session,body):
     check_confirmation(db,session,'school-exams/bank-start',body,confirmation)
     p=build(db,code,sid)
     from .member_exports import debit
-    debit(db,sid,'exam_school','school:'+key,1)
+    if not trial:debit(db,sid,'exam_school','school:'+key,1)
     identity=secrets.token_hex(16);now=api.now();due=api.stamp(now+timedelta(minutes=p['duration']))
     db.execute('INSERT INTO school_exam_attempts(id,student_id,request_key,paper_id,snapshot,answers,created_at,due_at)VALUES(?,?,?,?,?,?,?,?)',(identity,sid,key,p['id'],api.packed(p),api.packed(['']*len(p['questions'])),api.stamp(now),due))
     from .practice_sessions import register
     register(db,'school',identity,sid,due,p['duration']*60000)
     db.execute('INSERT INTO school_exam_requests VALUES(?,?,?)',(sid,key,identity))
+    if trial:
+        from .signup_trials import issue_school
+        issue_school(db,sid,key,identity)
     return {'exam':visible(owned(db,sid,identity),db)}

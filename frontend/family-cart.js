@@ -164,7 +164,7 @@
         const available=cart.items.every(availableItem);
         const detail=pendingOrder?'Xử lý đơn đang chờ trước khi tạo đơn mới.':available?'Thanh toán một lần cho '+cart.items.length+' khoản.':'Xử lý các khoản chưa thể thanh toán để tiếp tục.';
         const checkout=pendingOrder||!available?'':'<button type="button" data-cart-action="preview">Thanh toán</button>';
-        return `${pending}<div class="family-cart-columns"><section aria-label="Các khoản trong giỏ"><div class="family-cart-section-heading"><h3>Các khoản trong giỏ <span>${cart.items.length}</span></h3>${add}</div>${lines(cart.items,{editable:true})}</section>${summary(cart.total,detail,checkout,true)}</div>`;
+        return `${pending}<div class="family-cart-columns"><section aria-label="Các khoản trong giỏ"><div class="family-cart-section-heading"><h3>Các khoản trong giỏ <span>${cart.items.length}</span></h3>${add}</div>${lines(cart.items,{editable:true})}</section>${summary(cart.total,detail,checkout,false)}</div>`;
     }
     function purchaserForm(context){
         const {name,contact,relationship,representativeDeclared,accepted}=context.buyer;
@@ -311,7 +311,7 @@
     function schedule(context){
         clearTimeout(context.timer);
         if(active(context)&&!document.hidden&&context.stage==='order'&&context.order&&['pending','processing','review'].includes(orderState(context.order))){
-            context.timer=setTimeout(()=>checkOrder(context),8000);
+            context.timer=setTimeout(()=>checkOrder(context),Math.min(60000,15000*Math.max(1,context.pollFailures||1)));
         }
     }
     async function loadCart(context){
@@ -622,7 +622,7 @@
     function mountPurchasedExams(host,purchases,onOpen){
         if(!host?.isConnected)return;
         const orders=(purchases||[]).filter(item=>item.status==='paid'&&validId(item.id));
-        if(!orders.length)return;
+        if(!orders.length){host.hidden=true;return;}
         const owner=PlatformAPI.snapshot.account?.id;
         host.innerHTML=`<h2>Bộ đề đã mua</h2><div class="family-cart-options">${orders.map(order=>`<article class="family-cart-option"><h3>${escape(order.exam_title)}</h3><button class="btn outline" type="button" data-start-bought-exam="${Number(order.id)}">Mở đề đã mua</button></article>`).join('')}</div><p role="alert" data-bought-exam-error></p>`;
         host.hidden=false;

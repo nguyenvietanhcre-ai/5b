@@ -3,7 +3,7 @@
 window.BunnyLessonPlayer = (() => {
     const origin = 'https://player.mediadelivery.net';
     const embedPath = /^\/embed\/[1-9]\d*\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-    const saveEvery = 8000;
+    const saveEvery = 30000;
     const profileEvents = ['family-state-updated', 'family-profile-changed',
         'family-access-invalidated', 'family-privilege-expired', 'family-guest'];
 

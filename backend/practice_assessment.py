@@ -1,6 +1,6 @@
 """Server-owned assessment metadata; unknown source weights stay unknown."""
 import json,re
-from decimal import Decimal,InvalidOperation
+from decimal import Decimal,InvalidOperation,ROUND_HALF_UP
 from functools import lru_cache
 from pathlib import Path
 
@@ -59,20 +59,30 @@ def earned(maximum,score):
  if maximum is None or not s.is_finite() or not 0<=s<=10:return None
  return str(maximum*s/Decimal(10))
 
-def school_question(question):
+def school_submission_policy(db,row):
+ p=json.loads(row['snapshot'])
+ if db is not None:
+  from .schema_capabilities import schema_probe
+  if schema_probe(db,'school_submission_policy_v1','table').fetchone():
+   saved=db.execute('SELECT writing_only,source_choices FROM school_submission_policy_v1 WHERE attempt_id=?',(row['id'],)).fetchone()
+   if saved:p={**p,'aiWritingOnly':bool(saved[0]),'choicePresentation':bool(saved[1])}
+ return p
+
+def school_question(question,*,writing_only=False):
  import copy
  q=copy.deepcopy(question);meta=metadata(q);q['assessment']=meta
  if meta['classification']=='essay' or q.get('requiresExplanation'):
-  q.update(responseMode='essay',requiresExplanation=True)
+  q.update(responseMode='essay',requiresExplanation=True,writingOnly=writing_only)
   q['grading']={**q.get('grading',{}),'mode':'manual'}
   if q.get('answerFields')is not None and not any(f['kind']=='explanation'for f in q['answerFields']):
    q['answerFields'].append({'id':'explanation','label':'Trình bày cách giải','kind':'explanation','unit':'','auto':False,'expected':''})
   q['answerInstruction']='Em trình bày các bước giải bằng chữ hoặc tải ảnh bài làm; AI chỉ chấm phần tự luận sau khi nộp.'
  return q
 
-def school_paper(paper):
+def school_paper(paper,*,writing_only=None):
  from .matrix_scoring import apply
- return apply({**paper,'questions':[school_question(q)for q in paper['questions']]})
+ if writing_only is None:writing_only=bool(paper.get('aiWritingOnly'))
+ return apply({**paper,'questions':[school_question(q,writing_only=writing_only)for q in paper['questions']]})
 
 
 def free_school_paper(paper):
@@ -102,7 +112,35 @@ def answer_correct(rule,value):
  from .answers import matches
  return has_final_answer(rule) and matches(value,rule)
 
+def presentation_text(question,answer):
+ """Extract student reasoning only; a hidden final answer never becomes evidence."""
+ try:value=json.loads(answer)
+ except(ValueError,TypeError):value=None
+ if isinstance(value,dict):
+  ids={f['id']for f in question.get('answerFields',[])if f.get('kind')=='explanation'}or {'explanation'}
+  return '\n'.join(v for k,v in value.items()if k in ids and isinstance(v,str)).strip()
+ if question.get('answerFields')is not None or question.get('nativeGroups'):return ''
+ return str(answer or '').strip()
+
+def display_points(value):
+ try:
+  number=Decimal(str(value))
+  if not number.is_finite():return '…'
+  return format(number.quantize(Decimal('.01'),rounding=ROUND_HALF_UP),'f').rstrip('0').rstrip('.')if number else '0'
+ except(InvalidOperation,ValueError,TypeError):return '…'
+
+def point_label(value):
+ # Matrix balancing keeps six decimals. Display recurring simple weights as
+ # fractions, so three equal questions visibly add up to exactly one point.
+ from fractions import Fraction
+ try:
+  x=Decimal(str(value));f=Fraction(x).limit_denominator(12)
+  if x.is_finite()and abs(Decimal(f.numerator)/Decimal(f.denominator)-x)<=Decimal('.000002')and f.denominator not in (1,2,4,5,10):return str(f)
+ except(InvalidOperation,ValueError,TypeError,OverflowError):pass
+ return display_points(value)
+
 def school_answer_state(question,answer):
+ if question.get('writingOnly'):return False,presentation_text(question,answer)
  if question.get('nativeGroups'):
   from .cdnc_answers import evaluate
   explanation=''

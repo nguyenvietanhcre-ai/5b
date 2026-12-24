@@ -36,7 +36,8 @@ def catalogue(db,session,*,reconcile=False):
     from .member_entitlements import snapshot
     from .practice_inventory_cache import get
     grade=api.grade_for_student(db,session['student_id'],session['birth_year']);values=snapshot(db,session['student_id'],reconcile=reconcile)
-    values.update(get(db,display_tag(grade),lambda:display(db,grade)))
+    from . import signup_trials
+    values.update(signup_trials.inventory(db,session['student_id'],grade)if values.get('signupTrial')else get(db,display_tag(grade),lambda:display(db,grade)))
     return values
 
 def school_view(handler):

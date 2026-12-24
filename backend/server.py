@@ -78,6 +78,8 @@ def website_cutover_frozen():
 
 def website_html(body):
     if b'</body>' not in body:return body
+    body=re.sub(rb'''\s*<link\b(?=[^>]*\brel=["'](?:shortcut )?icon["'])[^>]*>''',b'',body,flags=re.I)
+    body=body.replace(b'</head>',b'<link rel="icon" type="image/png" sizes="192x192" href="/5bmath-app-192.png">\n    <link rel="icon" type="image/svg+xml" href="/5bmath-icon.svg">'+b'</head>',1)
     if b'family-profiles.js' not in body:
         body=body.replace(b'<head>',b'<head><link rel="stylesheet" href="/family-profiles.css"><script src="/family-profiles.js" defer></script>',1)
     if b'shared-requests.js' not in body:
@@ -291,6 +293,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", route + "/" + ("?" + url.query if url.query else ""))
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif not route.startswith('/api/') and 'text/html' in self.headers.get('Accept',''):
+            self.respond(404,website_html((FRONTEND/'public-pages/404.html').read_bytes()),'text/html; charset=utf-8','no-store')
         else:
             self.json_response(404, {"error":"Not found"})
     @native_request
@@ -448,6 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 if school_image_upload or re.fullmatch(r'/api/v1/practice-ai/exams/\d+/files',endpoint):limit=3*1024*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',endpoint):limit=512*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',endpoint):limit=1048576+2048
+                if re.fullmatch(r'/api/v1/(?:exams/[0-9]+|school-exams/attempts/[a-f0-9]{32})/scratch/beacon',endpoint):limit=60000
                 if re.fullmatch(r'/api/v1/exams/\d+/scratch',endpoint):limit=1048576+2048
                 if endpoint=='/api/v1/ai-feedback/attempts':limit=3*1024*1024
                 if re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/repair',endpoint):limit=3*1024*1024

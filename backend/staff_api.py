@@ -400,6 +400,7 @@ def account_profiles(db,rows):
     plus=dict(db.execute('SELECT id,vip_plus_expires_at FROM accounts WHERE id IN(SELECT value FROM json_each(?))',(ids,)))
     companions={r['student_id']:r for r in db.execute('SELECT c.student_id,m.name,c.xp FROM student_companions c JOIN mascots m ON m.id=c.mascot_id WHERE c.student_id IN(SELECT value FROM json_each(?))',(packed([r['student_id']for r in rows]),))}
     grades=grades_for_students(db,((r['student_id'],r['birth_year'])for r in rows));result=[]
+    grade_only={r[0]for r in db.execute("SELECT student_id FROM family_children WHERE birth_year_source='grade_anchor' AND student_id IN(SELECT value FROM json_each(?))",(packed([r['student_id']for r in rows]),))}
     for row in rows:
         active=grants.get(row['id'],[]);until=plus.get(row['id'])
         if active:tier,expiry='SVip',None if None in active else max(active)
@@ -407,7 +408,7 @@ def account_profiles(db,rows):
         elif row['vip_expires_at']and row['vip_expires_at']>current:tier,expiry='VIP',row['vip_expires_at']
         else:tier,expiry='Free',None
         companion=companions.get(row['student_id'])
-        result.append({**dict(row),'full_name':safe_nickname(row['full_name']),'grade_level':grades[row['student_id']],'membership':tier,'membership_expires_at':expiry,'mascot':mascot_code(companion['name']if companion else None),'points':companion['xp']if companion else 0})
+        result.append({**dict(row),'birth_year':None if row['student_id'] in grade_only else row['birth_year'],'full_name':safe_nickname(row['full_name']),'grade_level':grades[row['student_id']],'membership':tier,'membership_expires_at':expiry,'mascot':mascot_code(companion['name']if companion else None),'points':companion['xp']if companion else 0})
     return result
 
 
@@ -426,7 +427,8 @@ def account_profile(db, row):
         membership, expiry = 'Free', None
     companion = db.execute('SELECT m.name,c.xp FROM student_companions c JOIN mascots m ON m.id=c.mascot_id '
                            'WHERE c.student_id=?', (row['student_id'],)).fetchone()
-    return {**dict(row), 'full_name': safe_nickname(row['full_name']),
+    grade_only=db.execute("SELECT 1 FROM family_children WHERE student_id=? AND birth_year_source='grade_anchor'",(row['student_id'],)).fetchone()
+    return {**dict(row), 'birth_year':None if grade_only else row['birth_year'], 'full_name': safe_nickname(row['full_name']),
             'grade_level': grade_for_student(db,row['student_id'],row['birth_year']),
             'membership': membership, 'membership_expires_at': expiry,
             'mascot': mascot_code(companion['name'] if companion else None), 'points': companion['xp'] if companion else 0}
@@ -495,7 +497,7 @@ def account_login(db, body, identity=0):
 def save_account(db, user, identity, body, prepared_credential=None):
     require_admin(user)
     if set(body) - {'login', 'name', 'birthYear', 'password', 'status', 'revision', 'expectedStatus',
-                    'membership', 'membershipExpiresAt', 'mascot', 'points'}:
+                    'membership', 'membershipExpiresAt', 'mascot', 'points', 'wallet'}:
         raise APIError('Thông tin tài khoản không hợp lệ.')
     old = get_row(db, 'accounts', identity) if identity else None
     if old and old['deleted_at']:
@@ -507,6 +509,11 @@ def save_account(db, user, identity, body, prepared_credential=None):
                 raise APIError('Trạng thái vừa thay đổi. Tải lại để kiểm tra.', 409)
         else:
             check_revision(old, body)
+    wallet_edit = None
+    if 'wallet' in body:
+        if not old:raise APIError('Tạo hồ sơ học sinh trước khi sửa ví.')
+        from .admin_account_wallets import prepare as prepare_wallet
+        wallet_edit=prepare_wallet(db,identity,body['wallet'])
     before = account_result(db, identity)['account'] if old else None
     birth = body.get('birthYear', old['birth_year'] if old else None)
     year = academic()[0]
@@ -545,6 +552,8 @@ def save_account(db, user, identity, body, prepared_credential=None):
             db.execute('UPDATE accounts SET login_identifier=?,password_hash=?,status=?,birth_year=?,revision=revision+1 WHERE id=?',
                        (login, credential, status, birth, identity))
             db.execute('UPDATE students SET full_name=? WHERE account_id=?', (name, identity))
+            if 'birthYear' in body:
+                db.execute("UPDATE family_children SET actual_birth_year=?,birth_year_source='provided' WHERE student_id=?",(birth,before['student_id']))
             if birth != old['birth_year']:
                 sid = before['student_id']
                 grade, academic_year = ensure_grade(db, sid, birth)
@@ -584,9 +593,13 @@ def save_account(db, user, identity, body, prepared_credential=None):
         db.execute('DELETE FROM auth_sessions WHERE account_id=?', (identity,))
         db.execute('UPDATE arena_members SET revoked_at=coalesce(revoked_at,?) '
                    'WHERE student_id IN (SELECT id FROM students WHERE account_id=?)', (stamp(), identity))
+    wallet_changes=[]
+    if wallet_edit is not None:
+        from .admin_account_wallets import apply as apply_wallet
+        wallet_changes=apply_wallet(db,user,identity,wallet_edit)
     result = account_result(db, identity)
     after = result['account']
-    changes = []
+    changes = list(wallet_changes)
     for key, title in [('birth_year', 'Năm sinh'), ('membership', 'Gói'),
                        ('membership_expires_at', 'Hạn gói'), ('mascot', 'Linh vật'), ('points', 'Kinh nghiệm')]:
         if not before or before[key] != after[key]:
@@ -1176,6 +1189,12 @@ def dispatch(handler, method, path, body=None):
                                                   "AND family_cart_order_id IS NULL)+(SELECT count(*) FROM family_cart_orders "
                                                   "WHERE status='pending')").fetchone()[0]
             return {'counts': counts}, 200
+        wallet_match=re.fullmatch(r'/api/staff/accounts/([1-9][0-9]{0,18})/wallet',path)
+        if wallet_match and method in ('GET','POST'):
+            require_admin(user)
+            if int(wallet_match[1])>=2**63:raise APIError('Không tìm thấy học sinh.',404)
+            from .admin_account_wallets import preview as wallet_preview
+            return wallet_preview(db,int(wallet_match[1]),body if method=='POST'else None),200
         if path == '/api/staff/accounts':
             if method == 'GET':
                 return accounts(db, handler), 200

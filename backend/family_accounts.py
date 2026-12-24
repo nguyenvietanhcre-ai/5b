@@ -102,7 +102,7 @@ def _require(row, full=False):
 
 def _children(db, row, *, identity=None):
     return db.execute(
-        "SELECT c.*,s.full_name,s.account_id,s.status,a.status account_status,a.birth_year,m.name mascot_name "
+        "SELECT c.*,s.full_name,s.account_id,s.status,a.status account_status,a.birth_year,m.name mascot_name,sc.xp mascot_xp "
         "FROM family_children c JOIN students s ON s.id=c.student_id JOIN accounts a ON a.id=s.account_id "
         "LEFT JOIN student_companions sc ON sc.student_id=c.student_id LEFT JOIN mascots m ON m.id=sc.mascot_id "
         "WHERE c.family_id=? AND s.status='active' AND a.status='active' AND a.deleted_at IS NULL "
@@ -130,8 +130,9 @@ def _mapped(db, row, child):
     # snapshot. A learner principal contains identity/capability fields only;
     # balances and membership are evaluated live by their owning functions.
     return {'id':child['account_id'],'account_id': child['account_id'], 'student_id': child['student_id'],
-            'birth_year': child['birth_year'], 'actual_birth_year': child['birth_year'],
-            'grade': child_grade(child), 'full_name': child['full_name'], 'family_id': row['family_id'],
+            'birth_year': child['birth_year'], 'actual_birth_year': child['birth_year'] if ('birth_year_source' not in child.keys() or child['birth_year_source']=='provided') else None,
+            'public_birth_year': child['birth_year'] if ('birth_year_source' not in child.keys() or child['birth_year_source']=='provided') else None,
+            'grade': child_grade(child), 'full_name': child['full_name'], 'mascot_name':child['mascot_name'], 'mascot_xp':child['mascot_xp'], 'family_id': row['family_id'],
             'family_scope': row['scope'], 'family_device_id': row['id'], 'family_context': row['context'],
             'token_hash': row['token_hash'], 'csrf_token': row['csrf_token'], 'expires_at': row['expires_at']}
 
@@ -373,7 +374,7 @@ def _state(db, row, *, reconcile=True):
     # The family picker displays names/avatars, never wallet amounts. The
     # selected learner's visible wallet has its own authenticated endpoint.
     children = [{'id': c['student_id'], 'name': api.safe_nickname(c['full_name']),
-                 'nickname': api.safe_nickname(c['full_name']), 'grade': child_grade(c), 'birthYear': c['birth_year'],
+                 'nickname': api.safe_nickname(c['full_name']), 'grade': child_grade(c), 'birthYear': c['birth_year'] if c['birth_year_source']=='provided' else None,
                  'avatar': api.mascot_code(c['mascot_name']), 'mascot': api.mascot_code(c['mascot_name']),
                  'mascotCode': api.mascot_code(c['mascot_name']), 'avatarUrl': _art(api.mascot_code(c['mascot_name'])),
                  'pinSet': False, 'pinRequired': False} for c in _children(db, row)]
@@ -446,6 +447,12 @@ def _registration_consent(db,family_id):
 def _child_input(body):
     name = api.nickname_field(body)
     birth = body.get('birthYear')
+    if 'grade' in body and 'birthYear' not in body and 'age' not in body:
+        grade = body['grade']
+        if type(grade) is not int or grade not in range(1,6):
+            raise api.APIError('Hãy chọn khối lớp từ 1 đến 5.')
+        # Compatibility anchor only; declared_grade is authoritative.
+        birth = api.academic()[0] - grade - 5
     if 'age' in body:
         age=body['age']
         if type(age) is not int or not 1<=age<=18:raise api.APIError('Tuổi của con cần từ 1 đến 18.')
@@ -465,10 +472,15 @@ def _child_input(body):
 def _add_child(db, family_id, body, key, consent_body, legacy=False):
     from .website_legal import record_consent, validate_consent, VERSION
     name, grade, birth, mascot_code = _child_input(body)
+    grade_only = 'grade' in body and 'birthYear' not in body and 'age' not in body
     pin_hash = None
     consent = validate_consent(consent_body)
     fingerprint = _digest({'name': name, 'grade': grade, 'birthYear': birth, 'mascot': mascot_code,
                            'pinSet': bool(pin_hash), 'consent': consent, 'version': VERSION})
+    if grade_only:
+        # Stable across academic-year rollover; keep legacy replay digests intact.
+        fingerprint = _digest({'name':name,'grade':grade,'birthYear':None,'mascot':mascot_code,
+                               'pinSet':bool(pin_hash),'consent':consent,'version':VERSION})
     previous = db.execute('SELECT * FROM family_children WHERE family_id=? AND request_key=?', (family_id, key)).fetchone()
     if previous:
         if not hmac.compare_digest(previous['request_digest'], fingerprint):
@@ -486,6 +498,8 @@ def _add_child(db, family_id, body, key, consent_body, legacy=False):
                      ('HS-' + code, name, grade, aid)).lastrowid
     db.execute('INSERT INTO family_children(student_id,family_id,declared_grade,grade_academic_year,actual_birth_year,pin_hash,request_key,request_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
                (sid, family_id, grade, api.academic()[0], birth, pin_hash, key, fingerprint, api.stamp()))
+    if grade_only:
+        db.execute("UPDATE family_children SET birth_year_source='grade_anchor' WHERE student_id=?", (sid,))
     api.ensure_grade(db, sid, birth)
     mascot_name = api.MASCOT_NAMES[mascot_code]
     mascot = db.execute('SELECT id FROM mascots WHERE name=?', (mascot_name,)).fetchone()
@@ -527,12 +541,13 @@ def _expire_parent(db, row):
 
 
 def _overview(db, row, handler=None, include_game_usage=False,*,reconcile=True):
-    from .signup_trials import snapshots as signup_trial_snapshots
+    from .signup_trials import snapshots as signup_trial_snapshots,benefit_snapshots
     from .learning_update import memberships
     from .family_features import daily_counts_many
     children = _children(db, row)
     base=memberships(db,children,include_trial=False)
     trials=signup_trial_snapshots(db,children,base_memberships=base)
+    signup_benefits=benefit_snapshots(db,children,base)
     selected=api.packed([c['student_id']for c in children])
     completed=dict(db.execute('SELECT student_id,count(*)FROM lesson_progress WHERE student_id IN(SELECT value FROM json_each(?))GROUP BY student_id',(selected,)))
     submitted=dict(db.execute("SELECT student_id,count(*)FROM exam_attempts WHERE student_id IN(SELECT value FROM json_each(?))AND status='submitted'GROUP BY student_id",(selected,)))
@@ -556,7 +571,7 @@ def _overview(db, row, handler=None, include_game_usage=False,*,reconcile=True):
     for child in children:
         student_id = child['student_id']
         entry = {'id': student_id, 'name': api.safe_nickname(child['full_name']), 'grade': child_grade(child),
-                 'membership':'VIP+'if trials[student_id]else base[child['account_id']],'signupTrial':trials[student_id],
+                 'membership':'VIP+'if signup_benefits.get(student_id)else base[child['account_id']],'signupTrial':trials[student_id],'signupBenefit':signup_benefits.get(student_id),
                  'completedLessons':completed.get(student_id,0),'submittedExams':submitted.get(student_id,0),
                  'today':today_by_child[student_id]}
         if include_game_usage:

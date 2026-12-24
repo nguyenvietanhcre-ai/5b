@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from types import SimpleNamespace
 
 class NoStore:
+    GAME_PUSH_V1='0'
     def __getattr__(self,name):raise AssertionError('Capability woke a Durable Object: '+name)
 class Response:
     @staticmethod
@@ -24,5 +25,13 @@ class EdgeCapabilities(unittest.TestCase):
     def test_post_does_not_fall_through_to_the_tenant(self):
         result=asyncio.run(self.entrypoint().fetch(SimpleNamespace(url='https://qa.example.test/api/v1/games/capabilities',method='POST')))
         self.assertEqual(result.status,405)
+    def test_opt_in_advertises_websocket_without_opening_a_store(self):
+        entry=self.entrypoint();entry.env.GAME_PUSH_V1='1'
+        result=asyncio.run(entry.fetch(SimpleNamespace(url='https://qa.example.test/api/v1/games/capabilities',method='GET')))
+        self.assertEqual(result.status,200);self.assertTrue(result.payload['websocket'])
+        self.assertEqual(result.payload['path'],'/api/v1/games/live')
+        self.assertEqual(result.payload['games'],['duel','capture_flag','animal_race','boss'])
+        self.assertEqual(result.payload['fallback'],'poll')
+        self.assertEqual(result.headers,{'Cache-Control':'no-store'})
 
 if __name__=='__main__':unittest.main()

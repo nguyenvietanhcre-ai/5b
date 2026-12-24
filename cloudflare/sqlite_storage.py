@@ -190,6 +190,11 @@ class Connection:
         if not row:return None
         return ('tenant',self.database.public_cache_identity,getattr(self.database,'cache_namespace','main'),row[0],row[1],tag)
 
+    def room_snapshot_cache_key(self,room_id,digest):
+        # A room pin is immutable, and hydrate first checks its stored digest.
+        # Include the DO lifetime and namespace to avoid cross-tenant reuse.
+        return ('tenant',self.database.public_cache_identity,getattr(self.database,'cache_namespace','main'),room_id,digest)
+
     @property
     def in_transaction(self):
         scope=REQUEST_SCOPE.get()

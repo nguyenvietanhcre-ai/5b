@@ -61,7 +61,7 @@ function harness({database=false,seed={},blocked=false,fetch:fetchImpl}={}) {
             setItem(key,value){if(blocked)throw new Error('storage blocked');writes.push({key,value});store.set(key,value);},
             removeItem(key){if(blocked)throw new Error('storage blocked');writes.push({key,remove:true});store.delete(key);},
         },
-        fetch:(url,request)=>url==='/api/family/state'?Promise.resolve(response({authenticated:false})):(fetchImpl||(()=>{throw new Error('Unexpected network request');}))(url,request),
+        fetch:(url,request)=>url==='/api/site-visibility/check'?Promise.resolve({...response({}),status:204}):url==='/api/family/state'?Promise.resolve(response({authenticated:false})):(fetchImpl||(()=>{throw new Error('Unexpected network request');}))(url,request),
         module:{exports:{}},
     });
     vm.runInContext(source,context,{filename:'themes.js'});

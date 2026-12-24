@@ -207,12 +207,12 @@ def export_pdf(db,session,body,*,provider,frontend):
     if provider=='pilot':
         practice=any(exists(db,table) and db.execute('SELECT 1 FROM '+table+' WHERE student_id=? AND exam_id=?',(session['student_id'],attempt['exam_id'])).fetchone() for table in ['practice_requests','pilot_requests'])
         if not practice:raise api.APIError('Bài này không phải đề luyện tập đã xuất cho tài khoản.',403)
-    rows=db.execute('SELECT i.position,i.options_json,v.*,v.options_json canonical_options,q.grade_id,q.topic_id,q.question_code,t.title topic_title FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(attempt['exam_id'],)).fetchall()
+    rows=db.execute('SELECT i.position,i.max_points item_max_points,i.options_json,v.*,v.options_json canonical_options,q.grade_id,q.topic_id,q.question_code,t.title topic_title FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(attempt['exam_id'],)).fetchall()
     if not rows:raise api.APIError('Bài luyện tập chưa có câu hỏi để in.',409)
     questions=[]
     for row,payload in zip(rows,snapshot_items(db,attempt,rows,provider,frontend)):
         code,digest=identity(payload)
-        questions.append({'code':code,'position':row['position'],'payload':payload,'digest':digest})
+        questions.append({'code':code,'position':row['position'],'payload':payload,'digest':digest,'maxPoints':row['item_max_points']if json.loads(row['grading_rule_json']).get('nativeGroups')else json.loads(row['grading_rule_json']).get('maxPoints',row['item_max_points'])})
     questions.sort(key=lambda item: {'choice':0,'typed':1}.get(item['payload']['responseMode'],2))
     from .practice_pdf import render_pdf
     pdf=render_pdf({'title':attempt['title'],'examCode':attempt['exam_code'],'grade':attempt['grade_level'],'questions':questions},include_solutions=include,frontend=Path(frontend))

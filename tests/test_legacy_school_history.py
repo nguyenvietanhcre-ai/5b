@@ -44,7 +44,7 @@ class LegacySchoolHistoryTests(unittest.TestCase):
   client,sid,identity,_=self.legacy(submitted=False)
   with api.connect(self.path,True)as db:db.execute('UPDATE school_exam_attempts SET answers=?WHERE id=?',(api.packed(['0']),identity))
   shown=client.call('school-exams/attempts/'+identity)['exam'];self.assertEqual(shown['questions'][0]['answerValues']['answer'],'0')
-  saved=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['0'],'revision':shown['revision']})['exam'];job=saved['aiAssessment']['jobs'][0]
+  saved=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['{"answer":"0","explanation":"8 + 5 = 13. Em trình bày cách cộng."}'],'revision':shown['revision']})['exam'];job=saved['aiAssessment']['jobs'][0]
   with api.connect(self.path,True)as db:
    db.execute("UPDATE practice_ai_jobs SET state='done',result_json=?WHERE id=?",(api.packed({'score':6,'provider':'openai','status':'done','earnedPoints':'1.2','maxPoints':'2','summary':'QA cached feedback.'}),job['id']))
   result=client.call('practice-history?status=completed');self.assertEqual([r['id']for r in result['items']],[identity]);self.assertEqual(result['items'][0]['score'],6)

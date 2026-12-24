@@ -263,12 +263,14 @@ class Application:
                 touch(self.runtime.database_path,rid,sid)
             await send({'type':'websocket.send','text':'{"type":"changed"}'})
             read_task=asyncio.create_task(receive());change_task=asyncio.create_task(q.get())
-            interval=4+(sid%100)/100;check_at=time.monotonic()+interval
+            interval=45+(sid%100)/100;check_at=time.monotonic()+interval
             while True:
                 done,_=await asyncio.wait([read_task,change_task],timeout=max(0,check_at-time.monotonic()),return_when=asyncio.FIRST_COMPLETED)
                 if read_task in done:
                     event=read_task.result()
                     if event['type']=='websocket.disconnect':break
+                    if event.get('text')in('ping','verify'):
+                        await send({'type':'websocket.send','text':'verified'if event.get('text')=='verify'else'pong'});read_task=asyncio.create_task(receive());continue
                     await send({'type':'websocket.close','code':1008,'reason':'Read only channel'});break
                 if change_task in done:
                     await send({'type':'websocket.send','text':change_task.result()});change_task=asyncio.create_task(q.get())

@@ -45,6 +45,11 @@ jobs:
           node tests/test_game_claim_summary.cjs
           node tests/test_game_transport.cjs
           node tests/test_practice_ai_poll.cjs
+          node tests/test_answer_flow.cjs
+          node tests/test_background_adapters.cjs
+          node tests/test_practice_session.cjs
+          node tests/test_option_display_binding.cjs
+          node tests/test_journey_task_patch.cjs
           node tests/test_staff_request_identity.cjs
           node tests/test_bank_boundary.cjs
           node tests/test_typed_answers.cjs

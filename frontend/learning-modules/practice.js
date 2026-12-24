@@ -1,7 +1,10 @@
 /* practice: extracted behavior; state and cross-feature services supplied explicitly. */
 (function(global){'use strict';
 function create(ctx){
-const cursors=new Map();
+const cursors=new Map(),confirmed=new Map();
+const fingerprint=item=>JSON.stringify([item.answer,item.explanation??null]);
+function draftIdentity(exam,position){return JSON.stringify([PlatformAPI.snapshot.account?.id,exam.id,position]);}
+function scheduleDraft(){clearTimeout(ctx.draftTimer);if(ctx.examDrafts.size)ctx.draftTimer=setTimeout(()=>{if(!document.hidden)flushExamDrafts({},false).catch(()=>{});},10000);}
 function examOptions(scope,search='') {
         const lessons=ctx.lessonList(),options=scope==='weekly'?[['','Tổng hợp đến hiện tại'],...Array.from({length:ctx.week()},(_,i)=>{
             const list=lessons.filter(l=>l.week===i+1);return ['week-'+(i+1),'Tuần '+(i+1)+' : '+(list.map(l=>l.title).join(' · ')||'Đang biên soạn'),!list.length];
@@ -9,7 +12,7 @@ function examOptions(scope,search='') {
         return options.filter(([,label])=>!search||label.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi'))).map(([value,label,disabled])=>`<option value="${ctx.escape(value)}" ${disabled?'disabled':''}>${ctx.escape(label)}</option>`).join('');
     }
 
-function hasResponse(exam,q){return Boolean((ctx.questionFrame.fields(q).length?ctx.questionFrame.answerComplete(q,exam.answers[q.id]):String(exam.answers[q.id]??'').trim())||String(exam.explanations?.[q.id]??'').trim()||q.attachments?.length);}
+function hasResponse(exam,q){if(exam.aiEligible&&q.isEssay)return Boolean(String(exam.explanations?.[q.id]??'').trim()||q.attachments?.length);return Boolean((ctx.questionFrame.fields(q).length?ctx.questionFrame.answerComplete(q,exam.answers[q.id]):String(exam.answers[q.id]??'').trim())||String(exam.explanations?.[q.id]??'').trim()||q.attachments?.length);}
 function cleanExamTitle(value){return String(value||'').replace(/\s*(?:[·—-]\s*)?(?:5B-[A-F0-9]{6,}|RETAKE-[a-f0-9]+)\s*$/,'');}
 function getExam() {
         return ctx.state.exams[ctx.query('id') || ctx.state.activeExam];
@@ -20,22 +23,25 @@ function rememberExamAnswer(input) {
         const position=Number(input.dataset.position),qid=input.dataset.questionId;
         const question=exam.questions.find(q=>String(q.id)===String(qid));
         const answer=input.dataset.nativeAnswerField&&question?ctx.questionFrame.serializeField(question,exam.answers[qid],input.dataset.nativeAnswerField,input.value):input.value;
+        if(ctx.live){const key=draftIdentity(exam,position);if(!confirmed.has(key))confirmed.set(key,JSON.stringify([exam.answers[qid]||'',exam.aiEligible&&question?.isEssay?exam.explanations?.[qid]||'':null]));}
         exam.answers[qid]=answer;
         if(!ctx.live){ctx.save();updateExamProgress(exam);return;}
         ctx.examDrafts.set(exam.id+':'+position,{id:exam.id,position,answer,...(exam.aiEligible&&exam.questions.find(q=>q.id===qid)?.isEssay?{explanation:exam.explanations?.[qid]||''}:{}),owner:PlatformAPI.snapshot.account?.id});
+        const item=ctx.examDrafts.get(exam.id+':'+position);if(item&&!ctx.draftSaving&&fingerprint(item)===confirmed.get(draftIdentity(exam,position)))ctx.examDrafts.delete(exam.id+':'+position);scheduleDraft();
         window.PracticeSession?.backup();
         updateExamProgress(exam);
-        const status=document.querySelector('#answer-save-status');if(status)status.textContent='Đang lưu…';
-        clearTimeout(ctx.draftTimer);ctx.draftTimer=setTimeout(()=>flushExamDrafts().catch(e=>ctx.host.toast(e.message)),250);
+        const status=document.querySelector('#answer-save-status');if(status)status.textContent='Đã giữ trên thiết bị · Lưu khi rời câu';
+
     }
 
 function bindNativeAnswers(){const exam=getExam();if(!exam||exam.submittedAt)return;const question=exam.questions[exam.index||0];document.querySelectorAll('[data-native-answer-field]').forEach(input=>{input.dataset.position=String((exam.index||0)+1);input.dataset.questionId=String(question.id);input[input.tagName==='SELECT'?'onchange':'oninput']=()=>rememberExamAnswer(input);});}
 function rememberExamExplanation(input){
  const exam=getExam();if(!exam?.aiEligible||exam.submittedAt||!exam.questions.find(q=>q.id===input.dataset.questionId)?.isEssay)return;
- const qid=input.dataset.questionId,position=Number(input.dataset.position);(exam.explanations??={})[qid]=input.value;
+ const qid=input.dataset.questionId,position=Number(input.dataset.position),key=draftIdentity(exam,position);if(!confirmed.has(key))confirmed.set(key,JSON.stringify([exam.answers[qid]||'',exam.explanations?.[qid]||'']));(exam.explanations??={})[qid]=input.value;
  ctx.examDrafts.set(exam.id+':'+position,{id:exam.id,position,answer:exam.answers[qid]||'',explanation:input.value,owner:PlatformAPI.snapshot.account?.id});
- window.PracticeSession?.backup();const status=document.querySelector('#answer-save-status');if(status)status.textContent='Đang lưu…';
- clearTimeout(ctx.draftTimer);ctx.draftTimer=setTimeout(()=>flushExamDrafts().catch(e=>ctx.host.toast(e.message)),250);
+ const item=ctx.examDrafts.get(exam.id+':'+position);if(!ctx.draftSaving&&fingerprint(item)===confirmed.get(key))ctx.examDrafts.delete(exam.id+':'+position);scheduleDraft();
+ window.PracticeSession?.backup();const status=document.querySelector('#answer-save-status');if(status)status.textContent='Đã giữ trên thiết bị · Lưu khi rời câu';
+
 }
 function bindEssayFiles(){
  const exam=getExam();if(!exam?.aiEligible)return;
@@ -55,22 +61,26 @@ function updateExamProgress(exam) {
         document.querySelectorAll('[data-question]').forEach(nav=>{const i=Number(nav.dataset.question),answered=done(exam.questions[i]);nav.classList.toggle('done',answered);nav.setAttribute('aria-label','Câu '+(i+1)+(answered?' · Đã trả lời':' · Chưa trả lời'));});
     }
 
-async function flushExamDrafts() {
+async function flushExamDrafts(options={},includeScratch=true) {
+        const pending=new Map(ctx.examDrafts),pendingCursors=new Map(cursors),previous=ctx.draftSaving;
         if(!ctx.learnerBackgroundAllowed()){clearTimeout(ctx.draftTimer);if(ctx.examDrafts.size||cursors.size)throw Error('Hồ sơ đã thay đổi. Bản nháp trên thiết bị vẫn được giữ.');return;}
         clearTimeout(ctx.draftTimer);
-        if(ctx.draftSaving){await ctx.draftSaving;if(ctx.examDrafts.size||cursors.size)return flushExamDrafts();return;}
-        ctx.draftSaving=(async()=>{
-            while(ctx.examDrafts.size||cursors.size){
-                if(!ctx.examDrafts.size){const [id,item]=cursors.entries().next().value;await PlatformAPI.request('exams/'+id+'/cursor',{position:item.position},{owner:item.owner});if(cursors.get(id)===item)cursors.delete(id);continue;}
-                const [key,item]=ctx.examDrafts.entries().next().value;
+
+        const task=(async()=>{
+            if(previous)await previous;
+            for(const [key,item]of pending){
+                if(!ctx.examDrafts.has(key))continue;
+
                 if(item.owner!==PlatformAPI.snapshot.account?.id){ctx.examDrafts.delete(key);continue;}
-                try{const exam=ctx.state.exams[item.id];const result=await PlatformAPI.request('exams/'+item.id+'/answers',{position:item.position,answer:item.answer,...(item.explanation!==undefined?{explanation:item.explanation}:{}),revision:exam?.revision??0},{owner:item.owner});if(exam&&Number.isInteger(result.exam?.revision))exam.revision=result.exam.revision;window.PracticeSession?.backup();}
+                try{const exam=ctx.state.exams[item.id];const result=await PlatformAPI.request('exams/'+item.id+'/answers',{position:item.position,answer:item.answer,...(item.explanation!==undefined?{explanation:item.explanation}:{}),revision:exam?.revision??0},{...options,owner:item.owner});if(exam&&Number.isInteger(result.exam?.revision))exam.revision=result.exam.revision;if(exam)confirmed.set(JSON.stringify([item.owner,exam.id,item.position]),fingerprint(item));window.PracticeSession?.backup();}
                 catch(error){const status=document.querySelector('#answer-save-status');if(status)status.textContent='Chưa lưu được. Hãy thử lại trước khi rời bài.';throw error;}
                 if(ctx.examDrafts.get(key)===item)ctx.examDrafts.delete(key);
             }
-            const status=document.querySelector('#answer-save-status');if(status)status.textContent='Đã lưu';
+            for(const [id,item]of pendingCursors){if(!cursors.has(id))continue;await PlatformAPI.request('exams/'+id+'/cursor',{position:item.position},{...options,owner:item.owner});if(cursors.get(id)===item)cursors.delete(id);}
+            if(!options.keepalive&&includeScratch)await ctx.PracticeScratchpad?.flush?.(options);
+            const status=document.querySelector('#answer-save-status');if(status)status.textContent=ctx.examDrafts.size?'Đã giữ trên thiết bị · Lưu khi rời câu':'Đã lưu';
         })();
-        try{await ctx.draftSaving;}finally{ctx.draftSaving=null;}
+        ctx.draftSaving=task;try{await task;}finally{if(ctx.draftSaving===task)ctx.draftSaving=null;}
     }
 
 function persistExamCursor(){
@@ -78,9 +88,10 @@ function persistExamCursor(){
  cursors.set(exam.id,{position:exam.index||0,owner:PlatformAPI.snapshot.account?.id});
  return flushExamDrafts();
 }
-function navigateExam(position){
+async function navigateExam(position){
  const exam=getExam();if(!exam||exam.submittedAt||position<0||position>=exam.questions.length||position===exam.index)return;
- exam.index=position;window.PracticeSession?.backup();ctx.save();
+ try{await flushExamDrafts();await ctx.PracticeScratchpad.flush?.();}catch(error){ctx.host.toast(error.message);return;}
+ if(exam!==getExam()||exam.submittedAt)return;exam.index=position;window.PracticeSession?.backup();ctx.save();
  paintQuestion();
  if(ctx.live)persistExamCursor().catch(error=>{const status=document.querySelector('#answer-save-status');if(status)status.textContent='Chưa lưu được vị trí. Bản nháp được giữ trên thiết bị.';ctx.host.toast(error.message);});
 }
@@ -118,7 +129,7 @@ function walletLeft(kind){return practiceData?.balances?.[kind]?.remaining??0;}
 function examCard(exam,submitted,school=false){
  const href=school?'/de-theo-truong/#'+encodeURIComponent(exam.id):ctx.href(submitted?'results':'testing',{id:exam.id});
  const remaining=Number.isFinite(exam.remainingMs)?' · Còn '+Math.ceil(exam.remainingMs/60000)+' phút':'';
- return `<a class="practice-exam-card list-row" href="${ctx.escape(href)}" data-practice-confirm="${submitted?'review':'resume'}" data-exam-title="${ctx.escape(exam.title)}"${school&&!submitted?' data-school-pending':''}>${ctx.tile('file','peach')}<div><strong>${ctx.escape(exam.title)}</strong><small>${submitted?'Đã nộp':exam.runState==='paused'?'Đã lưu nháp':'Đang làm'}${submitted?'':remaining}</small></div>${submitted&&exam.aiStatus?ctx.badge(ctx.escape(exam.aiStatus.label),'sand'):submitted&&Number.isFinite(exam.score)?ctx.badge(exam.score+'/10','sage'):'<span class="practice-card-arrow" aria-hidden="true">›</span>'}</a>`;
+ return `<a class="practice-exam-card list-row" href="${ctx.escape(href)}" data-practice-confirm="${submitted?'review':'resume'}" data-exam-title="${ctx.escape(exam.title)}"${school&&!submitted?' data-school-pending':''}>${ctx.tile('file','peach')}<div><strong>${ctx.escape(exam.title)}</strong><small>${submitted?'Đã nộp':exam.runState==='paused'?'Đã lưu nháp':'Đang làm'}${submitted?'':remaining}</small></div>${submitted&&exam.aiStatus?ctx.badge(ctx.escape(exam.aiStatus.label),'sand'):submitted&&Number.isFinite(exam.score)?ctx.badge(new Intl.NumberFormat('en',{maximumFractionDigits:2,useGrouping:false}).format(exam.score)+'/10','sage'):'<span class="practice-card-arrow" aria-hidden="true">›</span>'}</a>`;
 }
 function bindPracticeCards(same){
  document.querySelectorAll('[data-practice-confirm]').forEach(card=>card.onclick=event=>{
@@ -135,20 +146,20 @@ function practiceMarkup(){
  const make=(id,label)=>`<button type="button" class="btn dark" id="${id}" aria-disabled="true">${label}</button>`;
 
  return `${ctx.intro('Luyện tập','Chọn nội dung, làm đề và xem lại lời giải.',ctx.badge('Khối '+ctx.grade(),'sage'))}
- <section class="card card-pad" id="practice-pending"><h2>Đang làm</h2><div class="practice-history-scroll" id="question-history-pending" tabindex="0" aria-label="Các đề đang làm">Đang tải…</div></section>
+ <section class="layout-completed-history layout-pending-history" id="practice-pending" aria-label="Tiếp tục đề đang làm"><div class="section-head"><h2>Đề đang làm</h2><button type="button" class="btn outline layout-history-expand" id="practice-pending-expand" aria-expanded="false" aria-controls="question-history-pending" hidden>Xem tất cả ${ctx.icon('chevron',16)}</button></div><div id="question-history-pending" aria-label="Các đề đang làm">Đang tải…</div></section>
  <div class="grid3 exam-types practice-wallet-cards" data-practice-wallet>
 
- <section class="card card-pad" data-practice-card="content">${ctx.tile('target')}<h2>Ôn theo chuyên đề</h2><p class="practice-wallet" id="content-wallet" role="status">Đang tải số dư…</p>
+ <section class="card card-pad" data-practice-card="content"><div class="layout-card-heading">${ctx.tile('book')}<h2>Ôn theo chuyên đề</h2></div><p class="practice-wallet" id="content-wallet" role="status">Đang tải số dư…</p>
  ${ctx.field('Phạm vi','exam-scope',[['weekly','Theo chương trình SGK'],['topic','Chuyên đề nâng cao']])}
  ${select('exam-topic','Nội dung')}<fieldset class="practice-levels" id="practice-levels" hidden><legend>Độ khó</legend>${[['advanced','Nâng Cao'],['thinking','Tư Duy']].map(([level,label])=>`<button class="btn outline" type="button" data-practice-level="${level}" aria-pressed="${level===practiceLevel}" aria-disabled="true">${label}</button>`).join('')}<p id="practice-level-description" role="status">Nâng Cao · Rèn cách giải các bài toán vận dụng.</p></fieldset>
  <label class="field"><span>Số câu muốn xuất</span><input id="practice-count" type="number" min="1" max="100" step="1" value="3" inputmode="numeric" required></label>${make('practice-create-content','Xuất đề theo nội dung')}</section>
- <section class="card card-pad" data-practice-card="official">${ctx.tile('book','peach')}<h2>Luyện đề sưu tầm</h2><p>Đề thi chính thức C2 CLC các năm trước.</p>${select('practice-official-school','Trường')}${select('practice-official-year','Năm thi')}${make('practice-create-official','Xuất đề sưu tầm')}</section>
- <section class="card card-pad" data-practice-card="advanced">${ctx.tile('file','peach')}<h2>Luyện đề nâng cao</h2><p>Chọn đề tổng hợp hoặc luyện theo trường mục tiêu.</p><p class="practice-wallet" id="advanced-wallet" role="status">Đang tải số dư…</p>
+ <section class="card card-pad" data-practice-card="official"><div class="layout-card-heading">${ctx.tile('file','peach')}<h2>Luyện đề sưu tầm</h2><span class="layout-exam-free-tag">Free</span></div><div class="layout-form-pair">${select('practice-official-school','Trường')}${select('practice-official-year','Năm thi')}</div>${make('practice-create-official','Xuất đề sưu tầm')}</section>
+ <section class="card card-pad" data-practice-card="advanced"><div class="layout-card-heading">${ctx.tile('zap','lavender')}<h2>Luyện đề nâng cao</h2></div><p class="practice-wallet" id="advanced-wallet" role="status">Đang tải số dư…</p>
  <div class="practice-levels practice-exam-modes" role="group" aria-label="Loại đề nâng cao">${[['general','Đề tổng hợp'],['school','Đề theo trường']].map(([mode,label])=>`<button type="button" class="btn outline" data-practice-mode="${mode}" aria-pressed="${practiceMode===mode}">${label}</button>`).join('')}</div>
  <div data-practice-mode-panel="general"${practiceMode==='general'?'':' hidden'}><p>Đề luyện tổng hợp 10 câu.</p>${make('practice-create-general','Xuất đề tổng hợp')}</div>
  <div data-practice-mode-panel="school"${practiceMode==='school'?'':' hidden'}><p>Luyện theo cấu trúc trường mục tiêu.</p>${select('exam-school','Trường')}${make('practice-create-bank-school','Xuất đề theo trường')}<button type="button" class="btn outline" id="practice-bank-retry" hidden>Thử lại</button></div></section></div>
  <p id="practice-error" role="alert"></p><section class="card card-pad" id="main-purchased-exams" hidden></section>
- ${ctx.heading('Đã làm')}<div class="card practice-history-scroll" id="question-history-completed" tabindex="0" aria-label="Các đề đã làm">Đang tải…</div>
+ <section class="layout-completed-history"><div class="section-head"><h2>Đề đã làm</h2><button type="button" class="btn outline layout-history-expand" id="practice-history-expand" aria-expanded="false" aria-controls="question-history-completed" hidden>Xem tất cả ${ctx.icon('chevron',16)}</button></div><div id="question-history-completed" aria-label="Các đề đã làm">Đang tải…</div></section>
  <section class="card card-pad practice-lookup"><h2>Tra cứu câu hỏi</h2>${ctx.link('Tra cứu mã câu hỏi','lookup','outline','search')}</section>`;
 }
 function practiceHint(button,message,event){
@@ -210,7 +221,7 @@ async function loadPurchasedPractice(){
   practiceData=PlatformAPI.takePracticeCatalogue?.()??await request('practice-options');if(!same())return;
   practiceData.bankSchools=[];practiceBankStatus='idle';
   practiceBusy=false;root.removeAttribute('aria-busy');
-  if(practiceData.signupTrial){const notice=document.createElement('p');notice.className='practice-trial-notice';notice.textContent='VIP+ dùng thử 7 ngày: 5 câu Nâng cao · 3 câu Tư duy · 1 đề chung · 1 đề theo trường. Chỉ dùng kho dành cho tài khoản mới. Hết hạn: '+new Date(practiceData.signupTrial.endsAt).toLocaleString('vi-VN')+'.';root.prepend(notice);q('practice-count').value=Math.min(5,walletLeft('question_advanced'));}
+  if(practiceData.signupTrial){const notice=document.createElement('p');notice.className='practice-trial-notice';notice.textContent='VIP+ dùng thử · Hết hạn: '+new Date(practiceData.signupTrial.endsAt).toLocaleString('vi-VN')+'.';root.prepend(notice);}
   const schoolOptions=practiceData.schools.map(s=>`<option value="${ctx.escape(s.id)}">${ctx.escape(s.name)}</option>`).join('')||'<option value="">Chưa có trường phù hợp</option>';
   q('practice-official-school').innerHTML=schoolOptions;q('exam-school').innerHTML=practiceData.schools.map(s=>`<option value="${ctx.escape(s.bankId||s.id)}">${ctx.escape(s.name)}</option>`).join('')||'<option value="">Chưa có trường phù hợp</option>';
   const years=()=>{const s=practiceData.schools.find(s=>s.id===q('practice-official-school').value);q('practice-official-year').innerHTML=(s?.years||[]).map(y=>`<option value="${y}">${y}</option>`).join('')||'<option value="">Chưa có năm thi</option>';};years();practiceOptions();updatePractice();
@@ -223,7 +234,7 @@ async function loadPurchasedPractice(){
    let path='practice-exports',body;
    if(type==='content'){const sgk=q('exam-scope').value==='weekly';body={kind:sgk?'sgk':levelKind(practiceLevel),count:Number(q('practice-count').value),topic:q('exam-topic').value,};}
    else if(type==='general')body={kind:'exam_general',count:10};
-   else if(type==='bank-school'){if(practiceData.signupTrial)body={kind:'exam_school',count:10,school:q('exam-school').value};else{path='school-exams/bank-start';body={school:q('exam-school').value};}}
+   else if(type==='bank-school'){if(practiceData.signupTrial&&!practiceData.signupTrial.policyVersion.startsWith('family-signup-vip-plus-20261224-v2'))body={kind:'exam_school',count:10,school:q('exam-school').value};else{path='school-exams/bank-start';body={school:q('exam-school').value};}}
    else if(type==='school'&&practiceData.signupTrial)body={kind:'exam_school',count:10,school:q('exam-school').value};
    else{path='school-exams/start';const official=type==='official';body={kind:official?'official':'simulation',school:q(official?'practice-official-school':'exam-school').value,year:official?Number(q('practice-official-year').value):null};}
    const signature=JSON.stringify(body);if(!practicePending||practicePending.signature!==signature)practicePending={signature,path,type,body:{...body,requestKey:crypto.randomUUID()}};
@@ -371,13 +382,13 @@ testing() {
             const exam=getExam();if(!exam)return ctx.intro('Làm đề','Chọn một đề để bắt đầu.')+ctx.link('Chọn cách luyện','exams');if(exam.submittedAt)return ctx.views.results();
             const index=Math.min(exam.index||0,exam.questions.length-1),question=exam.questions[index],count=exam.questions.filter(q=>hasResponse(exam,q)).length;
             const choice=question.responseMode==='choice'||!question.responseMode&&exam.responseMode==='choice';
-            const answer=ctx.questionFrame.fields(question).length?ctx.questionFrame.answerControls(question,exam.answers[question.id],{idPrefix:'exam-native',saveStatus:true}):question.isEssay?(question.hasFinalAnswer?ctx.answerInput(exam.answers[question.id]??'',false,question.answerKind):''):choice?'<div class="answers">'+ctx.questionFrame.choices(question,{provider:'main'}).map(option=>'<label class="answer"><input type="radio" name="learning-answer" value="'+ctx.escape(option.submitValue)+'" '+(exam.answers[question.id]===option.submitValue?'checked':'')+'><b>'+option.label+'</b><span>'+(global.SgkMath?SgkMath.text(typeof question.answer==='number'?ctx.content.format(Number(option.submitValue)):option.text):ctx.escape(option.text))+'</span></label>').join('')+'</div>':ctx.answerInput(exam.answers[question.id]??'',false,question.answerKind);
-            return ctx.button('← Chọn đề khác','save-exam','outline')+ctx.intro(cleanExamTitle(exam.title),'Khối '+exam.grade)+'<div class="grid-wide"><section class="card card-pad question practice-content-section"><div class="practice-sticky-stack"><div class="practice-question-meta">'+ctx.badge('Câu '+(index+1)+' / '+exam.questions.length,'sage')+'<span class="practice-time-badge" id="learning-timer" role="timer" aria-live="off">'+ctx.icon('clock')+' '+ctx.timeLeft(exam.expiresAt)+'</span></div><div class="practice-question-text" tabindex="0" aria-label="Đề bài">'+ctx.questionFrame.prompt(question,{provider:'main',renderBlocks:blocks=>ctx.rich(blocks,exam.assets),renderText:ctx.escape})+'</div><div class="practice-answer-controls">'+answer+(exam.aiEligible&&question.isEssay?'<details class="wallet-essay-input"'+(exam.explanations?.[question.id]||question.attachments?.length?' open':'')+'><summary>Trình bày hoặc nộp bài giải tự luận</summary><p>Đáp số đúng được chấm ngay. Nếu đáp số sai hoặc chưa nhập, AI sẽ chấm phần trình bày hoặc tệp em nộp. Câu giải thích cần có bài làm; bỏ trống được tính sai.</p><label class="field"><span>Cách giải của em</span><textarea id="exam-explanation" rows="8" maxlength="20000" placeholder="Em trình bày từng bước tại đây…">'+ctx.escape(exam.explanations?.[question.id]||'')+'</textarea></label><label class="field"><span>Ảnh hoặc PDF bài làm (tối đa 2 MB/tệp)</span><input id="wallet-essay-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label><button id="wallet-essay-upload" class="btn outline" type="button">Nộp tệp bài làm</button><ul>'+(question.attachments||[]).map(f=>'<li>'+ctx.escape(f.filename)+' <button type="button" class="btn outline" data-wallet-file-view="'+f.id+'">Xem tệp</button> <button type="button" class="btn outline" data-wallet-file-remove="'+f.id+'">Xóa tệp</button></li>').join('')+'</ul></details>':'')+'</div><div class="practice-question-navigation">'+ctx.button('Câu trước','previous','outline','back',index===0?'disabled':'')+ctx.button('Câu sau','next','dark','arrow',index===exam.questions.length-1?'disabled':'')+'</div></div>'+ctx.PracticeScratchpad.markup()+'</section><aside class="card card-pad self-start"><h2>Phiếu làm bài</h2><p id="learning-answered">'+count+' / '+exam.questions.length+' câu đã trả lời</p><div class="question-grid">'+exam.questions.map((item,n)=>'<button type="button" data-question="'+n+'" class="'+(n===index?'current ':'')+(hasResponse(exam,item)?'done':'')+'" aria-current="'+(n===index?'step':'false')+'" aria-label="Câu '+(n+1)+(hasResponse(exam,item)?' · Đã trả lời':' · Chưa trả lời')+'">'+(n+1)+'</button>').join('')+'</div><div class="practice-export-actions">'+ctx.button('Lưu bài','save-exam','outline')+ctx.button('Nộp bài','submit-exam','dark','check')+(ctx.browser&&ctx.live&&PlatformAPI.snapshot.practiceExport?.enabled&&typeof PracticeExport!=='undefined'?PracticeExport.button('main',exam.id):'')+'</div></aside></div>';
+            const answer=exam.aiEligible&&question.isEssay?'':ctx.questionFrame.fields(question).length?ctx.questionFrame.answerControls(question,exam.answers[question.id],{idPrefix:'exam-native',saveStatus:true}):question.isEssay?(question.hasFinalAnswer?ctx.answerInput(exam.answers[question.id]??'',false,question.answerKind):''):choice?'<div class="answers">'+ctx.questionFrame.choices(question,{provider:'main'}).map(option=>'<label class="answer"><input type="radio" name="learning-answer" value="'+ctx.escape(option.submitValue)+'" '+(exam.answers[question.id]===option.submitValue?'checked':'')+'><b>'+option.label+'</b><span>'+(global.SgkMath?SgkMath.text(typeof question.answer==='number'?ctx.content.format(Number(option.submitValue)):option.text):ctx.escape(option.text))+'</span></label>').join('')+'</div>':ctx.answerInput(exam.answers[question.id]??'',false,question.answerKind);
+            return ctx.button('← Chọn đề khác','choose-exam','outline')+ctx.intro(cleanExamTitle(exam.title),'Khối '+exam.grade)+'<div class="grid-wide"><section class="card card-pad question practice-content-section"><div class="practice-sticky-stack"><div class="practice-question-meta">'+ctx.badge('Câu '+(index+1)+' / '+exam.questions.length,'sage')+'<span class="practice-time-badge" id="learning-timer" role="timer" aria-live="off">'+ctx.icon('clock')+' '+ctx.timeLeft(exam.expiresAt)+'</span></div><div class="practice-question-text" tabindex="0" aria-label="Đề bài">'+ctx.questionFrame.prompt(question,{provider:'main',renderBlocks:blocks=>ctx.rich(blocks,exam.assets),renderText:ctx.escape})+'</div><div class="practice-answer-controls">'+answer+(exam.aiEligible&&question.isEssay||choice?'<p id="answer-save-status" role="status"></p>':'')+(exam.aiEligible&&question.isEssay?'<details class="wallet-essay-input" open><summary>Trình bày hoặc nộp bài giải tự luận</summary><p>AI chấm dựa trên bài trình bày hoặc ảnh/PDF em nộp. Em cần viết các bước giải; bỏ trống được tính 0 điểm.</p><label class="field"><span>Cách giải của em</span><textarea id="exam-explanation" rows="8" maxlength="20000" placeholder="Em trình bày từng bước tại đây…">'+ctx.escape(exam.explanations?.[question.id]||'')+'</textarea></label><label class="field"><span>Ảnh hoặc PDF bài làm (tối đa 2 MB/tệp)</span><input id="wallet-essay-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label><button id="wallet-essay-upload" class="btn outline" type="button">Nộp tệp bài làm</button><ul>'+(question.attachments||[]).map(f=>'<li>'+ctx.escape(f.filename)+' <button type="button" class="btn outline" data-wallet-file-view="'+f.id+'">Xem tệp</button> <button type="button" class="btn outline" data-wallet-file-remove="'+f.id+'">Xóa tệp</button></li>').join('')+'</ul></details>':'')+'</div><div class="practice-question-navigation">'+ctx.button('Câu trước','previous','outline','back',index===0?'disabled':'')+ctx.button('Câu sau','next','dark','arrow',index===exam.questions.length-1?'disabled':'')+'</div></div>'+ctx.PracticeScratchpad.markup()+'</section><aside class="card card-pad self-start"><h2>Phiếu làm bài</h2><p id="learning-answered">'+count+' / '+exam.questions.length+' câu đã trả lời</p><div class="question-grid">'+exam.questions.map((item,n)=>'<button type="button" data-question="'+n+'" class="'+(n===index?'current ':'')+(hasResponse(exam,item)?'done':'')+'" aria-current="'+(n===index?'step':'false')+'" aria-label="Câu '+(n+1)+(hasResponse(exam,item)?' · Đã trả lời':' · Chưa trả lời')+'">'+(n+1)+'</button>').join('')+'</div><div class="practice-export-actions">'+ctx.button('Lưu bài','save-exam','outline')+ctx.button('Nộp bài','submit-exam','dark','check')+(ctx.browser&&ctx.live&&PlatformAPI.snapshot.practiceExport?.enabled&&typeof PracticeExport!=='undefined'?PracticeExport.button('main',exam.id):'')+'</div></aside></div>';
         },
 results() {
             const exam=getExam();if(!exam?.submittedAt)return ctx.intro('Kết quả','Chưa có kết quả cho đề này.')+ctx.link('Về luyện tập','exams');
-            if(exam.legacy)return ctx.back('Luyện tập','exams')+ctx.intro('Kết quả đã lưu',exam.title)+'<section class="card card-pad"><h2>'+exam.score+' / 10 điểm</h2><p>Bản ghi cũ giữ điểm và ngày làm. Em có thể xem lại đề mẫu ban đầu.</p><a class="btn outline" href="/de-thi-thu-toan-vao-lop-6/">Mở đề mẫu</a></section>';
-            return ctx.back('Luyện tập','exams')+ctx.intro('Kết quả',cleanExamTitle(exam.title))+'<section class="result-band sage"><div class="score-circle"><strong>'+(Number.isFinite(exam.score)?Number(exam.score.toFixed(2)):'…')+'<span>/10</span></strong><small>Điểm của em</small></div><div><h2>'+(exam.aiAssessment?ctx.escape(exam.aiAssessment.label):'Đã chấm xong!')+'</h2><p>'+(exam.aiAssessment?'Phần trả lời ngắn: '+exam.correct+' câu đúng':exam.correct+' / '+exam.questions.length+' câu đúng')+' · Thời gian '+ctx.timeText(exam.duration)+'</p><div class="actions">'+(exam.canRetake===false?'':ctx.button('Làm lại đề này','retake-exam','dark'))+ctx.link('Tạo đề khác','exams','outline')+'</div></div></section>'+(global.PracticeAI?.render(exam)||'')+ctx.heading('Xem lại câu hỏi')+'<label class="review-filter"><input type="checkbox" id="review-incorrect"> Xem lại câu sai</label><div class="solution-list">'+exam.questions.map((q,i)=>{const correct=q.aiFeedback?null:typeof q.correct==='boolean'?q.correct:ctx.isCorrect(q,exam.answers[q.id]);return '<article class="card card-pad solution '+(correct===null?'is-pending':correct?'is-correct':'is-wrong')+'" data-review-correct="'+correct+'"><h3 class="solution-question-title">Câu '+(i+1)+' - '+(q.aiFeedback?.state==='done'&&Number.isFinite(q.aiFeedback.result?.score)?'Điểm AI: '+q.aiFeedback.result.score+' / 10':correct===null?'Tự luận':correct?'Đúng':'Sai')+'</h3><div>'+(ctx.live&&q.prompt?ctx.questionFrame.prompt(q,{provider:'main',renderBlocks:blocks=>ctx.rich(blocks,exam.assets)}):'<p>'+ctx.escape(q.text)+'</p>')+'</div><p>Em trả lời: '+ctx.escape(ctx.questionFrame.answerDisplay(q,exam.answers[q.id]))+'</p>'+(exam.explanations?.[q.id]?'<p><strong>Cách giải của em:</strong></p><div class="wallet-essay-readonly">'+ctx.escape(exam.explanations[q.id])+'</div>':'')+(q.attachments||[]).map(f=>'<p>'+ctx.escape(f.filename)+' <button type="button" class="btn outline" data-wallet-file-view="'+f.id+'">Xem tệp</button></p>').join('')+'<button type="button" class="solution-inline-toggle" data-solution-toggle="main-solution-'+i+'" aria-expanded="false" aria-controls="main-solution-'+i+'">Xem lời giải</button><div id="main-solution-'+i+'" hidden>'+(ctx.studySolution?ctx.studySolution.render(q,{reviewActions:false,renderBlocks:blocks=>ctx.rich(blocks,exam.assets,true)}):ctx.solutionView.answer(q.answer,'Đáp án')+(ctx.live&&q.solution?ctx.rich(q.solution,exam.assets,true):'<ol>'+q.steps.map(step=>'<li>'+ctx.solutionView.text(step)+'</li>').join('')+'</ol>'))+(global.PracticeAI?.renderFeedback?global.PracticeAI.renderFeedback(q.aiFeedback):'')+(ctx.browser&&global.QuestionActions?global.QuestionActions.markup({provider:'main',attemptId:exam.id,position:i+1},q):'')+'</div></article>';}).join('')+'</div>';
+            if(exam.legacy)return ctx.intro('Kết quả đã lưu',exam.title)+'<section class="card card-pad"><h2>'+exam.score+' / 10 điểm</h2><p>Bản ghi cũ giữ điểm và ngày làm. Em có thể xem lại đề mẫu ban đầu.</p><a class="btn outline" href="/de-thi-thu-toan-vao-lop-6/">Mở đề mẫu</a></section>';
+            return ctx.intro('Kết quả',cleanExamTitle(exam.title))+'<section class="result-band sage"><div class="score-circle"><strong>'+(Number.isFinite(exam.score)?new Intl.NumberFormat('en',{maximumFractionDigits:2,useGrouping:false}).format(exam.score):'…')+'<span>/10</span></strong><small>Điểm của em</small></div><div><h2>'+(exam.aiAssessment?ctx.escape(exam.aiAssessment.label):'Đã chấm xong!')+'</h2><p>'+(exam.aiAssessment?'Phần trả lời ngắn: '+exam.correct+' câu đúng':exam.correct+' / '+exam.questions.length+' câu đúng')+' · Thời gian '+ctx.timeText(exam.duration)+'</p><div class="actions">'+(exam.canRetake===false?'':ctx.button('Làm lại đề này','retake-exam','dark'))+ctx.link('Tạo đề khác','exams','outline')+'</div></div></section>'+ctx.heading('Xem lại câu hỏi')+'<label class="review-filter"><input type="checkbox" id="review-incorrect"> Xem lại câu sai</label><div class="solution-list">'+exam.questions.map((q,i)=>{const correct=q.aiFeedback?null:typeof q.correct==='boolean'?q.correct:ctx.isCorrect(q,exam.answers[q.id]);return '<article class="card card-pad solution '+(correct===null?'is-pending':correct?'is-correct':'is-wrong')+'" data-review-correct="'+correct+'"><h3 class="solution-question-title">Câu '+(i+1)+' - '+(correct===null?'Tự luận':correct?'Đúng':'Sai')+'</h3><div>'+(ctx.live&&q.prompt?ctx.questionFrame.prompt(q,{provider:'main',renderBlocks:blocks=>ctx.rich(blocks,exam.assets)}):'<p>'+ctx.escape(q.text)+'</p>')+'</div>'+(q.writingOnly?'':'<p>Em trả lời: '+ctx.escape(ctx.questionFrame.answerDisplay(q,exam.answers[q.id]))+'</p>')+(exam.explanations?.[q.id]?'<p><strong>Cách giải của em:</strong></p><div class="wallet-essay-readonly">'+ctx.escape(exam.explanations[q.id])+'</div>':'')+(q.attachments||[]).map(f=>'<p>'+ctx.escape(f.filename)+' <button type="button" class="btn outline" data-wallet-file-view="'+f.id+'">Xem tệp</button></p>').join('')+'<button type="button" class="solution-inline-toggle" data-solution-toggle="main-solution-'+i+'" aria-expanded="false" aria-controls="main-solution-'+i+'">Xem lời giải</button><div id="main-solution-'+i+'" hidden>'+(ctx.studySolution?ctx.studySolution.render(q,{reviewActions:false,renderBlocks:blocks=>ctx.rich(blocks,exam.assets,true)}):ctx.solutionView.answer(q.answer,'Đáp án')+(ctx.live&&q.solution?ctx.rich(q.solution,exam.assets,true):'<ol>'+q.steps.map(step=>'<li>'+ctx.solutionView.text(step)+'</li>').join('')+'</ol>'))+(global.PracticeAI?.renderFeedback?global.PracticeAI.renderFeedback(q.aiFeedback):'')+(ctx.browser&&global.QuestionActions?global.QuestionActions.markup({provider:'main',attemptId:exam.id,position:i+1},q):'')+'</div></article>';}).join('')+'</div>';
         }
 };
 const actions = {
@@ -391,6 +402,12 @@ const actions = {
 'create-school':()=>{const school=document.querySelector('#exam-school').value;if(ctx.browser){global.location.assign('/de-theo-truong/?school='+encodeURIComponent(school));return;}return createExam({category:'school',school});},
 previous() { navigateExam(Math.max(0,getExam().index-1)); },
 next() { navigateExam(Math.min(getExam().questions.length-1,getExam().index+1)); },
+ 'choose-exam':()=>{
+ const exam=getExam();if(!exam||exam.submittedAt){ctx.go('exams');return;}
+ ctx.host.showModal('<h2 class="modal-title">Chọn đề khác?</h2><p>Lưu nháp bài hiện tại để chọn đề khác?</p><p id="choose-exam-error" role="alert"></p><div class="actions"><button type="button" class="btn outline" id="choose-exam-cancel">Hủy bỏ</button><button type="button" class="btn dark" id="choose-exam-agree">Đồng ý</button></div>');
+ const dialog=document.querySelector('#modal'),agree=dialog.querySelector('#choose-exam-agree'),cancel=dialog.querySelector('#choose-exam-cancel');
+ cancel.onclick=()=>dialog.close();agree.onclick=async()=>{agree.disabled=cancel.disabled=true;try{await ctx.actions['save-exam']();dialog.close();}catch(error){dialog.querySelector('#choose-exam-error').textContent='Chưa lưu được bài. '+error.message;}finally{agree.disabled=cancel.disabled=false;}};
+},
 'save-exam':async()=>{await flushExamDrafts();if(ctx.live)await window.PracticeSession?.pause();else ctx.save();window.PracticeSession?.finish();ctx.go('exams');},
 'submit-exam':requestSubmit
 };

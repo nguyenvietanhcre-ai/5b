@@ -85,6 +85,8 @@ class SchoolBackend(DurableObject):
         import bounded_public_metadata
         bounded_public_metadata.install()
         self.sgk_games = None
+        from game_stream import GameStreams
+        self.streams=GameStreams(self)
         self.ready = False
         self.clean_sealed = False
         self.delta_sealed = False
@@ -110,7 +112,7 @@ class SchoolBackend(DurableObject):
             from backend.platform_api import initialize_catalog
             self.database.initialize()
             # A cold isolate must not issue 35 ignored inserts on every start.
-            # Check reference identities in two reads; the existing initializer
+            # Check reference identities and the pinned signup-pool revision; the initializer
             # still fills genuinely missing rows without changing existing ones.
             def reference_catalog_ready():
                 from backend.platform_api import MASCOT_NAMES
@@ -118,7 +120,9 @@ class SchoolBackend(DurableObject):
                 with self.database.connect()as db:
                     names={r[0]for r in db.execute('SELECT name FROM mascots WHERE name IN(SELECT value FROM json_each(?))',(json.dumps(sorted(expected)),))}
                     levels={r[0]for r in db.execute('SELECT level FROM mascot_levels WHERE level BETWEEN 1 AND 15')}
-                return names==expected and levels==set(range(1,16))
+                    from backend.signup_trial_pool import revision
+                    pool=db.execute('SELECT revision FROM signup_trial_pool_state_v2 WHERE id=1').fetchone()
+                return names==expected and levels==set(range(1,16))and bool(pool and pool[0]==revision())
             if not self.database.run(reference_catalog_ready):self.database.run(lambda: initialize_catalog(self.database))
             self.database.restore_arena()
             if getattr(self.env,'NATIVE_LEARNING_ENABLED','false')=='true':
@@ -158,7 +162,10 @@ class SchoolBackend(DurableObject):
     async def alarm(self):
         self.database.metrics.prepare_reader()
         with metric_scope(self.database.metrics,"job.alarm"):
-            return await self._alarm()
+            self.stream_alarm_ready=False
+            result=await self._alarm()
+            if self.stream_alarm_ready:await self.streams.tick()
+            return result
 
     async def _alarm(self):
         if str(self.ctx.id) != str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
@@ -174,6 +181,7 @@ class SchoolBackend(DurableObject):
             await self.ctx.storage.setAlarm(int(time.time()*1000)+30000)
             return
         self.initialize()
+        self.stream_alarm_ready=True
         if self.scheduler is not None:
             await self.durable_alarm()
             return
@@ -510,7 +518,7 @@ class SchoolBackend(DurableObject):
             release_id=getattr(self.env,'RELEASE_ID','')
             if release_id and path!='/api/health' and not recovery and not release_audit.is_open(self.database,release_id):
                 return Response('Bản cập nhật đang được kiểm tra. Vui lòng quay lại sau ít phút.',status=503,headers={'Cache-Control':'no-store','Retry-After':'30','X-5BMath-Maintenance':'1'})
-            pending_import = (getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready()) or (getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.table_names(self.database))
+            pending_import = (getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready()) or (getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.has_user_tables(self.database))
             delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
             if delta_id and not self.delta_is_ready(delta_id):pending_import=True
             if path == '/api/health' and method == 'GET':
@@ -527,6 +535,8 @@ class SchoolBackend(DurableObject):
                 await self.schedule_trial_cleanup()
             if not visibility.exempt(method,path) and self.database.run(lambda:visibility.read(self.database))['hidden']:
                 return Response(visibility.page() if method!='HEAD' else b'',status=503,headers=visibility.headers())
+            if path=='/api/v1/games/live' and getattr(self.env,'GAME_PUSH_V1','0')=='1':
+                return await self.streams.upgrade(request)
             if path=='/api/site-visibility/check' and method in ('GET','HEAD'):
                 return Response(None,status=204,headers={'Cache-Control':'no-store'})
             crypto_compat.install()
@@ -541,6 +551,7 @@ class SchoolBackend(DurableObject):
                 if re.fullmatch(r'/api/v1/exams/\d+/answers',path)or re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/confirm',path):limit=128*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',path):limit=512*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',path):limit=1048576+2048
+                if re.fullmatch(r'/api/v1/(?:exams/[0-9]+|school-exams/attempts/[a-f0-9]{32})/scratch/beacon',path):limit=60000
                 if re.fullmatch(r'/api/(?:v1|local-pilot)/exams/\d+/scratch',path):limit=1048576+2048
                 if re.fullmatch(r'/api/v1/classes/\d+/assignments/\d+/submissions', path):
                     limit = 4 * ((10 * 1024 * 1024 + 2) // 3) + 2048
@@ -617,6 +628,7 @@ class SchoolBackend(DurableObject):
             from request_policy import known_writer
             declared=getattr(self.env,'MAM_TOAN_SQL_KNOWN_WRITERS_V1','0')=='1'and known_writer(method,path)
             payload, status = self.database.run(callback,known_writer=declared)
+            if getattr(self.env,'GAME_PUSH_V1','0')=='1':await self.streams.after(method,path,body,payload)
             from backend.practice_ai import complete_request
             payload,status=complete_request(handler,method,path,payload,status)
             if self.scheduler is None and isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):
@@ -659,6 +671,17 @@ class SchoolBackend(DurableObject):
             return Response.json({'error': 'Chưa thể xử lý yêu cầu. Em hãy thử lại.'}, status=503, headers={'Cache-Control': 'no-store'})
 
 
+    async def webSocketMessage(self,ws,message):
+        configure(self.env);self.initialize();self.database.metrics.prepare_reader()
+        with metric_scope(self.database.metrics,'api.game-stream'):
+            return await self.streams.message(ws,message)
+
+    async def webSocketClose(self,ws,code,reason,was_clean):
+        ws.close(code if code in (1000,1001) else 1000,'Closed')
+
+    async def webSocketError(self,ws,error):
+        ws.close(1011,'Reconnect required')
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
         path = urlsplit(request.url).path
@@ -666,9 +689,9 @@ class Default(WorkerEntrypoint):
             if str(request.method) not in ('GET','HEAD'):
                 return Response.json({'error':'Method not allowed'},status=405,headers={'Cache-Control':'no-store'})
             from backend.game_transport import capabilities
-            # This Worker has no WebSocket upgrade handler. Answer at the edge
+            # Advertise the opt-in DO WebSocket handler at the edge
             # without waking the Durable Object or touching a learner store.
-            return Response.json(capabilities(websocket=False),headers={'Cache-Control':'no-store'})
+            return Response.json(capabilities(websocket=getattr(self.env,'GAME_PUSH_V1','0')=='1'),headers={'Cache-Control':'no-store'})
         if path == '/api/grade':
             stub=self.env.SCHOOLS.getByName(self.env.TENANT_KEY)
             check=await stub.fetch(Request(urlsplit(request.url)._replace(path='/api/site-visibility/check',query='').geturl(),method='GET'))

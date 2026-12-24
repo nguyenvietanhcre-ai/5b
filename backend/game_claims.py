@@ -53,10 +53,10 @@ def public(handler,db,row,*,summary=False):
             result['sourceAvailable']=accessible
         result['roomStatus']='playing' if event and event['status']=='open' and now(handler)<event['closes_at']*1000 else 'finished'
     elif row['game']!='duel':
-        from .group_games import WAITING_MS
-        record=db.execute("SELECT json_object('status',json_extract(payload_json,'$.status'),'hostId',json_extract(payload_json,'$.hostId'),'createdAt',json_extract(payload_json,'$.createdAt'))payload_json FROM group_game_rooms WHERE id=?",(row['room_id'],)).fetchone()if summary else db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
+        from .group_games import WAITING_MS,PLAYERS
+        record=db.execute("SELECT json_object('status',json_extract(payload_json,'$.status'),'hostId',json_extract(payload_json,'$.hostId'),'createdAt',json_extract(payload_json,'$.createdAt'),'playersCount',json_array_length(payload_json,'$.players'))payload_json FROM group_game_rooms WHERE id=?",(row['room_id'],)).fetchone()if summary else db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
         if record:
-            room=json.loads(record[0]);result['roomStatus']=room['status']
+            room=json.loads(record[0]);result['roomStatus']=room['status'];result['playersCount']=room.get('playersCount',len(room.get('players',[])));result['roomReady']=room['status']=='waiting'and result['playersCount']>=PLAYERS
             result['waitingExpiresAt']=None if room.get('hostId') else room['createdAt']+WAITING_MS
             result['serverTime']=_group_service(handler).clock()
     if accessible and row['game']=='duel' and row['play_mode']=='human':

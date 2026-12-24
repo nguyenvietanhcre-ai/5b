@@ -219,7 +219,7 @@ const StaffApp = (() => {
                 const id='data-id="'+row.id+'"';
                 const actions=row.deleted_at?button('Khôi phục','restore-account',id):button('Chỉnh sửa','edit-account',id)+button(row.status==='active'?'Tạm khóa':'Mở lại','account-status',id)+button('Xóa','delete-account',id,'outline staff-danger');
                 const mascot=(payload.mascots||[]).find(item=>item.code===row.mascot)?.name;
-                return `<tr><td><b>${esc(row.full_name)}</b><small>${esc(row.login_identifier)}${row.is_demo?' · Dữ liệu thử':''}</small>${mascot?'<small>'+esc(mascot)+' · '+new Intl.NumberFormat('vi-VN').format(row.points??0)+' kinh nghiệm</small>':''}</td><td data-label="Khối">Khối ${row.grade_level}<small>Sinh năm ${esc(row.birth_year)}</small></td><td data-label="Quyền học">${badge(row.membership)}${row.class_name?'<small>'+esc(row.class_name)+'</small>':''}${row.membership!=='Free'?'<small>'+(row.membership_expires_at?'Đến '+date(row.membership_expires_at):'Không giới hạn thời hạn')+'</small>':''}</td><td data-label="Trạng thái">${badge(row.deleted_at?'deleted':row.status)}${row.deleted_at?'<small>'+date(row.deleted_at)+'</small>':''}</td><td data-label="Thao tác"><div class="staff-actions">${actions}</div></td></tr>`;
+                return `<tr><td><b>${esc(row.full_name)}</b><small>${esc(row.login_identifier)}${row.is_demo?' · Dữ liệu thử':''}</small>${mascot?'<small>'+esc(mascot)+' · '+new Intl.NumberFormat('vi-VN').format(row.points??0)+' kinh nghiệm</small>':''}</td><td data-label="Khối">Khối ${row.grade_level}${row.birth_year?'<small>Sinh năm '+esc(row.birth_year)+'</small>':''}</td><td data-label="Quyền học">${badge(row.membership)}${row.class_name?'<small>'+esc(row.class_name)+'</small>':''}${row.membership!=='Free'?'<small>'+(row.membership_expires_at?'Đến '+date(row.membership_expires_at):'Không giới hạn thời hạn')+'</small>':''}</td><td data-label="Trạng thái">${badge(row.deleted_at?'deleted':row.status)}${row.deleted_at?'<small>'+date(row.deleted_at)+'</small>':''}</td><td data-label="Thao tác"><div class="staff-actions">${actions}</div></td></tr>`;
             }))}</div>`:empty('Không tìm thấy tài khoản','Thử đổi từ khóa hoặc bộ lọc trạng thái.'))+pagination()+
             '<p class="staff-note">Tạm khóa giữ tài khoản trong danh sách. Xóa chuyển tài khoản sang mục Đã xóa và ngừng truy cập; lịch sử học tập, điểm và thanh toán vẫn được giữ.</p>');
     }
@@ -738,7 +738,18 @@ const StaffApp = (() => {
                 const session=await request('session');user=session.user||null;csrf=session.csrf||'';});
     }
 
-    function accountForm(row=null) {
+    let accountFormTicket=0;
+    async function accountForm(row=null) {
+        const ticket=++accountFormTicket,revision=authRevision,pageGeneration=generation;
+        let wallet=null;
+        if(row){
+            wallet=await request('accounts/'+row.id+'/wallet');
+            if(wallet.accountRevision!==row.revision)throw new Error('Hồ sơ vừa thay đổi. Tải lại danh sách học sinh.');
+            if(wallet.refreshRequired)wallet=await request('accounts/'+row.id+'/wallet',{revision:row.revision});
+            if(ticket!==accountFormTicket||revision!==authRevision||pageGeneration!==generation||tab!=='accounts')return;
+        }
+        const walletKinds=[['question_advanced','Câu Nâng cao'],['question_thinking','Câu Tư duy'],['exam_general','Đề chung'],['exam_school','Đề theo trường']];
+        const walletKey=wallet?Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''):null;
         const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'numeric'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
         const year=Number(parts.year)-(Number(parts.month)<7?1:0);
         const mascots=(payload.mascots||[]).map(item=>[item.code,item.name]);
@@ -747,7 +758,7 @@ const StaffApp = (() => {
         openForm(row?'Chỉnh sửa tài khoản':'Thêm tài khoản học sinh',`<section class="staff-account-section"><h3>Thông tin học sinh</h3><div class="staff-form-grid">
             ${input('Biệt danh học sinh','name',row?.full_name||'','text','required minlength="2" maxlength="40" autocomplete="nickname"')}
             ${input('Tên đăng nhập','login',row?.login_identifier||'','text','required minlength="3" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false"')}
-            ${input('Năm sinh','birthYear',row?.birth_year||year-10,'number',`required min="${year-10}" max="${year-6}" step="1" aria-describedby="staff-grade-preview"`)}
+            ${input('Năm sinh','birthYear',row?(row.birth_year??''):year-10,'number',`${row&&row.birth_year==null?'':'required'} min="${year-10}" max="${year-6}" step="1" aria-describedby="staff-grade-preview"`)}
             ${select('Trạng thái','status',[['active','Đang hoạt động'],['suspended','Tạm khóa']],row?.status||'active')}</div>
             <p id="staff-grade-preview" class="staff-grade-preview" role="status" aria-live="polite"></p>
             <p class="staff-note">Admin được sửa năm sinh để điều chỉnh khối theo mốc 01/07. Lịch sử học tập vẫn được giữ; học sinh cần đăng nhập lại khi thay đổi năm sinh.</p></section>
@@ -759,6 +770,7 @@ const StaffApp = (() => {
             <section class="staff-account-section"><h3>Linh vật & kinh nghiệm</h3><div class="staff-form-grid">
             ${select('Linh vật','mascot',mascots,row?.mascot||'sprout')}
             ${input('Điểm kinh nghiệm','points',row?.points??0,'number','required min="0" max="1000000000" step="1"')}</div></section>
+            ${wallet?`<section class="staff-account-section"><h3>Ví câu hỏi / đề xuất</h3><div class="staff-form-grid">${walletKinds.map(([kind,label])=>input(label,'wallet_'+kind,wallet.balances[kind],'number','required min="0" max="1000000000" step="1"')).join('')}</div><p class="staff-note">${wallet.trial?'Ví dùng thử · Hết hạn '+date(wallet.expiresAt)+'.':'Phần tăng thêm không có thời hạn và không ghi nhận thanh toán. Khi giảm, dùng phần sắp hết hạn trước.'} Lịch sử giao dịch được giữ lại.</p></section>`:''}
             <section class="staff-account-section"><h3>Thông tin đăng nhập</h3>
             ${input(row?'Mật khẩu mới · để trống để giữ mật khẩu hiện tại':'Mật khẩu ban đầu','password','','password',(row?'':'required ')+'minlength="6" maxlength="128" autocomplete="new-password"')}
             <p class="staff-note">Một tài khoản dành cho một học sinh. Tên đăng nhập gồm ít nhất 3 chữ cái không dấu, số hoặc . _ @ + -. Đổi tên đăng nhập, đổi mật khẩu hoặc tạm khóa sẽ kết thúc các phiên đăng nhập của học sinh. Mã tài khoản và lịch sử được hệ thống quản lý.</p></section>`,
@@ -768,13 +780,19 @@ const StaffApp = (() => {
                 const expiryStamp=plan==='Free'||!expiry?null:row && plan===membership && expiry===initialExpiry?row.membership_expires_at:expiry+':00+07:00';
                 const body={login,name:values.get('name'),password:values.get('password'),status:values.get('status'),birthYear:Number(values.get('birthYear')),
                     membership:plan,membershipExpiresAt:expiryStamp,mascot:values.get('mascot'),points:Number(values.get('points'))};
-                if(row) body.revision=row.revision;
+                if(row){body.revision=row.revision;if(row.birth_year==null&&!values.get('birthYear'))delete body.birthYear;}
+                if(wallet){
+                    const balances={};
+                    for(const [kind]of walletKinds){const amount=Number(values.get('wallet_'+kind));if(!Number.isSafeInteger(amount)||amount<0||amount>1000000000)throw new Error('Số dư ví cần là số nguyên từ 0 đến 1.000.000.000.');if(amount!==wallet.balances[kind])balances[kind]=amount;}
+                    if(Object.keys(balances).length)body.wallet={token:wallet.token,requestKey:walletKey,balances};
+                }
                 await request(row?'accounts/'+row.id:'accounts',body);
                 filter={q:login,grade:'0',status:'all',page:1};
             },row?'Lưu tài khoản':'Tạo tài khoản');
         const accountForm=document.querySelector('#staff-modal-form'),birth=accountForm.elements.birthYear,plan=accountForm.elements.membership,expiry=accountForm.elements.membershipExpiresAt;
         const updateGrade=()=>{
             const grade=year-Number(birth.value)-5;
+            if(row&&row.birth_year==null&&!birth.value){document.querySelector('#staff-grade-preview').textContent='Khối '+row.grade_level+' · Hồ sơ khai theo khối lớp.';return;}
             document.querySelector('#staff-grade-preview').textContent=birth.value && Number.isInteger(grade) && grade>=1 && grade<=5?'Khối học sau khi lưu: Khối '+grade+' · Năm học '+year+'–'+(year+1):'Nhập năm sinh từ '+(year-10)+' đến '+(year-6)+' để xếp khối 1–5.';
         };
         const updateMembership=()=>{
@@ -952,8 +970,8 @@ const StaffApp = (() => {
             else if(value==='open-fee') await openSavedFee(id);
             else if(value==='new-user') await userForm();
             else if(value==='edit-user') await userForm(payload.users.find(item=>item.id===id));
-            else if(value==='new-account') accountForm();
-            else if(value==='edit-account') accountForm(payload.rows.find(item=>item.id===id));
+            else if(value==='new-account') await accountForm();
+            else if(value==='edit-account') await accountForm(payload.rows.find(item=>item.id===id));
             else if(value==='delete-account') deleteAccountForm(payload.rows.find(item=>item.id===id));
             else if(value==='restore-account') restoreAccountForm(payload.rows.find(item=>item.id===id));
             else if(value==='new-content') {const result=await request('content?view=metadata');payload.topics=result.topics;contentForm();}

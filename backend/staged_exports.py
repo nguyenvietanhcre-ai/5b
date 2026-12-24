@@ -48,7 +48,8 @@ def prepare(handler,body):
                 selected,progress=select(db,session['student_id'],grade,body['kind'],body.get('topic',''),available,count)
             else:selected=secrets.SystemRandom().sample(available,count) if len(available)>=count else []
 
-            selection={'revision':revision,'history':history,'grade':grade,'availableCount':len(available),'versions':selected if len(selected)==count else []}
+            from .signup_trial_pool import revision as trial_revision
+            selection={'revision':revision,'trialPoolRevision':trial_revision(),'history':history,'grade':grade,'availableCount':len(available),'versions':selected if len(selected)==count else []}
             selection['progress']=progress
             # Options are immutable under the source revision rechecked at commit.
             # Serialize and shuffle them on the read worker, outside the writer.

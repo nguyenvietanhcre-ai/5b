@@ -16,8 +16,12 @@
   const node = (tag,text,cls) => { const n=document.createElement(tag); if(text !== undefined) n.textContent=String(text); if(cls)n.className=cls; return n; };
   function status(message='',error=false){notice.textContent=message;notice.dataset.error=String(error);}
   function syncShellView(){const map={parent:'overview','add-child':'addchild',devices:'account',account:'account',password:'account','delete-account':'account','logout-all':'account','parent-pin':'account','child-pin':'overview',cart:'cart','cart-locked':'cart'};if(state().authenticated)window.AppShell?.setView({role:'parent',view:map[currentPage]||'overview'});}
-  function clear(page,privatePage=false){document.body.classList.remove('family-first-child');document.body.classList.toggle('family-auth',['login','register','forgot','reset','create-password'].includes(page));closeChildManagement(false);clearParentGameUsage();if(currentPage==='cart')window.FamilyCart?.unmount();view.replaceChildren();status();currentPage=page;protectedPage=privatePage;syncShellView();}
-  function title(text,help){view.append(node('h2',text));if(help)view.append(node('p',help));}
+  function clear(page,privatePage=false){document.body.classList.remove('family-first-child');document.body.classList.toggle('family-auth',['login','register','forgot','reset','create-password'].includes(page));closeChildManagement(false);clearParentGameUsage();if(currentPage==='cart')window.FamilyCart?.unmount();view.replaceChildren();status();currentPage=page;view.dataset.familyLayout=page;protectedPage=privatePage;syncShellView();}
+  function title(text,help){
+    const heading=node('div',undefined,'family-layout-title'),copy=node('div');
+    copy.append(node('h2',text));if(help)copy.append(node('p',help));heading.append(copy);
+    view.append(heading);
+  }
   function button(text,action,cls=''){return UIControls.create(document,text,{className:cls,onClick:()=>run(action)});}
   function link(text,href){const a=node('a',text);a.href=href;return a;}
   function actions(...items){const row=node('div',undefined,'family-actions');row.append(...items);view.append(row);}
@@ -28,7 +32,7 @@
   async function run(action){if(busy)return;busy=true;status('Đang xử lý…');view.setAttribute('aria-busy','true');const buttons=[...view.querySelectorAll('button')].map(b=>({node:b,disabled:b.disabled,busy:b.getAttribute('aria-busy')}));buttons.forEach(({node:b,disabled})=>{b.disabled=true;if(!disabled)b.setAttribute('aria-busy','true');});try{await action();if(notice.textContent==='Đang xử lý…')status();}catch(e){if(e.code==='family_password_setup_required'){await profiles.refresh().catch(()=>{});if(state().authenticated)createPassword();else login();}else if(e.familyAccessChanged){clearParentGameUsage();suspended=null;view.replaceChildren();protectedPage=false;title('Hồ sơ vừa thay đổi','Mở lại để dùng đúng hồ sơ trên máy này.');actions(button('Mở gia đình',async()=>{await profiles.refresh();await home();},'secondary'));}else if(e.status===401&&state().authenticated===false){login();}status(e.message||'Chưa thể kết nối. Vui lòng thử lại.',true);}finally{busy=false;view.removeAttribute('aria-busy');buttons.forEach(({node:b,disabled,busy})=>{b.disabled=disabled;if(busy===null)b.removeAttribute('aria-busy');else b.setAttribute('aria-busy',busy);});}}
   function legal(data){return {accepted:data.consent==='on',version:config().legalVersion,name:data.parentName||state().family?.parentName||state().family?.name||'Phụ huynh',contact:data.email||state().family?.email||'',role:'parent'};}
   async function api(action,data){return profiles.request(action,data);}
-  function authBrand(){const brand=node('div',undefined,'family-auth-brand'),logo=node('img');logo.src='/5bmath-logo.svg';logo.alt='5BMath Gieo Mầm Toán';logo.width=160;logo.height=64;brand.append(logo);view.prepend(brand);}
+  function authBrand(){}
   function authField(form,label,name,type,attrs){const input=field(form,label,name,type,attrs);input.placeholder=label;input.setAttribute('aria-label',label);input.parentElement.classList.add('family-auth-field');return input;}
   function authPasswordToggles(f){f.querySelectorAll('input[type=password]').forEach(input=>{const holder=node('span',undefined,'family-password-wrap'),toggle=button('Hiện',()=>{const show=input.type==='password';input.type=show?'text':'password';toggle.textContent=show?'Ẩn':'Hiện';toggle.setAttribute('aria-label',(show?'Ẩn ':'Hiện ')+(input.name==='confirm'?'mật khẩu nhập lại':'mật khẩu'));toggle.setAttribute('aria-pressed',String(show));},'family-password-toggle');toggle.setAttribute('aria-label','Hiện '+(input.name==='confirm'?'mật khẩu nhập lại':'mật khẩu'));toggle.setAttribute('aria-pressed','false');input.replaceWith(holder);holder.append(input,toggle);});}
   function googleMark(){
@@ -249,8 +253,7 @@
       card.setAttribute('aria-labelledby', childTitle.id);
       card.dataset.childId = String(child.id);
       head.append(profiles.avatar({type:'child',childId:child.id}), childTitle);
-      card.append(head,node('p','Lớp '+child.grade,'family-child-meta'));
-      if(child.membership)card.append(node('p','Gói học: '+membershipLabel(child.membership),'family-badge'));
+      const identity=node('div',undefined,'family-layout-child-identity');identity.append(childTitle,node('p','Lớp '+child.grade,'family-child-meta'));if(child.membership)identity.append(node('p','Gói học: '+membershipLabel(child.membership),'family-badge'));head.append(identity);card.append(head);
       const creditPanel=node('section',undefined,'family-credit-summary');
       creditPanel.append(node('h4','Lượt xuất của con'));
       const creditList=node('dl',undefined,'family-daily-summary');
@@ -261,8 +264,8 @@
       }
       creditPanel.append(creditList,node('p','Lượt câu và lượt đề được sử dụng riêng.','family-help'));card.append(creditPanel);
       const summary=child.today;
-      card.append(node('h4','Hôm nay con đã học'));
-      if(summary){const dl=node('dl',undefined,'family-daily-summary');for(const [label,value]of [['Bài học',summary.completedLessons],['Câu luyện tập',summary.answeredQuestions],['Bài kiểm tra',summary.submittedExams]]){const group=node('div');group.append(node('dt',label),node('dd',Number.isFinite(value)?String(value):'Chưa có dữ liệu'));dl.append(group);}card.append(dl);}
+      card.insertBefore(node('h4','Hôm nay con đã học'),creditPanel);
+      if(summary){const dl=node('dl',undefined,'family-daily-summary');for(const [label,value]of [['Bài học',summary.completedLessons],['Câu luyện tập',summary.answeredQuestions],['Bài kiểm tra',summary.submittedExams]]){const group=node('div');group.append(node('dt',label),node('dd',Number.isFinite(value)?String(value):'Chưa có dữ liệu'));dl.append(group);}card.insertBefore(dl,creditPanel);}
       else card.append(node('p','Chưa có dữ liệu tổng kết hôm nay.','family-help'));
       const usageCard = makeGameUsageCard(String(child.id));
       batch.cards.set(String(child.id), usageCard);
@@ -285,8 +288,7 @@
       add.disabled=!capacity.canAdd;
       if(capacity.remaining===0)add.title='Tài khoản đã đạt giới hạn '+capacity.limit+' hồ sơ con.';
     }
-    footer.append(add);
-    view.append(footer);
+    footer.append(add);const firstCard=view.querySelector('.family-child-card');view.insertBefore(footer,firstCard||null);
     applyGameUsage(batch, result.gameUsage, result.overview?.map(child => child.gameUsage));
   }
   function canManageChild({childId, context}) {
@@ -494,8 +496,10 @@
 
   async function account(){
     clear('account',true);title('Tài khoản phụ huynh','Quản lý thông tin đăng nhập và quyền truy cập của gia đình.');
-    if(state().family?.email)view.append(node('p',state().family.email,'family-account-email'));
-    actions(button('Đổi mật khẩu',()=>full(passwordForm)));
+    const identity=node('section',undefined,'family-layout-account-identity');
+    const identityHead=node('div',undefined,'family-layout-account-head');identityHead.append(profiles.avatar({type:'parent'}),node('h3','Tài khoản phụ huynh'));identity.append(identityHead);
+    if(state().family?.email)identity.append(node('p',state().family.email,'family-account-email'));
+    identity.append(button('Đổi mật khẩu',()=>full(passwordForm),'secondary'));view.append(identity);
     const rewardSection=node('section',undefined,'family-rewards');view.append(rewardSection);loadRewards(rewardSection);
     const section=node('section',undefined,'family-account-devices'),heading=node('h3','Thiết bị đăng nhập'),list=node('div');
     heading.id='family-devices-title';section.setAttribute('aria-labelledby',heading.id);list.setAttribute('aria-live','polite');list.append(node('p','Đang đọc các thiết bị…','family-help'));
@@ -541,14 +545,17 @@
     clear('add-child',!first);document.body.classList.toggle('family-first-child',first);title(first?'Tạo hồ sơ con':'Thêm hồ sơ con');
     const {f,submit}=form(async data=>{
       let result;
-      try{result=await api('children/add',{name:data.nickname,age:Number(data.age),requestKey:data.requestKey});}
+      try{result=await api('children/add',{name:data.nickname,grade:Number(data.grade),requestKey:data.requestKey});}
       catch(error){if(error.code==='family_child_limit_reached'){await profiles.refresh();addChild(first);return;}throw error;}
       const childId=result.addedChildId;
       if(first){await api('select',{childId});f.reset();location.assign('/tai-khoan/');}
       else{f.reset();await parent();status('Đã thêm hồ sơ con.');}
     },'Tạo hồ sơ con');
     field(f,'Tên con','nickname','text',{maxlength:40,autocomplete:'off'});
-    field(f,'Tuổi con','age','number',{min:1,max:18,step:1,inputmode:'numeric',placeholder:'Ví dụ: 10'});
+    const gradeLabel=node('label',undefined,'family-field'),grade=node('select');grade.name='grade';grade.required=true;
+    const placeholder=node('option','Chọn khối lớp');placeholder.value='';placeholder.disabled=true;placeholder.selected=true;grade.append(placeholder);
+    for(let value=1;value<=5;value++){const option=node('option','Lớp '+value);option.value=String(value);grade.append(option);}
+    gradeLabel.append(node('span','Khối lớp của con'),grade);f.append(gradeLabel);
     f.append(submit);view.append(f);
   }
   function passwordForm(){clear('password',true);title('Đổi mật khẩu 5BMath','Mật khẩu từ 6 ký tự, dùng để đăng nhập.');const {f,submit}=form(async data=>{if(data.password!==data.confirm)throw new Error('Hai lần nhập mật khẩu chưa khớp.');await api('password',{newPassword:data.password,confirmPassword:data.confirm});f.reset();await navigate('account');status('Đã đổi mật khẩu.');},'Lưu mật khẩu');field(f,'Mật khẩu mới','password','password',{minlength:6,maxlength:128,autocomplete:'new-password'});field(f,'Nhập lại mật khẩu mới','confirm','password',{minlength:6,maxlength:128,autocomplete:'new-password'});authPasswordToggles(f);f.append(submit);view.append(f);actions(button('Quay lại',()=>navigate('account'),'secondary'));}
@@ -585,7 +592,7 @@
     parentGameUsage.read?.abort();
     expireGameUsage(parentGameUsage);
   });
-  setInterval(refreshParentGameUsage,15000);
+  setInterval(refreshParentGameUsage,60000);
   window.FamilyApp={navigate:target=>run(()=>navigate(target)),retainCart};
   window.addEventListener('family-state-updated',()=>{
     if(childManagement&&!canManageChild(childManagement))closeChildManagement(false);

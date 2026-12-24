@@ -285,8 +285,7 @@ def boss_questions(db,revision=None,count=100):
         subset=[dict(meta,text=meta['stem']) for r,meta in valid if r['grade']==grade]
         chosen={q['id'] for q in balanced(subset,count)}
         selected.extend((r,meta) for r,meta in valid if r['grade']==grade and meta['id'] in chosen)
-    shas=tuple({r['image_sha'] for r,_ in selected if r['image_sha']})
-    assets={r['sha256']:r for r in db.execute('SELECT * FROM sgk_free_assets WHERE sha256 IN ('+','.join('?' for _ in shas)+')',shas)} if shas else {}
+    assets=load_assets(db,(r for r,_ in selected))
     result=[]
     for r,meta in selected:
         q=public_question(db,r,assets=assets)

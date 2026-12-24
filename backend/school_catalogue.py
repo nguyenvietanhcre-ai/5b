@@ -101,8 +101,12 @@ def learning_paper(source):
         digest=hashlib.sha256(json.dumps(signature,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
         if digest!=profile['sourceDigest'] or profile['originalPosition']!=position:raise api.APIError('Thông tin phân loại cần được cập nhật đúng bản đề nguồn.',503)
         q.update(originalLabel=q['label'],originalPosition=position,difficulty=profile['difficulty'],difficultyLabel=profile['difficultyLabel'],requiresExplanation=profile['requiresExplanation'],answerFields=copy.deepcopy(profile['fields']),answerInstruction=profile['instruction'],unorderedAnswers=profile['unorderedAnswers'])
-        q['options']=[];q['responseMode']='essay' if q['requiresExplanation'] else 'typed'
-        q['grading']={'mode':'manual' if q['requiresExplanation'] or any(not f['auto'] for f in q['answerFields']) else 'fields'}
+        if q.get('responseMode')=='choice' and len(q.get('options',[]))==4:
+            q.pop('answerFields',None)
+            q.update(requiresExplanation=False,answerInstruction='Chọn một phương án trong đề.',unorderedAnswers=False)
+        else:
+            q['options']=[];q['responseMode']='essay' if q['requiresExplanation'] else 'typed'
+            q['grading']={'mode':'manual' if q['requiresExplanation'] or any(not f['auto'] for f in q['answerFields']) else 'fields'}
         from .school_native_text import apply as native_text
         native_text(q,digest)
         groups.setdefault(profile['group'],[]).append(q)
@@ -120,6 +124,30 @@ def learning_paper(source):
     p['review']+=' Các câu giữ thứ tự đề gốc và được đánh số liên tục. Nhãn câu gốc được giữ để đối chiếu.'
     if not source_completeness(p)['exportableSource']:raise api.APIError('Bản luyện chưa giữ đủ nguồn.',409)
     return p
+
+@lru_cache(maxsize=1)
+def original_choices():
+ """Read immutable native source once; public builds may omit this archive."""
+ result={};source=D/'catalogue-all.json'
+ if not source.exists():return result
+ for p in json.loads(source.read_text(encoding='utf-8')):
+  for q in p['questions']:
+   if q.get('responseMode')=='choice'and len(q.get('options',[]))==4:result[q['id']]=q
+ return result
+
+def restore_choices(paper):
+ import copy
+ p=copy.deepcopy(paper)
+ # Existing submitted snapshots remain unchanged unless this submission opted
+ # into source choices. Old unfinished typed answers stay recoverable.
+ source=original_choices()
+ for q in p['questions']:
+  original=source.get(q.get('id'))
+  if not original or original.get('revision')!=q.get('revision')or q.get('responseMode')=='choice':continue
+  q['legacyAnswerFields']=q.get('answerFields')
+  q.pop('answerFields',None)
+  q.update(responseMode='choice',options=copy.deepcopy(original['options']),grading=copy.deepcopy(original['grading']),requiresExplanation=False,answerInstruction='Chọn một phương án trong đề.')
+ return p
 
 def response_values(question,answer):
     fields=question.get('answerFields')
@@ -170,6 +198,12 @@ def answer_key(value):
     return {'bằngnhau':'=','nhỏhơn':'<','béhơn':'<','lớnhơn':'>'}.get(compact,compact)
 
 def response_result(question,answer):
+    if question.get('responseMode')=='choice':
+        if question.get('grading',{}).get('mode')=='manual':return None,[]
+        if answer in question.get('options',[])or not answer:return (answer==question.get('grading',{}).get('expected')if question.get('grading',{}).get('mode')!='manual'else None),[]
+        if question.get('legacyAnswerFields'):
+            return response_result({**question,'responseMode':'typed','answerFields':question['legacyAnswerFields'],'grading':{'mode':'fields'}},answer)
+        return False,[]
     if question.get('nativeGroups') or question.get('grading',{}).get('nativeGroups'):
         from .cdnc_answers import evaluate
         try:

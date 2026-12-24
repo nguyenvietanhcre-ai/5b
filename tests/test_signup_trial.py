@@ -22,6 +22,8 @@ class SignupTrialTests(unittest.TestCase):
   self.client=FamilyClient(self.server);self.password='test-parent-password'
   self.registration={'email':secrets.token_hex(10)+'@example.test','password':self.password,'requestKey':secrets.token_hex(16),'legalConsent':{'accepted':True,'version':VERSION,'name':'Ba mẹ QA','contact':'qa@example.test','role':'parent'}}
   result=self.client.call('register',self.registration);self.fid=result['family']['id']
+  # Preserve the original v1 contract alongside the separate v2 tests.
+  with api.connect(self.path,True)as db:db.execute('UPDATE family_signup_trials_v1 SET allowances_json=?,policy_version=?WHERE family_id=?',(api.packed({'question_advanced':5,'question_thinking':3,'exam_general':1,'exam_school':1}),'family-signup-vip-plus-20261213-v1',self.fid))
  def child(self):
   self.body={'name':'Con QA','age':10,'requestKey':secrets.token_hex(16)}
   result=self.client.call('children/add',self.body);self.sid=result['addedChildId']
@@ -51,7 +53,7 @@ class SignupTrialTests(unittest.TestCase):
  def test_exact_7_days_caps_no_normal_grants_and_expiry(self):
   self.child()
   with api.connect(self.path,True)as db:
-   data=wallet.snapshot(db,self.sid);self.assertEqual({k:v['remaining']for k,v in data['signupTrial']['balances'].items()},trials.ALLOWANCES)
+   data=wallet.snapshot(db,self.sid);self.assertEqual({k:v['remaining']for k,v in data['signupTrial']['balances'].items()},{'question_advanced':5,'question_thinking':3,'exam_general':1,'exam_school':1})
    self.assertEqual(membership(db,self.session),'VIP+')
    self.assertEqual(db.execute('SELECT count(*)FROM entitlement_grants_v1 WHERE student_id=?',(self.sid,)).fetchone()[0],0)
    start=api.now();trials.register(db,self.fid)

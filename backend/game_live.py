@@ -201,6 +201,8 @@ def serve(handler):
             for event in ws.events():
                 if isinstance(event,CloseConnection):sock.sendall(ws.send(event.response()));return
                 if isinstance(event,Ping):sock.sendall(ws.send(event.response()))
+                elif isinstance(event,TextMessage)and event.data in('ping','verify'):
+                    sock.sendall(ws.send(TextMessage(data='verified'if event.data=='verify'else'pong')))
                 elif isinstance(event,(TextMessage,BytesMessage)):
                     sock.sendall(ws.send(CloseConnection(code=1008,reason='Read only channel')));return
             with hub.condition:

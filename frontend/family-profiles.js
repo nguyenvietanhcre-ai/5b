@@ -207,7 +207,7 @@
   }
   function init(options = {}) { if (pendingInit) return pendingInit; pendingInit = initialize(options).finally(() => { pendingInit = null; }); return pendingInit; }
   channel && (channel.onmessage = event => { if (event.data?.type === 'changed' && event.data.source !== source && state.authenticated) { invalidate('other-tab'); refresh().catch(() => {}); } });
-  const resume = () => { if (state.authenticated && document.visibilityState !== 'hidden') refresh().catch(() => {}); };
+  let resumeAt=0;const resume = () => { if (state.authenticated && document.visibilityState !== 'hidden'&&Date.now()-resumeAt>=1000){resumeAt=Date.now();refresh().catch(() => {});} };
   window.addEventListener('focus',resume); document.addEventListener('visibilitychange',resume); window.addEventListener('pageshow',event => { if (event.persisted) resume(); });
   // Refresh device revocation and profile changes while the parent page stays open.
   setInterval(() => { if (state.scope === 'parent_full') resume(); },15000);

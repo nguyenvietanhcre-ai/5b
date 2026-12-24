@@ -53,7 +53,7 @@ class SchoolIndexTests(unittest.TestCase):
     def test_ai_payload_changes_without_timestamp_change_and_unknown_stays_null(self):
         client,sid,identity,paper=self.legacy(submitted=False)
         shown=client.call('school-exams/attempts/'+identity)['exam']
-        saved=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['0'],'revision':shown['revision']})['exam']
+        saved=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['{"answer":"0","explanation":"Bài trình bày QA để kiểm tra trạng thái và chỉ mục lịch sử."}'],'revision':shown['revision']})['exam']
         job=saved['aiAssessment']['jobs'][0]['id']
         with patch.object(ai,'paid',side_effect=AssertionError('No paid call')):
             with api.connect(self.path,True)as db:
@@ -93,7 +93,7 @@ class SchoolIndexTests(unittest.TestCase):
     def test_matrix_upgrade_refreshes_old_null_score_without_regrading(self):
         client,sid,identity,paper=self.legacy(submitted=False)
         shown=client.call('school-exams/attempts/'+identity)['exam']
-        saved=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['0'],'revision':shown['revision']})['exam']
+        saved=client.call('school-exams/attempts/'+identity+'/submit',{'answers':['{"answer":"0","explanation":"Bài trình bày QA để kiểm tra trạng thái và chỉ mục lịch sử."}'],'revision':shown['revision']})['exam']
         job=saved['aiAssessment']['jobs'][0]['id']
         from backend import database
         with patch.object(ai,'paid',side_effect=AssertionError('No paid call')):

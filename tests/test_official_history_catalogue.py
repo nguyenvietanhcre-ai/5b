@@ -9,13 +9,21 @@ PRIVATE_READY=all((catalogue.D/name).is_file()for name in ('catalogue-all.json',
 class OfficialHistoryCatalogueTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.sources=[p for p in json.loads((catalogue.D/'catalogue-all.json').read_text(encoding='utf8'))if p['kind']=='official'];cls.papers=[]
+  cls.sources=[p for p in json.loads((catalogue.D/'catalogue-all.json').read_text(encoding='utf8'))if p['kind']=='official'];cls.papers=[];cls.choice_papers=[]
   for source in cls.sources:
    if catalogue.source_completeness(source)['exportableSource']:paper=catalogue.learning_paper(source)
    else:
     # Historical snapshots can predate a withdrawal. Build only the test
     # snapshot here; restore the actual source guard before any assertions.
     with patch.object(catalogue,'source_completeness',return_value={'exportableSource':True}):paper=catalogue.learning_paper(source)
+   cls.choice_papers.append(copy.deepcopy(paper))
+   # Explicitly reconstruct the historical typed snapshot. New exports now
+   # preserve source MCQs; legacy coverage must keep exercising old fields.
+   for q in paper['questions']:
+    if q.get('responseMode')!='choice':continue
+    profile=catalogue.learning_manifest()['questions'][q['id']]
+    q.update(responseMode='essay'if profile['requiresExplanation']else'typed',options=[],answerFields=copy.deepcopy(profile['fields']),requiresExplanation=profile['requiresExplanation'],answerInstruction=profile['instruction'])
+    q['grading']={'mode':'manual'if profile['requiresExplanation']or any(not f['auto']for f in profile['fields'])else'fields'}
    cls.papers.append(paper)
 
  def test_legacy_scalar_and_original_json_survive_ai_overlay_for_entire_catalogue(self):
@@ -48,4 +56,14 @@ class OfficialHistoryCatalogueTests(unittest.TestCase):
      with self.assertRaises(api.APIError)as caught:catalogue.learning_paper(source)
      self.assertEqual(caught.exception.status,409)
 
-if __name__=='__main__':unittest.main()
+
+
+ def test_source_choices_restore_from_old_typed_snapshots_without_rewriting_them(self):
+  for historical,current in zip(self.papers,self.choice_papers):
+   pristine=copy.deepcopy(historical);restored=catalogue.restore_choices(historical)
+   for old,new,expected in zip(historical['questions'],restored['questions'],current['questions']):
+    if expected.get('responseMode')!='choice':continue
+    with self.subTest(paper=current['id'],question=old['id']):
+     self.assertEqual(new['options'],expected['options']);self.assertEqual(new['responseMode'],'choice')
+     self.assertEqual(new['legacyAnswerFields'],old['answerFields'])
+   self.assertEqual(historical,pristine)
