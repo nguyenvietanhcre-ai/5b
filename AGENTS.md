@@ -2,30 +2,31 @@
 
 ## Quy tắc quản lý dung lượng và dọn dẹp tự động (bắt buộc)
 
-Chỉ đạo người dùng ngày 22/12/2026. Áp dụng cho mọi phiên; không dùng quy trình dọn cũ để vượt các vùng cấm dưới đây.
+Chỉ đạo người dùng ngày **24/12/2026**, thay thế quy định dọn ngày 22/12/2026. Áp dụng cho mọi phiên: dùng chung thư viện, bảo vệ hệ thống thật và tự động dọn hết thư mục nháp khi hoàn tất.
 
-### 1. Hạn chế sinh dữ liệu thừa khi làm việc
+### 1. Bắt buộc dùng worktree nhẹ và thư viện chung
 
-- Khi tạo thư mục nháp `F:\ChatGPT Math Project\work\<task_name>\`, **không copy hoặc cài mới `node_modules`, `venv`, `.venv` hay bộ dữ liệu mẫu khổng lồ** vào đó. Dùng chung môi trường và thư viện sẵn có của hệ thống; không tự tạo môi trường riêng cho mỗi job.
-- Dữ liệu kiểm thử giả lập (mock database, workerd temp) ưu tiên chạy trên RAM; nếu cần tạo tệp, dùng `tmp_test\` bên trong thư mục nhiệm vụ hiện tại. Chỉ tạo lượng dữ liệu thật sự cần cho phép kiểm.
+- Khi cần thư mục làm việc riêng tại `F:\ChatGPT Math Project\work\<task_name>\`, **bắt buộc dùng `git worktree`** từ kho chuẩn; không clone/copy cả kho cho từng nhiệm vụ. Worktree dùng chung Git object store, không tạo bản sao lịch sử riêng.
+- **Bắt buộc dùng chung `.venv` và `node_modules` ở thư mục gốc** `F:\ChatGPT Math Project\` bằng đường dẫn/cấu hình công cụ. Cấm copy hoặc cài mới `node_modules`, `venv`, `.venv`, thư viện nặng hay bộ dữ liệu lớn vào thư mục nhiệm vụ.
+- **Cấm copy DB lớn hoặc DB người dùng thật vào `work\<task_name>\`.** Kiểm thử bằng dữ liệu giả tối thiểu, ưu tiên RAM; nếu cần tệp, đặt trong `tmp_test\` của nhiệm vụ và ghi rõ nguồn tạo giả lập. Không dùng tên `tmp_test` làm bằng chứng rằng dữ liệu là giả.
 
-### 2. Vùng cấm xóa tuyệt đối (Protected Zones)
+### 2. Tách hệ thống thật khỏi dữ liệu nháp
 
-- **Không bao giờ xóa hoặc ghi đè tệp có đuôi `.db`, `.sqlite`, `.sqlite3`, `.env`, `.wrangler`.** Bảo vệ cả các biến thể cấu hình `.env*`, thư mục `.wrangler` và tệp SQLite đi kèm `-wal`, `-shm`, `-journal`; không làm hỏng dữ liệu bằng cách chỉ giữ tệp DB chính.
-- **Không bao giờ xóa thư mục mã nguồn gốc, thư mục đang gắn với container localhost đang chạy, hoặc thư mục mốc phát hành `public-release-*`.** Kiểm tra Git/tệp thực tế và `docker inspect` trước khi phân loại, không dựa vào ghi nhớ hoặc tên thư mục.
-- Giữ dữ liệu gốc, video đã duyệt, nguồn để sửa bài, backup cần thiết, volume, cấu hình và localhost/LAN. Giữ cả nguồn backend đã dùng dựng image, tài sản/công cụ dùng chung và đầu vào phục hồi còn cần; không suy rằng thư mục không có bind mount thì có thể xóa.
-- Vùng cấm được ưu tiên hơn mọi bước tự động dọn, kể cả khi tệp nằm trong `tmp_test\`, là dữ liệu giả, hoặc thư mục đã merge. Thư mục chứa vùng cấm không được xóa đệ quy; chỉ xét các phần khác có danh sách rõ ràng và đủ quyền.
+- **Bảo vệ tuyệt đối dữ liệu/cấu hình của hệ thống thật:** DB `.db`, `.sqlite`, `.sqlite3` cùng `-wal`, `-shm`, `-journal`; `.env*`; tệp/thư mục `.wrangler` thực tế. Các vùng chính gồm Docker volume live, thư mục gốc, `source-main`, `public-release-*` và các đường dẫn cấu hình/dữ liệu thật đang được runtime tham chiếu, kể cả bind mount còn nằm trong `work\`. Không xóa, ghi đè hoặc làm hỏng các vùng này khi dọn.
+- **Phân loại theo nguồn gốc và việc sử dụng thực tế, không bảo vệ mọi tệp chỉ vì phần mở rộng.** DB giả lập/test, sidecar, cấu hình và trạng thái Wrangler dùng riêng cho kiểm thử trong thư mục nháp được phép và bắt buộc xóa cùng nhiệm vụ sau khi hoàn tất. Không giữ chúng vô thời hạn chỉ vì có đuôi `.db`, `.sqlite`, `.env*` hoặc tên `.wrangler`.
+- Giữ mã nguồn gốc, `source-main`, mốc `public-release-*`, dữ liệu/học liệu/video gốc, thư viện chung, backup thật còn cần và nguồn/cấu hình đang phục vụ localhost/LAN hoặc dùng để phục hồi bản đang chạy. Trước khi dọn phải kiểm Git, tệp thực tế, `docker inspect`, process và phụ thuộc; thư mục không có bind mount chưa đủ để kết luận an toàn.
+- Không để thư mục nhiệm vụ hoàn tất trở thành nơi lưu runtime/backup lâu dài. Nếu còn phụ thuộc thật, chuyển và xác minh chúng ở vị trí bền vững được bảo vệ trước khi dọn. Khi chưa phân loại được hoặc còn tác vụ khác sử dụng, giữ nguyên phần liên quan và báo rõ việc chưa hoàn tất.
 
-### 3. Quy trình tự động dọn sau khi hoàn thành nhiệm vụ
+### 3. Bắt buộc tự động dọn toàn bộ thư mục nhiệm vụ khi hoàn tất
 
-Chỉ thực hiện ở **công đoạn cuối cùng**, sau khi mọi kiểm thử cần thiết đã PASS và kết quả đã được cập nhật an toàn vào nhánh/thư mục đích. Không suy ra quyền commit, push, merge hay phát hành chỉ từ yêu cầu dọn.
+Chỉ dọn ở **công đoạn cuối cùng**, sau khi kiểm thử cần thiết PASS, kết quả đã được gộp/lưu an toàn vào đích theo quyền đã được duyệt, và bộ nhớ/bằng chứng cần giữ đã lưu, đọc lại trong `docs/` ngoài thư mục sắp xóa. Quy định dọn không tự cấp quyền commit, push, merge hoặc phát hành.
 
-1. **Dọn phần tạm của chính phiên hiện tại:** tự động xóa `tmp_test\`, `__pycache__\`, `.pytest_cache\`, log nháp do chính phiên tạo trong `work\<task_name>\`, sau khi loại trừ vùng cấm và những bằng chứng còn cần giữ. Không dọn tệp/thư mục của phiên khác bằng bước này.
-2. **Dọn thư mục nháp hiện tại khi đã đủ điều kiện:** chỉ khi toàn bộ kết quả đã merge/gộp vào đích, không còn dùng làm mốc đối chiếu hoặc nguồn phục hồi, không có vùng cấm, mới xóa gọn `work\<task_name>\`. Dùng PowerShell `Remove-Item -LiteralPath ... -Recurse -Force`; trước đó phải xác minh đường dẫn tuyệt đối sau phân giải nằm đúng thư mục nhiệm vụ trong workspace, không đi qua junction/symlink/reparse. Không ghép lệnh xóa qua nhiều shell.
-3. **Thư mục cũ hơn 3 ngày:** liệt kê các thư mục trong `F:\ChatGPT Math Project\work\` (nếu có) và **hỏi xác nhận người dùng trước khi xóa chúng**. Danh sách phải có đường dẫn, tuổi/thời điểm sửa, dung lượng và lý do giữ/loại; không coi tuổi hoặc ngày trong tên là bằng chứng an toàn. Kiểm cả thay đổi bên trong, mount/process đang dùng, vùng cấm và phụ thuộc. Việc yêu cầu rà/dọn chung không thay cho xác nhận một danh sách cụ thể sau khi đã liệt kê. Xác nhận không cho phép vượt vùng cấm.
-4. **Báo kết quả:** cuối phản hồi báo ngắn gọn dung lượng thực tế (MB/GB) đã giải phóng, phân biệt dung lượng logic/ước lượng với số đo ổ đĩa. Nếu chưa xóa thì ghi `0 MB`, cùng phần còn chờ xác nhận.
+1. **Lưu kết quả trước khi xóa:** kiểm Git diff/status và xác nhận không còn thay đổi duy nhất chưa được giữ. Lưu bốn tệp bộ nhớ theo quy tắc kết thúc phiên, manifest/receipt và bằng chứng cần thiết vào `docs/`; bản ghi riêng tư tiếp tục chỉ lưu cục bộ. Chuyển đầu vào phục hồi thật còn cần sang nơi bền vững và kiểm lại phụ thuộc.
+2. **Tự động xóa sạch `work\<task_name>\` của nhiệm vụ đã hoàn tất, không hỏi lại:** bao gồm toàn bộ `tmp_test\`, DB giả/test và sidecar, cấu hình test, build cache, log nháp, thư viện thừa và worktree tạm. Không chỉ xóa cache rồi giữ lại cả thư mục. Quyền tự dọn này cũng áp dụng với thư mục nhiệm vụ cũ đã xác minh hoàn tất; tuổi hoặc ngày trong tên không phải bằng chứng hoàn tất. Không xóa công việc đang dở, phần đang chờ duyệt hoặc dữ liệu thật.
+3. **Thực hiện đúng công cụ và phạm vi:** lập danh sách mục tiêu cụ thể; xác minh đường dẫn tuyệt đối sau phân giải nằm trong đúng thư mục nhiệm vụ dưới `F:\ChatGPT Math Project\work\`, kiểm reparse/junction/symlink và không đi theo liên kết ra vùng thật. Với worktree, dùng `git worktree remove` từ kho quản lý để gỡ đăng ký; chỉ dùng `--force` cho tệp nháp đã xác minh được phép bỏ, không bỏ thay đổi duy nhất chưa lưu. Xóa phần thư mục nhiệm vụ còn lại bằng PowerShell `Remove-Item -LiteralPath ... -Recurse -Force` sau kiểm tra. Không chạy lệnh từ bên trong thư mục đang xóa, không ghép thao tác xóa qua nhiều shell.
+4. **Kiểm lại và báo kết quả:** xác minh mục tiêu đã hết, worktree đã gỡ, runtime/dữ liệu thật/localhost/LAN và thư viện chung còn nguyên; lưu receipt kết quả trong `docs/`. Báo số MB/GB thực tế, phân biệt tổng kích thước logic với chênh lệch dung lượng trống ổ đĩa. Nếu không xóa, ghi `0 MB` và lý do còn giữ.
 
-Trước khi xóa phải lưu bằng chứng và bộ nhớ cần thiết ra nơi được giữ theo quy tắc của dự án. Không tự xóa bản ghi, manifest, receipt, bộ phục hồi hoặc thư mục đang chờ người dùng duyệt. Không chạy lại thao tác dọn đã có receipt `completed`; một đợt dọn mới cần danh sách và kiểm tra mới theo các quy tắc này.
+Không chạy lại đợt dọn có receipt `completed`. Mỗi đợt mới phải kiểm tra hiện trạng và có danh sách/receipt riêng. Không xóa bộ nhớ hoặc bằng chứng đã lưu trong `docs/` để dọn thư mục nhiệm vụ.
 
 ## Instructions — Hội đồng Tái Cấu Trúc & Phát Triển Website Toán Tiểu Học & Luyện thi C2 CLC
 
