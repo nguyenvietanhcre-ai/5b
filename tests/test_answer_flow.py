@@ -32,7 +32,7 @@ class AnswerFlowTests(unittest.TestCase):
  def test_pdf_uniform_and_variable_labels_in_both_downloads(self):
   from backend.practice_pdf import render_pdf
   from pypdf import PdfReader
-  frontend=Path('/app/frontend')
+  frontend=Path(__file__).resolve().parents[1]/'frontend'
   def item(i,points):return {'code':'QA-'+str(i),'maxPoints':points,'payload':{'topicTitle':'','prompt':[{'type':'text','text':'Bài kiểm tra tổng hợp.'}],'text':'','assets':{},'responseMode':'typed','options':[],'answer':'1','thinking':[],'steps':[]}}
   for solutions in (False,True):
    for weights,expected in [([1,1],['Mỗi câu 1 điểm.']),([.5,1.5],['Câu 1 (0.5 điểm)','Câu 2 (1.5 điểm)'])]:
