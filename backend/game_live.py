@@ -135,7 +135,9 @@ def subscription(handler,details=False):
     query=parse_qs(urlsplit(handler.path).query)
     game=query.get('game',[''])[0];rid=query.get('room',[''])[0]
     import re
-    pattern=r'\d{4}-\d{2}-\d{2}-(?:sang|toi|test\d{4})' if game=='boss' else r'[a-f0-9]{32}'
+    from .game_transport import boss_event_pattern
+    import os
+    pattern=boss_event_pattern(hourly=os.environ.get('MAM_TOAN_BOSS_TEST_HOURLY')=='1') if game=='boss' else r'[a-f0-9]{32}'
     if game not in ('boss','capture_flag','animal_race','duel') or not re.fullmatch(pattern,rid):raise api.APIError('Phòng không hợp lệ.')
     protocols=[p.strip() for p in handler.headers.get('Sec-WebSocket-Protocol','').split(',')]
     if '5bmath-live' not in protocols:raise api.APIError('Kết nối chưa hợp lệ.',400)
@@ -199,6 +201,8 @@ def serve(handler):
             for event in ws.events():
                 if isinstance(event,CloseConnection):sock.sendall(ws.send(event.response()));return
                 if isinstance(event,Ping):sock.sendall(ws.send(event.response()))
+                elif isinstance(event,TextMessage)and event.data in('ping','verify'):
+                    sock.sendall(ws.send(TextMessage(data='verified'if event.data=='verify'else'pong')))
                 elif isinstance(event,(TextMessage,BytesMessage)):
                     sock.sendall(ws.send(CloseConnection(code=1008,reason='Read only channel')));return
             with hub.condition:

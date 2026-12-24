@@ -160,7 +160,9 @@
 
   }
 
+  let badgeResumeAt=0;
   async function resumeCartBadge() {
+    if(Date.now()-badgeResumeAt<1000)return;badgeResumeAt=Date.now();
 
     if (!validCartContext()||document.visibilityState==='hidden') return;
 

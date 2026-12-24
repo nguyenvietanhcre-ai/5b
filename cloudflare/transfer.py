@@ -38,6 +38,20 @@ def table_names(database):
         if not row['name'].startswith(('_cf_', '__cf_'))]
 
 
+
+def has_user_tables(database):
+    """Live empty-store gate; bounded result, no cached schema or learner rows.
+
+    Keep table_names() for exports/audits. A request gate only needs existence;
+    LIMIT1 avoids visiting every index/trigger in sqlite_master on every call.
+    GLOB makes the runtime prefix underscores literal, as startswith did.
+    """
+    return bool(list(database.storage.sql.exec(
+        "SELECT 1 FROM sqlite_master WHERE type='table' "
+        "AND (name NOT LIKE 'sqlite_%' OR name='sqlite_sequence') "
+        "AND name NOT GLOB '_cf_*' AND name NOT GLOB '__cf_*' LIMIT 1")))
+
+
 def counts(database):
     return {name: database.storage.sql.exec('SELECT count(*) AS n FROM ' + quote_identifier(name)).one()['n']
             for name in table_names(database)}

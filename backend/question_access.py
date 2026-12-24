@@ -104,6 +104,8 @@ def allowed(db, identity, *, session=None, purpose='practice', public_game=False
             return False
         owned=db.execute('SELECT 1 FROM exam_items i JOIN exam_attempts a ON a.exam_id=i.exam_id WHERE a.student_id=?AND i.question_version_id=?LIMIT 1',(session['student_id'],identity)).fetchone()
         if owned:return True
+        from .signup_trial_pool import exclude_reserved
+        if not exclude_reserved(db,[identity]):return False
         from .learning_update import membership
         role=projected_tier if projected_tier is not None else membership(db,session)
         return role in (('VIP+','SVip') if native.get('practiceLevel') in ('+3','+3+') else ('VIP','VIP+','SVip'))
@@ -163,6 +165,8 @@ def valid_payload(db, payload, *, session=None, purpose='premium', sale=False):
         if not row or row['grade_id'] != payload['grade']:
             return False
         if sale:
+            from .signup_trial_pool import exclude_reserved
+            if not exclude_reserved(db,[identity]):return False
             # Product publication may offer an independently purchasable tier;
             # it does not grant a learner access until payment is verified.
             label = db.execute('SELECT * FROM question_access_labels WHERE version_id=?', (identity,)).fetchone()

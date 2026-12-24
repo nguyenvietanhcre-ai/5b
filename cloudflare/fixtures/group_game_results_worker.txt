@@ -1,0 +1,88 @@
+# Isolated F03 QA only; build_worker.py never ships this entrypoint.
+import contextvars,json,time
+from types import SimpleNamespace
+from urllib.parse import urlsplit,parse_qs
+from workers import Response
+from backend_worker import SchoolBackend as ProductionBackend,Default as ProductionDefault
+ACTION=contextvars.ContextVar('f03_action',default='other')
+
+class Cursor:
+ def __init__(self,real,metric):self.real,self.metric=real,metric;self.columnNames=real.columnNames;self.counted=False
+ def count(self):
+  if not self.counted:self.metric['rowsRead']+=int(self.real.rowsRead);self.metric['rowsWritten']+=int(self.real.rowsWritten);self.counted=True
+ def __iter__(self):
+  try:yield from self.real
+  finally:self.count()
+ def raw(self):
+  try:yield from self.real.raw()
+  finally:self.count()
+ def __getattr__(self,name):return getattr(self.real,name)
+
+class Storage:
+ def __init__(self,real,owner):self.real,self.owner=real,owner;self.sql=self
+ def exec(self,sql,*args):
+  m=self.owner.metrics.setdefault(ACTION.get(),{'sql':0,'rowsRead':0,'rowsWritten':0,'statements':[]});m['sql']+=1;m['statements'].append(sql)
+  result=Cursor(self.real.sql.exec(sql,*args),m)
+  if not list(result.columnNames):result.count()
+  return result
+ def __getattr__(self,name):return getattr(self.real,name)
+
+class SchoolBackend(ProductionBackend):
+ def __init__(self,ctx,env):
+  self.metrics={};self.epoch=time.time_ns();super().__init__(ctx,env)
+  wrapper=Storage(ctx.storage,self);self.ctx=SimpleNamespace(storage=wrapper,id=ctx.id,waitUntil=ctx.waitUntil);self.database.storage=wrapper
+ async def fetch(self,request):
+  path=urlsplit(request.url).path
+  if not path.startswith('/__f03/'):return await super().fetch(request)
+  self.initialize()
+  from backend import platform_api as api,group_game_results as facts,family_personal
+  body=json.loads(await request.text())if request.method=='POST'else{}
+  args=parse_qs(urlsplit(request.url).query);sid=int(args.get('sid',[body.get('sid',5000)])[0])
+  key='measure';self.metrics[key]={'sql':0,'rowsRead':0,'rowsWritten':0,'statements':[]};token=ACTION.set(key)
+  try:
+   def read():
+    with api.connect(self.database)as db:
+     if path.endswith('/counts'):return facts.counts(db,sid)
+     if path.endswith('/legacy'):return facts.legacy_counts(db,sid)
+     if path.endswith('/summary'):return family_personal.summary(db,{'student_id':sid},grade=5)
+     if path.endswith('/profile'):return family_personal.summary(db,{'student_id':sid},grade=5,include_games=False)
+     return dict(db.execute('SELECT *FROM group_game_result_work_v1').fetchone())
+   if path.endswith('/add-foreign'):
+    def write():
+     with api.connect(self.database,True)as db:
+      for i in range(1000):
+       rid='foreign-'+str(i);payload=api.packed({'players':[{'studentId':90000},{'studentId':-2,'isBot':True}],'winnerId':90000,'unrelatedPayload':'foreign-only '*20})
+       db.execute("INSERT INTO group_game_rooms VALUES(?,?,'animal_race',5,'finished',?,1)",(rid,rid.upper(),payload))
+     return {'foreignRooms':1000}
+    result=self.database.transaction(write).get('result')
+   elif path.endswith('/mutate'):
+    def write():
+     with api.connect(self.database,True)as db:
+      rid=body['rid']
+      if body.get('delete'):db.execute('DELETE FROM group_game_rooms WHERE id=?',(rid,))
+      else:
+       room=json.loads(db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(rid,)).fetchone()[0]);room['winnerId']=body.get('winner')
+       db.execute('UPDATE group_game_rooms SET payload_json=?WHERE id=?',(api.packed(room),rid))
+     return {'saved':True}
+    result=self.database.transaction(write).get('result')
+   elif path.endswith('/tail-backfill'):
+    def write():
+     with api.connect(self.database,True)as db:
+      rows=db.execute('SELECT rowid,id FROM group_game_rooms ORDER BY rowid DESC LIMIT 4').fetchall()
+      for row in rows:db.execute('DELETE FROM group_game_results_v1 WHERE room_id=?',(row['id'],))
+      db.execute('UPDATE group_game_result_work_v1 SET ready=0,enabled=0,cursor=?',(min(r['rowid']for r in rows)-1,))
+      first=facts.backfill(db,limit=4);second=facts.backfill(db,limit=4)
+      assert first['rooms']==4 and not first['complete']and second['complete']
+      db.execute('UPDATE group_game_result_work_v1 SET enabled=1')
+      return {'boundedRooms':4,'durableBackfillComplete':True}
+    result=self.database.transaction(write).get('result')
+   elif path.endswith('/disable'):
+    result=self.database.transaction(lambda:facts.disable(__import__('sqlite_storage').Connection(self.database))).get('result')
+   else:result=self.database.run(read)
+   return Response.json({'result':result,'metrics':self.metrics[key],'epoch':self.epoch})
+  finally:ACTION.reset(token)
+
+class Default(ProductionDefault):
+ async def fetch(self,request):
+  if urlsplit(request.url).path.startswith('/__f03/'):return await self.env.SCHOOLS.getByName(self.env.TENANT_KEY).fetch(request)
+  return await super().fetch(request)

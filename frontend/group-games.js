@@ -12,7 +12,7 @@ let visuals=[],onSessionUpdated=null,settledSessionRoom=null,lobbyTab='quick',lo
 let allowance=null,familyContext=null,csrf=null;
 const handles=route=>route==='rank'||(route==='arena'&&Object.hasOwn(modes,param('game')));
 function tabs(selected='duel'){
- return `<nav class="group-game-tabs" aria-label="Trò chơi và bảng xếp hạng">${[['duel','Đấu trí','/dau-tri/'],['boss','Boss chung',href('boss')],['capture_flag','Cướp Cờ',href('capture_flag')],['rank','Bảng xếp hạng','/xep-hang/']].map(([key,label,url])=>`<a href="${e(url)}" ${selected===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav><div class="game-audio-bar" data-games-audio-slot></div>`;
+ return `<div class="game-page-toolbar arena-hub-actions"><a class="btn outline" href="/dau-tri/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Vườn tranh tài</a><div data-games-audio-slot></div></div>`;
 }
 function shell(route){return `${tabs(route==='rank'?'rank':param('game'))}<section id="group-games" class="group-games" aria-busy="true"><p role="status">Đang kết nối trò chơi…</p></section>`;}
 const q=selector=>host?.querySelector(selector);
@@ -37,7 +37,7 @@ function mountVisuals(){
  });
 }
 function setError(message){if(!valid())return;let box=q('#group-error');if(!box){box=document.createElement('p');box.id='group-error';box.className='learning-notice group-error';box.setAttribute('role','alert');host.prepend(box);}box.textContent=message;}
-function pageHeader(title,copy){return `<header class="group-page-heading"><div><h1>${e(title)}</h1>${copy?`<p>${e(copy)}</p>`:''}</div></header>`;}
+function pageHeader(title,copy){return `<header class="group-page-heading"><div><h1>${e(title)}</h1></div></header>`;}
 function button(text,action,extra='',kind='dark'){return `<button type="button" class="btn ${kind}" data-group-action="${action}" ${extra}>${e(text)}</button>`;}
 const lobbyIcons={search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6',friends:'M15 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m15-6a4 4 0 0 1 4 4v2M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm4-4a4 4 0 0 1 0 8',flag:'M5 22V3h14l-3 5 3 5H5',cup:'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v6m-4 1h8',arrow:'M4 12h15m-6-6 6 6-6 6',plus:'M5 12h14m-7-7v14',book:'M12 6C9 3 5 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-2-1-6-1-9 2zm0 0v14',down:'m6 9 6 6 6-6'};
 function lobbyIcon(key,size=24){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lobbyIcons[key]||lobbyIcons.cup}"/></svg>`;}
@@ -105,7 +105,7 @@ async function loadLobby(){
  const profile=PlatformAPI.snapshot.state||{},pet=profile.mascot||'sprout',xp=Number(profile.points)||0;
  const ready=lobbyReady(),disabled=ready?'':'disabled',hasBot=catalogue.playModes?.includes('bot');
  const lobbyTabs=[['quick','search','Đấu nhanh'],['friends','friends','Mời bạn'],...(hasBot?[['bot','cup','Luyện với BOT']]:[])];
- host.innerHTML=`${catalogue?.curriculumWeek?'<p class="learning-notice">Câu hỏi SGK từ tuần 1 đến tuần '+e(catalogue.curriculumWeek)+'.</p>':''}${pageHeader(modes[mode],mode==='capture_flag'?'Chọn cách chơi và cùng linh vật tiến về lá cờ Việt Nam.':'Chọn cách chơi và cùng linh vật chạy, bay, bơi về đích.')}
+ host.innerHTML=`${pageHeader(modes[mode],mode==='capture_flag'?'Chọn cách chơi và cùng linh vật tiến về lá cờ Việt Nam.':'Chọn cách chơi và cùng linh vật chạy, bay, bơi về đích.')}
  <div class="arena-lobby group-styled-lobby">
   ${mascotCard()}${global.ArenaLobby.showcase(mode)}
   ${!ready?`<p class="learning-notice" role="status">${e(catalogue.reason||'Game đang chờ nguồn câu hỏi và chính sách lượt chơi được duyệt.')}</p>`:''}

@@ -57,9 +57,9 @@ def rewrite(statement, parameters=()):
 
 
 class LearningConnection(Connection):
-    def execute(self, statement, parameters=()):
+    def execute(self, statement, parameters=(), *, _metadata=True):
         sql, values = rewrite(statement, parameters)
-        result = super().execute(sql, values)
+        result = super().execute(sql, values,_metadata=_metadata)
         # Schema discovery exposes logical names only within this store.
         if re.search(r'\bFROM\s+sqlite_master\b|\bPRAGMA\s+table_list\b', statement, re.I) and result.description:
             names = [c[0] for c in result.description]

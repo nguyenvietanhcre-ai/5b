@@ -182,7 +182,7 @@ const BunnyUpload = (() => {
             clearTimeout(pollTimer);
             if(!record?.id||!record.transferred||polls>=18||['ready','failed'].includes(candidate?.status))return;
             const token=ticket;
-            pollTimer=setTimeout(()=>{if(active(token)&&!busy&&!operation){polls++;refresh();}},5000);
+            pollTimer=setTimeout(()=>{if(active(token)&&!busy&&!operation){polls++;refresh();}},Math.min(30000,5000*2**Math.min(3,polls)));
         }
 
         function applyUpload(upload) {

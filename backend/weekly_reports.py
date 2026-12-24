@@ -4,6 +4,7 @@ import hmac
 import json
 import secrets
 import sqlite3
+from .sql_metrics import connect as measured_connect
 from contextlib import contextmanager
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
@@ -51,7 +52,7 @@ def next_schedule(at=None):
 
 @contextmanager
 def store(path):
-    db=sqlite3.connect(path,timeout=30,isolation_level=None)
+    db=measured_connect(path,timeout=30,isolation_level=None)
     db.row_factory=sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON');db.execute('PRAGMA journal_mode=WAL');db.executescript(SCHEMA)
     try:yield db

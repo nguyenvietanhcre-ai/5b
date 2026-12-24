@@ -206,8 +206,8 @@ def payload(path, job, at):
         markup = '<p>Mở liên kết dưới đây để tự đặt mật khẩu mới trong 20 phút.</p><p><a href="' + html.escape(link, quote=True) + '">Đặt lại mật khẩu</a></p><p>Nếu không yêu cầu, hãy bỏ qua thư.</p>'
         subject = '5BMath — Đặt lại mật khẩu'
     else:
-        from .mail_reports import render, eligible
-        with api.connect(path) as db:
+        from .mail_reports import render, eligible, reader
+        with reader(path) as db:
             report = db.execute("SELECT * FROM mail_reports WHERE id=? AND state='approved'", (job['ref'],)).fetchone()
             if not report or not eligible(db, job['family_id'], job['recipient']):
                 raise Rejected('report_not_eligible')
@@ -229,6 +229,7 @@ def run_once(path, at=None, transport=None, frozen=lambda: False):
         return False
     claim = secrets.token_hex(16)
     with api.connect(path, True) as db:
+        if frozen():return False
         settings = db.execute('SELECT * FROM mail_settings WHERE id=1').fetchone()
         if settings['sender_until'] and settings['sender_until'] > stamp(at):
             return False
@@ -305,6 +306,8 @@ def run_once(path, at=None, transport=None, frozen=lambda: False):
 
 
 def start_worker(path, frozen=lambda: False, runtime=None):
+    from .background_workers import selected, start_mail
+    if selected(path):return start_mail(path, frozen, runtime)
     stop = threading.Event()
     def loop():
         while not stop.wait(1):

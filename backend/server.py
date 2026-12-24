@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 from functools import lru_cache
+from .sql_metrics import native_request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as StandardThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, parse_qs, quote
@@ -77,6 +78,8 @@ def website_cutover_frozen():
 
 def website_html(body):
     if b'</body>' not in body:return body
+    body=re.sub(rb'''\s*<link\b(?=[^>]*\brel=["'](?:shortcut )?icon["'])[^>]*>''',b'',body,flags=re.I)
+    body=body.replace(b'</head>',b'<link rel="icon" type="image/png" sizes="192x192" href="/5bmath-app-192.png">\n    <link rel="icon" type="image/svg+xml" href="/5bmath-icon.svg">'+b'</head>',1)
     if b'family-profiles.js' not in body:
         body=body.replace(b'<head>',b'<head><link rel="stylesheet" href="/family-profiles.css"><script src="/family-profiles.js" defer></script>',1)
     if b'shared-requests.js' not in body:
@@ -124,6 +127,9 @@ class Handler(BaseHTTPRequestHandler):
                          self.request_version, str(code), str(size))
 
     def respond(self, status, body, content_type, cache_control="no-store", etag=None):
+        if status >= 400:
+            from .sql_metrics import NATIVE, label_for, safe_add
+            safe_add(NATIVE, label_for(NATIVE), httpErrors=1)
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -161,7 +167,20 @@ class Handler(BaseHTTPRequestHandler):
         self.api_headers={k:v for k,v in visibility.headers(admin).items() if k not in ('Cache-Control','Content-Type')}
         self.respond(status,visibility.page(admin),'text/html; charset=utf-8')
         return True
+    @native_request
     def do_GET(self):
+        if urlsplit(self.path).path == '/__ops/sql-metrics':
+            # Authenticate from configuration only: no visibility or account SQL.
+            import hmac
+            from .sql_metrics import NATIVE
+            expected = os.environ.get('MAM_TOAN_SQL_METRICS_TOKEN','')
+            supplied = self.headers.get('Authorization','')
+            if len(expected)<32 or not supplied.startswith('Bearer ') or not hmac.compare_digest(supplied[7:].encode(),expected.encode()):
+                self.json_response(404, {'error':'API không tồn tại.'})
+            else:
+                from .native_process_metrics import snapshot_for
+                self.json_response(200, snapshot_for(getattr(self,'server',None)))
+            return
         if self.visibility_gate():return
         url = urlsplit(self.path)
         route = unquote(url.path)
@@ -172,6 +191,9 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith('/api/') and route!='/api/health' and website_cutover_frozen():
             self.api_headers={'Retry-After':'2'}
             self.json_response(503,{'error':'Bản cập nhật cục bộ đang được xác minh. Vui lòng thử lại sau giây lát.'});return
+        if route=='/api/v1/games/capabilities':
+            from .game_transport import capabilities
+            self.json_response(200,capabilities(websocket=True));return
         if route=='/api/v1/games/live':
             try:
                 from .game_live import serve
@@ -271,19 +293,25 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", route + "/" + ("?" + url.query if url.query else ""))
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif not route.startswith('/api/') and 'text/html' in self.headers.get('Accept',''):
+            self.respond(404,website_html((FRONTEND/'public-pages/404.html').read_bytes()),'text/html; charset=utf-8','no-store')
         else:
             self.json_response(404, {"error":"Not found"})
+    @native_request
     def do_HEAD(self):
         self.do_GET()
     def do_other(self):
         if not self.visibility_gate():self.json_response(405,{'error':'Method not allowed'})
     do_PUT=do_PATCH=do_DELETE=do_OPTIONS=do_other
+    @native_request
     def do_POST(self):
         if website_cutover_frozen():
             self.api_headers={'Retry-After':'2'}
             self.json_response(503,{'error':'Bản cập nhật cục bộ đang được xác minh. Vui lòng thử lại sau giây lát.'});return
         if self.visibility_gate():return
         endpoint = urlsplit(self.path).path
+        if endpoint=='/api/v1/games/capabilities':
+            self.json_response(405,{'error':'Method not allowed'});return
         if endpoint.startswith('/api/staff/question-access'):
             from .question_access import dispatch as access_dispatch
             if access_dispatch(self,self.server.database_path):return
@@ -424,6 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 if school_image_upload or re.fullmatch(r'/api/v1/practice-ai/exams/\d+/files',endpoint):limit=3*1024*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',endpoint):limit=512*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',endpoint):limit=1048576+2048
+                if re.fullmatch(r'/api/v1/(?:exams/[0-9]+|school-exams/attempts/[a-f0-9]{32})/scratch/beacon',endpoint):limit=60000
                 if re.fullmatch(r'/api/v1/exams/\d+/scratch',endpoint):limit=1048576+2048
                 if endpoint=='/api/v1/ai-feedback/attempts':limit=3*1024*1024
                 if re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/repair',endpoint):limit=3*1024*1024
@@ -550,12 +579,15 @@ def main():
     metadata_worker,metadata_stop=start_metadata_worker(args.database,frozen=website_cutover_frozen)
     from .student_skill_summary import start_worker as start_journey_worker
     journey_worker,journey_stop=start_journey_worker(args.database,frozen=website_cutover_frozen)
+    from .history_index import start_worker as start_history_worker
+    history_worker,history_stop=start_history_worker(args.database,frozen=website_cutover_frozen)
     print(f"Mam Toan (Python): http://{args.host}:{server.server_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        history_stop.set();history_worker.join(timeout=2)
         journey_stop.set();journey_worker.join(timeout=2)
         metadata_stop.set();metadata_worker.join(timeout=2)
         mail_stop.set();mail_worker.join(timeout=20)

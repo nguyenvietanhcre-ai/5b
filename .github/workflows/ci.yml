@@ -6,6 +6,13 @@ on:
   workflow_call:
 permissions:
   contents: read
+env:
+  MAM_TOAN_ARENA_READ_BATCH_V1: '1'
+  MAM_TOAN_ARENA_CANDIDATES_V2: '1'
+  MAM_TOAN_PROGRESS_READ_BATCH_V1: '1'
+  MAM_TOAN_REPORT_SNAPSHOT_V1: '1'
+  MAM_TOAN_BULK_F14: '1'
+  MAM_TOAN_SCHOOL_READ_V1: '1'
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -25,6 +32,7 @@ jobs:
       - name: Full Python suite
         run: |
           mkdir -p work
+          python scripts/check_pages_backend.py --self-test
           python scripts/check_read_queries.py
           python -m pip install -r requirements-pdf.txt -r requirements-pdf-test.txt
           python -m unittest discover -s tests -v
@@ -35,6 +43,13 @@ jobs:
           node tests/test_themes.cjs
           node tests/test_initial_display.cjs
           node tests/test_game_claim_summary.cjs
+          node tests/test_game_transport.cjs
+          node tests/test_practice_ai_poll.cjs
+          node tests/test_answer_flow.cjs
+          node tests/test_background_adapters.cjs
+          node tests/test_practice_session.cjs
+          node tests/test_option_display_binding.cjs
+          node tests/test_journey_task_patch.cjs
           node tests/test_staff_request_identity.cjs
           node tests/test_bank_boundary.cjs
           node tests/test_typed_answers.cjs
@@ -64,13 +79,41 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: python -m pip install workers-runtime-sdk==1.9.6
       - name: Storage adapter rollback and replay invariants
-        run: python -m unittest discover -s cloudflare -p 'test_*.py' -v
+        run: |
+          python - <<'PY'
+          import sys, unittest
+          suite = unittest.defaultTestLoader.discover('cloudflare', pattern='test_*.py')
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          for test, trace in result.errors + result.failures:
+              message = (str(test) + '\n' + trace).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error title=Cloudflare unit failure::' + message, flush=True)
+          sys.exit(0 if result.wasSuccessful() else 1)
+          PY
       - name: Actual Python Workers and Durable Object runtime
         run: |
           python cloudflare/build_worker.py --vendor-sdk
+          python cloudflare/test_arena_candidate_runtime.py
+          python cloudflare/test_progress_runtime.py
+          python cloudflare/test_sql_metrics_runtime.py
+          python cloudflare/test_sql_meter_live_runtime.py
+          python cloudflare/test_unified_auth_runtime.py
+          python cloudflare/test_content_release_runtime.py
+          python cloudflare/test_report_snapshot_runtime.py
+          python cloudflare/test_boss_board_runtime.py
+          python cloudflare/test_native_idle_runtime.py
+          python cloudflare/test_bulk_rewards_runtime.py
+          python cloudflare/test_school_read_runtime.py
+          python cloudflare/test_adapter_optimized_runtime.py
           python cloudflare/test_runtime.py
           python cloudflare/test_migration_runtime.py
           python cloudflare/test_site_visibility_runtime.py --port 8901
+          python cloudflare/test_background_scheduler_runtime.py --duration 3 --port 8911
+          python cloudflare/test_history_index_runtime.py
+          python cloudflare/test_history_index_runtime.py --pending --port 19910
+          python cloudflare/test_history_index_runtime.py --ledger-only --port 19922
+          python cloudflare/test_group_game_results_runtime.py --port 19940
+          python cloudflare/test_journey_projection_runtime.py --count 1000 --port 19980
+          python cloudflare/test_journey_projection_runtime.py --count 1 --questions 200 --port 19981
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -89,7 +132,7 @@ jobs:
       - name: Seed only the disposable CI learning fixture
         run: docker compose -f compose.yaml -f work/ci-compose.json exec -T web python -c "from pathlib import Path; from backend.platform_api import seed_catalog; seed_catalog(Path('/data/5bmath-demo.sqlite3'))"
       - name: Full suite inside the built image
-        run: docker compose -f compose.yaml -f compose.test.yaml run --build --rm --no-deps -T web python -m unittest discover -s tests -v
+        run: docker compose -f compose.yaml -f compose.test.yaml run --build --rm --no-deps -T -e MAM_TOAN_ARENA_READ_BATCH_V1=1 -e MAM_TOAN_PROGRESS_READ_BATCH_V1=1 web python -m unittest discover -s tests -v
       - name: Real browser flows
         env:
           BASE_URL: http://127.0.0.1:8765

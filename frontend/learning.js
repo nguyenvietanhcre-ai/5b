@@ -1,5 +1,5 @@
 'use strict';
-const PracticeScratchpad = typeof document==='undefined'?require('./practice-scratchpad.js'):{markup(...args){return window.PracticeScratchpad.markup(...args);},mount(...args){return window.PracticeScratchpad.mount(...args);},unmount(){window.PracticeScratchpad?.unmount();}};
+const PracticeScratchpad = typeof document==='undefined'?require('./practice-scratchpad.js'):{markup(...args){return window.PracticeScratchpad.markup(...args);},mount(...args){return window.PracticeScratchpad.mount(...args);},flush(...args){return window.PracticeScratchpad.flush(...args);},unmount(){window.PracticeScratchpad?.unmount();}};
 const LearningApp = (() => {
 const icons = {
   home: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
@@ -144,6 +144,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     };
     const href = (route, parameters = {}) => {
         if(route==='mascot')route='profile';
+        if(route==='arena')parameters={game:'duel',...parameters};
         if(['upgrade','payment'].includes(route)&&browser){
             const childId=query('childId')||query('child');
             if(childId)parameters={childId,...parameters};
@@ -189,7 +190,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     const link = (label, to, kind = 'dark', symbol = 'arrow', parameters = {}) => `<a class="btn ${kind}" href="${href(to,parameters)}">${escape(label)}${symbol ? icon(symbol,17) : ''}</a>`;
     const button = (label, action, kind = 'outline', symbol = '', extra = '') => controls.markup(label, {kind, actionAttribute:'data-learning', action, icon:symbol ? icon(symbol,17) : '', extra});
     const heading = title => `<div class="section-head"><h2>${escape(title)}</h2></div>`;
-    const intro = (title, copy, right = '') => `<header class="intro"><div><h1>${escape(title)}</h1><p>${escape(copy)}</p></div>${right}</header>`;
+    const intro = (title, copy, right = '') => `<header class="intro layout-intro"><div><h1>${escape(title)}</h1>${copy?`<p>${escape(copy)}</p>`:''}</div><div class="layout-intro-side">${right}</div></header>`;
     const back = (label, route) => `<a class="back-link" href="${href(route)}">${icon('back',17)} ${escape(label)}</a>`;
     const meter = (value, label) => `<div class="meter" role="progressbar" aria-label="${escape(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}"><span style="--value:${value}%"></span></div>`;
     const stat = (symbol, value, label, color = '') => `<div class="stat card-pad">${tile(symbol,color)}<div><strong>${escape(value)}</strong><small>${escape(label)}</small></div></div>`;
@@ -282,7 +283,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     function accountGate() {
         return `${intro('Góc Học Tập 5BMath','Học theo tuần, luyện chuyên đề và chơi cùng Mầm Sách.')}
             <section class="hero-app"><div class="hero-copy"><h2>Gieo một hạt mầm Toán</h2><p>${live ? 'Đăng nhập hoặc tạo tài khoản để lưu tiến độ học theo khối của em.' : 'Đặt tên và năm sinh để thử khu học tập theo khối của em.'}</p><button class="btn orange" data-login type="button">${live ? 'Đăng nhập / Đăng ký' : 'Vào học thử'} ${icon('arrow',17)}</button></div><div class="hero-art">${art('sprout','Mầm Sách đang đọc sách')}</div></section>
-            ${notice(live ? 'Tài khoản và tiến độ được lưu trên hệ thống 5BMath.' : 'Tài khoản trải nghiệm lưu trên trình duyệt này.')}`;
+            ${live?'':notice('Tài khoản trải nghiệm lưu trên trình duyệt này.')}`;
     }
 
     function homeworkPanel(...args) { return feature('study').homeworkPanel(...args); }
@@ -409,7 +410,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
     }
     function scheduleNotificationPolling(){
         clearTimeout(notificationPollTimer);notificationPollTimer=null;
-        if(notificationPolling&&!document.hidden&&navigator.onLine!==false&&PlatformAPI.snapshot.authenticated)notificationPollTimer=setTimeout(()=>refreshNotificationSummary(),30000);
+        if(notificationPolling&&!document.hidden&&navigator.onLine!==false&&PlatformAPI.snapshot.authenticated)notificationPollTimer=setTimeout(()=>refreshNotificationSummary(),300000);
     }
     function learnerBackgroundAllowed(){
         if(!live)return true;
@@ -420,7 +421,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         if(!learnerBackgroundAllowed())return;
         if(PlatformAPI.familyContext&&currentRoute==='profile'){await loadPersonalNotices();scheduleNotificationPolling();return;}
         if(!notificationPolling||document.hidden||navigator.onLine===false||!PlatformAPI.snapshot.authenticated)return;
-        if(notificationPollBusy||notificationPending!==null||Date.now()-notificationLastRefresh<(focus?3000:15000)){scheduleNotificationPolling();return;}
+        if(notificationPollBusy||notificationPending!==null||Date.now()-notificationLastRefresh<300000){scheduleNotificationPolling();return;}
         const lifecycle=notificationLifecycle,owner=accountPageOwner,version=notificationVersion,classVersion=classUnreadVersion;
         const sessionCsrf=PlatformAPI.snapshot.csrf;
         const knownEntitlementNotices=new Set((PlatformAPI.snapshot.account?.notifications||[]).filter(item=>entitlementNoticeKinds.has(item.kind)).map(item=>item.id));
@@ -736,7 +737,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         if(!learnerBackgroundAllowed()){activityStarted=null;return;}
         if(live){
             const owner=JSON.stringify([PlatformAPI.snapshot.account?.id,PlatformAPI.familyContext]);
-            if(host.progress?.name&&!document.hidden&&(!activityHeartbeat||owner!==activityHeartbeatOwner)&&(owner!==activityHeartbeatOwner||Date.now()-activityHeartbeatAt>=5000)){
+            if(host.progress?.name&&!window.PracticeSession?.active&&!document.hidden&&(!activityHeartbeat||owner!==activityHeartbeatOwner)&&(owner!==activityHeartbeatOwner||Date.now()-activityHeartbeatAt>=60000)){
                 activityHeartbeatOwner=owner;activityHeartbeatAt=Date.now();
                 const job=PlatformAPI.request('heartbeat',{}).catch(()=>{});activityHeartbeat=job;
                 job.finally(()=>{if(activityHeartbeat===job)activityHeartbeat=null;});
@@ -871,7 +872,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
         const studyNav=studyRoutes.includes(route)&&route!=='testing'?`<nav class="student-study-tabs" aria-label="Học & Luyện">${[['weekly','Bài giảng'],['exams','Luyện tập']].map(([key,label])=>`<a href="${href(key)}" ${(['exams','testing','results','lookup'].includes(route)?key==='exams':key==='weekly')?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`:'';
         const zoomFree=['zoomRegistration','classroom'].includes(route)&&!isPaid();
         if(zoomFree)body=intro('Cá nhân','Xem thông tin hồ sơ và Bạn Đồng Hành của em.')+link('Về Cá nhân','profile','outline');
-        return `<div id="learning-app" class="student-shell-content"><div class="app-main"><div class="content">${studyNav}${body}</div></div></div>`;
+        return `<div id="learning-app" class="student-shell-content" data-layout-route="${route}"><div class="app-main"><div class="content">${studyNav}${body}</div></div></div>`;
     }
 
     let companionChanging=false;
@@ -882,6 +883,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
 "retake-exam"(...args){return feature('practice').actions["retake-exam"](...args);},
 "continue-study"(...args){return feature('profile').actions["continue-study"](...args);},
 "open-companion"(...args){return feature('profile').actions["open-companion"](...args);},
+"open-evolution"(...args){return feature('profile').actions["open-evolution"](...args);},
 "copy-personal-code"(...args){return feature('profile').actions["copy-personal-code"](...args);},
 "complete"(...args){return feature('study').actions["complete"](...args);},
 "practice"(...args){return feature('study').actions["practice"](...args);},
@@ -891,6 +893,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
 "create-school"(...args){return feature('practice').actions["create-school"](...args);},
 "previous"(...args){return feature('practice').actions["previous"](...args);},
 "next"(...args){return feature('practice').actions["next"](...args);},
+"choose-exam"(...args){return feature('practice').actions["choose-exam"](...args);},
 "save-exam"(...args){return feature('practice').actions["save-exam"](...args);},
 "submit-exam"(...args){return feature('practice').actions["submit-exam"](...args);},
 "start-bot"(...args){return feature('arena').actions["start-bot"](...args);},
@@ -973,7 +976,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
         if(live)void window.QuestionActions?.refreshNotices();
         if(route==='exams'&&live)loadPurchasedPractice();
         if(route==='payment')loadPayment();
-        if(route==='arena')loadPublicRooms();
+        if(route==='arena'&&query('game')==='duel')loadPublicRooms();
             if(route==='battleResult'){ArenaAudio.setActive(true);const victory=document.querySelector('.victory');setTimeout(()=>ArenaAudio.effect(victory?'win':'lose'),100);const resultNode=document.querySelector('.battle-result'),fx=mountCelebration(resultNode);setTimeout(()=>{fx?.destroy();celebrationControllers.delete(fx);resultNode?.querySelector('[data-garden-confetti]')?.remove();},3000);}
         ArenaAudio.setActive(['arena','rank'].includes(sections[route]||route));
         if(live)recordActivity();
@@ -1037,7 +1040,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
             const accountPage=event.target.closest('[data-account-page]');
             let actionLocked=false;
             try {
-                if(examDrafts.size&&!questionButton&&!['next','previous'].includes(action?.dataset.learning))await flushExamDrafts();
+                // Navigation, save/submit and idle timers own draft commits.
                 if(mode){setArenaMode(mode.dataset.arenaMode);}
                 else if(challenge){if(challenge.disabled)return;await enterRoom('join',{code:challenge.dataset.challenge});}
                 else if(classButton){
@@ -1073,7 +1076,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
             finally { if(actionLocked&&action.isConnected){delete action.dataset.humanPending;if(!action.hasAttribute('data-game-admission'))action.disabled=false;}updateArenaDiscipline(); }
         };
         if(currentRoute==='testing'){const exam=getExam();if(live&&exam&&!exam.submittedAt)window.PracticeSession?.start({provider:'main',id:exam.id,title:exam.title,exam,flush:flushExamDrafts,onRecovered:refresh,persistCursor:()=>feature('practice').persistExamCursor(),recover:draft=>{feature('practice').recoverExamDraft(exam,draft);}});if(exam&&!exam.submittedAt)PracticeScratchpad.mount('main:'+exam.id+':'+((exam.index||0)+1));}
-        if(currentRoute==='results'&&getExam()?.aiAssessment&&window.PracticeAI)PracticeAI.bind(document.querySelector('#learning-app'),getExam(),async()=>{const value=await PlatformAPI.request('exams/'+getExam().id);state.exams[value.exam.id]=value.exam;refresh();});
+        if(currentRoute==='results'&&getExam()?.aiAssessment&&window.PracticeAI)PracticeAI.bind(document.querySelector('#learning-app'),getExam(),async()=>{const value=await PlatformAPI.request('exams/'+getExam().id);state.exams[value.exam.id]=value.exam;await host.redraw();});
         bindExamInputs();
         const battleForm=document.querySelector('#battle-answer-form');
         if(battleForm){
@@ -1161,7 +1164,7 @@ async logout() { if(live){await PlatformAPI.logout();sessionStorage.removeItem('
                 }
             }
             if(sessionStorage.getItem('5bmath-room'))pollRoom(false);
-            if(route==='arena'&&++publicRefresh%5===0)loadPublicRooms();
+            if(route==='arena'&&query('game')==='duel'&&++publicRefresh%5===0)loadPublicRooms();
             if (activityStarted && Date.now() - activityStarted >= 60000) recordActivity();
         },500);
     }

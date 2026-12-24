@@ -1,0 +1,40 @@
+{
+  "baseTreeSHA256": "8a85c6ac07accc4b8631af8fd917b16732123aa834147c95221c73976ffe8ce5",
+  "candidateTreeSHA256": "dbdfc65f5df02e30c021757471edc83fd39f954db0d375f3025b225480b3afb3",
+  "changed": {
+    "backend/arena.py": "88a204d3142ba515a20c1ae1358a0515aa607443392fa1b4697c1ef145b04c59",
+    "backend/family_personal.py": "7c78917820a8cef28ceb20ccc2fe1afda25388fb1eee1f15674d43f27913e858",
+    "backend/game_claims.py": "9eef015b281d89e01639a256b78d25cc2af35cce0a1785b0713dc664f22f33b8",
+    "backend/learning_update.py": "fed3583f87998d94988f821ac1e100ea8bfc48c1a1fd2672638d7379f382ddb9",
+    "backend/platform_api.py": "4c8c3dd87cd10f16ce460cb3208417327e6361cd51653790e69a1d95eaff9290",
+    "backend/school_catalogue.py": "7465b4d7f57adeda5b2eff2ab5ee7ed2629665c613ce758893f05cbfdc4ba248",
+    "backend/staff_api.py": "52bdfda4a3edf3538a9e8ac3b3b928fef958b3a241cb2e223dedd3844b3651e5",
+    "backend_worker.py": "8d7a2bff9780f394cce3c7b5c02128703687312905645ccb9d82da7e05fe3e78",
+    "sqlite_storage.py": "a7da30f6b49c4fe10dbe98264765af0edfff4a98f6c5354d376d0c0e5b4ff3ab"
+  },
+  "added": {
+    "arena_journal.py": "85ee776135fa11282c17133febf841a4e7d45dfdc33818618c6617f97c6caf3c",
+    "backend/arena_candidate_reads.py": "800f0d54d9c34506d0cd99d34b516542c0379ec2df35954a7e8c8ab92d30331f",
+    "backend/group_game_results.py": "42d8ad01046b3d9c3b6c50353cdd4197113776354849294c6a5cc983e24e75ff",
+    "backend/legacy_class_records.py": "f2b25a4e2334569a731ef88893abc896ccc0283ad4c596f49128ae3d5d3ac7f2",
+    "backend/legacy_staff_profiles.py": "98d0c6fd32da66c4213e15577d7cd2938842fa20675f438e5990edbb6e911a0f",
+    "backend/migrations/0102_group_game_results_v1.sql": "09d8b321a77ec3bff83405c741bde6a8a48629fe44e8610b877dd9511b5c29d4",
+    "backend/migrations/0110_legacy_school_history_page_v1.sql": "5f0a96c2c7ae099adfae92b747ac4634250b9f9acf5de5c5c570c4c3f98d0c3f",
+    "backend/migrations/0111_legacy_class_assignment_session_v1.sql": "a3504e41f173e117daf569a1791f9e6662bf3ea19675d9122dd47cc611984c0b",
+    "legacy_sql_audit_policy.py": "9ed355433d5b19c5923043ecf1e6422a03ffcd0dd7b4b47737220d0dda3a306e",
+    "legacy_sql_bounded_audit.py": "378ff63482078854b7bfa71e5e2f0de3629ff11e3b5c13abfc979c828ead3440",
+    "legacy_sql_game_release.py": "e7b5190c74c464a411be200202c12000d2c09c585b317d743d1522130d642c4f",
+    "legacy_sql_release_control.py": "530c5d00071e51be34256f7c271f8e2d91dadc66366697425018c1b5b19a097b",
+    "request_policy.py": "84e714d8993a8159ce4a82d541f6ee837d14e4499be0d6fe33ff963b517820d8"
+  },
+  "schemaMigrations": [
+    "backend/migrations/0102_group_game_results_v1.sql",
+    "backend/migrations/0110_legacy_school_history_page_v1.sql",
+    "backend/migrations/0111_legacy_class_assignment_session_v1.sql"
+  ],
+  "format": "5bmath-legacy-sql-delta-v1",
+  "sourceModules": 716,
+  "candidateModules": 729,
+  "protectedModules": 707,
+  "requiresLockedPreservationAuditAndFactsReadiness": true
+}

@@ -12,6 +12,7 @@ from backend.arena import Arena, ArenaError
 from backend.platform_api import APIError
 from sqlite_storage import StorageDatabase
 import crypto_compat
+from backend.sql_metrics import scope as metric_scope, route as metric_route
 import transfer
 import clean_release
 import core_import
@@ -45,10 +46,18 @@ async def bounded_body(request, limit):
 
 
 def configure(env):
+    os.environ['MAM_TOAN_SCHOOL_READ_V1']=getattr(env,'MAM_TOAN_SCHOOL_READ_V1','0')
+    os.environ['MAM_TOAN_BULK_F14']=getattr(env,'MAM_TOAN_BULK_F14','0')
+    os.environ['MAM_TOAN_IDLE_WORKERS_V1']=getattr(env,'MAM_TOAN_IDLE_WORKERS_V1','0')
+    os.environ['MAM_TOAN_BOSS_BOARD_V1']=getattr(env,'MAM_TOAN_BOSS_BOARD_V1','0')
     # All bindings below are fixed per deployed Worker, never request data.
     os.environ['MAM_TOAN_PUBLIC_ORIGIN'] = env.PUBLIC_ORIGIN
     os.environ['MAM_TOAN_CLEAN_LIBRARY'] = getattr(env,'MAM_TOAN_CLEAN_LIBRARY','0')
     os.environ['MAM_TOAN_CURRICULUM_SAMPLES'] = getattr(env,'MAM_TOAN_CURRICULUM_SAMPLES','0')
+    os.environ['MAM_TOAN_ARENA_READ_BATCH_V1'] = getattr(env,'MAM_TOAN_ARENA_READ_BATCH_V1','0')
+    os.environ['MAM_TOAN_ARENA_CANDIDATES_V2'] = getattr(env,'MAM_TOAN_ARENA_CANDIDATES_V2','0')
+    os.environ['MAM_TOAN_PROGRESS_READ_BATCH_V1'] = getattr(env,'MAM_TOAN_PROGRESS_READ_BATCH_V1','0')
+    os.environ['MAM_TOAN_REPORT_SNAPSHOT_V1'] = getattr(env,'MAM_TOAN_REPORT_SNAPSHOT_V1','0')
     os.environ['MAM_TOAN_RESET_BASE_URL'] = env.PUBLIC_ORIGIN
     auth_mail_bridge.configure(env)
     from backend import ai_provider
@@ -69,9 +78,15 @@ class SchoolBackend(DurableObject):
         self.ctx, self.env = ctx, env
         self.arena = Arena()
         self.database = StorageDatabase(ctx.storage, self.arena)
+        self.database.resultless_enabled=getattr(env,'MAM_TOAN_SQL_RESULTLESS_V1','0')=='1'
+        if getattr(env,'MAM_TOAN_ARENA_JOURNAL_V1','0')=='1':self.database.enable_room_journal()
+        self.database.metrics.configure(enabled=getattr(env,"MAM_TOAN_SQL_METRICS","0")=="1",
+                                        live_cursor=getattr(env,"MAM_TOAN_SQL_LIVE_CURSOR_V2","0")=="1")
         import bounded_public_metadata
         bounded_public_metadata.install()
         self.sgk_games = None
+        from game_stream import GameStreams
+        self.streams=GameStreams(self)
         self.ready = False
         self.clean_sealed = False
         self.delta_sealed = False
@@ -82,16 +97,22 @@ class SchoolBackend(DurableObject):
         self.journey_pending=True
         self.ai_pending=False
         self.boss_alarm_active=False
+        self.scheduler=None
+        self.scheduler_enabled=getattr(env,'SCHEDULER_DUE_V1','0')=='1' and getattr(env,'QA_LEGACY_CONTRACT','0')!='1'
         if getattr(env,'DEMO_GAMES_ENABLED','false')=='true':
             from native_learning import CloudDemoGames
             self.demo_games = CloudDemoGames()
 
     def initialize(self):
         if not self.ready:
+            if self.scheduler_enabled and self.scheduler is None:
+                from background_scheduler import Scheduler
+                self.scheduler=Scheduler(self.database.storage)
+                self.database.atomic_transaction=self.scheduler.atomic
             from backend.platform_api import initialize_catalog
             self.database.initialize()
             # A cold isolate must not issue 35 ignored inserts on every start.
-            # Check reference identities in two reads; the existing initializer
+            # Check reference identities and the pinned signup-pool revision; the initializer
             # still fills genuinely missing rows without changing existing ones.
             def reference_catalog_ready():
                 from backend.platform_api import MASCOT_NAMES
@@ -99,7 +120,9 @@ class SchoolBackend(DurableObject):
                 with self.database.connect()as db:
                     names={r[0]for r in db.execute('SELECT name FROM mascots WHERE name IN(SELECT value FROM json_each(?))',(json.dumps(sorted(expected)),))}
                     levels={r[0]for r in db.execute('SELECT level FROM mascot_levels WHERE level BETWEEN 1 AND 15')}
-                return names==expected and levels==set(range(1,16))
+                    from backend.signup_trial_pool import revision
+                    pool=db.execute('SELECT revision FROM signup_trial_pool_state_v2 WHERE id=1').fetchone()
+                return names==expected and levels==set(range(1,16))and bool(pool and pool[0]==revision())
             if not self.database.run(reference_catalog_ready):self.database.run(lambda: initialize_catalog(self.database))
             self.database.restore_arena()
             if getattr(self.env,'NATIVE_LEARNING_ENABLED','false')=='true':
@@ -128,6 +151,7 @@ class SchoolBackend(DurableObject):
 
     async def schedule_trial_cleanup(self):
         if getattr(self.env,'QA_LEGACY_CONTRACT','0')=='1':return
+        if self.scheduler is not None:return
         active=bool(list(self.database.storage.sql.exec('SELECT 1 FROM boss_events WHERE settled=0 LIMIT 1')))
         if self.ai_pending or not self.trial_alarm_scheduled or active and not self.boss_alarm_active:
             import time
@@ -136,6 +160,14 @@ class SchoolBackend(DurableObject):
             self.boss_alarm_active=active
 
     async def alarm(self):
+        self.database.metrics.prepare_reader()
+        with metric_scope(self.database.metrics,"job.alarm"):
+            self.stream_alarm_ready=False
+            result=await self._alarm()
+            if self.stream_alarm_ready:await self.streams.tick()
+            return result
+
+    async def _alarm(self):
         if str(self.ctx.id) != str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
             return
         configure(self.env)
@@ -149,6 +181,10 @@ class SchoolBackend(DurableObject):
             await self.ctx.storage.setAlarm(int(time.time()*1000)+30000)
             return
         self.initialize()
+        self.stream_alarm_ready=True
+        if self.scheduler is not None:
+            await self.durable_alarm()
+            return
         from backend import platform_api as api
         from backend.trial_experience import cleanup
         def expire():
@@ -187,17 +223,117 @@ class SchoolBackend(DurableObject):
         self.trial_alarm_scheduled=False
         await self.schedule_trial_cleanup()
 
+    async def durable_alarm(self):
+        from backend import platform_api as api
+        scheduler=self.scheduler
+        from backend import history_index
+        with metric_scope(self.database.metrics,"job.history"):
+            with api.connect(self.database)as db:
+                history_due=db.execute('SELECT next_due_ms FROM practice_history_work_v2 WHERE id=1').fetchone()[0]
+            if history_due is not None and history_due<=scheduler.clock():
+                try:
+                    def prepare_history():
+                        with api.connect(self.database,True)as db:history_index.tick(db,limit=4)
+                    self.database.transaction(prepare_history)
+                except Exception as error:
+                    from js import console
+                    console.error(json.dumps({'schedulerJob':'history','error':type(error).__name__}))
+                    def postpone_history():
+                        with api.connect(self.database,True)as db:
+                            db.execute('UPDATE practice_history_work_v2 SET next_due_ms=? WHERE id=1',(scheduler.clock()+10000,))
+                    self.database.transaction(postpone_history)
+        for job in scheduler.due_jobs():
+            with metric_scope(self.database.metrics,"job."+job):
+                revision=self.database.transaction(lambda:scheduler.claim(job)).get('result')
+                if revision is None:continue
+                result=True;failed=False
+                try:
+                    if job=='boss':
+                        from backend.boss_events import _settle_due
+                        def settle():
+                            with api.connect(self.database,True)as db:
+                                db.defer_learning_flush=True
+                                import time
+                                _settle_due(db,int(time.time()))
+                        self.database.run(settle)
+                    elif job=='trial':
+                        from backend.trial_experience import cleanup
+                        def expire():
+                            with api.connect(self.database,True)as db:
+                                db.defer_learning_flush=True;cleanup(db)
+                        self.database.run(expire)
+                    elif job=='journey':
+                        from backend.student_skill_summary import flush
+                        def prepare():
+                            with api.connect(self.database,True)as db:
+                                db.defer_learning_flush=True;flush(db,limit=1)
+                        self.database.transaction(prepare)
+                    elif job=='metadata':
+                        from backend.public_metadata import warm
+                        result=bool(self.database.transaction(lambda:warm(self.database,grades=(5,1,2,3,4),limit=1)).get('result'))
+                    elif job=='mail':result=bool(auth_mail_bridge.mail_tick(self.database))
+                    elif job=='ai':
+                        from backend import practice_ai
+                        result=bool(practice_ai.step(self.database))
+                except Exception as error:
+                    failed=True
+                    from js import console
+                    console.error(json.dumps({'schedulerJob':job,'error':type(error).__name__}))
+                self.database.transaction(lambda:scheduler.finish(job,revision,result,failed))
+        from backend.sql_metrics import CURRENT
+        telemetry=CURRENT.get()
+        async def arm(_txn):
+            token=CURRENT.set(telemetry)
+            try:await scheduler.arm()
+            finally:CURRENT.reset(token)
+        await self.ctx.storage.transaction(arm)
+
     async def fetch(self, request):
+        self.database.metrics.prepare_reader()
+        with metric_scope(self.database.metrics,metric_route(urlsplit(request.url).path)):
+            response=await self._fetch(request)
+            if response.status>=400:
+                from backend.sql_metrics import label_for,safe_add
+                safe_add(self.database.metrics,label_for(self.database.metrics),httpErrors=1)
+            return response
+
+    async def _fetch(self, request):
         path = urlsplit(request.url).path
         method = str(request.method)
         try:
             configure(self.env)
+            if path=='/__ops/content-release':
+                transfer.authorize(self.env,request.headers,importing=False)
+                if method!='POST':raise APIError('Content control requires POST.',405)
+                if str(self.ctx.id)!=str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
+                    raise APIError('Content release tenant mismatch.',409)
+                release_id=getattr(self.env,'RELEASE_ID','')
+                if not release_id or release_audit.is_open(self.database,release_id):
+                    raise APIError('Content release requires the application gate closed.',409)
+                from content_release import dispatch as content_control
+                payload=content_control(self.database,getattr(self.env,'MAM_TOAN_CONTENT_RELEASE_ID',''),await bounded_body(request,1024*1024))
+                return Response.json(payload,headers={'Cache-Control':'no-store'})
             if path.startswith('/__ops/'):
                 transfer.authorize(self.env, request.headers, importing=method == 'POST')
                 release_id=getattr(self.env,'RELEASE_ID','')
                 if path.startswith('/__ops/delta-') and (delta_release.MANIFEST is None or getattr(self.env,'RELEASE_DELTA_ID','')!=delta_release.MANIFEST['id']):
                     raise APIError('This tenant is not locked for the staged release.',409)
-                if path == '/__ops/core-progress' and method == 'GET':
+                if path=='/__ops/sql-metrics' and method=='GET':
+                    return Response.json(self.database.metrics.snapshot(),headers={'Cache-Control':'no-store'})
+                if path in('/__ops/journey-pause','/__ops/journey-resume')and method=='POST':
+                    body=json.loads(await bounded_body(request,256))
+                    control='pause'if path.endswith('-pause')else'resume'
+                    if body!={control:True}or type(body.get(control))is not bool:raise APIError('Invalid journey control.',400)
+                    from journey_release import pause,resume
+                    payload=(pause if control=='pause'else resume)(self.database)
+                elif path=='/__ops/game-results-disable'and method=='POST':
+                    body=json.loads(await bounded_body(request,256))
+                    if body!={'disable':True}or type(body.get('disable'))is not bool:raise APIError('Invalid game reader control.',400)
+                    from backend import group_game_results
+                    from sqlite_storage import Connection
+                    if not group_game_results.available(Connection(self.database)):raise APIError('Game result model is absent.',409)
+                    payload=self.database.transaction(lambda:group_game_results.disable(Connection(self.database))).get('result')
+                elif path == '/__ops/core-progress' and method == 'GET':
                     payload=core_import.progress(self.database)
                 elif path == '/__ops/delta-state' and method == 'GET':
                     payload=delta_release.state(self.database)
@@ -268,7 +404,7 @@ class SchoolBackend(DurableObject):
                         except Exception as error:
                             if not any(message in str(error).lower()for message in('not implemented','not supported','local mode')):raise
                     payload=bounded_release_audit.begin(self.database,release_id,bookmark)
-                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize') and method=='POST':
+                elif path in('/__ops/sql-release-migrate','/__ops/sql-release-prepare','/__ops/sql-release-journey','/__ops/sql-release-source','/__ops/sql-release-identity','/__ops/sql-release-finalize','/__ops/sql-release-history','/__ops/sql-release-history-audit','/__ops/sql-release-history-activate','/__ops/sql-release-games','/__ops/sql-release-games-activate','/__ops/sql-release-games-audit','/__ops/sql-release-journey-v3','/__ops/sql-release-journey-v3-audit','/__ops/sql-release-journey-v3-activate','/__ops/sql-release-journey-v3-rollback','/__ops/sql-release-journey-v3-rollback-audit','/__ops/sql-release-journey-v3-rollback-activate') and method=='POST':
                     payload=json.loads(await bounded_body(request,4096))
                     expected={'releaseId','grade'}if path.endswith('-prepare')else{'releaseId'}
                     if not isinstance(payload,dict)or set(payload)!=expected or not release_id or payload['releaseId']!=release_id:raise APIError('Release identity mismatch.',409)
@@ -293,6 +429,38 @@ class SchoolBackend(DurableObject):
                                 flush(db,limit=1,finalize_due=False)
                                 return db.execute('SELECT count(DISTINCT student_id)FROM student_journey_dirty').fetchone()[0]
                         payload={'remainingLearners':self.database.transaction(prepare_one_learner).get('result')}
+                    elif path.endswith('-journey-v3-rollback'):
+                        from journey_release import rollback_prepare
+                        payload=rollback_prepare(self.database,release_id)
+                    elif path.endswith('-journey-v3-rollback-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='journey-rollback-v3')
+                    elif path.endswith('-journey-v3-rollback-activate'):
+                        from journey_release import rollback_activate
+                        payload=rollback_activate(self.database,release_id)
+                    elif path.endswith('-journey-v3'):
+                        from journey_release import prepare
+                        payload=prepare(self.database,release_id)
+                    elif path.endswith('-journey-v3-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='journey-v3')
+                    elif path.endswith('-journey-v3-activate'):
+                        from journey_release import activate
+                        payload=activate(self.database,release_id)
+                    elif path.endswith('-history'):
+                        from history_release import prepare
+                        payload=prepare(self.database,release_id)
+                    elif path.endswith('-history-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='history-v2')
+                    elif path.endswith('-history-activate'):
+                        from history_release import activate
+                        payload=activate(self.database,release_id)
+                    elif path.endswith('-games'):
+                        from game_results_release import prepare
+                        payload=prepare(self.database,release_id)
+                    elif path.endswith('-games-activate'):
+                        from game_results_release import activate
+                        payload=activate(self.database,release_id)
+                    elif path.endswith('-games-audit'):
+                        payload=bounded_release_audit.compare(self.database,release_id,scope='games-v1')
                     elif path.endswith('-identity'):
                         from identity_diagnostics import check
                         payload=self.database.transaction(lambda:check(self.database)).get('result')
@@ -350,10 +518,12 @@ class SchoolBackend(DurableObject):
             release_id=getattr(self.env,'RELEASE_ID','')
             if release_id and path!='/api/health' and not recovery and not release_audit.is_open(self.database,release_id):
                 return Response('Bản cập nhật đang được kiểm tra. Vui lòng quay lại sau ít phút.',status=503,headers={'Cache-Control':'no-store','Retry-After':'30','X-5BMath-Maintenance':'1'})
-            pending_import = (getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready()) or (getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.table_names(self.database))
+            pending_import = (getattr(self.env,'MAM_TOAN_CLEAN_LIBRARY','0')=='1' and not self.clean_is_ready()) or (getattr(self.env, 'TRANSFER_ENABLED', 'false') == 'true' and not transfer.has_user_tables(self.database))
             delta_id=getattr(self.env,'RELEASE_DELTA_ID','')
             if delta_id and not self.delta_is_ready(delta_id):pending_import=True
             if path == '/api/health' and method == 'GET':
+                if self.scheduler_enabled and not pending_import and (not release_id or release_audit.is_open(self.database,release_id)):
+                    self.initialize()
                 return Response.json({'status': 'ok', 'ready': not pending_import and (not release_id or release_audit.is_open(self.database,release_id)),
                                       'backend': 'python-durable-object-sqlite'}, headers={'Cache-Control': 'no-store'})
             if pending_import:
@@ -365,6 +535,8 @@ class SchoolBackend(DurableObject):
                 await self.schedule_trial_cleanup()
             if not visibility.exempt(method,path) and self.database.run(lambda:visibility.read(self.database))['hidden']:
                 return Response(visibility.page() if method!='HEAD' else b'',status=503,headers=visibility.headers())
+            if path=='/api/v1/games/live' and getattr(self.env,'GAME_PUSH_V1','0')=='1':
+                return await self.streams.upgrade(request)
             if path=='/api/site-visibility/check' and method in ('GET','HEAD'):
                 return Response(None,status=204,headers={'Cache-Control':'no-store'})
             crypto_compat.install()
@@ -379,6 +551,7 @@ class SchoolBackend(DurableObject):
                 if re.fullmatch(r'/api/v1/exams/\d+/answers',path)or re.fullmatch(r'/api/v1/practice-ai/jobs/[a-f0-9]{32}/confirm',path):limit=128*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/(?:answers|save|submit)',path):limit=512*1024
                 if re.fullmatch(r'/api/v1/school-exams/attempts/[a-f0-9]{32}/scratch',path):limit=1048576+2048
+                if re.fullmatch(r'/api/v1/(?:exams/[0-9]+|school-exams/attempts/[a-f0-9]{32})/scratch/beacon',path):limit=60000
                 if re.fullmatch(r'/api/(?:v1|local-pilot)/exams/\d+/scratch',path):limit=1048576+2048
                 if re.fullmatch(r'/api/v1/classes/\d+/assignments/\d+/submissions', path):
                     limit = 4 * ((10 * 1024 * 1024 + 2) // 3) + 2048
@@ -452,13 +625,16 @@ class SchoolBackend(DurableObject):
             else:
                 from backend.platform_api import dispatch
                 callback = lambda: dispatch(handler, method, path, body)
-            payload, status = self.database.run(callback)
+            from request_policy import known_writer
+            declared=getattr(self.env,'MAM_TOAN_SQL_KNOWN_WRITERS_V1','0')=='1'and known_writer(method,path)
+            payload, status = self.database.run(callback,known_writer=declared)
+            if getattr(self.env,'GAME_PUSH_V1','0')=='1':await self.streams.after(method,path,body,payload)
             from backend.practice_ai import complete_request
             payload,status=complete_request(handler,method,path,payload,status)
-            if isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):
+            if self.scheduler is None and isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):
                 self.ai_pending=True
                 await self.schedule_trial_cleanup()
-            if path=='/api/family/password/reset/request' and method=='POST' and status<400:
+            if self.scheduler is None and path=='/api/family/password/reset/request' and method=='POST' and status<400:
                 import time
                 await self.ctx.storage.setAlarm(int(time.time()*1000)+1000)
             if isinstance(payload,dict) and 'authenticated' in payload:payload['localPilotEnabled']=self.learning is not None
@@ -495,9 +671,27 @@ class SchoolBackend(DurableObject):
             return Response.json({'error': 'Chưa thể xử lý yêu cầu. Em hãy thử lại.'}, status=503, headers={'Cache-Control': 'no-store'})
 
 
+    async def webSocketMessage(self,ws,message):
+        configure(self.env);self.initialize();self.database.metrics.prepare_reader()
+        with metric_scope(self.database.metrics,'api.game-stream'):
+            return await self.streams.message(ws,message)
+
+    async def webSocketClose(self,ws,code,reason,was_clean):
+        ws.close(code if code in (1000,1001) else 1000,'Closed')
+
+    async def webSocketError(self,ws,error):
+        ws.close(1011,'Reconnect required')
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
         path = urlsplit(request.url).path
+        if path=='/api/v1/games/capabilities':
+            if str(request.method) not in ('GET','HEAD'):
+                return Response.json({'error':'Method not allowed'},status=405,headers={'Cache-Control':'no-store'})
+            from backend.game_transport import capabilities
+            # Advertise the opt-in DO WebSocket handler at the edge
+            # without waking the Durable Object or touching a learner store.
+            return Response.json(capabilities(websocket=getattr(self.env,'GAME_PUSH_V1','0')=='1'),headers={'Cache-Control':'no-store'})
         if path == '/api/grade':
             stub=self.env.SCHOOLS.getByName(self.env.TENANT_KEY)
             check=await stub.fetch(Request(urlsplit(request.url)._replace(path='/api/site-visibility/check',query='').geturl(),method='GET'))

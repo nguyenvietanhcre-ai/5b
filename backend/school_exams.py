@@ -1,5 +1,5 @@
 """Local pilot: source-pinned official papers and curated school-profile forms."""
-import json,re,secrets,hashlib
+import json,re,secrets,hashlib,os
 from pathlib import Path
 from fractions import Fraction
 from datetime import timedelta
@@ -31,18 +31,44 @@ def pinned_file(p,name):
     raw=(D/name).read_bytes()
     if hashlib.sha256(raw).hexdigest()!=p.get('fileHashes',{}).get(name):raise api.APIError('Tệp của phiên bản đề này cần được khôi phục; chưa thể tải bản khác thay thế.',503)
     return raw
-def visible(row,db=None):
+def visible(row,db=None,*,_score_only=False):
+    if os.environ.get('MAM_TOAN_SCHOOL_READ_V1')!='1':return _visible_legacy(row,db)
+    from .school_read import RenderScope
+    paper=json.loads(row['snapshot']);identities=[q['sourceVersionId']for q in paper['questions']if q.get('sourceVersionId')]if paper.get('cdncBank')else[]
+    if not _score_only and len(identities)<2:return _visible_legacy(row,db,_paper=paper)
+    guard={}
+    with RenderScope(db,identities,bool(row['submitted_at']))as scope:
+        value=_visible_legacy(row,db,_paper=paper,_source=scope.reader,_score_only=_score_only,_guard=guard)
+    if scope.changed(row,paper,guard):return _visible_legacy(row,db,_score_only=_score_only)
+    return value
+
+
+def _visible_legacy(row,db=None,*,_paper=None,_source=None,_score_only=False,_guard=None):
     from .solution_presentation import without_retry, clean_text
-    p=json.loads(row['snapshot']);submitted=bool(row['submitted_at']);answers=json.loads(row['answers'])
+    p=_paper if _paper is not None else json.loads(row['snapshot']);submitted=bool(row['submitted_at']);answers=json.loads(row['answers'])
     result={k:p.get(k) for k in ('id','title','kind','year','duration','pages','review','profile','source','presentation')}
     result.update(attemptId=row['id'],revision=row['revision'],answers=answers,submitted=submitted,dueAt=row['due_at'])
     result.update(completeness(p))
     cursor=db.execute('SELECT position FROM school_exam_cursors WHERE attempt_id=?',(row['id'],)).fetchone() if db is not None else None
     result['index']=cursor[0] if cursor else 0
     attachments=uploads.metadata(db,row['id']) if db is not None else []
-    from .practice_assessment import school_paper,free_school_paper
+    from .practice_assessment import school_paper,free_school_paper,school_submission_policy
+    p=school_submission_policy(db,row)
     from .practice_ai import eligible as grading_eligible
-    p=school_paper(p) if db is not None and grading_eligible(db,'school',row['id'],row['student_id']) else free_school_paper(p)
+    grading_allowed=db is not None and grading_eligible(db,'school',row['id'],row['student_id'])
+    if not submitted:
+        from .practice_ai import member_eligible
+        grading_allowed=grading_allowed and member_eligible(db,row['student_id'])
+    if _guard is not None:_guard['grading_allowed']=grading_allowed
+    if not submitted or p.get('choicePresentation'):p=catalogue.restore_choices(p)
+    if grading_allowed:p=school_paper(p,writing_only=not submitted or bool(p.get('aiWritingOnly')))
+    else:
+        from .matrix_scoring import apply
+        from .practice_assessment import metadata
+        p=free_school_paper(p)
+        for q in p['questions']:q['assessment']=metadata(q)
+        p=apply(p)
+    result['scorePolicy']=p['scorePolicy']
     qs=[];correct=0;graded=0
     expected=['5','15011','4','864','2/7','15','20','30']
     for i,q in enumerate(p['questions']):
@@ -54,20 +80,31 @@ def visible(row,db=None):
               'unit':q.get('unit') or (['tấn','cm³','cm','cm²','','phút','viên bi đỏ','m'][i] if p['id']=='cg-2025' and i<8 else ''),
               'sourceImages':[b['name'] for b in q.get('prompt',[]) if b['type']=='source-image'],
               'sourceStatus':q.get('status','solved'),'missingSource':q.get('source',{}).get('missingSource',False),'sourceNote':q.get('source',{}).get('sourceNote',''),'questionClarification':q.get('source',{}).get('userClarification',''),'editorialNote':q.get('source',{}).get('editorialCorrection','')}
-        if q.get('nativeSource'):item.update(nativePrompt=q['nativePrompt'],nativeDiagrams=q.get('nativeDiagrams',[]),nativeSource=q['nativeSource'])
+        if q.get('nativeSource')and not _score_only:item.update(nativePrompt=q['nativePrompt'],nativeDiagrams=q.get('nativeDiagrams',[]),nativeSource=q['nativeSource'])
+        if q.get('writingOnly'):item['writingOnly']=True
+        if q.get('responseMode')=='choice'and answers[i]and answers[i]not in q.get('options',[]):
+            legacy=catalogue.response_values({**q,'answerFields':q.get('legacyAnswerFields')},answers[i])
+            item['legacyAnswerDisplay']=' · '.join(str(v)for v in (legacy or {}).values())or answers[i]
         if q.get('answerFields') is not None:
             item.update(originalLabel=q['originalLabel'],originalPosition=q['originalPosition'],difficulty=q['difficulty'],difficultyLabel=q['difficultyLabel'],section=q['section'],requiresExplanation=q['requiresExplanation'],answerInstruction=q['answerInstruction'],answerValues=catalogue.response_values(q,answers[i]),answerFields=[{k:f[k] for k in ('id','label','kind','unit')} for f in q['answerFields']])
         if q.get('sourceVersionId') and p.get('cdncBank'):
             from .cdnc_bank import annotate
             explanation_fields=[f for f in item.get('answerFields',[])if f['kind']=='explanation']
-            annotate(db,q['sourceVersionId'],item,submitted=submitted)
-            if item.get('answerFields')is not None:item['answerFields'].extend(explanation_fields)
+            if _score_only:
+                if _source is not None:_source.verify(q['sourceVersionId'])
+                else:
+                    from .school_read import verify_legacy
+                    verify_legacy(db,q['sourceVersionId'],submitted)
+            else:
+                if _source is None:annotate(db,q['sourceVersionId'],item,submitted=submitted)
+                else:annotate(db,q['sourceVersionId'],item,submitted=submitted,_source=_source)
+            if not _score_only and item.get('answerFields')is not None:item['answerFields'].extend(explanation_fields)
             item['responseMode']=mode
             item['isBankQuestion']=True
             item['canSubmitExplanation']=bool(mode=='essay'and grading_eligible(db,'school',row['id'],row['student_id']))
         if submitted:
             auto=mode!='essay' and q.get('grading',{}).get('mode')!='manual'
-            if q.get('answerFields') is not None:ok,details=catalogue.response_result(q,answers[i]);item['answerChecks']=details
+            if q.get('answerFields') is not None or mode=='choice':ok,details=catalogue.response_result(q,answers[i]);item['answerChecks']=details
             else:
                 value=q['grading'].get('expected') if q.get('grading') else q['answer'] if p['kind']=='simulation' else expected[i] if i<8 else None
                 ok=norm(answers[i])==norm(value) if auto else None
@@ -76,7 +113,8 @@ def visible(row,db=None):
                 direct,text=school_answer_state(q,answers[i])
                 if direct or not text and not item['attachments']:ok=direct;auto=True
             correct+=int(ok is True);graded+=int(auto)
-            item.update(correct=ok,answer=q['answer'],method=clean_text(q['method']),steps=[part for step in without_retry(q['steps']) for part in __import__('backend.solution_presentation',fromlist=['lines']).lines(step)],rationales=q.get('rationales',[]))
+            if _score_only:item.update(correct=ok)
+            else:item.update(correct=ok,answer=q['answer'],method=clean_text(q['method']),steps=[part for step in without_retry(q['steps']) for part in __import__('backend.solution_presentation',fromlist=['lines']).lines(step)],rationales=q.get('rationales',[]))
         qs.append(item)
     result['questions']=qs
     if submitted:result.update(correct=correct,graded=graded,ungraded=len(qs)-graded)
@@ -85,6 +123,13 @@ def visible(row,db=None):
         earned=[school_points(q,a)for q,a in zip(p['questions'],answers)]
         for item,value in zip(qs,earned):item['earnedPoints']=str(value)if value is not None else None
         result.update(score=float(sum(v for v in earned if v is not None)),maxScore=p['maxScore'],scorePending=any(v is None for v in earned))
+    if submitted:
+        from .matrix_scoring import total
+        result['weightedScore']=total(qs)
+    if not grading_allowed:
+        # Use source/matrix weights for the score while preserving the Free
+        # question DTO and its original non-AI input policy.
+        for item in qs:item['assessment']={}
     from .practice_sessions import projection
     if db is not None:result.update(projection(db,'school',row['id']))
     if result.get('runState')=='running':
@@ -94,7 +139,9 @@ def visible(row,db=None):
         from .practice_ai import attach
         attach(db,'school',row['id'],result,student_id=row['student_id'])
     from .official_paper_access import summary_only,restrict
-    if submitted and summary_only(db,row['student_id'],p):
+    needs_summary=bool(submitted and summary_only(db,row['student_id'],p))
+    if _guard is not None:_guard['summary_only']=needs_summary
+    if needs_summary:
         for item in result['questions']:restrict(item)
         result['solutionMode']='summary'
     if submitted:
@@ -232,16 +279,21 @@ def dispatch(handler,db,session,method,path,body):
         if set(body)!={'answers','revision'} or type(body['revision']) is not int or not isinstance(body['answers'],list):raise api.APIError('Dữ liệu bài làm không hợp lệ.')
         from .practice_assessment import school_paper,free_school_paper
         from .practice_ai import eligible as grading_eligible
-        p=school_paper(json.loads(r['snapshot'])) if grading_eligible(db,'school',r['id'],sid) else free_school_paper(json.loads(r['snapshot']));answers=body['answers']
+        raw=json.loads(r['snapshot']);raw=catalogue.restore_choices(raw)if not r['submitted_at']or raw.get('choicePresentation')else raw
+        from .practice_ai import member_eligible
+        writing_allowed=grading_eligible(db,'school',r['id'],sid)and member_eligible(db,sid)
+        p=school_paper(raw,writing_only=not r['submitted_at']or bool(raw.get('aiWritingOnly'))) if writing_allowed else free_school_paper(raw);answers=body['answers']
         if len(answers)!=len(p['questions']) or any(not isinstance(a,str) or len(a)>(catalogue.response_limit(q) if q.get('answerFields') is not None else 20000 if q.get('responseMode')=='essay' or p['kind']=='official' and i>=8 else 2000) for i,(a,q) in enumerate(zip(answers,p['questions']))):raise api.APIError('Đáp án quá dài hoặc thiếu câu.')
-        for a,q in zip(answers,p['questions']):
+        for i,(a,q) in enumerate(zip(answers,p['questions'])):
             if q.get('answerFields') is not None:catalogue.response_values(q,a)
-            if q.get('options') and a and a not in q['options']:raise api.APIError('Phương án không hợp lệ.')
+            if q.get('options') and a and a not in q['options']and not(q.get('legacyAnswerFields')and a==json.loads(r['answers'])[i]):raise api.APIError('Phương án không hợp lệ.')
         if r['submitted_at']:
             if action=='submit' and json.loads(r['answers'])==answers:return {'exam':visible(r,db)}
             raise api.APIError('Bài đã nộp.',409)
         if body['revision']!=r['revision']:raise api.APIError('Bài được sửa ở cửa sổ khác. Hãy tải lại trước khi sửa tiếp.',409)
         from .practice_sessions import expired,finish
+        if action=='submit' or expired(db,'school',r['id'],r['due_at']):
+            db.execute('INSERT OR IGNORE INTO school_submission_policy_v1 VALUES(?,?,1,?)',(r['id'],int(writing_allowed),api.stamp()))
         if expired(db,'school',r['id'],r['due_at']):
             # Preserve last saved answers, close without accepting late edits.
             db.execute('UPDATE school_exam_attempts SET submitted_at=?,revision=revision+1 WHERE id=?',(api.stamp(),r['id']))

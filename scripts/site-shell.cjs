@@ -10,6 +10,8 @@ assets.push('manifest.webmanifest','5bmath-app-192.png','5bmath-app-512.png','5b
 assets.push('free-sgk-demo.js','free-sgk-demo.css','free-sgk-bank.js','free-sgk-bank.css','learning-journey.js','learning-journey.css','visual-manipulatives.js');
 assets.push('shared-requests.js','question-actions.js','question-actions.css','question-feedback-staff.js','weekly-reports.js','weekly-reports.css','email-center.js','email-center.css');
 function shell(html){
+ html=html.replace(/\s*<link\b(?=[^>]*\brel=["'](?:shortcut )?icon["'])[^>]*>/gi,'');
+ html=html.replace('</head>',"<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/5bmath-app-192.png\">\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/5bmath-icon.svg\">"+'</head>');
  if(!html.includes('shared-requests.js'))html=html.replace('<head>','<head><script src="/shared-requests.js" defer></script>');
  if(!html.includes('family-profiles.js'))html=html.replace('<head>','<head><link rel="stylesheet" href="/family-profiles.css"><script src="/family-profiles.js" defer></script>');
  if(!html.includes('website-shell.css'))html=html.replace('</head>','<link rel="stylesheet" href="/website-shell.css"></head>');

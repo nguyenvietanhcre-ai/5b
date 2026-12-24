@@ -53,6 +53,8 @@ def badges(db,sid):
 
 def start_cleanup_worker(database_path, *, frozen=lambda: False, interval_seconds=1):
     """Settle expired events even if no player keeps a browser open."""
+    from .background_workers import selected, start_boss
+    if selected(database_path):return start_boss(database_path, frozen, interval_seconds)
     stop=threading.Event()
     def run():
         while not stop.wait(interval_seconds):
@@ -106,7 +108,7 @@ def _bank(db, revision=None, *, limit=100):
 def _settle_due(db,now):
     rows=db.execute("SELECT id FROM boss_events WHERE settled=0 AND (status='defeated' OR closes_at<=?)",(now,)).fetchall()
     for row in rows:
-        core.settle(db,row['id'],now)
+        core.settle(db,row['id'],now,return_rewards=False)
         for claim in db.execute("SELECT * FROM game_claims WHERE game='boss' AND room_id=?",(row['id'],)).fetchall():
             claims._close(db,claim,'finished')
 
@@ -126,11 +128,11 @@ def _ready(db,grade):
     return bool(row and sum(q['grade']==grade for q in core.validate_bank(json.loads(row[0])['questions']))>=30)
 
 
-def _view(db,event,student_id,bank,now,grade=None,database=None):
-    record=db.execute('SELECT * FROM boss_events WHERE id=?',(event['id'],)).fetchone()
+def _view(db,event,student_id,bank,now,grade=None,database=None,cached=None):
+    record=cached['record'] if cached is not None else db.execute('SELECT * FROM boss_events WHERE id=?',(event['id'],)).fetchone()
     if not record:return None
-    member=db.execute('SELECT * FROM boss_members WHERE event_id=? AND student_id=?',(event['id'],student_id)).fetchone()
-    claim=claims._row(db,student_id)
+    member=cached['member'] if cached is not None else db.execute('SELECT * FROM boss_members WHERE event_id=? AND student_id=?',(event['id'],student_id)).fetchone()
+    claim=cached['claim'] if cached is not None else claims._row(db,student_id)
     playing=bool(claim and claim['game']=='boss' and claim['room_id']==event['id'] and record['status']=='open' and now<record['closes_at'])
     question=json.loads(member['current_payload']) if member and playing and member['current_payload'] else None
     if member:grade=member['grade']
@@ -142,17 +144,19 @@ def _view(db,event,student_id,bank,now,grade=None,database=None):
       WHERE b.event_id=? AND s.id IN ("""+placeholders+') ORDER BY s.id LIMIT 6',(event['id'],*online)).fetchall()
     count=db.execute("SELECT count(*) FROM boss_members b JOIN game_claims g ON g.student_id=b.student_id AND g.game='boss' AND g.room_id=b.event_id WHERE b.event_id=? AND b.student_id IN ("+placeholders+')',(event['id'],*online)).fetchone()[0]
     reward=db.execute('SELECT COALESCE(SUM(xp),0) FROM boss_rewards WHERE event_id=? AND student_id=?',(event['id'],student_id)).fetchone()[0]
-    ranking=db.execute("""SELECT b.student_id,s.full_name,b.correct,b.answer_seconds FROM boss_members b JOIN students s ON s.id=b.student_id
+    ranking=cached['ranking'] if cached is not None else db.execute("""SELECT b.student_id,s.full_name,b.correct,b.answer_seconds FROM boss_members b JOIN students s ON s.id=b.student_id
         WHERE b.event_id=? AND b.grade=? AND b.submitted>0 ORDER BY b.correct DESC,b.answer_seconds ASC,b.student_id ASC LIMIT 50""",(event['id'],grade)).fetchall()
     grade_rank=None
     if member and member['submitted'] and member['correct']>0:
-        grade_rank=1+db.execute("""SELECT count(*) FROM boss_members WHERE event_id=? AND grade=? AND submitted>0 AND
-          (correct>? OR (correct=? AND answer_seconds<?) OR (correct=? AND answer_seconds=? AND student_id<?))""",
-          (event['id'],member['grade'],member['correct'],member['correct'],member['answer_seconds'],member['correct'],member['answer_seconds'],student_id)).fetchone()[0]
-    deck=db.execute('SELECT sha256 FROM boss_decks WHERE event_id=? AND grade=?',(event['id'],grade)).fetchone()
+        if cached is not None:grade_rank=next((i+1 for i,p in enumerate(ranking)if p['student_id']==student_id),None)
+        if grade_rank is None:
+            grade_rank=1+db.execute("""SELECT count(*) FROM boss_members WHERE event_id=? AND grade=? AND submitted>0 AND
+              (correct>? OR (correct=? AND answer_seconds<?) OR (correct=? AND answer_seconds=? AND student_id<?))""",
+              (event['id'],member['grade'],member['correct'],member['correct'],member['answer_seconds'],member['correct'],member['answer_seconds'],student_id)).fetchone()[0]
+    deck=cached['deck'] if cached is not None else db.execute('SELECT sha256 FROM boss_decks WHERE event_id=? AND grade=?',(event['id'],grade)).fetchone()
     return {'id':record['id'],'boss':record['boss'],'status':record['status'],'hp':record['hp'],'maxHp':record['max_hp'],
             'leaderboard':[{'name':safe_nickname(p['full_name']),'damage':p['correct'],'seconds':p['answer_seconds'],'mine':p['student_id']==student_id} for p in ranking],
-            'leaderboardGrade':grade,'deckHash':deck[0] if deck else None,'deckMode':record['deck_mode'],
+            'leaderboardGrade':grade,'deckHash':(deck['sha256'] if cached is not None else deck[0]) if deck else None,'deckMode':record['deck_mode'],
             'opensAt':record['opens_at']*1000,'closesAt':record['closes_at']*1000,'question':core.public_question(question),
             'questionStartsAt':member['current_issued']*1000 if member and member['current_issued'] is not None and question else None,
             'questionDeadline':(member['current_issued']+60)*1000 if member and member['current_issued'] is not None and question else None,
@@ -215,6 +219,11 @@ def dispatch(handler,method,path,body):
         if scheduled:active={**active,**dict(scheduled)}
         claim=claims._row(db,sid)
         if method=='GET' and path==BASE+'/state':
+            from .boss_board import enabled,Unavailable
+            if enabled(db):
+                from .boss_state import read
+                try:return read(handler,db,session,now,grade,active,next_window,scheduled,claim)
+                except Unavailable:pass
             event=_view(db,active,sid,None,now,grade,handler.server.database_path) if active else None
             ready=bool(event['deckHash']) if event and event['deckMode'] else _ready(db,grade)
             latest=db.execute('SELECT e.* FROM boss_events e JOIN boss_members m ON m.event_id=e.id WHERE m.student_id=? AND e.settled=1 ORDER BY e.opens_at DESC LIMIT 1',(sid,)).fetchone()
@@ -251,7 +260,7 @@ def dispatch(handler,method,path,body):
                 if not revision.startswith('sgk-free-') and not db.execute('SELECT 1 FROM boss_banks WHERE revision=? AND active=1',(revision,)).fetchone():raise api.APIError('Nguồn câu vừa cập nhật. Em hãy thử lại.',409)
                 if revision.startswith('sgk-free-'):
                     identities=tuple(q['questionVersionId'] for q in bank)
-                    count=db.execute("SELECT count(*) FROM question_versions WHERE status='published' AND id IN ("+','.join('?' for _ in identities)+')',identities).fetchone()[0]
+                    count=db.execute("SELECT count(*) FROM question_versions WHERE status='published' AND id IN (SELECT value FROM json_each(?))",(api.packed(identities),)).fetchone()[0]
                     if count!=len(identities):raise api.APIError('Nguồn câu vừa được điều chỉnh. Em hãy thử lại.',409)
             elif existing['deck_mode'] and not db.execute('SELECT 1 FROM boss_decks WHERE event_id=? AND grade=?',(active['id'],grade)).fetchone():
                 raise api.APIError('Chưa có đủ 30 câu cho khối của em trong lượt này.',503)
@@ -269,7 +278,7 @@ def dispatch(handler,method,path,body):
             return claims.remember(handler,db,session,nonce,sig,row,result),200
         if method=='POST' and path in (BASE+'/answer',BASE+'/advance'):
             event_id=body.get('eventId');request_id=body.get('requestKey')
-            if not isinstance(event_id,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}-(?:sang|toi|test\d{4})',event_id):raise api.APIError('Mã sự kiện không hợp lệ.')
+            if not isinstance(event_id,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}-(?:sang|toi|test\d{4}|test-h(?:[01][0-9]|2[0-3]))',event_id):raise api.APIError('Mã sự kiện không hợp lệ.')
             valid=bool(claim and claim['game']=='boss' and claim['room_id']==event_id and body.get('claimId')==claim['claim_id'])
             prior=None
             if path.endswith('/answer'):

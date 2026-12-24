@@ -12,9 +12,11 @@ import transfer
 
 TABLE='release_audit_baselines'
 RETIRED_EMPTY={'source_papers','source_paper_topics','child_referral_order_pins','family_replacement_pin_locks'}
-DERIVED={'public_metadata_snapshots_v1','student_skill_summary','student_journey_state','student_journey_attempts','student_journey_dirty','student_journey_external'}
+DERIVED={'public_metadata_snapshots_v1','student_skill_summary','student_journey_state','student_journey_attempts','student_journey_dirty','student_journey_external','background_due_v1','practice_history_sources_v2','practice_history_dirty_v2','practice_history_index_v2','practice_history_work_v2','group_game_results_v1','group_game_result_work_v1'}
 DERIVED_COLUMNS={'practice_inventory_revision_v1':{'generation'}}
 DERIVED_ADDITIONS={'learning_evidence'}
+from backend.journey_source_work import DERIVED_TABLES as JOURNEY_DERIVED
+DERIVED.update(JOURNEY_DERIVED)
 def exists(database,table):
     from backend.schema_capabilities import schema_probe
     return bool(schema_probe(Connection(database),table,'table').fetchone())
@@ -182,5 +184,12 @@ def verify_source_batch(database,release_id):
 def finalize(database,release_id,*,exact_business=False):
     report=compare(database,release_id,exact_business=exact_business)
     if report['status']!='passed':raise APIError('Tenant row audit failed; the release remains closed.',409)
+    before=json.loads(get(database,release_id)['baseline_json'])
+    if exists(database,'journey_control_v3'):
+        from journey_release import require_rollback_open
+        require_rollback_open(database,release_id)
+    if 'journey_control_v3'not in before['tables']and exists(database,'journey_control_v3'):
+        from journey_release import require_ready
+        require_ready(database,release_id)
     database.run(lambda:Connection(database).execute('UPDATE '+TABLE+' SET is_open=1 WHERE release_id=?',(valid_id(release_id),)))
     return report

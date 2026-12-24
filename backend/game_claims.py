@@ -53,10 +53,10 @@ def public(handler,db,row,*,summary=False):
             result['sourceAvailable']=accessible
         result['roomStatus']='playing' if event and event['status']=='open' and now(handler)<event['closes_at']*1000 else 'finished'
     elif row['game']!='duel':
-        from .group_games import WAITING_MS
-        record=db.execute("SELECT json_object('status',json_extract(payload_json,'$.status'),'hostId',json_extract(payload_json,'$.hostId'),'createdAt',json_extract(payload_json,'$.createdAt'))payload_json FROM group_game_rooms WHERE id=?",(row['room_id'],)).fetchone()if summary else db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
+        from .group_games import WAITING_MS,PLAYERS
+        record=db.execute("SELECT json_object('status',json_extract(payload_json,'$.status'),'hostId',json_extract(payload_json,'$.hostId'),'createdAt',json_extract(payload_json,'$.createdAt'),'playersCount',json_array_length(payload_json,'$.players'))payload_json FROM group_game_rooms WHERE id=?",(row['room_id'],)).fetchone()if summary else db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(row['room_id'],)).fetchone()
         if record:
-            room=json.loads(record[0]);result['roomStatus']=room['status']
+            room=json.loads(record[0]);result['roomStatus']=room['status'];result['playersCount']=room.get('playersCount',len(room.get('players',[])));result['roomReady']=room['status']=='waiting'and result['playersCount']>=PLAYERS
             result['waitingExpiresAt']=None if room.get('hostId') else room['createdAt']+WAITING_MS
             result['serverTime']=_group_service(handler).clock()
     if accessible and row['game']=='duel' and row['play_mode']=='human':
@@ -176,8 +176,9 @@ def guard_generation(handler,db,session,body,room_id):
     if row is None or row['claim_id']!=expected or row['room_id']!=room_id:conflict(handler,db,session,'Phiên phòng đã thay đổi. Hãy tiếp tục phòng hiện tại.',row)
 
 def occupants_available(handler,db,game,room_id,student_ids):
+    candidate_claim=getattr(db,'arena_candidate_claim',None)
     for sid in student_ids:
-        row=_row(db,sid)
+        row=candidate_claim(sid) if callable(candidate_claim) else _row(db,sid)
         if row and row['game']=='duel' and row['play_mode']=='bot' and now(handler)>=row['expires_at']:_close(db,row,'expired');row=None
         if row and row['game']=='duel' and row['play_mode']=='human':
             duel=db.execute('SELECT d.status FROM duels d JOIN arena_members m ON m.duel_id=d.id WHERE m.room_id=? AND m.student_id=?',(row['room_id'],sid)).fetchone()

@@ -469,6 +469,11 @@ def finalize(db,a,timed_out=False):
 
 
 def project_event(db,a):
+    if not getattr(db,'journey_projection_stage',False):
+        from .journey_source_work import active
+        # The grading/source transaction already captures a durable reference.
+        # Reopening a proof must not run a second unbounded evidence projector.
+        if active(db):return
     if a['earned'] is None or not a['published_at'] or a['published_at']>api.stamp():return
     e=event(db,a['event_id']);spec=json.loads(e['snapshot_json']);grades=json.loads(a['grading_json'])
     prior_sources={r[0] for r in db.execute("SELECT json_extract(j.value,'$.sourceKey') FROM learning_event_attempts p JOIN learning_events e ON e.id=p.event_id JOIN json_each(e.snapshot_json,'$.questions') j WHERE p.student_id=? AND p.rowid<(SELECT rowid FROM learning_event_attempts WHERE id=?)",(a['student_id'],a['id']))}

@@ -69,7 +69,19 @@ def history_states(db,sid,kind,attempts=None):
  if not available(db) or attempts==[]:return {}
  table='exam_attempts'if kind=='main'else'school_exam_attempts';exam='a.exam_id'if kind=='main'else'NULL'
  condition=eligibility_condition(kind,kind=='school'and member_eligible(db,sid))
- rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+('a.exam_id'if kind=='main'else'j.attempt_id')+' IN(SELECT value FROM json_each(?)))AND ('+condition+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind,api.packed(attempts if attempts is not None else [r[0]for r in db.execute('SELECT '+('exam_id'if kind=='main'else'id')+' FROM '+table+' WHERE student_id=?',(sid,))]))).fetchall()
+ if attempts is not None:
+  # One owned point lookup per selected display id, then only its AI jobs.
+  # Starting at the owner's jobs can scan every older result before filtering.
+  if kind=='main':
+   # Preserve the same member: prefix predicate while using the existing
+   # UNIQUE(student_id,request_key) issue/trial indexes for this page only.
+   for alias in('a','origin'):
+    for issue in('i','t'):
+     condition=condition.replace(alias+".request_key='member:'||"+issue+'.request_key',"substr("+alias+".request_key,1,7)='member:' AND "+issue+'.request_key=substr('+alias+'.request_key,8)')
+  display="a.exam_id=CAST(selected.value AS INTEGER)"if kind=='main'else'a.id=selected.value'
+  rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM json_each(?) selected CROSS JOIN '+table+' a ON '+display+' AND a.student_id=? CROSS JOIN practice_ai_jobs j ON j.provider=? AND j.attempt_id=CAST(a.id AS TEXT) AND j.student_id=a.student_id WHERE CASE WHEN j.id IS NOT NULL THEN ('+condition+')ELSE 0 END AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(api.packed(attempts),sid,kind)).fetchall()
+ else:
+  rows=db.execute('SELECT j.attempt_id,j.state,'+exam+' AS exam_id FROM practice_ai_jobs j JOIN '+table+' a ON a.id=j.attempt_id AND a.student_id=j.student_id WHERE j.student_id=?AND j.provider=?AND ('+('a.exam_id'if kind=='main'else'j.attempt_id')+' IN(SELECT value FROM json_each(?)))AND ('+condition+')AND j.generation=(SELECT max(generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)',(sid,kind,api.packed(attempts if attempts is not None else [r[0]for r in db.execute('SELECT '+('exam_id'if kind=='main'else'id')+' FROM '+table+' WHERE student_id=?',(sid,))]))).fetchall()
  groups={}
  for r in rows:groups.setdefault(str(r['exam_id'])if kind=='main'else r['attempt_id'],[]).append(r['state'])
  result={}
@@ -116,7 +128,8 @@ def enqueue(db,kind,attempt,sid,questions,answers,files=None):
   answer=answers[pos]if isinstance(answers,list)else answers.get(str(q['id']),'')
   try:values=json.loads(answer)
   except(ValueError,TypeError):values=None
-  if isinstance(values,dict):answer='\n'.join(str(k)+': '+str(v)for k,v in values.items()if str(v).strip())
+  if q.get('writingOnly')and kind=='school':answer=assessment.presentation_text(q,answer)
+  elif isinstance(values,dict):answer='\n'.join(str(k)+': '+str(v)for k,v in values.items()if str(v).strip())
   images=[f['id']for f in files or [] if f['position']==pos]
   snapshot={'question':q,'assessment':q.get('assessment',assessment.metadata(q)),'files':images,'rubric':assessment.rubric(q)}
   stamp=api.stamp();identity=secrets.token_hex(16)
@@ -132,11 +145,11 @@ def school_enqueue(db,row):
  if not eligible(db,'school',row['id'],row['student_id']):return
  if not member_eligible(db,row['student_id']):return
  from .school_essay_uploads import metadata
- p=assessment.school_paper(json.loads(row['snapshot']));answers=json.loads(row['answers']);files=metadata(db,row['id'])
+ p=assessment.school_paper(assessment.school_submission_policy(db,row));answers=json.loads(row['answers']);files=metadata(db,row['id'])
  for index,q in enumerate(p['questions']):
   if q.get('responseMode')!='essay':continue
   correct,text=assessment.school_answer_state(q,answers[index])
-  if not has_work(answers[index]) and not text and not any(f['position']==index for f in files):q['responseMode']='typed'
+  if not (text if q.get('writingOnly')else has_work(answers[index])) and not any(f['position']==index for f in files):q['responseMode']='typed'
  # Source parts such as “the rule above” need their pinned sibling context.
  originals=[(q.get('id'),q.get('source',{}).get('excerptGroup'),q['problem'])for q in p['questions']]
  for q in p['questions']:
@@ -173,15 +186,17 @@ def main_enqueue(db,attempt):
  # Private source images/references are needed only when a pupil supplied
  # an explanation or an active attachment for the essay grading path.
  answers={str(r['position']):r['answer']for r in db.execute('SELECT position,answer FROM exam_draft_answers WHERE attempt_id=?',(attempt['id'],))}
- if not files and not any(text.strip()for text in explanations.values()) and not any(str(value).strip()for value in answers.values()):return
+ if not files and not any(text.strip()for text in explanations.values()):return
  qs=main_questions(db,attempt)
  if not any(q['responseMode']=='essay'for q in qs):return
  for index,q in enumerate(qs):
   if q['responseMode']!='essay':continue
   answer=answers.get(q['id'],'');text=explanations.get(q['id'],'').strip();has_files=any(f['position']==index for f in files)
-  if not str(answer).strip() and not text and not has_files:
+  if not text and not has_files:
    q['responseMode']='typed';continue
-  answers[q['id']]=('Đáp số: '+answer+'\n'if assessment.has_final_answer(q['gradingRule'])else'')+'Trình bày cách giải:\n'+text
+  q['writingOnly']=True
+  # Main answers use a separate explanation column, already plain reasoning.
+  answers[q['id']]=text
  enqueue(db,'main',attempt['id'],attempt['student_id'],qs,answers,files)
 
 def attach(db,kind,attempt,result,student_id=None):
@@ -190,40 +205,51 @@ def attach(db,kind,attempt,result,student_id=None):
   # Read-only recovery hint: only the authenticated POST below can enqueue.
   if kind=='school'and student_id is not None and member_eligible(db,student_id)and eligible(db,kind,attempt,student_id):
    answers=result.get('answers',[])
-   work=any(q.get('responseMode')=='essay'and (has_work(answers[i])or q.get('attachments'))for i,q in enumerate(result.get('questions',[])))
+   work=any(q.get('responseMode')=='essay'and ((assessment.presentation_text(q,answers[i])if q.get('writingOnly')else has_work(answers[i]))or q.get('attachments'))for i,q in enumerate(result.get('questions',[])))
    if work:result['aiAssessment']={'state':'preparing','label':'Đang chuẩn bị chấm','jobs':[],'preparePath':'practice-ai/school/'+str(attempt)+'/prepare','weightStatus':'unverified'}
   return result
  if not eligible(db,kind,attempt,row['student_id']):return result
  rows=jobs(db,kind,attempt)
  if not rows:return result
- states=[view(r)for r in rows];bypos={r['position']:r for r in rows};pending=any(r['state']in('queued','running')for r in rows)
+ from .practice_ai_status import fields as status_fields
+ status=status_fields(rows)
+ states=[view(r)for r in rows];bypos={r['position']:r for r in rows};views={v['position']:v for v in states};pending=any(r['state']in('queued','running')for r in rows)
  if not result.get('questions'):
-  result['aiAssessment']={'state':'grading'if pending else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Xem kết quả tự luận','jobs':states};result['score']=None;return result
+  result['aiAssessment']={'state':'grading'if pending else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Xem kết quả tự luận','jobs':states,**status};result['score']=None;return result
  for i,q in enumerate(result.get('questions',[])):
   if i in bypos:
-   row=bypos[i];q['aiFeedback']=view(row);q['correct']=None
+   row=bypos[i];q['aiFeedback']=views[i];q['correct']=None
    if kind=='main':q['responseMode']='essay'
-   q['assessment']=json.loads(row['snapshot_json'])['assessment']
- maximum=Decimal(0);earned=Decimal(0);known=True;complete=all(r['state']=='done'for r in rows)
+   saved=json.loads(row['snapshot_json'])['assessment'];current=q.get('assessment',{})
+   # Render newly resolved source/matrix weights without changing the pinned
+   # grading context or stored provider result of an older submission.
+   q['assessment']={**saved,**current}if assessment.points(current.get('maxPoints'))is not None else saved
+ maximum=Decimal(0);earned=Decimal(0);known=True;complete=all(r['state']=='done'and 0<=r['position']<len(result['questions'])for r in rows)
  for i,q in enumerate(result.get('questions',[])):
   m=assessment.points(q.get('assessment',{}).get('maxPoints'))
   if m is None:known=False;continue
   maximum+=m
   if i in bypos:
-   v=json.loads(bypos[i]['result_json'])if bypos[i]['result_json']else None
-   e=assessment.earned(m,v['score'])if v and v.get('score')is not None else None
+   v=views[i]['result'];score=v.get('score')if isinstance(v,dict)else None
+   e=assessment.earned(m,score)if bypos[i]['state']=='done'and type(score)in(int,float)else None
+   if e is None:complete=False
    if e is not None:earned+=Decimal(e)
    q['earnedPoints']=e
+   if isinstance(v,dict):v.update(earnedPoints=e,maxPoints=str(m))
   elif q.get('correct')is not None:
    partial=q.get('earnedPoints')
    try:partial=Decimal(str(partial))if partial is not None else None
    except Exception:partial=None
    e=partial if partial is not None and partial.is_finite()and 0<=partial<=m else m if q['correct']else Decimal(0)
    earned+=e;q['earnedPoints']=str(e)
+  else:complete=False
+ normalized=float(earned/maximum*10)if known and complete and maximum else None
  result['aiAssessment']={'state':'grading'if pending else 'done'if complete else 'attention','label':('Đang chấm'if any(r['state']=='running'for r in rows)else 'Đang chờ chấm')if pending else 'Đã chấm'if complete else 'Có câu cần kiểm tra',
                           'jobs':states,'weightStatus':'verified'if known else 'unverified','earned':str(earned),'maximum':str(maximum)if known else None,
-                          'finalScore':str(earned)if known and complete else None}
- if kind=='main':result['score']=float(earned/maximum*10)if known and complete and maximum else None
+                          'finalScore':str(earned)if known and complete else None,'normalizedScore':normalized,
+                          'scorePolicy':result.get('scorePolicy')}
+ result['aiAssessment'].update(status)
+ if kind=='main':result['score']=normalized
  return result
 
 def dispatch(handler,db,session,method,path,body):
@@ -231,6 +257,14 @@ def dispatch(handler,db,session,method,path,body):
  from .system_settings import require_feature
  require_feature(db,'practice_open')
  if not available(db):raise api.APIError('Chấm tự luận chưa sẵn sàng.',503)
+ status_match=re.fullmatch(r'/api/v1/practice-ai/jobs/([a-f0-9]{32})/status',path)
+ if status_match and method=='GET':
+  row=db.execute('SELECT provider,attempt_id,student_id FROM practice_ai_jobs WHERE id=? AND student_id=?',(status_match[1],session['student_id'])).fetchone()
+  if not row or not eligible(db,row['provider'],row['attempt_id'],session['student_id']):raise api.APIError('Không tìm thấy bài chấm của em.',404)
+  from .learning_update import membership
+  if membership(db,session)=='Free':raise api.APIError('Chấm AI dành cho hồ sơ VIP/VIP+.',403)
+  from .practice_ai_status import read
+  return read(db,row['provider'],row['attempt_id'],session['student_id'])
  if path.startswith('/api/v1/practice-ai/exams/'):
   from .wallet_essay_uploads import dispatch as files_dispatch
   return files_dispatch(handler,db,session,method,path,body)
@@ -375,8 +409,9 @@ def process(database,job,grade=None,ocr=None):
  result={**result,'earnedPoints':assessment.earned(snapshot['assessment'].get('maxPoints'),score),'maxPoints':snapshot['assessment'].get('maxPoints')}
  return 'done',result,transcript
 
-def step(database,grade=None,ocr=None,job_id=None):
+def step(database,grade=None,ocr=None,job_id=None,*,frozen=lambda:False):
  def claim(db):
+  if frozen():return None
   if not available(db):return None
   from .system_settings import require_feature
   try:require_feature(db,'practice_open')
@@ -384,7 +419,9 @@ def step(database,grade=None,ocr=None,job_id=None):
   from datetime import datetime,timedelta,timezone
   stale=(datetime.now(timezone.utc)-timedelta(minutes=3)).isoformat(timespec='seconds').replace('+00:00','Z')
   db.execute("UPDATE practice_ai_jobs SET state='failed',error_json=?,updated_at=? WHERE state='running' AND updated_at<?",(api.packed(error('interrupted')),api.stamp(),stale))
-  row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.state='queued' AND (? IS NULL OR j.id=?) AND j.generation=(SELECT max(x.generation) FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position) ORDER BY j.created_at,j.id LIMIT 1",(job_id,job_id)).fetchone()
+  latest="j.generation=(SELECT max(x.generation) FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position)"
+  if job_id is None:row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.state='queued' AND "+latest+" ORDER BY j.created_at,j.id LIMIT 1").fetchone()
+  else:row=db.execute("SELECT j.* FROM practice_ai_jobs j WHERE j.id=? AND j.state='queued' AND "+latest,(job_id,)).fetchone()
   if not row:return None
   changed=db.execute("UPDATE practice_ai_jobs SET state='running',updated_at=? WHERE id=? AND state='queued'",(api.stamp(),row['id']))
   return dict(row)if changed.rowcount==1 else None
@@ -414,6 +451,8 @@ def complete_request(handler,method,path,payload,status):
   return {'job':view(row)},200
 
 def start_worker(database,frozen=lambda:False):
+ from .background_workers import selected, start_ai
+ if selected(database):return start_ai(database, frozen)
  stop=threading.Event()
  def run():
   import os

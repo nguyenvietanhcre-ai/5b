@@ -8,6 +8,7 @@ import re
 from collections import OrderedDict
 from collections.abc import Mapping
 from .read_memo import Rows
+from .sql_metrics import memo
 
 VOLATILE = re.compile(r'\b(random|randomblob|changes|total_changes|last_insert_rowid|datetime|julianday|unixepoch|strftime|timediff|current_timestamp|current_date|current_time|date|time)\b', re.I)
 
@@ -52,6 +53,7 @@ class TransactionMemo:
         self.size = 0
         self.stats = {'hits': 0, 'reads': 0, 'invalidations': 0}
         self.revision = None
+        self.history_changed = False
         self.learning_changed = False
         self.learning_policy_changed = False
         self._schema_capabilities = None
@@ -106,11 +108,31 @@ class TransactionMemo:
             self._schema_inspected=True
         return self._schema_capabilities
 
-    def execute(self, sql, parameters=()):
+    def observe_history(self,sql):
+        if self.history_changed:return
+        from .history_index import available,observes
+        if observes(sql):
+            self.history_start_revision=self.db.execute('SELECT capture_revision FROM practice_history_work_v2 WHERE id=1').fetchone()[0]if available(self)else None
+            self.history_changed=True
+
+    def flush_history(self):
+        if self.history_changed:
+            since=self.history_start_revision;self.history_changed=False
+            if since is not None:
+                from .history_index import flush_transaction
+                flush_transaction(self,since=since,limit=2)
+
+    def execute_discard(self,sql,parameters=()):
+        self.execute(sql,parameters,_discard=True)
+        return None
+
+    def execute(self, sql, parameters=(), *, _discard=False):
         from .student_skill_summary import observes,policy_change
         if observes(sql):self.learning_changed=True
         if policy_change(sql):self.learning_policy_changed=True
         clean = sql.lstrip()
+        self.observe_history(sql)
+        if re.fullmatch(r'(?:COMMIT|END)(?: TRANSACTION)?\s*;?',clean,re.I):self.flush_history()
         if re.match(r'(?:CREATE|DROP|ALTER|ATTACH|DETACH)\b',clean,re.I):self._schema_changed=True
         query_only=re.fullmatch(r'PRAGMA\s+query_only\s*=\s*(ON|OFF|1|0)\s*;?',clean,re.I)
         if query_only:self._schema_read_only=query_only[1].upper()in('ON','1')
@@ -122,7 +144,13 @@ class TransactionMemo:
             # Read-only PRAGMAs are observations, not transaction boundaries.
             pragma_read = clean.upper().startswith('PRAGMA ') and '=' not in clean
             if not pragma_read: self.invalidate()
+            if _discard:
+                if not re.match(r'\s*(INSERT|UPDATE|DELETE|REPLACE)\b',sql,re.I):
+                    raise ValueError('Resultless execution requires an explicitly declared DML command')
+                discard=getattr(type(self.db),'execute_discard',None)
+                if callable(discard):return discard(self.db,sql,parameters)
             return self.db.execute(sql, parameters)
+        if _discard:raise ValueError('A SELECT result cannot be discarded as a DML declaration')
         if not self.db.in_transaction or VOLATILE.search(sql):
             return self.db.execute(sql, parameters)
         revision = getattr(self.db, 'transaction_revision', None)
@@ -137,11 +165,13 @@ class TransactionMemo:
         except TypeError:
             return self.db.execute(sql, parameters)
         if key in self.cache:
+            memo(True)
             self.stats['hits'] += 1
             self.cache.move_to_end(key)
             rows, description, _ = self.cache[key]
             return Rows(rows, description)
         self.stats['reads'] += 1
+        memo(False)
         cursor = self.db.execute(sql, parameters)
         rows = tuple(cursor.fetchmany(self.MAX_ROWS + 1))
         if len(rows) > self.MAX_ROWS:
@@ -156,6 +186,7 @@ class TransactionMemo:
         return Rows(rows, cursor.description)
 
     def executemany(self, sql, parameters):
+        self.observe_history(sql)
         if re.match(r'\s*(?:CREATE|DROP|ALTER|ATTACH|DETACH)\b',sql,re.I):
             self._schema_capabilities=None;self._schema_changed=True;self._schema_inspected=False
         from .student_skill_summary import observes,policy_change
@@ -174,12 +205,14 @@ class TransactionMemo:
         return self.db.executescript(sql)
 
     def commit(self):
+        self.flush_history()
         self._schema_capabilities = None
         self._schema_inspected=False
         self.invalidate()
         return self.db.commit()
 
     def rollback(self):
+        self.history_changed=False
         self._schema_capabilities = None
         self._schema_inspected=False
         self.invalidate()

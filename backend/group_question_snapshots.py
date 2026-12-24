@@ -21,10 +21,15 @@ def hydrate(db,room):
     if 'questions' in room or not room.get('questionsHash'):return room
     row=db.execute('SELECT sha256 FROM group_question_snapshots_v1 WHERE room_id=?',(room['id'],)).fetchone()
     if not row or row[0]!=room['questionsHash']:raise api.APIError('Nguồn câu của phòng cần được kiểm tra.',503)
-    filename=next((r[2] for r in db.execute('pragma database_list') if r[1]=='main'),'')
-    identity=None
-    if filename:
-        st=Path(filename).stat();identity=(filename,st.st_dev,st.st_ino,room['id'],row[0])
+    cache_key=getattr(db,'room_snapshot_cache_key',None)
+    if callable(cache_key):
+        identity=cache_key(room['id'],row[0])
+    else:
+        filename=next((r[2] for r in db.execute('pragma database_list') if r[1]=='main'),'')
+        identity=None
+        if filename:
+            st=Path(filename).stat()
+            identity=('native',filename,st.st_dev,st.st_ino,room['id'],row[0])
     with _lock:
         questions=_cache.get(identity) if identity else None
         if questions is None:

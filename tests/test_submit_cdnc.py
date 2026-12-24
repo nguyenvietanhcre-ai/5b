@@ -88,7 +88,7 @@ class SubmitCDNCParityTests(unittest.TestCase):
         }
         return result
 
-    def compare(self,client,sid,shown):
+    def compare(self,client,sid,shown,*,writing_only=False):
         instant=api.now();epoch=time.time();old=reference()
         with patch.object(api,'now',return_value=instant),patch('time.time',return_value=epoch),api.connect(self.path,True)as db:
             attempt=api.owned_attempt(db,{'student_id':sid},int(shown['id']))
@@ -96,6 +96,14 @@ class SubmitCDNCParityTests(unittest.TestCase):
             old(db,attempt);before=self.snapshot(db,attempt)
             db.execute('ROLLBACK TO frozen_reference');db.execute('RELEASE frozen_reference')
             api.submit(db,attempt);after=self.snapshot(db,attempt)
+            if writing_only:
+                # The source reference stays frozen. Only new paid essay awards
+                # intentionally stop using the proxy final answers.
+                positions={row[3]+1 for row in before['jobs']}
+                removed=sum(row[2]for row in before['answers']if row[0]in positions)
+                before['attempt']=(*before['attempt'][:2],before['attempt'][2]-removed,before['attempt'][3])
+                before['answers']=[(*row[:2],0)if row[0]in positions else row for row in before['answers']]
+                self.assertEqual(db.execute('SELECT count(*) FROM main_submission_policy_v1 WHERE attempt_id=?',(attempt['id'],)).fetchone()[0],1)
             self.assertEqual(after,before)
             api.submit(db,api.owned_attempt(db,{'student_id':sid},int(shown['id'])))
             self.assertEqual(self.snapshot(db,attempt),after)
@@ -113,8 +121,8 @@ class SubmitCDNCParityTests(unittest.TestCase):
         client,sid,shown=self.exam('{"a":"10","b":"19"}',explain=True)
         with api.connect(self.path,True)as db:
             db.execute("UPDATE accounts SET vip_expires_at='2099-01-01T00:00:00Z' WHERE id=(SELECT account_id FROM students WHERE id=?)",(sid,))
-        state=self.compare(client,sid,shown)
-        self.assertEqual(state['attempt'][2:],(.5,2));self.assertEqual(len(state['jobs']),1)
+        state=self.compare(client,sid,shown,writing_only=True)
+        self.assertEqual(state['attempt'][2:],(.25,2));self.assertEqual(len(state['jobs']),1)
         snapshot=json.loads(state['jobs'][0][5]);self.assertTrue(snapshot['question']['gradingRule']['essay'])
         self.assertIn('5+5=10','\n'.join(snapshot['question']['steps']))
         self.assertEqual(state['jobs'][0][7],'queued')

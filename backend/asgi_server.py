@@ -111,6 +111,10 @@ class Application:
             from .process_pool_recovery import create as create_pool
             use_sql_process=os.environ.get('MAM_TOAN_SQL_PROCESS','1')!='0'
             self.read_process_count=int(os.environ.get('MAM_TOAN_BOOTSTRAP_PROCESSES','3'))
+            from .sql_metrics import NATIVE
+            if NATIVE.enabled and os.environ.get('MAM_TOAN_SQL_PROCESS_METRICS_V1')=='1':
+                from .native_process_metrics import Registry
+                runtime.sql_metrics_registry=Registry({'bootstrap_workers':self.read_process_count,**({'sql_workers':1}if use_sql_process else{})})
             self.bootstrap_workers=create_pool(self,'bootstrap_workers')
             if use_sql_process:
                 self.sql_workers=create_pool(self,'sql_workers')
@@ -124,8 +128,9 @@ class Application:
                 if event['type']=='lifespan.startup':
                     if self.bootstrap_workers:
                         from .capacity_worker import ready
-                        await asyncio.gather(*(asyncio.get_running_loop().run_in_executor(self.bootstrap_workers,ready) for _ in range(self.read_process_count)))
-                        if self.sql_workers:await asyncio.get_running_loop().run_in_executor(self.sql_workers,ready)
+                        from .process_pool_recovery import observed
+                        await asyncio.gather(*(observed(self,'bootstrap_workers',self.bootstrap_workers,ready) for _ in range(self.read_process_count)))
+                        if self.sql_workers:await observed(self,'sql_workers',self.sql_workers,ready)
                     if self.bootstrap_workers:
                         from .wallet_maintenance import run as maintain_wallets
                         self.wallet_task=asyncio.create_task(maintain_wallets(self))
@@ -258,12 +263,14 @@ class Application:
                 touch(self.runtime.database_path,rid,sid)
             await send({'type':'websocket.send','text':'{"type":"changed"}'})
             read_task=asyncio.create_task(receive());change_task=asyncio.create_task(q.get())
-            interval=4+(sid%100)/100;check_at=time.monotonic()+interval
+            interval=45+(sid%100)/100;check_at=time.monotonic()+interval
             while True:
                 done,_=await asyncio.wait([read_task,change_task],timeout=max(0,check_at-time.monotonic()),return_when=asyncio.FIRST_COMPLETED)
                 if read_task in done:
                     event=read_task.result()
                     if event['type']=='websocket.disconnect':break
+                    if event.get('text')in('ping','verify'):
+                        await send({'type':'websocket.send','text':'verified'if event.get('text')=='verify'else'pong'});read_task=asyncio.create_task(receive());continue
                     await send({'type':'websocket.close','code':1008,'reason':'Read only channel'});break
                 if change_task in done:
                     await send({'type':'websocket.send','text':change_task.result()});change_task=asyncio.create_task(q.get())
@@ -309,6 +316,8 @@ def run(args):
     workers.append(start_metadata_worker(args.database,frozen=legacy.website_cutover_frozen))
     from .student_skill_summary import start_worker as start_journey_worker
     workers.append(start_journey_worker(args.database,frozen=legacy.website_cutover_frozen))
+    from .history_index import start_worker as start_history_worker
+    workers.append(start_history_worker(args.database,frozen=legacy.website_cutover_frozen))
     app=Application(runtime)
     import signal,faulthandler
     if hasattr(signal,'SIGUSR1'):

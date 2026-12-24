@@ -69,7 +69,7 @@ def keys_many(db,versions):
     return result
 
 
-def fresh_versions(db, student_id, versions, distinct=True, identity_index=None):
+def fresh_versions(db, student_id, versions, distinct=True, identity_index=None, *, allow_signup_trial=False):
     versions=list(versions)
     seen = set()
     historical = list(db.execute('SELECT DISTINCT i.question_version_id FROM exam_attempts a JOIN exam_items i ON i.exam_id=a.exam_id WHERE a.student_id=?', (student_id,)))
@@ -82,6 +82,9 @@ def fresh_versions(db, student_id, versions, distinct=True, identity_index=None)
     cache=dict(identity_index or{})
     cache.update(keys_many(db,[vid for vid in list(versions)+[r[0]for r in historical]if vid not in cache]))
     for row in historical:seen.update(cache.get(row[0],()))
+    if not allow_signup_trial:
+        from .signup_trial_pool import reserved_identities
+        seen.update(reserved_identities(db))
     retained = []
     for vid in versions:
         identity = cache.get(vid,())

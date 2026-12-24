@@ -47,7 +47,7 @@ def request(handler,body):
             trial=trials.current(db,sid)if kind!='sgk'else None
             if trial:
                 trials.check(db,sid,kind,1 if kind in('exam_general','exam_school')else count)
-                available=fresh_versions(db,sid,trials.pool(db,sid,grade,kind,school,level,topic))
+                available=fresh_versions(db,sid,trials.pool(db,sid,grade,kind,school,level,topic),allow_signup_trial=True)
             elif kind=='exam_school':raise api.APIError('Hãy chọn xuất đề theo trường tại mục tương ứng.',403)
             elif criteria.get('lesson')is not None:
                 lesson=db.execute("SELECT * FROM lessons WHERE client_key=?AND publication_status='published'",(criteria['lesson'],)).fetchone()
@@ -63,9 +63,15 @@ def request(handler,body):
         elif target=='school-exams/bank-start':
             if grade!=5:raise api.APIError('Đề theo trường dành cho khối 5.',403)
             from .signup_trials import current
-            if current(db,sid):raise api.APIError('Ưu đãi này chỉ xuất đề từ kho dùng thử.',403)
+            trial=current(db,sid)
+            from .signup_trial_pool import is_fixed,school_selection
+            if trial:
+                if not is_fixed(trial):raise api.APIError('Ưu đãi này chỉ xuất đề từ kho dùng thử.',403)
+                from .learning_identity import fresh_versions
+                vids=school_selection(db,criteria['school'])
+                if len(fresh_versions(db,sid,vids,allow_signup_trial=True))!=len(vids):raise api.APIError('Bộ dùng thử đã được cấp. Em có thể mở lại trong lịch sử.',409)
             from .cdnc_school import coverage
-            if not coverage(db,criteria['school'],sid)['ready']:raise api.APIError('Hiện chưa đủ câu mới phù hợp để ghép trọn đề của trường này. Chưa trừ lượt. Em hãy chọn trường khác hoặc ôn lại bài đã làm.',409)
+            if not trial and not coverage(db,criteria['school'],sid)['ready']:raise api.APIError('Hiện chưa đủ câu mới phù hợp để ghép trọn đề của trường này. Chưa trừ lượt. Em hãy chọn trường khác hoặc ôn lại bài đã làm.',409)
         else:
             if set(criteria)!={'school','kind','year'}or criteria['kind']!='official'or type(criteria['year'])is not int or not isinstance(criteria['school'],str):raise api.APIError('Chọn Trường và Năm thi hợp lệ.')
             from .school_catalogue import load,source_completeness

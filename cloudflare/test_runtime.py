@@ -153,6 +153,13 @@ def transfer_payload(source, directory):
     spec = importlib.util.spec_from_file_location('runtime_transfer_tool', ROOT / 'scripts' / 'cloudflare-data.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    isolated_root=os.environ.get('FIVEBMATH_TEST_WORK_ROOT')
+    if isolated_root:
+        isolated_root=Path(isolated_root).resolve()
+        if not Path(source).resolve().is_relative_to(isolated_root) or not directory.resolve().is_relative_to(isolated_root):
+            raise ValueError('Synthetic transfer input/output must stay in the designated QA work directory')
+        # Test-instance scope only; the operational transfer tool is unchanged.
+        module.WORK=isolated_root
     payload, _ = module.prepare(source, directory / 'fixture-transfer.json')
     return payload, module
 
@@ -164,10 +171,22 @@ class LocalWorker:
         self.project = directory / 'worker-project'
         self.project.mkdir(exist_ok=True)
         source = ROOT / 'cloudflare'
-        if not (source / 'runtime' / 'backend_worker.py').is_file() or not (source / 'python_modules' / 'workers').is_dir():
+        runtime_source=Path(os.environ.get('FIVEBMATH_RUNTIME_SOURCE',source/'runtime'))
+        shared_sdk=os.environ.get('FIVEBMATH_SHARED_PYTHON_MODULES')
+        sdk_source=Path(shared_sdk) if shared_sdk else source/'python_modules'
+        if not (runtime_source / 'backend_worker.py').is_file() or not (sdk_source / 'workers').is_dir():
             raise RuntimeError('Stage the pinned SDK and Worker first: python cloudflare/build_worker.py --vendor-sdk')
-        shutil.copytree(source / 'runtime', self.project / 'runtime', dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-        shutil.copytree(source / 'python_modules', self.project / 'python_modules', dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        shutil.copytree(runtime_source, self.project / 'runtime', dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        if shared_sdk:
+            # Reuse the pinned local SDK without copying an environment per QA.
+            link=self.project/'python_modules'
+            if os.name=='nt':
+                subprocess.run([os.environ.get('NODE_BIN') or shutil.which('node'),'-e',
+                                "require('node:fs').symlinkSync(process.argv[1],process.argv[2],'junction')",
+                                str(sdk_source.resolve()),str(link)],check=True)
+            else:link.symlink_to(sdk_source.resolve(),target_is_directory=True)
+        else:
+            shutil.copytree(sdk_source, self.project / 'python_modules', dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         config = json.loads((source / 'wrangler.jsonc').read_text(encoding='utf-8'))
         config.pop('build', None)
         config.pop('env', None)
@@ -203,7 +222,7 @@ class LocalWorker:
         self.starts += 1
         self.log = (self.directory / ('worker-' + str(self.starts) + '.log')).open('wb')
         node = os.environ.get('NODE_BIN') or shutil.which('node')
-        cli = ROOT / 'node_modules' / 'wrangler' / 'bin' / 'wrangler.js'
+        cli = Path(os.environ.get('FIVEBMATH_WRANGLER_CLI',ROOT / 'node_modules' / 'wrangler' / 'bin' / 'wrangler.js'))
         if not node or not cli.is_file():
             raise RuntimeError('Install the locked root npm dependencies before runtime QA')
         command = [node, str(cli), 'dev', '--config', str(self.project / 'wrangler.jsonc'), '--local',
@@ -412,12 +431,12 @@ def run(port):
         report['checks'].append('Active two-player Arena room, both member tokens, current answer and final review history survive actual workerd restart.')
         report['status'] = 'passed'
         print(json.dumps({'status': 'passed', 'checks': report['checks'], 'financial': report['financial'],
-                          'evidence': str(directory.relative_to(ROOT))}, ensure_ascii=False), flush=True)
+                          'evidence': os.path.relpath(directory,ROOT)}, ensure_ascii=False), flush=True)
         return 0
     except BaseException as error:
         report.update(status='failed', error_type=type(error).__name__, error=str(error))
         print(json.dumps({'status': 'failed', 'error_type': type(error).__name__, 'error': str(error),
-                          'evidence': str(directory.relative_to(ROOT))}, ensure_ascii=False), flush=True)
+                          'evidence': os.path.relpath(directory,ROOT)}, ensure_ascii=False), flush=True)
         return 1
     finally:
         if worker:

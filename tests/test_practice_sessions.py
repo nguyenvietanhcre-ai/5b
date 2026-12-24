@@ -10,6 +10,7 @@ class PracticeClockTests(unittest.TestCase):
   self.db=sqlite3.connect(':memory:');self.db.row_factory=sqlite3.Row;self.addCleanup(self.db.close)
   self.db.execute('CREATE TABLE students(id INTEGER PRIMARY KEY)');self.db.execute('INSERT INTO students VALUES(1)')
   self.db.executescript((Path(clock.__file__).parent/'migrations/0063_practice_sessions.sql').read_text())
+  self.db.execute('CREATE TABLE online_intervals(id INTEGER PRIMARY KEY,student_id INTEGER,started_at TEXT,last_seen_at TEXT,ended_at TEXT)')
   self.db.execute('CREATE TABLE exams(id INTEGER PRIMARY KEY,duration_minutes INTEGER)');self.db.execute('INSERT INTO exams VALUES(10,30)')
   self.db.execute('CREATE TABLE exam_attempts(id INTEGER PRIMARY KEY,due_at TEXT)');self.db.execute("INSERT INTO exam_attempts VALUES(20,'2030-01-01T00:30:00Z')")
   self.attempt={'id':20,'status':'in_progress','due_at':'2030-01-01T00:30:00Z'}
@@ -27,7 +28,7 @@ class PracticeClockTests(unittest.TestCase):
   self.assertEqual(self.db.execute('select due_at from exam_attempts').fetchone()[0],'2030-01-02T00:30:00Z')
  def test_disconnect_freezes_at_last_confirmed_checkpoint_and_heartbeat_cannot_resume(self):
   self.act('resume');self.now.return_value+=5;self.assertEqual(self.act('heartbeat')['remainingMs'],1795000)
-  self.now.return_value+=60
+  self.now.return_value+=clock.LEASE_SECONDS+1
   self.assertEqual(clock.projection(self.db,'main',10)['runState'],'paused')
   self.assertEqual(self.act('heartbeat')['remainingMs'],1795000)
   self.assertEqual(self.act('heartbeat')['runState'],'paused')
@@ -39,7 +40,7 @@ class PracticeClockTests(unittest.TestCase):
   self.act('resume');self.db.execute('update practice_sessions_v3 set remaining_ms=1000');self.now.return_value+=2
   self.assertEqual(clock.projection(self.db,'main',10)['remainingMs'],0)
  def test_read_projection_does_not_write_or_start_a_transaction(self):
-  self.act('resume');self.db.commit();self.now.return_value+=60
+  self.act('resume');self.db.commit();self.now.return_value+=clock.LEASE_SECONDS+1
   self.assertEqual(clock.projection(self.db,'main',10)['runState'],'paused');self.assertFalse(self.db.in_transaction)
  def test_school_resume_keeps_immutable_source_deadline_and_uses_sidecar(self):
   self.db.execute('CREATE TABLE school_exam_attempts(id TEXT PRIMARY KEY,student_id INTEGER,due_at TEXT,submitted_at TEXT,snapshot TEXT)')

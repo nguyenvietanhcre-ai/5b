@@ -15,6 +15,10 @@ def dictionary_topic(topic):
     return isinstance(topic,str) and bool(re.fullmatch(r'(?:L[1-5]_CD\d{2}_D\d{2}|CD\d{2}_\d{2})',topic))
 
 def pool(db,grade,kind,level=None,topic=''):
+    from .signup_trial_pool import exclude_reserved
+    return exclude_reserved(db,_pool(db,grade,kind,level,topic))
+
+def _pool(db,grade,kind,level=None,topic=''):
     if kind=='exam_general':
         from .cdnc_bank import candidate_ids
         native=candidate_ids(db,grade)
@@ -126,12 +130,13 @@ def create(db,session,body,*,prepared=None,defer_view=False,selection=None):
     if trial:trials.check(db,sid,kind,quantity)
     if kind!='sgk' and not trial and accounts.snapshot(db,sid)['balances'][kind]['remaining']<quantity:raise api.APIError('Số dư ví chưa đủ cho lựa chọn này. Chưa trừ lượt.',402)
     if trial:
-        available=fresh_versions(db,sid,trials.pool(db,sid,grade,kind,school,level,topic))
+        available=fresh_versions(db,sid,trials.pool(db,sid,grade,kind,school,level,topic),allow_signup_trial=True)
         selection=None
     elif selection is not None:
         from .staged_exports import PreparationChanged,history_revision
         from .practice_preparation import revision
-        if selection['grade']!=grade or tuple(selection['revision'])!=revision(db) or selection['history']!=history_revision(db,sid):raise PreparationChanged()
+        from .signup_trial_pool import revision as trial_revision
+        if selection['grade']!=grade or tuple(selection['revision'])!=revision(db) or selection['history']!=history_revision(db,sid) or selection.get('trialPoolRevision')!=trial_revision():raise PreparationChanged()
         available=selection['versions']
         if lesson and lesson['grade_id']!=grade:raise api.APIError('Bài học không thuộc khối của em.',403)
     elif lesson:
@@ -144,6 +149,13 @@ def create(db,session,body,*,prepared=None,defer_view=False,selection=None):
         if source_grade!=grade or revision(db)!=source_revision:raise api.APIError('Kho câu vừa cập nhật. Em hãy thử lại; chưa trừ lượt.',409)
         available=fresh_versions(db,sid,groups.get(topic,()),identity_index=identities)
     else:available=fresh_versions(db,sid,pool(db,grade,kind,level,topic))
+    if not trial:
+        from .signup_trial_pool import exclude_reserved
+        filtered=exclude_reserved(db,available)
+        if selection is not None and filtered!=available:
+            from .staged_exports import PreparationChanged
+            raise PreparationChanged()
+        available=filtered
     if focus is not None:
         from .practice_focus import filter_versions
         available=filter_versions(db,session,focus,available,topic)
@@ -155,7 +167,9 @@ def create(db,session,body,*,prepared=None,defer_view=False,selection=None):
     if db.execute("SELECT 1 FROM exam_attempts WHERE student_id=? AND status='in_progress' AND due_at>? AND NOT EXISTS(SELECT 1 FROM practice_sessions_v3 p WHERE p.provider='main' AND p.attempt_key=CAST(exam_attempts.exam_id AS TEXT) AND (p.state='paused' OR p.lease_until<strftime('%s','now')))",(sid,api.stamp())).fetchone():raise api.APIError('Em hãy tiếp tục hoặc nộp bài đang làm trước khi xuất bài mới.',409)
     from . import practice_progress
     progress=None
-    if selection is not None:
+    from .signup_trial_pool import is_fixed
+    if trial and is_fixed(trial):selected=available[:count]
+    elif selection is not None:
         selected=list(available);progress=selection.get('progress');practice_progress.validate(db,sid,grade,kind,progress)
     elif kind in ('question_advanced','question_thinking'):selected,progress=practice_progress.select(db,sid,grade,kind,topic,available,count)
     else:selected=secrets.SystemRandom().sample(available,count)

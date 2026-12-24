@@ -19,11 +19,7 @@ def render_pdf(document,*,include_solutions,frontend):
         from reportlab.pdfbase.ttfonts import TTFont
         from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,PageBreak,Image,Table,TableStyle,KeepTogether
         from reportlab.graphics import renderPDF
-        import sys
-        if sys.platform=='emscripten':
-            from .svg_pdf import svg2rlg
-        else:
-            from svglib.svglib import svg2rlg
+        from svglib.svglib import svg2rlg
     except ImportError as error:raise api.APIError('Máy chủ này chưa hỗ trợ PDF. Tải PDF hiện chỉ mở trên bản Python/Docker cục bộ.',503) from error
     frontend=Path(frontend);font=frontend/'print-art/DejaVuSans.ttf';bold_font=frontend/'print-art/DejaVuSans-Bold.ttf';watermark=frontend/'print-art/mam-sach-3d.png';logo=frontend/'5bmath-logo.svg'
     if not all(p.is_file() for p in [font,bold_font,watermark,logo]):raise api.APIError('Thiếu tài sản in chính thức; chưa tạo PDF.',503)
@@ -210,10 +206,23 @@ def render_pdf(document,*,include_solutions,frontend):
             canvas.drawString(x,36,label);w=pdfmetrics.stringWidth(label,'5BPrint',6.8);canvas.linkURL(url,(x,34,x+w,44),relative=0);x+=w+15
         canvas.setFont('5BPrint',7);canvas.drawString(36,23,'5BMath - Gieo Mầm Toán | Mã câu giữ đúng phiên bản đã nhận.');canvas.drawRightString(width-36,23,'Trang '+str(doc.page));canvas.restoreState()
     story.extend([para(document['title'],heading),para('Mã đề: '+str(document['examCode'])+' | '+str(len(document['questions']))+' câu',small),para('Mã câu tra cứu thuộc hồ sơ đã tạo đề trên 5BMath.',small),Spacer(1,8)])
+    from .practice_assessment import point_label
+    labels=[point_label(item.get('maxPoints'))if item.get('maxPoints')is not None else None for item in document['questions']]
+    def part_points(item):
+        from .cdnc_answers import numeric
+        groups=item['payload'].get('answerGroups')or []
+        maximum=numeric(item.get('maxPoints'));ratios=[numeric(g.get('group_weight_ratio',1))for g in groups]
+        if len(groups)<2 or maximum is None or any(r is None or r<=0 for r in ratios):return []
+        return [(str(g.get('label')or 'Ý '+str(i+1)),point_label(float(maximum*r/sum(ratios))))for i,(g,r)in enumerate(zip(groups,ratios))]
+    parts=[part_points(item)for item in document['questions']]
+    uniform=bool(labels)and labels[0]is not None and len(set(labels))==1 and not any(len({v for _,v in group})>1 for group in parts)
+    if uniform:story.append(para('Mỗi câu '+labels[0]+' điểm.',small))
+    def points_suffix(index):return ' ('+labels[index]+' điểm)'if labels[index]is not None and not uniform else ''
     for n,item in enumerate(document['questions'],1):
         question_start=len(story)
         q=item['payload'];topic=q['topicTitle'];topic='' if re.fullmatch(r'[a-z0-9_.-]+',topic) else topic
-        story.extend([para('Câu '+str(n)+(' · '+topic if topic else ''),qhead),para('Mã tra cứu: '+item['code'],code_style)])
+        story.extend([para('Câu '+str(n)+points_suffix(n-1)+(' · '+topic if topic else ''),qhead),para('Mã tra cứu: '+item['code'],code_style)])
+        if parts[n-1]:story.append(para('Điểm từng ý: '+' · '.join(label+': '+value+' điểm'for label,value in parts[n-1]),small))
         question_mode=True
         story.extend(rich(q['prompt'],q['assets']))
         if not q['prompt']:story.append(para(q['text'],question_body))
@@ -238,7 +247,7 @@ def render_pdf(document,*,include_solutions,frontend):
             solution_start=len(story)
             q=item['payload'];answer=str(q['answer']).strip()
             if not re.match(r'^(?:Đáp\s*(?:án|số)|Kết\s*quả)\s*[:：]',answer,re.I):answer='Đáp án: '+answer
-            story.extend([para('Câu '+str(n)+' · '+item['code'],qhead),para(answer,answer_style)])
+            story.extend([para('Câu '+str(n)+points_suffix(n-1)+' · '+item['code'],qhead),para(answer,answer_style)])
             lesson=present_lesson(q.get('lesson'))
             if lesson:
                 opening=rich(lesson.get('overview',[]),q['assets'])

@@ -1,8 +1,10 @@
 """Compact, evidence-backed charts, first-attempt comparisons and child notices."""
 import json
 from collections import defaultdict
+from contextlib import nullcontext
 from . import platform_api as api
 from .learning_identity import digest,exists
+from .progress_reads import exam_rows,detail_rows
 
 CHART_GROUPS=(
  ('numbers','Số và phép tính',('bt','ch','sc','tx','ds','cs')),
@@ -87,15 +89,15 @@ def _exam_entries(db,sid,provider='main',tags_db=None,after=None,before=None,exa
     rows=[]
     condition=' AND a.exam_id=?'if exam_id is not None else''
     params=(sid,after,after,before,before)+((exam_id,)if exam_id is not None else())+(-1 if after or before else 200,)
-    for a in db.execute("SELECT a.*,e.title,e.grade_level,e.mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND a.status='submitted' AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?)"+condition+" ORDER BY a.id DESC LIMIT ?",params):
-        retry=exists(db,'study_retakes') and bool(db.execute('SELECT 1 FROM study_retakes WHERE exam_id=?',(a['exam_id'],)).fetchone())
+    attempts=db.execute("SELECT a.*,e.title,e.grade_level,e.mode FROM exam_attempts a JOIN exams e ON e.id=a.exam_id WHERE a.student_id=? AND a.status='submitted' AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?)"+condition+" ORDER BY a.id DESC LIMIT ?",params)
+    for a,source,lookup in exam_rows(db,tags_db if tags_db is not None else db,attempts,sid,provider):
+        retry=exists(source,'study_retakes') and bool(source.execute('SELECT 1 FROM study_retakes WHERE exam_id=?',(a['exam_id'],)).fetchone())
         items=[];assisted=[]
-        for q in db.execute('SELECT v.id,v.difficulty,i.max_points,q.topic_id,t.title,t.client_key FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(a['exam_id'],)):
+        for q in source.execute('SELECT v.id,v.difficulty,i.max_points,q.topic_id,t.title,t.client_key FROM exam_items i JOIN question_versions v ON v.id=i.question_version_id JOIN questions q ON q.id=v.question_id JOIN topics t ON t.id=q.topic_id WHERE i.exam_id=? ORDER BY i.position',(a['exam_id'],)):
             key=('pilot-version:' if provider=='pilot' else 'version:')+str(q['id'])
-            lookup=tags_db if tags_db is not None else db
             items.append(_item(lookup,key,topic_identity(provider,a['grade_level'],q['client_key'],q['topic_id']),q['title'],q['difficulty'],'auto',q['max_points']))
-        if exists(db,'learning_assistance'):
-            assisted=[r[0] for r in db.execute('SELECT DISTINCT kind FROM learning_assistance WHERE student_id=? AND attempt_key=?',(sid,provider+':'+str(a['exam_id'])))]
+        if exists(source,'learning_assistance'):
+            assisted=[r[0] for r in source.execute('SELECT DISTINCT kind FROM learning_assistance WHERE student_id=? AND attempt_key=?',(sid,provider+':'+str(a['exam_id'])))]
         topic_count=len({t[0] for i in items for t in i['topics']})
         kind='practice-topic' if topic_count==1 else 'practice-mixed'
         rows.append(_entry(provider+':'+str(a['exam_id']),a['title'],kind,'Luyện chuyên đề' if topic_count==1 else 'Đề tổng hợp',a['grade_level'],
@@ -108,24 +110,26 @@ def progress_entries(handler,db,sid,after=None,before=None,reference=None):
     entries=_exam_entries(db,sid,after=after,before=before,exam_id=reference[1]if reference else None)if not reference or reference[0]=='main'else[]
     provider=getattr(handler.server,'local_pilot',None)
     if provider and (not reference or reference[0]=='pilot'):
-        with api.connect(provider.path) as native:
+        pinned = getattr(handler,'report_pilot_db',None)
+        with (nullcontext(pinned) if pinned is not None else api.connect(provider.path)) as native:
             row=native.execute('SELECT pilot_student_id FROM local_principals WHERE main_student_id=?',(sid,)).fetchone()
             if row:entries.extend(_exam_entries(native,row[0],'pilot',db,after,before))
     condition=' AND a.id=?'if reference else''
     params=(sid,after,after,before,before)+((reference[1],)if reference else())+(-1 if after or before else 200,)
     event_rows=db.execute('SELECT a.*,a.rowid sequence,e.title,e.grade,e.kind,e.snapshot_json FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id WHERE a.student_id=? AND a.submitted_at IS NOT NULL AND (? IS NULL OR a.submitted_at>=?) AND (? IS NULL OR a.submitted_at<?)'+condition+' ORDER BY a.rowid DESC LIMIT ?',params)if not reference or reference[0]=='event'else[]
-    for a in event_rows:
+    for a,lookup in detail_rows(db,event_rows,'event'):
         spec=json.loads(a['snapshot_json']);items=[]
         for q in spec['questions']:
-            t=_tag(db,q['sourceKey']);topics=[]
+            t=_tag(lookup,q['sourceKey']);topics=[]
             for key in q['skills']:
-                known=getattr(db,'journey_skill_titles',None)
-                s=(known[key],)if known is not None and key in known else None if known is not None else db.execute('SELECT title FROM learning_skills WHERE id=?',(key,)).fetchone()
+                known=getattr(lookup,'journey_skill_titles',None)
+                s=(known[key],)if known is not None and key in known else None if known is not None else lookup.execute('SELECT title FROM learning_skills WHERE id=?',(key,)).fetchone()
                 if s:topics.append((key,s[0]))
             items.append({'topics':topics,'difficulty':q.get('difficulty') or t.get('difficulty') or None,
                           'mode':q['mode'],'maximum':sum(r['maxPoints'] for r in q['rubric']),
                           'canonical':t.get('canonical_key',q['sourceKey'])})
-        published=a['earned'] is not None and a['published_at'] and a['published_at']<=api.stamp()
+        cutoff=getattr(handler,'report_as_of',None)
+        published=a['earned'] is not None and a['published_at'] and a['published_at']<=(cutoff if cutoff is not None else api.stamp())
         kind='event-'+a['kind'];label={'curriculum':'Kiểm tra tháng','clc':'Kiểm tra CLC','graded':'Thi có chấm'}[a['kind']]
         entries.append(_entry('event:'+a['id'],a['title'],kind,label,a['grade'],a['submitted_at'],
                               round(a['earned']/a['maximum']*10,2) if published else None,a['first_attempt'],
@@ -133,10 +137,11 @@ def progress_entries(handler,db,sid,after=None,before=None,reference=None):
     if (not reference or reference[0]=='school')and exists(db,'school_exam_attempts'):
         from .school_exams import visible
         school_condition=' AND id=?'if reference else''
-        for a in db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL AND (? IS NULL OR submitted_at>=?) AND (? IS NULL OR submitted_at<?)'+school_condition+' ORDER BY created_at DESC LIMIT ?',params):
+        school_rows=db.execute('SELECT * FROM school_exam_attempts WHERE student_id=? AND submitted_at IS NOT NULL AND (? IS NULL OR submitted_at>=?) AND (? IS NULL OR submitted_at<?)'+school_condition+' ORDER BY created_at DESC LIMIT ?',params)
+        for a,lookup in detail_rows(db,school_rows,'school'):
             p=json.loads(a['snapshot']);v=visible(a,db);items=[]
             for q in p['questions']:
-                items.append(_item(db,'school:'+q['id'],'','',q.get('difficulty'),q.get('responseMode'),1))
+                items.append(_item(lookup,'school:'+q['id'],'','',q.get('difficulty'),q.get('responseMode'),1))
             previous=db.execute('SELECT 1 FROM school_exam_attempts WHERE student_id=? AND paper_id=? AND (created_at<? OR created_at=? AND rowid<(SELECT rowid FROM school_exam_attempts WHERE id=?)) LIMIT 1',(sid,a['paper_id'],a['created_at'],a['created_at'],a['id'])).fetchone()
             score=round(v['correct']/v['graded']*10,2) if v['graded'] and v['graded']==len(v['questions']) else None
             entries.append(_entry('school:'+a['id'],p['title'],'school:'+p.get('school','source')+':'+p.get('kind','source'),'Đề theo trường',5,a['submitted_at'],score,not previous,'unknown',items))

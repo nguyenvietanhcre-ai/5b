@@ -1,6 +1,7 @@
 """Boss event operations. Callers must hold the SQLite writer transaction."""
 import hashlib
 import json
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -41,6 +42,18 @@ def install(db):
 def slots(day):
     """Approved schedule, Vietnam local time."""
     weekday = day.weekday()
+    # Explicit local test mode uses separate event keys, preserving the
+    # approved schedule and all historical/shared Boss rows when disabled.
+    if os.environ.get('MAM_TOAN_BOSS_TEST_HOURLY') == '1':
+        result = []
+        for hour in range(24):
+            start = datetime(day.year, day.month, day.day, hour, tzinfo=VN)
+            label = f'test-h{hour:02d}'
+            result.append({'id': f'{day.isoformat()}-{label}', 'day': day.isoformat(),
+                           'slot': label, 'boss': BOSSES[weekday], 'super': weekday >= 5,
+                           'opens_at': int(start.timestamp()),
+                           'closes_at': int((start + timedelta(minutes=30)).timestamp())})
+        return result
     windows = [('toi', 19, 30, 20 if weekday < 5 else 30)]
     if weekday >= 5:
         windows.insert(0, ('sang', 9, 0, 30))
@@ -175,9 +188,16 @@ def answer_and_next(db, event_id, student_id, request_id, question_id, value, no
     return result
 
 
-def settle(db, event_id, now):
+def settle(db, event_id, now, *, return_rewards=True):
+    if os.environ.get('MAM_TOAN_BULK_F14')=='1':
+        from .boss_rewards_batch import settle as batch
+        return batch(db,event_id,now,return_rewards=return_rewards)
+    return _settle_legacy(db,event_id,now,_return_rewards=return_rewards)
+
+
+def _settle_legacy(db, event_id, now, *, _event=None, _members=None, _return_rewards=True):
     """Grant the configured pilot reward once in the caller's transaction."""
-    event = db.execute('SELECT * FROM boss_events WHERE id=?', (event_id,)).fetchone()
+    event = _event if _event is not None else db.execute('SELECT * FROM boss_events WHERE id=?', (event_id,)).fetchone()
     if not event:
         raise ValueError('Unknown event')
     if event['status'] == 'open':
@@ -186,8 +206,8 @@ def settle(db, event_id, now):
         db.execute("UPDATE boss_events SET status='expired' WHERE id=?", (event_id,))
         event = db.execute('SELECT * FROM boss_events WHERE id=?', (event_id,)).fetchone()
     if event['settled']:
-        return [dict(row) for row in db.execute('SELECT student_id,kind,xp FROM boss_rewards WHERE event_id=? ORDER BY student_id,kind', (event_id,))]
-    members = list(db.execute('SELECT * FROM boss_members WHERE event_id=? AND submitted>0', (event_id,)))
+        return [dict(row) for row in db.execute('SELECT student_id,kind,xp FROM boss_rewards WHERE event_id=? ORDER BY student_id,kind', (event_id,))] if _return_rewards else None
+    members = _members if _members is not None else list(db.execute('SELECT * FROM boss_members WHERE event_id=? AND submitted>0', (event_id,)))
     best_key = min(((-m['correct'],m['answer_seconds']) for m in members if m['correct']>0), default=None)
     weekend = date_from_iso(event['day']).weekday() >= 5
     participate, victory, top, last = (6,14,5,2) if weekend else (4,8,3,2)
@@ -215,7 +235,7 @@ def settle(db, event_id, now):
                 if db.execute('UPDATE student_companions SET xp=MIN(1000000000,xp+?) WHERE student_id=?', (amount,member['student_id'])).rowcount != 1:
                     raise ValueError('Missing student mascot; cannot settle reward')
     db.execute('UPDATE boss_events SET settled=1 WHERE id=?', (event_id,))
-    return [dict(row) for row in db.execute('SELECT student_id,kind,xp FROM boss_rewards WHERE event_id=? ORDER BY student_id,kind', (event_id,))]
+    return [dict(row) for row in db.execute('SELECT student_id,kind,xp FROM boss_rewards WHERE event_id=? ORDER BY student_id,kind', (event_id,))] if _return_rewards else None
 
 
 def date_from_iso(value):

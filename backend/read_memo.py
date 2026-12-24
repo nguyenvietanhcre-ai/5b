@@ -1,5 +1,6 @@
 """Bounded SQL memo for one immutable read snapshot; never shared across principals."""
 from collections import OrderedDict
+from .sql_metrics import memo
 from collections.abc import Mapping
 
 class Rows:
@@ -24,7 +25,9 @@ class ReadMemo:
         if not sql.lstrip().upper().startswith('SELECT'):return self.db.execute(sql,parameters)
         key=(sql,tuple(sorted(parameters.items())) if isinstance(parameters,Mapping) else tuple(parameters))
         if key in self.cache:
+            memo(True)
             self.cache.move_to_end(key);rows,description,_=self.cache[key];return Rows(rows,description)
+        memo(False)
         cursor=self.db.execute(sql,parameters);rows=tuple(cursor.fetchall());size=sum(sum(len(v) if isinstance(v,(bytes,str)) else 8 for v in row)for row in rows)+len(sql)
         if size<4*1024*1024:
             self.cache[key]=(rows,cursor.description,size);self.size+=size

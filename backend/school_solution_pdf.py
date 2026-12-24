@@ -110,6 +110,8 @@ def render_common(paper,read_file,*,include_solutions=False,summary_only=False):
     import base64,hashlib
     from .practice_pdf import render_pdf
     from .solution_presentation import lines
+    from .practice_assessment import school_paper
+    paper=school_paper(paper)
     questions=[]
     for q in paper['questions']:
         if summary_only:
@@ -122,7 +124,7 @@ def render_common(paper,read_file,*,include_solutions=False,summary_only=False):
                 assets[diagram['sha256']]={'mime':mime.removeprefix('data:'),'data':data}
             from .cdnc_bank import sanitize
             payload={'topicTitle':'','prompt':q.get('nativePrompt',q['prompt']),'text':q['problem'],'assets':assets,'responseMode':q.get('responseMode','typed'),'options':q.get('options',[]),'answer':q['answer'],'thinking':[],'steps':[],'lesson':q['nativeLesson'],'nativeSummary':q.get('nativeSummary'),'answerFields':sanitize(q.get('answerFields',[])),'answerGroups':sanitize(q.get('nativeGroups',[])),'pdfLayout':q.get('pdfLayout',{}),'originalQuestionType':q.get('questionType')}
-            questions.append({'code':q['id'],'payload':payload});continue
+            questions.append({'code':q['id'],'payload':payload,'maxPoints':q.get('assessment',{}).get('maxPoints')});continue
         assets={};prompt=[]
         source_note='CẦN ĐỐI CHIẾU NGUỒN — Câu này không chấm tự động.' if q.get('status','solved')!='solved' else ''
         if source_note and q.get('source',{}).get('sourceNote'):source_note+=' '+q['source']['sourceNote']
@@ -149,5 +151,5 @@ def render_common(paper,read_file,*,include_solutions=False,summary_only=False):
             {'key':'detail','title':'Bài giải chi tiết','blocks':blocks(without_retry(q.get('steps',[])))}]}
         if summary_only:lesson={'solutionMode':'summary','overview':[],'sections':[{'key':'summary','title':'Giải tóm tắt','blocks':blocks(q['steps'])}]}
         payload={'topicTitle':'','prompt':prompt,'text':q['problem'],'assets':assets,'responseMode':q.get('responseMode','typed'),'options':q.get('options',[]),'answer':q.get('answer',''),'thinking':[],'steps':blocks(without_retry(q.get('steps',[]))),'lesson':lesson}
-        questions.append({'code':q['id'],'payload':payload})
+        questions.append({'code':q['id'],'payload':payload,'maxPoints':q.get('assessment',{}).get('maxPoints')})
     return render_pdf({'title':paper['title'],'examCode':paper['id'],'grade':5,'questions':questions,'solutionMode':'summary'if summary_only else'detail'},include_solutions=include_solutions,frontend=Path(__file__).resolve().parents[1]/'frontend')

@@ -146,6 +146,7 @@ class FeedbackTests(unittest.TestCase):
   with patch.object(api,'ITERATIONS',1000):f=c.call('register',{'email':email,'password':'test-parent-password','requestKey':secrets.token_hex(16),'legalConsent':{'accepted':True,'version':VERSION,'name':'Ba mẹ QA','contact':email,'role':'parent'}})
   child=c.call('children/add',{'name':'Con ưu đãi','age':10,'requestKey':secrets.token_hex(16)})['addedChildId']
   with api.connect(self.path,True)as db:
+   db.execute('UPDATE family_signup_trials_v1 SET allowances_json=?,policy_version=?WHERE family_id=?',(api.packed({'question_advanced':5,'question_thinking':3,'exam_general':1,'exam_school':1}),'family-signup-vip-plus-20261213-v1',f['family']['id']))
    session=dict(db.execute('SELECT s.id student_id,s.account_id,a.birth_year FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?',(child,)).fetchone());vid=practice_exports.pool(db,5,'question_advanced')[0]
    db.execute("INSERT INTO signup_trial_bank_v1(version_id,grade,kind,school_slug,content_sha256,approved)VALUES(?,5,'question_advanced','',?,1)",(vid,question_access.digest(question_access.version(db,vid))))
    e=practice_exports.create(db,session,{'kind':'question_advanced','count':1,'requestKey':secrets.token_hex(12)})['exam'];api.submit(db,api.owned_attempt(db,session,e['id']));report=feedback.create(db,session,{'reference':{'provider':'main','attemptId':e['id'],'position':1},'reason':'Kiểm tra câu trong ví ưu đãi.'})['report']['id']

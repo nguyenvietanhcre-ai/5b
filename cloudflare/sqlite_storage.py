@@ -12,6 +12,8 @@ import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from backend.sql_metrics import CURRENT, Collector, label_for, safe_add
+from sql_meter import wrap, CloudCollector
 
 
 class NeedsTransaction(BaseException):
@@ -35,6 +37,7 @@ class RequestScope:
     auth_limited: bool = False
     transaction: bool = False
     sql_generation: int = 0
+    room_journal: object = None
 
 
 REQUEST_SCOPE = contextvars.ContextVar('fivebmath_request_scope', default=None)
@@ -187,12 +190,17 @@ class Connection:
         if not row:return None
         return ('tenant',self.database.public_cache_identity,getattr(self.database,'cache_namespace','main'),row[0],row[1],tag)
 
+    def room_snapshot_cache_key(self,room_id,digest):
+        # A room pin is immutable, and hydrate first checks its stored digest.
+        # Include the DO lifetime and namespace to avoid cross-tenant reuse.
+        return ('tenant',self.database.public_cache_identity,getattr(self.database,'cache_namespace','main'),room_id,digest)
+
     @property
     def in_transaction(self):
         scope=REQUEST_SCOPE.get()
         return self._read_transaction or bool(scope and scope.transaction)
 
-    def execute(self, statement, parameters=()):
+    def execute(self, statement, parameters=(), *, _metadata=True):
         from bounded_public_metadata import cache_parameters
         parameters=cache_parameters(statement,parameters)
         clean = re.sub(r'\A\s*(?:--[^\n]*\n\s*)*', '', statement).strip()
@@ -239,7 +247,7 @@ class Connection:
             names = list(cursor.columnNames)
             rows = list(cursor.raw())
             identity = changes = None
-            if command in ('INSERT', 'UPDATE', 'DELETE', 'REPLACE'):
+            if _metadata and command in ('INSERT', 'UPDATE', 'DELETE', 'REPLACE'):
                 metadata = self.database.storage.sql.exec('SELECT last_insert_rowid() AS id,changes() AS n').one()
                 identity, changes = metadata['id'], metadata['n']
             return Cursor(names, rows, identity, changes if changes is not None else -1)
@@ -247,6 +255,13 @@ class Connection:
             message = str(error)
             kind = sqlite3.IntegrityError if 'constraint failed' in message.lower() else sqlite3.OperationalError
             raise kind(message) from error
+
+    def execute_discard(self,statement,parameters=()):
+        if not re.match(r'\s*(INSERT|UPDATE|DELETE|REPLACE)\b',statement,re.I):
+            raise ValueError('Resultless execution requires an explicitly declared DML command')
+        root=getattr(self.database,'parent',self.database)
+        self.execute(statement,parameters,_metadata=not getattr(root,'resultless_enabled',False))
+        return None
 
     def school_source_file(self,name,sha256):
         from clean_release import source_file
@@ -293,7 +308,8 @@ class Connection:
 
 class StorageDatabase:
     def __init__(self, storage, arena=None):
-        self.storage, self.arena = storage, arena
+        self.metrics = CloudCollector(False, engine="workerd")
+        self.storage, self.arena = wrap(storage, self.metrics), arena
         self.schema_epoch=0
         self.schema_snapshot=None
         self.schema_namespaces={}
@@ -301,6 +317,35 @@ class StorageDatabase:
         # let another tenant inherit a former tenant's public source projection.
         self.public_cache_identity = object()
         self._persisted_rooms = {}
+        self.atomic_transaction = None
+        self.room_journal_enabled = False
+        self._room_versions = {}
+        self._active_room_journals = set()
+        self.resultless_enabled = False
+
+    def enable_room_journal(self):
+        from arena_journal import RoomMap
+        if not self.arena:return
+        for bucket in ('rooms','retired'):
+            current=getattr(self.arena,bucket)
+            if not isinstance(current,RoomMap):setattr(self.arena,bucket,RoomMap(self,bucket,current))
+        self.room_journal_enabled=True
+        self.arena.before_change=self.before_room_change
+        self.arena.journal_active=self.room_journal_active
+
+    def remember_room(self,bucket,key):
+        scope=REQUEST_SCOPE.get()
+        journal=scope.room_journal if scope else None
+        while journal and journal.owner is self:
+            journal.remember(bucket,key);journal=journal.parent
+
+    def before_room_change(self,room):
+        if self.arena.rooms.get(room.get('code'))is room:self.remember_room('rooms',room['code'])
+        if self.arena.retired.get(room.get('id'))is room:self.remember_room('retired',room['id'])
+
+    def room_journal_active(self):
+        scope=REQUEST_SCOPE.get()
+        return bool(self.room_journal_enabled and scope and scope.room_journal)
 
     @contextmanager
     def connect(self, write=False):
@@ -313,11 +358,22 @@ class StorageDatabase:
         own_scope = scope is None
         token = REQUEST_SCOPE.set(RequestScope()) if own_scope else None
         scope = REQUEST_SCOPE.get()
+        telemetry = CURRENT.get()
         prior = scope.transaction
         before_schema=self.schema_epoch
         outcome = {}
+        parent_journal=scope.room_journal
+        nested_journal=None;nested_succeeded=False
+        if prior and parent_journal is not None:
+            from arena_journal import RoomJournal
+            nested_journal=scope.room_journal=RoomJournal(self,parent_journal)
 
         def invoke():
+            # The Workers async storage callback crosses the Python/JS RPC
+            # boundary, which starts a fresh context. Bind this transaction's
+            # existing request scope explicitly, including on nested replay.
+            telemetry_token = CURRENT.set(telemetry)
+            callback_token = REQUEST_SCOPE.set(scope)
             scope.transaction = True
             try:
                 outcome['result'] = callback()
@@ -333,15 +389,24 @@ class StorageDatabase:
                 raise RuntimeError('Transaction callback aborted')
             finally:
                 scope.transaction = prior
+                REQUEST_SCOPE.reset(callback_token)
+                CURRENT.reset(telemetry_token)
 
         try:
-            self.storage.transactionSync(invoke)
+            if not prior and self.atomic_transaction is not None:
+                self.atomic_transaction(invoke)
+            else:
+                self.storage.transactionSync(invoke)
+            nested_succeeded=True
         except Exception:
             if 'error' in outcome:
                 raise outcome['error']
             raise
         finally:
             scope.transaction = prior
+            if nested_journal:
+                if not nested_succeeded:nested_journal.rollback()
+                nested_journal.close();scope.room_journal=parent_journal
             if not prior and(self.schema_snapshot is None or self.schema_epoch!=before_schema):
                 # Constructor/migration DDL is the sole reason to refresh the
                 # complete schema. A failed/rolled-back DDL cannot publish its
@@ -359,13 +424,34 @@ class StorageDatabase:
         return outcome
 
     def _snapshot(self):
+        if self.room_journal_enabled and self.arena:
+            from arena_journal import RoomJournal
+            scope=REQUEST_SCOPE.get()
+            if scope.room_journal:scope.room_journal.close()
+            scope.room_journal=RoomJournal(self)
+            return scope.room_journal
         return copy.deepcopy((self.arena.rooms, self.arena.retired, self._persisted_rooms)) if self.arena else None
 
+    def _changed(self,snapshot):
+        if self.room_journal_enabled and snapshot is not None:return bool(snapshot.changes())
+        return self._snapshot()!=snapshot
+
+    def _committed(self,snapshot):
+        if self.room_journal_enabled and snapshot is not None:snapshot.commit()
+
     def _restore(self, snapshot):
+        if self.room_journal_enabled and snapshot is not None:
+            snapshot.rollback();snapshot.close()
+            scope=REQUEST_SCOPE.get()
+            if scope and scope.room_journal is snapshot:scope.room_journal=None
+            return
         if self.arena and snapshot is not None:
             self.arena.rooms, self.arena.retired, self._persisted_rooms = snapshot
 
     def persist_arena(self):
+        if self.room_journal_active():
+            REQUEST_SCOPE.get().room_journal.persist()
+            return
         if self.arena:
             import json
             current = {(bucket, key): json.dumps(room, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
@@ -393,26 +479,33 @@ class StorageDatabase:
                 player['answers'] = {int(key): value for key, value in player.get('answers', {}).items()}
             getattr(self.arena, row['bucket'])[row['room_key']] = room
             self._persisted_rooms[(row['bucket'], row['room_key'])] = row['payload']
+        if self.room_journal_enabled:self.enable_room_journal()
 
-    def run(self, callback):
+    def run(self, callback, *, known_writer=False):
         token = REQUEST_SCOPE.set(RequestScope())
         original = self._snapshot()
         try:
             try:
+                if known_writer:raise NeedsTransaction()
                 result = callback()
-                if self._snapshot() != original:
+                if self._changed(original):
                     self.transaction(self.persist_arena)
+                self._committed(original)
                 return result
             except NeedsTransaction:
                 # PBKDF preflight may suspend. Another event can commit while
                 # it runs, so never restore a snapshot taken before preflight.
                 # Preflight itself stops before business SQL/Arena mutations;
                 # natural Arena timeout cleanup is settled in the next segment.
-                pass
+                if self.room_journal_enabled:self._restore(original)
             except NeedsExternal as operation:
                 self._restore(original)
                 REQUEST_SCOPE.get().crypto[operation.key]=operation.perform()
-            for _ in range(8):
+            except BaseException:
+                if self.room_journal_enabled:self._restore(original)
+                raise
+            for attempt in range(8):
+                if not known_writer or attempt:safe_add(self.metrics,label_for(self.metrics),replays=1)
                 original = self._snapshot()
 
                 def write():
@@ -433,11 +526,14 @@ class StorageDatabase:
                 except BaseException:
                     self._restore(original)
                     raise
+                self._committed(original)
                 if outcome.get('committedError') is not None:raise outcome['committedError']
                 if not outcome.get('boundary'):
                     return outcome.get('result')
             raise sqlite3.OperationalError('Too many explicit transaction boundaries')
         finally:
+            scope=REQUEST_SCOPE.get()
+            if scope.room_journal:scope.room_journal.close()
             REQUEST_SCOPE.reset(token)
 
     def initialize(self):

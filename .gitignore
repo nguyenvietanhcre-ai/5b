@@ -51,6 +51,7 @@ Thumbs.db
 /backend/sgk-lesson-supplement-v1.json
 /cloudflare/clean-source-manifest.json
 /cloudflare/core-manifest.json
+/cloudflare/content-release-manifest.json
 /content/lesson-library-clean/
 /SGK/
 /cloudflare/wrangler.release-local.jsonc
@@ -59,3 +60,17 @@ Thumbs.db
 /cloudflare/.dev.vars
 /cloudflare/vendor/pillow-12.2.0.wasm.whl
 /cloudflare/vendor/pypdf-6.21.4-py3-none-any.whl
+
+# Never publish local account databases, sidecars, private vars or nested audits.
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-journal
+**/.dev.vars
+/docs/chat/**
+!/docs/chat/README.md

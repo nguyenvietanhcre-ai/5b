@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from .sql_metrics import connect as measured_connect
 from contextlib import closing
 from pathlib import Path
 
@@ -24,7 +25,7 @@ def initialize(path: Path):
         path.initialize()
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path, timeout=15)) as connection:
+    with closing(measured_connect(path, timeout=15)) as connection:
         connection.execute('PRAGMA journal_mode = WAL')
         connection.execute('PRAGMA foreign_keys = ON')
         connection.execute('BEGIN IMMEDIATE')
@@ -41,11 +42,11 @@ def initialize(path: Path):
 
 
 def count_published_exams(path: Path) -> int:
-    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
+    with closing(measured_connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
         return connection.execute("SELECT COUNT(*) FROM exams WHERE status = 'published'").fetchone()[0]
 
 
 def demo_samples(path: Path):
-    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as connection:
+    with closing(measured_connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as connection:
         payload = connection.execute((BACKEND / 'demo-report.sql').read_text(encoding='utf-8')).fetchone()[0]
     return json.loads(payload)

@@ -306,8 +306,8 @@ def sanitize(value):
     if isinstance(value,dict):return {k:sanitize(v)for k,v in value.items()if k not in PRIVATE}
     return value
 
-def annotate(db,vid,question,submitted=False,*,include_diagrams=True):
-    value=info(db,vid)
+def annotate(db,vid,question,submitted=False,*,include_diagrams=True,_source=None):
+    value=_source.info(vid)if _source is not None else info(db,vid)
     if not value:return question
     if not value['validPin']:raise api.APIError('Phiên bản câu hỏi cần được kiểm tra lại.',503)
     if not submitted:
@@ -318,14 +318,17 @@ def annotate(db,vid,question,submitted=False,*,include_diagrams=True):
         result=[]
         for ref in value['assetRefs']:
             if ref['role']!=role:continue
-            asset=export_asset(db,vid,ref['sha256'])
+            asset=_source.asset(vid,ref['sha256'])if _source is not None else export_asset(db,vid,ref['sha256'])
             if not asset:raise api.APIError('Chưa tải được hình của bài này.',503)
-            url='data:'+asset['mime']+';base64,'+base64.b64encode(asset['payload']).decode()
+            url=asset.get('dataUrl')or 'data:'+asset['mime']+';base64,'+base64.b64encode(asset['payload']).decode()
             result.append({'sha256':ref['sha256'],'mime':asset['mime'],'dataUrl':url,'src':url,'alt':ref['alt']})
         return result
     question.update(contentKey=value['contentKey'],dictionaryTypeCode=value['topicKey'],topicTitle=value.get('topicTitle',TOPIC_TITLES.get(value['topicKey'],value['topicKey'])),practiceLevel=value['practiceLevel'],questionType=value['questionType'],essay=value['questionType']=='ESSAY',webPracticeMode=value['webPracticeMode'],responseMode='typed',
-                    answerGroups=copy.deepcopy(value['answerGroups'])if submitted else sanitize(value['answerGroups']),answerFields=copy.deepcopy(value['answerFields'])if submitted else sanitize(value['answerFields']),nativePrompt=copy.deepcopy(value['prompt']),nativeDiagrams=diagrams('prompt'),pdfLayout=value['pdfLayout'])
-    question.update(coreId=value['sourceQuestionId'],coreVersionId=value.get('coreVersionId',vid),responseVariantId=value.get('responseVariantId','source'),responseVariantRevision=value.get('responseVariantRevision',row_sha(db,vid)))
+                    answerGroups=copy.deepcopy(value['answerGroups'])if submitted else sanitize(value['answerGroups']),answerFields=copy.deepcopy(value['answerFields'])if submitted else sanitize(value['answerFields']),nativePrompt=copy.deepcopy(value['prompt']),nativeDiagrams=diagrams('prompt'),pdfLayout=copy.deepcopy(value['pdfLayout'])if _source is not None else value['pdfLayout'])
+    # Keep flagOFF's original path; scoped readers already validated this
+    # source. Do not eagerly evaluate a point query hidden in dict.get's default.
+    revision=value.get('responseVariantRevision',row_sha(db,vid))if _source is None else value['responseVariantRevision']if 'responseVariantRevision'in value else _source.revision(vid)
+    question.update(coreId=value['sourceQuestionId'],coreVersionId=value.get('coreVersionId',vid),responseVariantId=value.get('responseVariantId','source'),responseVariantRevision=revision)
     variant=value.get('responseVariant')
     if variant:
         question['answerInstruction']=value['responseInstruction']

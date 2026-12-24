@@ -1,6 +1,6 @@
 """Owned question reports, scoped withdrawals and exactly-once learner claims."""
 from .schema_capabilities import schema_probe
-import json,re
+import json,re,os
 from urllib.parse import parse_qs,urlsplit
 from . import platform_api as api
 
@@ -160,7 +160,13 @@ def staff(db,user,method,path,body,query):
         where=''if status=='all'else'WHERE r.status=?';args=[]if status=='all'else[status]
         rows=[dict(r)for r in db.execute('SELECT r.*,s.full_name FROM question_reports_v1 r JOIN students s ON s.id=r.student_id '+where+' ORDER BY r.id DESC LIMIT 25 OFFSET ?',[*args,(page-1)*25])]
         for r in rows:r['question']=json.loads(r.pop('question_json'))
-        return {'rows':rows,'page':page,'pageSize':25,'total':db.execute('SELECT count(*)FROM question_reports_v1 r '+where,args).fetchone()[0],'pending':db.execute("SELECT count(*)FROM question_reports_v1 WHERE status='pending'").fetchone()[0]}
+        if os.environ.get('MAM_TOAN_BULK_F14')=='1':
+            from .question_feedback_batch import counts
+            total,pending=counts(db,status)
+        else:
+            total=db.execute('SELECT count(*)FROM question_reports_v1 r '+where,args).fetchone()[0]
+            pending=db.execute("SELECT count(*)FROM question_reports_v1 WHERE status='pending'").fetchone()[0]
+        return {'rows':rows,'page':page,'pageSize':25,'total':total,'pending':pending}
     match=re.fullmatch(base+r'/(\d+)/decision',path)
     if not match or method!='POST':raise api.APIError('Không tìm thấy.',404)
     report=db.execute('SELECT *FROM question_reports_v1 WHERE id=?',(int(match[1]),)).fetchone()
@@ -184,6 +190,18 @@ def staff(db,user,method,path,body,query):
         else:source=report['source_kind'];key=report['source_key'];related=db.execute("SELECT *FROM question_reports_v1 WHERE status='pending'AND source_kind=?AND source_key=?",(source,key)).fetchall()
         db.execute('INSERT OR IGNORE INTO question_withdrawals_v1 VALUES(?,?,?,?)',(source,key,report['id'],api.stamp()))
         db.execute('UPDATE practice_inventory_revision_v1 SET generation=generation+1 WHERE id=1')
+    if os.environ.get('MAM_TOAN_BULK_F14')=='1' and len(related)>1:
+        from .question_feedback_batch import decide_related
+        decide_related(db,related,action,message,scope,user)
+    else:_decide_related_legacy(db,related,action,message,scope,user)
+    audit(db,user,action,'question_report',report['id'],'Xử lý báo cáo câu hỏi: '+message)
+    return {'decided':True,'reportsUpdated':len(related)}
+
+def blocked_school(db,key,revision):
+    return bool(db.execute("SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='school'AND source_key=?",(str(key)+':'+str(revision),)).fetchone())
+
+
+def _decide_related_legacy(db,related,action,message,scope,user):
     for row in related:
         db.execute('UPDATE question_reports_v1 SET status=?,decision_message=?,decision_scope=?,staff_id=?,decided_at=?WHERE id=?',(action,message,scope if action=='accepted'else None,user['id'],api.stamp(),row['id']))
         eligible=action=='accepted'and row['wallet_kind']in KINDS and row['charge_key']
@@ -193,8 +211,3 @@ def staff(db,user,method,path,body,query):
         text=('Báo cáo câu hỏi #'+str(row['id'])+' đã được chấp nhận. 'if action=='accepted'else'Phản hồi báo cáo câu hỏi #'+str(row['id'])+': ')+message
         if claim_key:text+=' Em được hoàn 1 câu vào '+('ví Nâng Cao'if row['wallet_kind']=='question_advanced'else'ví Tư Duy')+'. Bấm Nhận để cộng vào ví.'
         db.execute('INSERT OR IGNORE INTO question_feedback_notices_v1(student_id,report_id,message,wallet_kind,claim_key,refund_source,created_at)VALUES(?,?,?,?,?,?,?)',(row['student_id'],row['id'],text,row['wallet_kind']if claim_key else None,claim_key,row['refund_source'],api.stamp()))
-    audit(db,user,action,'question_report',report['id'],'Xử lý báo cáo câu hỏi: '+message)
-    return {'decided':True,'reportsUpdated':len(related)}
-
-def blocked_school(db,key,revision):
-    return bool(db.execute("SELECT 1 FROM question_withdrawals_v1 WHERE source_kind='school'AND source_key=?",(str(key)+':'+str(revision),)).fetchone())

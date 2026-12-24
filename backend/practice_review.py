@@ -1,6 +1,6 @@
 """Owned review scores, exact school retakes and lightweight history projections."""
 from .schema_capabilities import schema_probe
-import json,secrets
+import json,secrets,os
 from datetime import timedelta
 from . import platform_api as api
 
@@ -17,13 +17,16 @@ def school_score(value):
         maximum=float(ai.get('maximum')or 0)
         return 10*float(ai['earned'])/maximum if maximum else None
     if value.get('scorePending')or value.get('ungraded',0):return None
+    if 'scorePolicy'in value:
+        policy=value['scorePolicy']
+        if policy.get('required')or policy.get('state')=='ready':return value.get('weightedScore')
     if value.get('maxScore'):
         return 10*float(value.get('score',0))/float(value['maxScore'])
     return 10*value.get('correct',0)/len(value['questions'])if value.get('questions')else None
 
 def school_summary(db,row):
     from .school_exams import visible
-    return school_score(visible(row,db))
+    return school_score(visible(row,db,_score_only=True))if os.environ.get('MAM_TOAN_SCHOOL_READ_V1')=='1'else school_score(visible(row,db))
 
 def main_perfect(db,sid,eid):
     from .study_retake import root_id

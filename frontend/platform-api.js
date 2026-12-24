@@ -3,15 +3,13 @@ const PlatformAPI = (() => {
     const enabled = document.documentElement.dataset.backend === 'database';
     function maintenance(response) {
         if(response.headers.get('X-5BMath-Maintenance')==='1') {
-            location.reload();
+            window.BackgroundWork?.observe(response);
             throw new Error('Hệ thống đang được cập nhật, vui lòng quay lại sau.');
         }
     }
     if(enabled) {
-        let checking=false;
-        const check=async()=>{if(checking||document.visibilityState==='hidden')return;checking=true;try{maintenance(await fetch('/api/site-visibility/check',{cache:'no-store',credentials:'same-origin'}));}catch{}finally{checking=false;}};
-        addEventListener('hashchange',check);addEventListener('popstate',check);addEventListener('focus',check);
-        document.addEventListener('visibilitychange',check);setInterval(check,15000);
+        // One check per document; ordinary API responses report later maintenance.
+        void fetch('/api/site-visibility/check',{cache:'no-store',credentials:'same-origin'}).then(maintenance).catch(()=>{});
     }
     let snapshot = {authenticated:false};
     let sessionRevision = 0;
@@ -151,6 +149,7 @@ const PlatformAPI = (() => {
                 if(typeof ThemeManager !== 'undefined') ThemeManager.sync(result);
             }
             if(body!==undefined&&path.split('?')[0]==='mascot'&&familyState)await window.FamilyProfiles?.refresh?.();
+            if(body!==undefined){const route=path.split('?')[0],changed=/^(?:exams\/\d+\/submit|school-exams\/attempts\/[a-f0-9]{32}\/submit|learning-journey\/attempts\/[a-f0-9]{32}\/submit|practice-ai\/jobs\/[a-f0-9]{32}\/(?:confirm|retry|repair)|boss\/claim)$/.test(route)||(route==='game-claim'&&['release','leave','finish'].includes(body.action))||Boolean(result.room?.status==='finished');if(changed)window.BackgroundWork?.invalidate('journey');}
             return result;
         } finally {
             pending.cleanup();

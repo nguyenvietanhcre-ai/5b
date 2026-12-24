@@ -2,10 +2,46 @@
 import html
 import json
 import secrets
+import os
+from contextlib import contextmanager, ExitStack
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from . import platform_api as api
 from . import mail_delivery as mail
+
+
+def snapshot_enabled():
+    return os.environ.get('MAM_TOAN_REPORT_SNAPSHOT_V1') == '1'
+
+
+@contextmanager
+def read_snapshot(db, *, enabled=True, pooled=False):
+    """Pin a connection only after immutable replay preflight has missed."""
+    query_only_set=False
+    try:
+        if enabled:
+            if not pooled:
+                db.execute('PRAGMA query_only=ON');query_only_set=True
+            if not db.in_transaction:db.execute('BEGIN')
+        yield db
+    finally:
+        if query_only_set:
+            try:db.rollback()
+            finally:db.execute('PRAGMA query_only=OFF')
+
+
+@contextmanager
+def reader(path, *, enabled=None):
+    """One read-only SQL snapshot; never spans provider/network I/O."""
+    enabled = snapshot_enabled() if enabled is None else enabled
+    with api.connect(path) as db,read_snapshot(db,enabled=enabled,pooled=getattr(path,'read_only',False)):
+        yield db
+
+
+def snapshot_eligible(db, fid, email, snapshot):
+    live = {child['id'] for child in eligible(db, fid, email)}
+    children = snapshot.get('children', [])
+    return bool(children) and {child['id'] for child in children} <= live
 
 
 def eligible(db, fid, email):
@@ -44,16 +80,27 @@ def prepare(path, fid, week, runtime=None, at=None):
     if end > mail.instant(at).astimezone(mail.VN):
         raise api.APIError('Kỳ học tập chưa kết thúc.', 409)
     # Freeze all facts from the same Sunday-to-Saturday period before approval.
-    with api.connect(path) as db:
+    consistent = snapshot_enabled()
+    cutoff = api.stamp() if consistent else None
+    with api.connect(path) as db, ExitStack() as sources:
         old = db.execute('SELECT id FROM mail_reports WHERE family_id=? AND week=?', (fid, week)).fetchone()
         if old:
             return old[0]
+        # Existing snapshots are immutable and need no new source snapshot.
+        # Pin all eligibility/lesson/progress reads after that cheap replay.
+        sources.enter_context(read_snapshot(db,enabled=consistent,pooled=getattr(path,'read_only',False)))
         family = db.execute('SELECT email FROM family_accounts WHERE id=?', (fid,)).fetchone()
         children = eligible(db, fid, family['email']) if family else []
         if not children:
             raise api.APIError('Gia đình cần xác nhận địa chỉ nhận, đồng ý nhận báo cáo và có con dùng VIP/VIP+.', 409)
         from .learning_insights import progress_entries
         handler = SimpleNamespace(server=runtime or SimpleNamespace())
+        if consistent:handler.report_as_of = cutoff
+        provider = getattr(handler.server, 'local_pilot', None)
+        if consistent and provider:
+            # Pin this source once for every child. Main and pilot each have
+            # their own snapshot; this is not a distributed atomic snapshot.
+            handler.report_pilot_db = sources.enter_context(reader(provider.path, enabled=True))
         for child in children:
             lessons = [dict(r) for r in db.execute('SELECT l.title,p.first_completed_at FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id WHERE p.student_id=? AND p.first_completed_at>=? AND p.first_completed_at<? ORDER BY p.first_completed_at,l.id',
                                                   (child['id'], api.stamp(start), api.stamp(end)))]
@@ -64,6 +111,15 @@ def prepare(path, fid, week, runtime=None, at=None):
         snapshot = {'week': week, 'end': (end - timedelta(days=1)).date().isoformat(), 'children': children,
                     'createdAt': mail.stamp(at), 'aiGenerated': False, 'source': 'recorded_learning_activities'}
     with api.connect(path, True) as db:
+        if consistent:
+            existing = db.execute('SELECT id FROM mail_reports WHERE family_id=? AND week=?', (fid, week)).fetchone()
+            if existing:return existing[0]
+            fresh = db.execute('SELECT email FROM family_accounts WHERE id=?', (fid,)).fetchone()
+            current = eligible(db, fid, fresh['email']) if fresh and fresh['email']==family['email'] else []
+            expected = {(child['id'],child['grade'],child['plan']) for child in children}
+            actual = {(child['id'],child['grade'],child['plan']) for child in current}
+            if not expected or actual != expected:
+                raise api.APIError('Điều kiện nhận báo cáo vừa thay đổi. Vui lòng thử lại.',409)
         identity = secrets.token_hex(16)
         db.execute('INSERT OR IGNORE INTO mail_reports(id,family_id,week,snapshot_json,created_at) VALUES(?,?,?,?,?)',
                    (identity, fid, week, mail.packed(snapshot), mail.stamp(at)))
@@ -119,7 +175,9 @@ def approve(db, report_id, user, comment, at=None):
     row = db.execute('SELECT p.*,f.email FROM mail_reports p JOIN family_accounts f ON f.id=p.family_id WHERE p.id=?', (report_id,)).fetchone()
     if not row or row['state'] == 'cancelled':
         raise api.APIError('Không tìm thấy bản báo cáo còn hiệu lực.', 404)
-    if not eligible(db, row['family_id'], row['email']):
+    permitted = (snapshot_eligible(db,row['family_id'],row['email'],json.loads(row['snapshot_json']))
+                 if snapshot_enabled() else bool(eligible(db,row['family_id'],row['email'])))
+    if not permitted:
         raise api.APIError('Gia đình chưa đủ điều kiện nhận báo cáo.', 409)
     old = db.execute('SELECT * FROM mail_outbox WHERE event_key=?', ('report:' + str(row['family_id']) + ':' + row['week'],)).fetchone()
     if old:

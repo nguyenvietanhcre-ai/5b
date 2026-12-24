@@ -45,7 +45,7 @@ def legacy_stock(db,grade):
         if roles:records.append([vid,qid,revision,level,roles,vid in native and 'VIP+' in roles])
     return records
 
-def warm(path,*,grades=range(1,6),limit=None):
+def warm(path,*,grades=range(1,6),limit=None,frozen=lambda:False):
     from .practice_exports import inventory
     from .read_memo import ReadMemo
     made=0
@@ -80,6 +80,7 @@ def warm(path,*,grades=range(1,6),limit=None):
                     known.add(key);continue
                 payload=api.packed(builder(ReadMemo(db)))
             with api.connect(path,True)as db:
+                if frozen():return made
                 current=tuple(db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone())
                 if current!=revision:return made
                 db.execute('INSERT OR REPLACE INTO public_metadata_snapshots_v1 VALUES(?,?,?,?,?)',(*revision,key,payload,api.stamp()));made+=1;known.add(key)
@@ -88,6 +89,8 @@ def warm(path,*,grades=range(1,6),limit=None):
     return made
 
 def start_worker(path,*,frozen=lambda:False):
+    from .background_workers import selected, start_metadata
+    if selected(path):return start_metadata(path, frozen)
     stop=threading.Event()
     def loop():
         prepared=None

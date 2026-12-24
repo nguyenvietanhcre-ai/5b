@@ -813,12 +813,55 @@ function setArenaMode(mode) {
         ctx.updateArenaDiscipline();
         if(mode==='quick')loadPublicRooms();
     }
+let hubBossCache=null;
+async function mountHubBoss(){
+    const host=document.querySelector('[data-layout-boss]');
+    if(!host||!ctx.live||!ctx.learnerBackgroundAllowed())return;
+    const owner=PlatformAPI.snapshot.account?.id,csrf=PlatformAPI.snapshot.csrf,familyContext=PlatformAPI.familyContext;
+    const valid=()=>host.isConnected&&owner===PlatformAPI.snapshot.account?.id&&csrf===PlatformAPI.snapshot.csrf&&familyContext===PlatformAPI.familyContext;
+    const same=hubBossCache&&hubBossCache.owner===owner&&hubBossCache.csrf===csrf&&hubBossCache.familyContext===familyContext&&Date.now()<hubBossCache.until;
+    if(!same){
+      const requestedAt=Date.now(),flight=PlatformAPI.request('boss/state',undefined,{owner,expectedCsrf:csrf,expectedFamilyContext:familyContext});
+      hubBossCache={owner,csrf,familyContext,flight,until:requestedAt+15000,requestedAt};
+    }
+    const cached=hubBossCache;
+    try{
+      const state=await cached.flight;if(!valid())return;
+      const waiting=!state.current||Boolean(state.event&&state.event.status!=='open');
+      const deadline=waiting?Number(state.next?.opens_at)*1000:Number(state.event?.closesAt||state.current?.closes_at*1000);
+      const skew=Number(state.serverTime)-cached.requestedAt;
+      host.querySelector('[data-layout-boss-title]').textContent=waiting?'Boss sắp xuất hiện!':'Boss đang mở!';
+      host.querySelector('[data-layout-boss-caption]').textContent=waiting?'Hẹn em ở trận Boss tiếp theo.':(state.event?.boss||state.current?.boss||'Cùng các bạn bảo vệ Vườn Toán.');
+      host.classList.toggle('is-open',!waiting);
+      const names=['Ốc Sên Sương Mù','Cua Kẹp Rối Số','Cú Mèo Lộn Xộn','Nấm Nhảy Nhót','Rồng Mây Con','Thủ Lĩnh Dây Leo','Rùa Đảo Sao'];
+      const bossIndex=Math.max(0,names.indexOf((waiting?state.next:state.current)?.boss));
+      host.querySelector('.layout-boss-art img').src='/arena-art/boss-event/boss-'+bossIndex+'.webp';
+      host.querySelector('[data-layout-boss-link]').textContent=waiting?'Xem lịch Boss':'Vào Boss chung';
+      const timer=host.querySelector('[data-layout-boss-timer]');
+      if(Number.isFinite(deadline)&&Number.isFinite(skew)&&deadline>Date.now()+skew){
+        timer.hidden=false;
+        const tick=()=>{
+          if(!valid())return;
+          const seconds=Math.max(0,Math.ceil((deadline-Date.now()-skew)/1000));
+          const values=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
+          timer.querySelectorAll('strong').forEach((node,i)=>node.textContent=String(values[i]).padStart(2,'0'));
+          if(seconds>0)setTimeout(tick,1000);else if(!host.hidden){cached.until=0;setTimeout(()=>{if(valid())void mountHubBoss();},2000+Math.random()*5000);}
+        };tick();
+      }else timer.hidden=true;
+    }catch(error){if(valid())host.querySelector('[data-layout-boss-caption]').textContent='Chưa tải được lịch Boss. Em có thể xem tại trang Boss chung.';}
+}
 const views = {
 arena() {
-            const controls=[['quick','zap','Đấu nhanh'],['friends','users','Với bạn'],['bot','bot','Với máy']];
+            const duel=ctx.query('game')==='duel';
             const quotaGame=ctx.live&&ctx.learnerBackgroundAllowed()?'duel':undefined;
-            return `${ctx.groupGames.tabs('duel')}${ctx.intro('Đấu trí toán học','Câu hỏi SGK từ tuần 1 đến tuần '+(ctx.week()||1)+'. Chọn cách chơi và đồng hành cùng linh vật của em.')}
-            <div class="arena-lobby">${ctx.arenaLobby.playerCard({game:quotaGame,pets:ctx.mascotVisuals,mascot:ctx.state.mascot,xp:ctx.state.points})}${ctx.arenaLobby.showcase('duel')}
+            if(!duel){
+                if(quotaGame)setTimeout(mountHubBoss,0);
+                return `${ctx.intro('Vườn tranh tài','',`<div class="arena-hub-actions"><a class="btn outline" href="/xep-hang/">${ctx.icon('cup')} Bảng xếp hạng</a><div data-games-audio-slot></div></div>`)}
+                <div class="arena-lobby arena-hub" data-arena-hub>${ctx.arenaLobby.playerCard({pets:ctx.mascotVisuals,mascot:ctx.state.mascot,xp:ctx.state.points})}<section class="card card-pad layout-arena-boss" data-layout-boss><div class="layout-boss-art"><img src="/arena-art/boss-event/boss-0.webp" alt=""></div><div class="layout-boss-content"><span class="tag">Boss chung</span><h2 data-layout-boss-title>Boss chung</h2><p data-layout-boss-caption>Cùng các bạn bảo vệ Vườn Toán.</p><div class="layout-boss-timer" data-layout-boss-timer hidden><div><strong>00</strong><small>Giờ</small></div><div><strong>00</strong><small>Phút</small></div><div><strong>00</strong><small>Giây</small></div></div><a class="btn dark" data-layout-boss-link href="/dau-tri/?game=boss">Xem Boss chung</a></div></section><div class="layout-game-choices"><section class="card card-pad layout-flag-card"><div class="layout-game-icon">${ctx.tile('flag')}</div><h2>Cướp Cờ</h2><p>Giải đúng để cùng đội giành cờ.</p><a class="btn orange" href="/dau-tri/?game=capture_flag">Vào chơi</a></section><section class="card card-pad layout-duel-card"><div class="layout-game-icon">${ctx.tile('target')}</div><h2>Đấu trí</h2><p>Thử tài cùng một người bạn.</p><a class="btn dark" href="/dau-tri/?game=duel">Vào chơi</a></section></div></div>`;
+            }
+            const controls=[['quick','zap','Đấu nhanh'],['friends','users','Với bạn'],['bot','bot','Với máy']];
+            return `${ctx.intro('Đấu trí','',`<div class="arena-hub-actions"><a class="btn outline" href="/dau-tri/">${ctx.icon('back')} Vườn tranh tài</a><div data-games-audio-slot></div></div>`)}
+            <div class="arena-lobby arena-duel-lobby" data-arena-duel>${ctx.arenaLobby.playerCard({game:quotaGame,pets:ctx.mascotVisuals,mascot:ctx.state.mascot,xp:ctx.state.points})}
             <div class="arena-player-usage" id="arena-mode-usage">${ctx.duelProductUsage(ctx.arenaMode==='bot'?'bot':'human')}</div>
             ${ctx.disciplinePanel()}${ctx.gameAllowance?.feedback?.(quotaGame)||''}<div class="arena-modes" role="tablist" aria-label="Chế độ đấu trí">${controls.map(([key,symbol,label])=>`<button type="button" role="tab" id="arena-tab-${key}" data-arena-mode="${key}" aria-controls="arena-panel-${key}" aria-selected="${ctx.arenaMode===key}" tabindex="${ctx.arenaMode===key?'0':'-1'}" class="${ctx.arenaMode===key?'selected':''}">${ctx.icon(symbol,25)}<span>${label}</span></button>`).join('')}</div>
             <section class="arena-mode-panel" id="arena-panel-quick" role="tabpanel" aria-labelledby="arena-tab-quick" ${ctx.arenaMode==='quick'?'':'hidden'}>
