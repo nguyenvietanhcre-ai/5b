@@ -78,7 +78,8 @@ class HTTPClient:
         if self.last_status != expected:
             diagnostic=json.loads(content).get('diagnostic',{}) if content.startswith(b'{') else {}
             if diagnostic:raise AssertionError('Runtime QA diagnostic: '+json.dumps(diagnostic))
-            raise AssertionError('Runtime HTTP status mismatch for ' + path + ': got ' + str(self.last_status) + ', expected ' + str(expected) + ' ' + content.decode('utf-8',errors='replace')[:240])
+            limit=4000 if content.startswith(b'PythonError: Traceback')else 240
+            raise AssertionError('Runtime HTTP status mismatch for ' + path + ': got ' + str(self.last_status) + ', expected ' + str(expected) + ' ' + content.decode('utf-8',errors='replace')[:limit])
         if raw:
             return content
         result = json.loads(content)

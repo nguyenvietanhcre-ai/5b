@@ -57,6 +57,12 @@ def run(port=23320):
                     f.db.execute('INSERT INTO school_exam_attempts(id,student_id,request_key,paper_id,snapshot,answers,created_at,due_at,submitted_at)VALUES(?,?,?,?,?,?,?,?,?)',(identity,sid,request,row['paper_id'],api.packed(p),api.packed(answers[:n]),row['created_at'],row['due_at'],api.stamp()if submitted else None));cases.append((n,submitted,identity))
         payload,_=runtime.transfer_payload(f.path,folder)
         worker=runtime.LocalWorker(folder,port,token,secrets.token_urlsafe(32))
+        # Generated CDNC question IDs are absent from the private official
+        # policy. Exercise the real Free mapper with that empty lookup,
+        # matching the Native parity fixture without shipping private data.
+        policy=worker.project/'runtime/backend/school-exam-data/learning-policy.json'
+        policy.parent.mkdir(parents=True,exist_ok=True)
+        policy.write_text(json.dumps({'version':'qa-generated-cdnc','questions':{}}),encoding='utf-8')
         names=set(json.loads((worker.project/'runtime/learning-names.json').read_text()))
         ddl={r[0].rstrip(';').strip():r[1]for r in f.db.execute('SELECT sql,tbl_name FROM sqlite_master WHERE sql IS NOT NULL')}
         native_statements=[]
