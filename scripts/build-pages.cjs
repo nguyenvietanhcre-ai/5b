@@ -5,6 +5,7 @@ const path = require('node:path');
 const { pages, esc } = require('../frontend/app.js');
 const { manifest } = require('../frontend/runtime-assets.js');
 const siteShell=require('./site-shell.cjs');
+const crypto=require('node:crypto');
 
 const site = 'https://5bmath.vn/';
 const frontend = path.resolve(__dirname, '../frontend');
@@ -21,6 +22,19 @@ const template = fs.readFileSync(path.join(frontend, 'index.html'), 'utf8');
 const identityMatch = template.match(/    <!-- 5BMath installed app identity -->[\s\S]*?    <!-- \/5BMath installed app identity -->/);
 if (!identityMatch) throw new Error('Missing shared installed-app identity');
 const sitemap = [];
+function publicBuildVersion() {
+    const digest=crypto.createHash('sha256').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname,'pages-worker.mjs')));
+    function walk(folder) {
+        for(const item of fs.readdirSync(folder,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))) {
+            const file=path.join(folder,item.name);
+            if(item.isDirectory())walk(file);
+            else if(item.isFile())digest.update(path.relative(output,file).replace(/\\/g,'/')).update(fs.readFileSync(file));
+            else throw Error('Unexpected public-build link');
+        }
+    }
+    walk(output);
+    return digest.digest('hex');
+}
 for (const [id, page] of Object.entries(pages)) {
     const canonical = new URL(page.path, site).href;
     const metadata = [
@@ -108,6 +122,8 @@ if (['cloudflare', 'cloudflare-live'].includes(target)) {
         .replace('const liveBackend = false; // BUILD_LIVE_BACKEND','const liveBackend = '+String(target==='cloudflare-live')+'; // BUILD_LIVE_BACKEND')
         .replace('new Set([]); // BUILD_PUBLIC_ASSET_FILES','new Set('+JSON.stringify(publicAssetFiles)+'); // BUILD_PUBLIC_ASSET_FILES')
         .replace('const publicAssetPrefixes = []; // BUILD_PUBLIC_ASSET_PREFIXES','const publicAssetPrefixes = '+JSON.stringify(publicAssetPrefixes)+'; // BUILD_PUBLIC_ASSET_PREFIXES')
+        .replace('new Set([]); // BUILD_PUBLIC_PAGE_PATHS','new Set('+JSON.stringify([...Object.values(pages).filter(page=>!page.noindex).map(page=>'/'+page.path),...['phap-ly','lien-he','dieu-khoan','bao-ve-du-lieu','thanh-toan-va-cung-cap','huy-va-hoan-tien','khieu-nai'].map(slug=>'/'+slug+'/'),'/robots.txt','/sitemap.xml'])+'); // BUILD_PUBLIC_PAGE_PATHS')
+        .replace("const publicCacheBuild = ''; // BUILD_PUBLIC_CACHE_VERSION",'const publicCacheBuild = '+JSON.stringify(publicBuildVersion())+'; // BUILD_PUBLIC_CACHE_VERSION')
         .replace("'__DEMO_REPORT_SQL__'", JSON.stringify(fs.readFileSync(path.join(frontend, '../backend/demo-report.sql'), 'utf8')));
     fs.writeFileSync(path.join(output, '_worker.js'), worker);
     fs.writeFileSync(path.join(output, '_routes.json'),

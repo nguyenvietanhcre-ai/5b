@@ -220,6 +220,7 @@ def build(include_sdk=False):
 # Request lifecycle and authenticated small draft beacons.
 BACKEND_MODULES += ('presence.py','draft_beacon.py','signup_trial_pool.py','admin_account_wallets.py')
 MODULES += ('game_stream.py',)
+BACKEND_MODULES += ('public_cache.py',)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

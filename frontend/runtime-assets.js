@@ -654,6 +654,7 @@ const RuntimeAssets = (() => {
         ]
     },
     "redirects": {
+        "/bai-tap-toan-lop-5/": "/bai-hoc-toan-lop-5/",
         "/linh-vat/": "/tai-khoan/",
         "/luyen-hinh-do-luong/": "/thi-thu/",
         "/cham-chua-ai/": "/tai-khoan/",

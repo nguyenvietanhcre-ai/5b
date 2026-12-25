@@ -7,6 +7,7 @@ import re
 import sqlite3
 from functools import lru_cache
 from .sql_metrics import native_request
+from .public_cache import invalidates_request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as StandardThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, parse_qs, quote
@@ -127,6 +128,7 @@ class Handler(BaseHTTPRequestHandler):
                          self.request_version, str(code), str(size))
 
     def respond(self, status, body, content_type, cache_control="no-store", etag=None):
+        self._public_cache_last_status=status
         if status >= 400:
             from .sql_metrics import NATIVE, label_for, safe_add
             safe_add(NATIVE, label_for(NATIVE), httpErrors=1)
@@ -144,8 +146,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
     def json_response(self, status, payload):
+        from .public_cache import response_headers
+        url=urlsplit(self.path)
+        policy=response_headers(self.headers,url.path if not url.query else '',status)
+        if getattr(self,'api_headers',{}).get('Set-Cookie'):policy={}
+        cache_control=policy.pop('Cache-Control','no-store')
+        self.api_headers={**getattr(self,'api_headers',{}),**policy}
         self.respond(status, json.dumps(payload, ensure_ascii=False).encode(),
-                     "application/json; charset=utf-8")
+                     "application/json; charset=utf-8",cache_control=cache_control)
     def visibility_gate(self):
         from . import site_visibility as visibility
         route=unquote(urlsplit(self.path).path)
@@ -191,6 +199,9 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith('/api/') and route!='/api/health' and website_cutover_frozen():
             self.api_headers={'Retry-After':'2'}
             self.json_response(503,{'error':'Bản cập nhật cục bộ đang được xác minh. Vui lòng thử lại sau giây lát.'});return
+        if route=='/api/public-cache/state':
+            from .public_cache import owner_control
+            self.json_response(200,{'version':owner_control(self.server).version});return
         if route=='/api/v1/games/capabilities':
             from .game_transport import capabilities
             self.json_response(200,capabilities(websocket=True));return
@@ -303,6 +314,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_other(self):
         if not self.visibility_gate():self.json_response(405,{'error':'Method not allowed'})
     do_PUT=do_PATCH=do_DELETE=do_OPTIONS=do_other
+    @invalidates_request
     @native_request
     def do_POST(self):
         if website_cutover_frozen():

@@ -10,6 +10,7 @@ from workers import DurableObject, Request, Response, WorkerEntrypoint
 
 from backend.arena import Arena, ArenaError
 from backend.platform_api import APIError
+from backend.public_cache import CONTROL_PATH, owner_control, invalidates, response_headers as public_response_headers
 from sqlite_storage import StorageDatabase
 import crypto_compat
 from backend.sql_metrics import scope as metric_scope, route as metric_route
@@ -24,7 +25,7 @@ from release_bridge import website_request,bunny_transport,bunny_lifecycle,insta
 
 
 def api_path(path):
-    return path.startswith(('/api/v1/', '/api/staff/', '/api/local-pilot/', '/api/family/', '/api/trial/', '/api/website/')) or path in ('/api/health', '/api/grade', '/api/webhooks/sepay','/api/site-visibility/check','/quan-tri/bao-tri/','/quan-tri/bao-tri')
+    return path.startswith(('/api/v1/', '/api/staff/', '/api/local-pilot/', '/api/family/', '/api/trial/', '/api/website/')) or path in ('/api/health', '/api/grade', '/api/webhooks/sepay','/api/site-visibility/check',CONTROL_PATH,'/quan-tri/bao-tri/','/quan-tri/bao-tri')
 
 
 async def bounded_body(request, limit):
@@ -289,13 +290,33 @@ class SchoolBackend(DurableObject):
         await self.ctx.storage.transaction(arm)
 
     async def fetch(self, request):
+        path=urlsplit(request.url).path
+        control=owner_control(self)
+        if path==CONTROL_PATH and str(request.method) in ('GET','HEAD'):
+            # The first probe uses the complete release/maintenance gate. Warm
+            # probes read only this DO owner's memory, with zero SQL/storage IO.
+            for _ in range(3):
+                version=control.version
+                if control.open_version!=version:
+                    target=urlsplit(request.url)._replace(path='/api/site-visibility/check',query='').geturl()
+                    probe=await self.fetch(Request(target,method='GET'))
+                    if probe.status!=204:return probe
+                    if control.version!=version:continue
+                    control.open_version=version
+                return Response.json({'version':version},headers={'Cache-Control':'no-store'})
+            return Response.json({'error':'Public content is updating.'},status=503,headers={'Cache-Control':'no-store'})
+        reset=invalidates(str(request.method),path)
+        response=None
         self.database.metrics.prepare_reader()
-        with metric_scope(self.database.metrics,metric_route(urlsplit(request.url).path)):
-            response=await self._fetch(request)
-            if response.status>=400:
-                from backend.sql_metrics import label_for,safe_add
-                safe_add(self.database.metrics,label_for(self.database.metrics),httpErrors=1)
-            return response
+        try:
+            with metric_scope(self.database.metrics,metric_route(path)):
+                response=await self._fetch(request)
+                if response.status>=400:
+                    from backend.sql_metrics import label_for,safe_add
+                    safe_add(self.database.metrics,label_for(self.database.metrics),httpErrors=1)
+                return response
+        finally:
+            if reset and response is not None and 200<=response.status<400:control.invalidate()
 
     async def _fetch(self, request):
         path = urlsplit(request.url).path
@@ -639,6 +660,8 @@ class SchoolBackend(DurableObject):
                 await self.ctx.storage.setAlarm(int(time.time()*1000)+1000)
             if isinstance(payload,dict) and 'authenticated' in payload:payload['localPilotEnabled']=self.learning is not None
             response_headers = {**handler.api_headers, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
+            if not urlsplit(request.url).query and not handler.api_headers.get('Set-Cookie'):
+                response_headers.update(public_response_headers(request.headers,path,status))
             if isinstance(payload,dict) and isinstance(payload.get('_lesson_binary'),bytes):
                 from urllib.parse import quote
                 return Response(payload['_lesson_binary'],status=status,headers={**response_headers,'Content-Type':payload['mime'],'Content-Disposition':'attachment; filename="lesson-material.pdf"; filename*=UTF-8'''+quote(payload['filename'],safe=''),'Content-Security-Policy':"sandbox; default-src 'none'"})

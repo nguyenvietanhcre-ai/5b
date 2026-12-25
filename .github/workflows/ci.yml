@@ -54,6 +54,7 @@ jobs:
           node tests/test_bank_boundary.cjs
           node tests/test_typed_answers.cjs
           node tests/test_site_visibility_gateway.cjs
+          node tests/test_public_edge_cache.cjs
           node tests/test_site_visibility_portal.cjs
           node scripts/export-learning-catalog.cjs
           node scripts/check-prerender.cjs
@@ -107,6 +108,7 @@ jobs:
           python scripts/run_ci_gate.py python cloudflare/test_runtime.py
           python scripts/run_ci_gate.py python cloudflare/test_migration_runtime.py
           python scripts/run_ci_gate.py python cloudflare/test_site_visibility_runtime.py --port 8901
+          python scripts/run_ci_gate.py python cloudflare/test_public_cache_runtime.py --port 19955
           python scripts/run_ci_gate.py python cloudflare/test_background_scheduler_runtime.py --duration 3 --port 8911
           python scripts/run_ci_gate.py python cloudflare/test_history_index_runtime.py
           python scripts/run_ci_gate.py python cloudflare/test_history_index_runtime.py --pending --port 19910

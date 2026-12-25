@@ -1089,6 +1089,11 @@ def dispatch(handler, method, path, body=None):
         if method == 'POST' and not hmac.compare_digest(handler.headers.get('X-CSRF-Token', ''), user['csrf_token']):
             raise APIError('Phiên đăng nhập cần được tải lại.', 403)
         if recovery:require_admin(user)
+        if path=='/api/staff/public-cache/invalidate' and method=='POST':
+            require_admin(user)
+            if body:raise APIError('Yêu cầu làm mới cache không nhận dữ liệu.')
+            # Transport rotates the global epoch after this authorized success.
+            return {'invalidated':True},200
         if path=='/api/staff/question-reports' or path.startswith('/api/staff/question-reports/'):
             from .question_feedback import staff as feedback_staff
             return feedback_staff(db,user,method,path,body,urlsplit(handler.path).query),200
