@@ -321,6 +321,7 @@ class PasswordResetAutologinTests(unittest.TestCase):
         child = self.other_device(email)
         child.call('parent/unlock', {'password': OLD_PASSWORD})
         child.call('devices/configure', {'childOnly': True, 'childId': initial['children'][0]['id']})
+        child.call('select', {'childId': initial['children'][0]['id']})
         def capabilities():
             return self.rows('SELECT id,token_hash,csrf_token,context,scope,selected_student_id,'
                              'allowed_student_id,active_profile,expires_at,parent_password_verified '
