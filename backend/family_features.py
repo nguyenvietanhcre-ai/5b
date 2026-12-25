@@ -11,7 +11,7 @@ def recovery_config():
 
 
 def recovery(handler, action, body):
-    from .family_accounts import _email, _new_device, _rotate, _state
+    from .family_accounts import _email, _new_device, _rotate, _state, _replace_password
     api.limit_auth(handler)
     if action.endswith('/request'):
         email = _email(body)
@@ -35,10 +35,7 @@ def recovery(handler, action, body):
                          (hashlib.sha256(token.encode()).hexdigest(), api.stamp())).fetchone()
         if not row:
             raise api.APIError('Liên kết không hợp lệ hoặc đã hết hạn.')
-        db.execute('UPDATE family_password_resets SET redeemed_at=? WHERE family_id=? AND redeemed_at IS NULL', (api.stamp(), row['family_id']))
-        db.execute("UPDATE mail_outbox SET state='cancelled',error='password_changed' WHERE family_id=? AND kind='reset' AND state='queued'", (row['family_id'],))
-        db.execute('UPDATE family_accounts SET password_hash=?,auth_revision=auth_revision+1 WHERE id=?', (credential, row['family_id']))
-        db.execute('UPDATE family_devices SET revoked_at=? WHERE family_id=? AND revoked_at IS NULL', (api.stamp(), row['family_id']))
+        _replace_password(db, row['family_id'], credential)
         family = db.execute('SELECT * FROM family_accounts WHERE id=?', (row['family_id'],)).fetchone()
         # The reset token authorizes this family, regardless of any identity that
         # happened to be signed in on this browser before the link was opened.

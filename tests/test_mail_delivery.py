@@ -81,7 +81,7 @@ class MailTests(unittest.TestCase):
     def test_registration_sends_zero_mail(self):
         self.assertEqual(self.count('SELECT count(*) FROM mail_outbox'), 0)
 
-    def test_reset_token_only_hash_in_db_one_use_and_revoke_sessions(self):
+    def test_reset_token_only_hash_in_db_one_use_and_preserve_sessions(self):
         self.client.call('password/reset/request', {'email': self.email})
         p = Provider(); self.assertTrue(mail.run_once(self.path, AT, p))
         token = p.sent[0][0]['text'].split('#token=')[1]
@@ -94,7 +94,7 @@ class MailTests(unittest.TestCase):
         self.assertTrue(reset['authenticated'])
         self.assertEqual(reset['scope'], 'parent_full')
         self.assertNotEqual(self.client.headers['Cookie'], old_cookie)
-        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 1)
+        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 2)
         with self.assertRaises(api.APIError):
             self.client.call('password/reset/confirm', {'token': token, 'newPassword': 'new-test-password', 'confirmPassword': 'new-test-password'})
         self.assertTrue(self.client.call('state')['authenticated'])

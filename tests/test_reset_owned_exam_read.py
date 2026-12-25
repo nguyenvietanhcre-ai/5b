@@ -48,7 +48,7 @@ class ResetOwnedExamReadTests(unittest.TestCase):
         environment.start()
         self.addCleanup(environment.stop)
 
-    def test_reset_during_render_rejects_old_snapshot_and_new_parent_remains_authenticated(self):
+    def test_reset_during_render_preserves_child_snapshot_and_opens_new_parent(self):
         with api.connect(self.path, True) as db:
             account = db.execute('SELECT * FROM family_accounts WHERE id=?',
                                  (self.family_id,)).fetchone()
@@ -69,16 +69,12 @@ class ResetOwnedExamReadTests(unittest.TestCase):
             })
             return snapshot
 
-        # Only the rendering boundary is controlled. The reset transaction,
-        # cookie/revision validation and both read snapshots remain production code.
+        # The real recovery transaction must not interrupt another device's read.
         with patch.object(api, 'exam_view', side_effect=render_then_reset):
-            with self.assertRaises(api.APIError) as denied:
-                self.client.call('exams/' + self.exam['id'])
-        self.assertEqual(denied.exception.status, 403)
-        self.assertFalse(self.parent.call('state')['authenticated'])
-        with self.assertRaises(api.APIError) as revoked:
-            self.client.call('exams/' + self.exam['id'])
-        self.assertEqual(revoked.exception.status, 401)
+            shown = self.client.call('exams/' + self.exam['id'])['exam']
+        self.assertEqual(shown['id'], self.exam['id'])
+        self.assertTrue(self.parent.call('state')['authenticated'])
+        self.assertEqual(self.client.call('exams/' + self.exam['id'])['exam']['id'], self.exam['id'])
 
         state = result['state']
         self.assertTrue(state['authenticated'])
@@ -92,12 +88,12 @@ class ResetOwnedExamReadTests(unittest.TestCase):
         with api.connect(self.path) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM family_devices '
                                         'WHERE family_id=? AND revoked_at IS NULL',
-                                        (self.family_id,)).fetchone()[0], 1)
+                                        (self.family_id,)).fetchone()[0], 2)
             self.assertEqual(db.execute('SELECT count(*) FROM family_children WHERE family_id=?',
                                         (self.family_id,)).fetchone()[0], 1)
 
-        # Selecting the existing child with the new device restores legitimate
-        # access; the rejected response was due to revocation, not lost ownership.
+        # The new parent browser can select the same child without taking over
+        # or revoking the independently authorized learner browser.
         state = recovery.call('select', {'childId': self.session['student_id']})
         fresh = Client(self.server)
         fresh.headers['Cookie'] = recovery.headers['Cookie']

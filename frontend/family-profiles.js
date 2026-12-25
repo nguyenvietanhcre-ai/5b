@@ -155,7 +155,21 @@
       else b.onclick=()=>passwordForm(profile);
       grid.append(b);
     });
-    dialog.append(grid); (dialog.querySelector('.family-profile-choice:not(:disabled)')||dialog.querySelector('.family-profile-close'))?.focus();
+    dialog.append(grid);
+    const tools=el('div',undefined,'family-profile-recovery');
+    tools.append(recoveryLink());
+    const logout=el('button','Đăng xuất / Dùng tài khoản khác','btn outline secondary');logout.type='button';
+    logout.onclick=async()=>{
+      logout.disabled=true;const previous=state;
+      try{await request('logout',{});close();emit('family-profile-changed',{state,previous});navigate('/gia-dinh/');}
+      catch(error){logout.disabled=false;const notice=el('p',error.message,'family-profile-error');notice.setAttribute('role','alert');tools.append(notice);}
+    };
+    tools.append(logout);dialog.append(tools);
+    (dialog.querySelector('.family-profile-choice:not(:disabled)')||dialog.querySelector('.family-profile-close'))?.focus();
+  }
+  function recoveryLink() {
+    const link=el('a','Quên mật khẩu?','family-profile-forgot');
+    link.href='/gia-dinh/?mode=forgot';return link;
   }
   async function selectWithoutPin(profile) {
     const child=childOf(profile);if(!child)return picker();
@@ -181,7 +195,7 @@
     const error = el('p',undefined,'family-profile-error'); error.setAttribute('role','alert');
     const submit = el('button',parent ? 'Mở Góc Phụ Huynh' : 'Vào góc học','btn dark'); submit.type='submit';
     const back = el('button','Chọn hồ sơ khác','btn outline secondary family-profile-back'); back.type='button'; back.onclick=picker;
-    const actions=el('div',undefined,'family-profile-pin-actions');actions.append(submit,back);form.append(label,help,error,actions); dialog.append(form);
+    const actions=el('div',undefined,'family-profile-pin-actions');actions.append(submit,back);form.append(label,help,recoveryLink(),error,actions); dialog.append(form);
     let submitting = false;
     form.onsubmit=async event => { event.preventDefault(); if (submitting || !form.reportValidity()) return; submitting=true; submit.disabled=true; error.textContent='';
       try {

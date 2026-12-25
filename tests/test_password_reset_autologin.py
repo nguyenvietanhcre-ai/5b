@@ -131,7 +131,7 @@ class PasswordResetAutologinTests(unittest.TestCase):
             self.assertIsNone(row['allowed_student_id'])
             self.assertFalse(family._parent_expired(row))
 
-    def test_confirm_creates_new_parent_and_revokes_all_previous_family_devices(self):
+    def test_confirm_creates_new_parent_and_preserves_previous_family_devices(self):
         original, initial, email = self.parent(children=2)
         other = self.other_device(email)
         fid = initial['family']['id']
@@ -142,11 +142,11 @@ class PasswordResetAutologinTests(unittest.TestCase):
         state = self.confirm(recovery, token)
         self.assert_new_parent(recovery, state, fid)
         self.assertEqual({child['id'] for child in state['children']}, {child['id'] for child in initial['children']})
-        self.assertFalse(original.call('state')['authenticated'])
-        self.assertFalse(other.call('state')['authenticated'])
+        self.assertTrue(original.call('state')['authenticated'])
+        self.assertTrue(other.call('state')['authenticated'])
         active = set(self.rows('SELECT id FROM family_devices WHERE family_id=? AND revoked_at IS NULL', (fid,)))
-        self.assertEqual(len(active), 1)
-        self.assertTrue(active.isdisjoint(old_ids))
+        self.assertEqual(len(active), len(old_ids) + 1)
+        self.assertTrue(old_ids < active)
         self.assertEqual(self.count('SELECT count(*) FROM family_password_resets WHERE redeemed_at IS NULL'), 0)
         self.assertEqual(self.count("SELECT count(*) FROM mail_outbox WHERE state='queued'"), 0)
         self.assertEqual(self.count("SELECT count(*) FROM mail_outbox WHERE state='cancelled' AND error='password_changed'"), 1)
@@ -183,7 +183,7 @@ class PasswordResetAutologinTests(unittest.TestCase):
         self.assertTrue(state['authenticated'])
         self.assertEqual(state['csrf'], csrf)
         self.assertEqual(state['context'], context)
-        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 1)
+        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 2)
 
     def test_expired_token_keeps_existing_credentials_and_sessions(self):
         original, initial, email = self.parent()
@@ -234,8 +234,8 @@ class PasswordResetAutologinTests(unittest.TestCase):
         self.assertEqual([row[3] for row in results if row[2] is None], [400])
         winner, password, state, _ = winners[0]
         self.assert_new_parent(winner, state, initial['family']['id'])
-        self.assertFalse(original.call('state')['authenticated'])
-        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 1)
+        self.assertTrue(original.call('state')['authenticated'])
+        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 2)
         self.assertEqual(self.count('SELECT count(*) FROM family_password_resets WHERE redeemed_at IS NOT NULL'), 1)
         login = FamilyClient(self.server).call('login', {'email': email, 'password': password})
         self.assertTrue(login['authenticated'])
@@ -313,8 +313,47 @@ class PasswordResetAutologinTests(unittest.TestCase):
         token = self.issue_reset(identity['email'])
         recovery = FamilyClient(self.server)
         self.assert_new_parent(recovery, self.confirm(recovery, token), initial['family']['id'])
-        self.assertFalse(browser.call('state')['authenticated'])
+        self.assertTrue(browser.call('state')['authenticated'])
         self.assertTrue(FamilyClient(self.server).call('login', {'email': identity['email'], 'password': NEW_PASSWORD})['authenticated'])
+
+    def test_recovery_keeps_child_and_parent_capabilities_and_session_tokens_unchanged(self):
+        parent, initial, email = self.parent(children=1)
+        child = self.other_device(email)
+        child.call('parent/unlock', {'password': OLD_PASSWORD})
+        child.call('devices/configure', {'childOnly': True, 'childId': initial['children'][0]['id']})
+        def capabilities():
+            return self.rows('SELECT id,token_hash,csrf_token,context,scope,selected_student_id,'
+                             'allowed_student_id,active_profile,expires_at,parent_password_verified '
+                             'FROM family_devices ORDER BY id')
+        before = capabilities()
+        cookie, context, csrf = child.headers['Cookie'], child.context, child.csrf
+        token = self.issue_reset(email)
+        self.confirm(FamilyClient(self.server), token)
+        self.assertTrue(set(before).issubset(set(capabilities())))
+        state = child.call('state')
+        self.assertTrue(state['authenticated'])
+        self.assertEqual(state['scope'], 'child')
+        self.assertTrue(state['device']['childOnly'])
+        self.assertEqual((child.headers['Cookie'], child.context, child.csrf), (cookie, context, csrf))
+        self.assert_denied(lambda: child.call('parent/unlock', {'password': NEW_PASSWORD}), status=403)
+        self.assertEqual(parent.call('state')['scope'], 'parent_full')
+        self.assert_denied(lambda: FamilyClient(self.server).call('login', {'email': email, 'password': OLD_PASSWORD}), status=401)
+        self.assertTrue(FamilyClient(self.server).call('login', {'email': email, 'password': NEW_PASSWORD})['authenticated'])
+
+    def test_change_and_recovery_never_resurrect_revoked_expired_or_stale_devices(self):
+        parent, initial, email = self.parent()
+        revoked, expired, stale = [self.other_device(email) for _ in range(3)]
+        revoked.call('logout', {})
+        with api.connect(self.path, True) as db:
+            expired_id = family._row(expired, db)['id']
+            stale_id = family._row(stale, db)['id']
+            db.execute('UPDATE family_devices SET expires_at=? WHERE id=?', (api.stamp(AT-timedelta(seconds=1)), expired_id))
+            db.execute('UPDATE family_devices SET auth_revision=auth_revision-1 WHERE id=?', (stale_id,))
+        parent.call('password', {'newPassword': NEW_PASSWORD, 'confirmPassword': NEW_PASSWORD})
+        self.confirm(FamilyClient(self.server), self.issue_reset(email), OLD_PASSWORD)
+        for client in (revoked, expired, stale):
+            self.assertFalse(client.call('state')['authenticated'])
+        self.assertTrue(parent.call('state')['authenticated'])
 
 
 if __name__ == '__main__':

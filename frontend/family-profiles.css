@@ -12,4 +12,7 @@ svg.family-profile-avatar{overflow:hidden;padding:3px;box-sizing:border-box}
 .family-profile-dialog .family-profile-choice.is-current{opacity:1;cursor:default;background:#edf3e5;border:2px solid var(--green,#1F6248);color:var(--green,#1F6248)}.family-profile-current{font-weight:800;font-size:12px!important}.family-profile-choice.is-current:before{content:"✓";font-weight:800}
 
 .family-profile-pin-actions{display:flex;flex-direction:column;gap:10px}
+.family-profile-forgot{display:block;min-height:44px;padding:10px;text-align:center;color:var(--garden-green,#1F6248);text-decoration:underline;font-weight:700}
+.family-profile-recovery{display:grid;gap:8px;margin-top:16px}
+.family-profile-recovery>.btn{width:100%;min-height:48px;font-family:inherit;white-space:normal}
 .family-profile-pin-actions>.btn{width:100%;min-height:48px;font-family:inherit}

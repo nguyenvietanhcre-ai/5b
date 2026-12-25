@@ -1,4 +1,4 @@
-"""Submission boundaries retain real password-reset and device/profile guards."""
+"""Recovery preserves submissions; explicit logout and profile guards still apply."""
 import secrets,unittest
 from unittest.mock import patch
 import test_reset_owned_exam_read as fixtures
@@ -38,25 +38,31 @@ class SubmitResetGuardsTests(unittest.TestCase):
         client.headers['X-Family-Context']=state['context'];client.csrf=state['csrf']
         return client
 
-    def test_real_password_reset_between_prepare_and_commit_revokes_old_writer(self):
+    def test_real_password_reset_between_prepare_and_commit_keeps_child_writer(self):
         owner=self.prepare();recovery=self.resetter()()
-        with self.assertRaises(api.APIError)as denied:submit.commit(self.client,int(self.exam['id']),owner,{})
-        self.assertIn(denied.exception.status,(401,403));self.assertEqual(self.state()[0][1],'in_progress');self.assertEqual(self.state()[1],0)
+        submit.commit(self.client,int(self.exam['id']),owner,{})
+        self.assertEqual(self.state()[0][1],'submitted');self.assertEqual(self.state()[1],3)
         fresh=self.child(recovery)
         shown=fresh.call('exams/'+self.exam['id'])['exam']
-        self.assertEqual(shown['id'],self.exam['id']);self.assertNotIn('submittedAt',shown)
+        self.assertEqual(shown['id'],self.exam['id']);self.assertIn('submittedAt',shown)
 
-    def test_real_password_reset_during_render_keeps_commit_and_rejects_old_response(self):
+    def test_real_password_reset_during_render_keeps_commit_and_child_response(self):
         owner=self.prepare();submit.commit(self.client,int(self.exam['id']),owner,{})
         before=self.state();reset=self.resetter();real_view=api.exam_view;recovery=[]
         def render_then_reset(*args,**kwargs):
             result=real_view(*args,**kwargs);recovery.append(reset());return result
         with patch.object(api,'exam_view',side_effect=render_then_reset):
-            with self.assertRaises(api.APIError)as denied:submit.render(self.client,owner,int(self.exam['id']))
-        self.assertEqual(denied.exception.status,403);self.assertEqual(self.state(),before)
+            shown=submit.render(self.client,owner,int(self.exam['id']))[0]['exam']
+        self.assertEqual(shown['id'],self.exam['id']);self.assertEqual(self.state(),before)
         fresh=self.child(recovery[0]);shown=fresh.call('exams/'+self.exam['id'])['exam']
         replay=fresh.call('exams/'+self.exam['id']+'/submit',{})['exam']
         self.assertEqual(replay['submittedAt'],shown['submittedAt']);self.assertEqual(self.state(),before);self.assertEqual(before[1],3)
+
+    def test_explicit_logout_all_between_prepare_and_commit_still_blocks_writer(self):
+        owner=self.prepare();parent=self.resetter()()
+        parent.call('devices/logout-all',{})
+        with self.assertRaises(api.APIError)as denied:submit.commit(self.client,int(self.exam['id']),owner,{})
+        self.assertIn(denied.exception.status,(401,403));self.assertEqual(self.state()[0][1],'in_progress');self.assertEqual(self.state()[1],0)
 
     def test_other_device_profile_selection_does_not_steal_first_device_exam(self):
         owner=self.prepare();other=FamilyClient(self.server)

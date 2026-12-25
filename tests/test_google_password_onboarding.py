@@ -203,7 +203,7 @@ class GooglePasswordOnboardingTests(unittest.TestCase):
         self.assertEqual(self.count('SELECT count(*) FROM family_google_identities'), 1)
         self.assertEqual(self.count('SELECT count(*) FROM mail_outbox'), 0)
 
-    def test_password_change_keeps_current_parent_scope_and_revokes_other_devices(self):
+    def test_password_change_rotates_current_browser_and_preserves_other_devices(self):
         client, before, email = self.password_parent(with_child=True)
         other = FamilyClient(self.server)
         other.call('login', {'email': email, 'password': OLD_PASSWORD})
@@ -218,8 +218,8 @@ class GooglePasswordOnboardingTests(unittest.TestCase):
         self.assertNotEqual(csrf, client.csrf)
         self.assertNotEqual(context, client.context)
         self.assertFalse(copied.call('state')['authenticated'])
-        self.assertFalse(other.call('state')['authenticated'])
-        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 1)
+        self.assertTrue(other.call('state')['authenticated'])
+        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 2)
         with api.connect(self.path) as db:
             current = family._row(client, db)
             self.assertEqual(current['parent_password_verified'], 1)
@@ -264,7 +264,7 @@ class GooglePasswordOnboardingTests(unittest.TestCase):
         self.assertFalse(other.call('state')['authenticated'])
         self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 0)
 
-    def test_email_recovery_revokes_old_devices_and_signs_in_new_parent_once(self):
+    def test_email_recovery_preserves_old_devices_and_signs_in_new_parent_once(self):
         client, _, email = self.password_parent()
         other = FamilyClient(self.server)
         other.call('login', {'email': email, 'password': OLD_PASSWORD})
@@ -274,9 +274,9 @@ class GooglePasswordOnboardingTests(unittest.TestCase):
         state = recovery.call('password/reset/confirm', payload)
         self.assertTrue(state['authenticated'])
         self.assertEqual(state['scope'], 'parent_full')
-        self.assertFalse(client.call('state')['authenticated'])
-        self.assertFalse(other.call('state')['authenticated'])
-        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 1)
+        self.assertTrue(client.call('state')['authenticated'])
+        self.assertTrue(other.call('state')['authenticated'])
+        self.assertEqual(self.count('SELECT count(*) FROM family_devices WHERE revoked_at IS NULL'), 3)
         self.assert_denied(lambda: recovery.call('password/reset/confirm', payload), status=400)
         self.assertTrue(FamilyClient(self.server).call('login', {'email': email, 'password': NEW_PASSWORD})['authenticated'])
 

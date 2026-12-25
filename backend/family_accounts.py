@@ -267,22 +267,29 @@ def _save_password(handler, db, row, body):
     if not isinstance(password, str) or password != body.get('confirmPassword'):
         raise api.APIError('Hai lần nhập mật khẩu chưa khớp.')
     credential = api.password_hash(password)
-    db.execute('UPDATE family_accounts SET password_hash=?,auth_revision=auth_revision+1 WHERE id=?',
-               (credential, row['family_id']))
-    db.execute('UPDATE family_devices SET auth_revision=(SELECT auth_revision FROM family_accounts WHERE id=?) WHERE id=?',
-               (row['family_id'], row['id']))
-    db.execute('UPDATE family_devices SET revoked_at=? WHERE family_id=? AND id<>? AND revoked_at IS NULL',
-               (api.stamp(), row['family_id'], row['id']))
-    db.execute('UPDATE family_password_resets SET redeemed_at=? WHERE family_id=? AND redeemed_at IS NULL',
-               (api.stamp(), row['family_id']))
-    db.execute("UPDATE mail_outbox SET state='cancelled',error='password_changed' "
-               "WHERE family_id=? AND kind='reset' AND state='queued'", (row['family_id'],))
+    _replace_password(db, row['family_id'], credential)
     current = _row(handler, db)
-    # Password changes keep this device's existing capabilities and expiry, while
-    # replacing its bearer cookie, CSRF token and profile context atomically.
+    # Rotate only this browser. Other devices keep their scope, context and expiry.
     return _state(db, _rotate(handler, db, current, current['scope'],
                              current['selected_student_id'], preserve_elevation=True,
                              active_profile=current['active_profile']))
+
+
+def _replace_password(db, family_id, credential):
+    """Replace a credential without signing out independently authorized devices."""
+    revision = db.execute('SELECT auth_revision FROM family_accounts WHERE id=?',
+                          (family_id,)).fetchone()['auth_revision']
+    db.execute('UPDATE family_accounts SET password_hash=?,auth_revision=auth_revision+1 WHERE id=?',
+               (credential, family_id))
+    # Carry forward only devices valid at the previous revision. Never resurrect
+    # a revoked/stale device, extend its expiry, or grant it parent capabilities.
+    db.execute('UPDATE family_devices SET auth_revision=? WHERE family_id=? '
+               'AND auth_revision=? AND revoked_at IS NULL',
+               (revision + 1, family_id, revision))
+    db.execute('UPDATE family_password_resets SET redeemed_at=? WHERE family_id=? AND redeemed_at IS NULL',
+               (api.stamp(), family_id))
+    db.execute("UPDATE mail_outbox SET state='cancelled',error='password_changed' "
+               "WHERE family_id=? AND kind='reset' AND state='queued'", (family_id,))
 
 
 def _new_device(handler, db, family, remember=True, name=None, existing=None):
