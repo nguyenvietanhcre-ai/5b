@@ -7,7 +7,8 @@ from test_runtime import LocalWorker,HTTPClient,fixture_database,transfer_payloa
 
 def run(port):
     root=Path(__file__).resolve().parents[1]
-    temporary=root/'tmp_test';temporary.mkdir(exist_ok=True)
+    temporary=Path(os.environ.get('FIVEBMATH_TEST_WORK_ROOT',root/'work'/'tmp_test'))
+    temporary.mkdir(parents=True,exist_ok=True)
     directory=Path(tempfile.mkdtemp(prefix='public-cache-',dir=temporary))
     worker=None
     try:
