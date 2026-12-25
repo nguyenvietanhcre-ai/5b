@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  .replace('new Set([]); // BUILD_PUBLIC_PAGE_PATHS',"new Set(['/','/bai-hoc-toan-lop-5/','/dang-ky-kiem-tra-dau-vao/','/robots.txt','/sitemap.xml']); // BUILD_PUBLIC_PAGE_PATHS")
  .replace("const publicCacheBuild = ''; // BUILD_PUBLIC_CACHE_VERSION","const publicCacheBuild = 'qa-build'; // BUILD_PUBLIC_CACHE_VERSION");
  const worker=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).default;
- const entries=new Map(), stored=[];let epoch='a'.repeat(40),hidden=false,version=1,reads=0,controls=0,assets=0,mode='ok';
+ const entries=new Map(), stored=[],encodings=[];let epoch='a'.repeat(40),hidden=false,version=1,reads=0,controls=0,assets=0,mode='ok';
  globalThis.caches={default:{async match(key){return entries.get(key.url)?.clone();},async put(key,response){stored.push(key.url);entries.set(key.url,response.clone());}}};
  const maintenance=()=>new Response('maintenance',{status:503,headers:{'X-5BMath-Maintenance':'1','Cache-Control':'no-store'}});
  const env={BACKEND:{fetch:async request=>{
@@ -17,6 +17,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
   if(u.pathname==='/api/staff/public-cache/invalidate'){epoch='b'.repeat(40);return Response.json({invalidated:true});}
   reads++;
   if(u.pathname!=='/api/website/legal')return Response.json({private:'unique-owner'},{status:401,headers:{'Cache-Control':'no-store'}});
+  encodings.push(request.headers.get('Accept-Encoding'));
   if(mode==='status')return Response.json({error:'unavailable'},{status:503,headers:{'Cache-Control':'no-store'}});
   const headers={'Cache-Control':'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400','X-5BMath-Public-Cache':'1'};
   if(request.headers.has('Cookie')||request.headers.has('Authorization')){delete headers['X-5BMath-Public-Cache'];headers['Cache-Control']='no-store';}
@@ -26,13 +27,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  }},ASSETS:{fetch:async request=>{assets++;return new Response('<h1>Public '+new URL(request.url).pathname+'</h1>',{headers:{'Content-Type':'text/html'}});}}};
  const pending=[],ctx={waitUntil(work){pending.push(work);}};
  const get=(path='/api/website/legal',init={})=>worker.fetch(new Request('https://5bmath.vn'+path,init),env,ctx);
- let response=await get();assert.equal(response.headers.get('CF-Cache-Status'),'MISS');assert.equal((await response.json()).version,1);
+ let response=await get('/api/website/legal',{headers:{'Accept-Encoding':'gzip, br'}});assert.equal(response.status,200);assert.equal(response.headers.get('CF-Cache-Status'),'MISS');assert.equal((await response.json()).version,1);assert.equal(encodings[0],'identity');
  const baseline=reads;
  for(let i=0;i<100;i++){response=await get();assert.equal(response.headers.get('CF-Cache-Status'),'HIT');assert.equal(response.headers.get('Age'),'0');}
  assert.equal(reads,baseline);assert.equal(controls,101);
  assert.match(response.headers.get('Cache-Control'),/s-maxage=3600, stale-while-revalidate=86400/);
  for(const headers of [{Cookie:'family=secret'},{Authorization:'Bearer private'},{'X-Family-Context':'child'},{Range:'bytes=0-2'}]){
-  const old=controls;response=await get('/api/website/legal',{headers});assert.equal(response.headers.get('CF-Cache-Status'),null);assert.equal(controls,old);
+  const old=controls;response=await get('/api/website/legal',{headers});assert.equal(response.status,200);assert.equal(response.headers.get('CF-Cache-Status'),null);assert.equal(controls,old);
  }
  for(const path of ['/api/v1/page-bootstrap?view=plans','/api/family/state','/api/v1/member-entitlements','/api/v1/school-exams?view=options','/api/v1/practice-ai/jobs/one','/api/website/legal?unknown=one']){
   const old=controls;response=await get(path);assert.equal(response.headers.get('CF-Cache-Status'),null);assert.equal(controls,old);

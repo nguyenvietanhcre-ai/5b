@@ -58,7 +58,11 @@ async function publicCachedResponse(request,env,ctx) {
         const id=key.url;
         if(!publicFills.has(id)){
             const work=(async()=>{
-                const source=new Request(request.url,{method:'GET',headers:request.headers});
+                // Store one identity representation; compression is negotiated
+                // again at delivery, never inherited from the first visitor.
+                const sourceHeaders=new Headers(request.headers);
+                sourceHeaders.set('Accept-Encoding','identity');
+                const source=new Request(request.url,{method:'GET',headers:sourceHeaders});
                 const response=await (api?env.BACKEND:env.ASSETS).fetch(source);
                 const type=response.headers.get('Content-Type')||'';
                 const allowed=response.status===200&&!response.headers.has('Set-Cookie')&&
