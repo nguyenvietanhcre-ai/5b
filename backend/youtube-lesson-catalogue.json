@@ -1,0 +1,4634 @@
+{
+  "schemaVersion": 1,
+  "verifiedDate": "2026-12-27",
+  "playlists": [
+    {
+      "grade": 1,
+      "track": "SGK",
+      "id": "PLK5qfIkGGIm0",
+      "title": "Chương Trình SGK Toán Lớp 1",
+      "observedCount": 42
+    },
+    {
+      "grade": 1,
+      "track": "CDNC",
+      "id": "PLTn8yPjut5_U",
+      "title": "Toán lớp 1 - Chuyên đề nâng cao - 5BMath",
+      "observedCount": 20
+    },
+    {
+      "grade": 2,
+      "track": "SGK",
+      "id": "PLF3XLX6kjokI",
+      "title": "Toán lớp 2 - Bài giảng SGK - 5BMath",
+      "observedCount": 75
+    },
+    {
+      "grade": 2,
+      "track": "CDNC",
+      "id": "PLJKVn_r6_GB0",
+      "title": "Toán lớp 2 - Chuyên đề nâng cao - 5BMath",
+      "observedCount": 23
+    },
+    {
+      "grade": 5,
+      "track": "SGK",
+      "id": "PLOdzXHSiTkt8",
+      "title": "Toán lớp 5 - Bài giảng SGK - 5BMath",
+      "observedCount": 75
+    },
+    {
+      "grade": 5,
+      "track": "CDNC",
+      "id": "PLOPqWQDxwqXE",
+      "title": "Toán lớp 5 - Chuyên đề nâng cao - 5BMath",
+      "observedCount": 57
+    },
+    {
+      "grade": 3,
+      "track": "SGK",
+      "id": "PLM5YMSO6Icx0",
+      "title": "Toán lớp 3 - Bài giảng SGK - 5BMath",
+      "observedCount": 81
+    },
+    {
+      "grade": 3,
+      "track": "CDNC",
+      "id": "PLUijg9pquATA",
+      "title": "Toán lớp 3 - Chuyên đề nâng cao - 5BMath",
+      "observedCount": 24
+    },
+    {
+      "grade": 4,
+      "track": "SGK",
+      "id": "PLGDrAPe89v1I",
+      "title": "Toán lớp 4 - Bài giảng SGK - 5BMath",
+      "observedCount": 73
+    },
+    {
+      "grade": 4,
+      "track": "CDNC",
+      "id": "PLFGz8xhaLQ4o",
+      "title": "Toán lớp 4 - Chuyên đề nâng cao - 5BMath",
+      "observedCount": 25
+    }
+  ],
+  "videos": [
+    {
+      "id": "g1-sgk-b00",
+      "grade": 1,
+      "track": "SGK",
+      "number": 0,
+      "title": "Tiết học đầu tiên",
+      "videoId": "PRDujnuj2h8"
+    },
+    {
+      "id": "g1-sgk-b01",
+      "grade": 1,
+      "track": "SGK",
+      "number": 1,
+      "title": "Bài 1. Các số 0, 1, 2, 3, 4, 5",
+      "videoId": "yV3MeBdNSic"
+    },
+    {
+      "id": "g1-sgk-b02",
+      "grade": 1,
+      "track": "SGK",
+      "number": 2,
+      "title": "Bài 2. Các số 6, 7, 8, 9, 10",
+      "videoId": "Zu55J8uHlWg"
+    },
+    {
+      "id": "g1-sgk-b03",
+      "grade": 1,
+      "track": "SGK",
+      "number": 3,
+      "title": "Bài 3. Nhiều hơn, ít hơn, bằng nhau",
+      "videoId": "-z81Hd7dO5U"
+    },
+    {
+      "id": "g1-sgk-b04",
+      "grade": 1,
+      "track": "SGK",
+      "number": 4,
+      "title": "Bài 4. So sánh số",
+      "videoId": "KfSFeSHXCXk"
+    },
+    {
+      "id": "g1-sgk-b05",
+      "grade": 1,
+      "track": "SGK",
+      "number": 5,
+      "title": "Bài 5. Mấy và mấy",
+      "videoId": "JIaOqFMuRY8"
+    },
+    {
+      "id": "g1-sgk-b06",
+      "grade": 1,
+      "track": "SGK",
+      "number": 6,
+      "title": "Bài 6. Luyện tập chung",
+      "videoId": "EyYZY8-kIbQ"
+    },
+    {
+      "id": "g1-sgk-b07",
+      "grade": 1,
+      "track": "SGK",
+      "number": 7,
+      "title": "Bài 7. Hình vuông, hình tròn, hình tam giác, hình chữ nhật",
+      "videoId": "wUVl_jvKBSg"
+    },
+    {
+      "id": "g1-sgk-b08",
+      "grade": 1,
+      "track": "SGK",
+      "number": 8,
+      "title": "Bài 8. Thực hành lắp ghép, xếp hình",
+      "videoId": "r1ZpLjDa-8Y"
+    },
+    {
+      "id": "g1-sgk-b09",
+      "grade": 1,
+      "track": "SGK",
+      "number": 9,
+      "title": "Bài 9. Luyện tập chung",
+      "videoId": "1du3aUSnCqo"
+    },
+    {
+      "id": "g1-sgk-b10",
+      "grade": 1,
+      "track": "SGK",
+      "number": 10,
+      "title": "Bài 10. Phép cộng trong phạm vi 10",
+      "videoId": "g4a2zdlOcfM"
+    },
+    {
+      "id": "g1-sgk-b11",
+      "grade": 1,
+      "track": "SGK",
+      "number": 11,
+      "title": "Bài 11. Phép trừ trong phạm vi 10",
+      "videoId": "nEY1KwnScN4"
+    },
+    {
+      "id": "g1-sgk-b12",
+      "grade": 1,
+      "track": "SGK",
+      "number": 12,
+      "title": "Bài 12. Bảng cộng, bảng trừ trong phạm vi 10",
+      "videoId": "Iqvw3NlvxqM"
+    },
+    {
+      "id": "g1-sgk-b13",
+      "grade": 1,
+      "track": "SGK",
+      "number": 13,
+      "title": "Bài 13. Luyện tập chung",
+      "videoId": "ziN4875f-SE"
+    },
+    {
+      "id": "g1-sgk-b14",
+      "grade": 1,
+      "track": "SGK",
+      "number": 14,
+      "title": "Bài 14. Khối lập phương, khối hộp chữ nhật",
+      "videoId": "K_ib2otsjsU"
+    },
+    {
+      "id": "g1-sgk-b15",
+      "grade": 1,
+      "track": "SGK",
+      "number": 15,
+      "title": "Bài 15. Vị trí, định hướng trong không gian",
+      "videoId": "aI2b0bG2iHQ"
+    },
+    {
+      "id": "g1-sgk-b16",
+      "grade": 1,
+      "track": "SGK",
+      "number": 16,
+      "title": "Bài 16. Luyện tập chung",
+      "videoId": "oyJCAkHg5rk"
+    },
+    {
+      "id": "g1-sgk-b17",
+      "grade": 1,
+      "track": "SGK",
+      "number": 17,
+      "title": "Bài 17. Ôn tập các số trong phạm vi 10",
+      "videoId": "97clKVZ8s5c"
+    },
+    {
+      "id": "g1-sgk-b18",
+      "grade": 1,
+      "track": "SGK",
+      "number": 18,
+      "title": "Bài 18. Ôn tập phép cộng, phép trừ trong phạm vi 10",
+      "videoId": "Vhe7a4RTINo"
+    },
+    {
+      "id": "g1-sgk-b19",
+      "grade": 1,
+      "track": "SGK",
+      "number": 19,
+      "title": "Bài 19. Ôn tập hình học",
+      "videoId": "P4r0emjLTqo"
+    },
+    {
+      "id": "g1-sgk-b20",
+      "grade": 1,
+      "track": "SGK",
+      "number": 20,
+      "title": "Bài 20. Ôn tập chung",
+      "videoId": "2k4ILswB2j4"
+    },
+    {
+      "id": "g1-sgk-b21",
+      "grade": 1,
+      "track": "SGK",
+      "number": 21,
+      "title": "Bài 21. Số có hai chữ số",
+      "videoId": "lNfaAZ-xYvw"
+    },
+    {
+      "id": "g1-sgk-b22",
+      "grade": 1,
+      "track": "SGK",
+      "number": 22,
+      "title": "Bài 22. So sánh số có hai chữ số",
+      "videoId": "Hqul2ZaQpm0"
+    },
+    {
+      "id": "g1-sgk-b23",
+      "grade": 1,
+      "track": "SGK",
+      "number": 23,
+      "title": "Bài 23. Bảng các số từ 1 đến 100",
+      "videoId": "jW1cezjLhro"
+    },
+    {
+      "id": "g1-sgk-b24",
+      "grade": 1,
+      "track": "SGK",
+      "number": 24,
+      "title": "Bài 24. Luyện tập chung",
+      "videoId": "qU0bXtgLJ2A"
+    },
+    {
+      "id": "g1-sgk-b25",
+      "grade": 1,
+      "track": "SGK",
+      "number": 25,
+      "title": "Bài 25. Dài hơn, ngắn hơn",
+      "videoId": "bA-kNPfJyno"
+    },
+    {
+      "id": "g1-sgk-b26",
+      "grade": 1,
+      "track": "SGK",
+      "number": 26,
+      "title": "Bài 26. Đơn vị đo độ dài",
+      "videoId": "4ADGjxRMRFg"
+    },
+    {
+      "id": "g1-sgk-b27",
+      "grade": 1,
+      "track": "SGK",
+      "number": 27,
+      "title": "Bài 27. Thực hành ước lượng và đo độ dài",
+      "videoId": "19BiCZZ0_oE"
+    },
+    {
+      "id": "g1-sgk-b28",
+      "grade": 1,
+      "track": "SGK",
+      "number": 28,
+      "title": "Bài 28. Luyện tập chung",
+      "videoId": "CQ1r0uE23-Y"
+    },
+    {
+      "id": "g1-sgk-b29",
+      "grade": 1,
+      "track": "SGK",
+      "number": 29,
+      "title": "Bài 29. Phép cộng số có hai chữ số với số có một chữ số",
+      "videoId": "Th0FqqjKl7g"
+    },
+    {
+      "id": "g1-sgk-b30",
+      "grade": 1,
+      "track": "SGK",
+      "number": 30,
+      "title": "Bài 30. Phép cộng số có hai chữ số với số có hai chữ số",
+      "videoId": "dlri1bC1db0"
+    },
+    {
+      "id": "g1-sgk-b31",
+      "grade": 1,
+      "track": "SGK",
+      "number": 31,
+      "title": "Bài 31. Phép trừ số có hai chữ số cho số có một chữ số",
+      "videoId": "A5EHkw_THZ4"
+    },
+    {
+      "id": "g1-sgk-b32",
+      "grade": 1,
+      "track": "SGK",
+      "number": 32,
+      "title": "Bài 32. Phép trừ số có hai chữ số cho số có hai chữ số",
+      "videoId": "2r2YaKYgNZA"
+    },
+    {
+      "id": "g1-sgk-b33",
+      "grade": 1,
+      "track": "SGK",
+      "number": 33,
+      "title": "Bài 33. Luyện tập chung",
+      "videoId": "iIJ_lFf0j3M"
+    },
+    {
+      "id": "g1-sgk-b34",
+      "grade": 1,
+      "track": "SGK",
+      "number": 34,
+      "title": "Bài 34. Xem giờ đúng trên đồng hồ",
+      "videoId": "1r7En88wGBs"
+    },
+    {
+      "id": "g1-sgk-b35",
+      "grade": 1,
+      "track": "SGK",
+      "number": 35,
+      "title": "Bài 35. Các ngày trong tuần",
+      "videoId": "eNGQszNWtYg"
+    },
+    {
+      "id": "g1-sgk-b36",
+      "grade": 1,
+      "track": "SGK",
+      "number": 36,
+      "title": "Bài 36. Thực hành xem lịch và giờ",
+      "videoId": "uG1QJiuSysE"
+    },
+    {
+      "id": "g1-sgk-b37",
+      "grade": 1,
+      "track": "SGK",
+      "number": 37,
+      "title": "Bài 37. Luyện tập chung",
+      "videoId": "IXrXwMTegwY"
+    },
+    {
+      "id": "g1-sgk-b38",
+      "grade": 1,
+      "track": "SGK",
+      "number": 38,
+      "title": "Bài 38. Ôn tập các số và phép tính trong phạm vi 10",
+      "videoId": "ZVVBWBAJzSY"
+    },
+    {
+      "id": "g1-sgk-b39",
+      "grade": 1,
+      "track": "SGK",
+      "number": 39,
+      "title": "Bài 39. Ôn tập các số và phép tính trong phạm vi 100",
+      "videoId": "LwnKskbjGlY"
+    },
+    {
+      "id": "g1-sgk-b40",
+      "grade": 1,
+      "track": "SGK",
+      "number": 40,
+      "title": "Bài 40. Ôn tập hình học và đo lường",
+      "videoId": "yfB5RUCHnO0"
+    },
+    {
+      "id": "g1-sgk-b41",
+      "grade": 1,
+      "track": "SGK",
+      "number": 41,
+      "title": "Bài 41. Ôn tập chung",
+      "videoId": "Sps6w4uv5p4"
+    },
+    {
+      "id": "g1-l1-cd01-d01",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 1,
+      "title": "Đếm, đọc, viết và cấu tạo chục – đơn vị",
+      "videoId": "qvE9phPyMfU",
+      "dictionaryTypeCode": "L1_CD01_D01",
+      "sha256": "e440b7f2ae1cc1c82d642400598138cff10bae9318c64610d9d7a2c066bd2852",
+      "durationSeconds": 312.23,
+      "scriptSha256": "b4e3565581cb827f8bce32de81d79aad000a83d870b7eeb8bd6fc0293970a2f3"
+    },
+    {
+      "id": "g1-l1-cd01-d02",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 2,
+      "title": "So sánh và sắp xếp dãy số",
+      "videoId": "QaUiCgRNUBw",
+      "dictionaryTypeCode": "L1_CD01_D02",
+      "sha256": "7a9c17f6b4ee3d98fedebce09754d3c96fe285bb32cffaa1bfe85b8aec06930a",
+      "durationSeconds": 304.83,
+      "scriptSha256": "226bea01ae4c9c9d5fd1d2e09fa898363da68b347906b2b128b595d889a6ba09"
+    },
+    {
+      "id": "g1-l1-cd01-d03",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 3,
+      "title": "Số liền trước, số liền sau & Tia số",
+      "videoId": "MhBU_KdnTQA",
+      "dictionaryTypeCode": "L1_CD01_D03",
+      "sha256": "42c31aedc5407eebbbfb99b1074cfe088a3016d4ce7c366c99012ace123818d5",
+      "durationSeconds": 294.33,
+      "scriptSha256": "7b681e3a7cade2c8ac6d5f1f68a7eec8bf645c61c953b4aab199c99c48c84569"
+    },
+    {
+      "id": "g1-l1-cd02-d04",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 4,
+      "title": "Tính nhẩm nhanh & Nhóm số tròn chục",
+      "videoId": "-gzUAI8Os88",
+      "dictionaryTypeCode": "L1_CD02_D04",
+      "sha256": "287208f2c2ce984b7f15aafe930f7e1e100f736484ae2de3d716c5354b3d8fcd",
+      "durationSeconds": 290.67,
+      "scriptSha256": "c19a1300a6751d67c240bdf35b62aef2b5c7f00ac9456609f1ae3e793c449a17"
+    },
+    {
+      "id": "g1-l1-cd02-d05",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 5,
+      "title": "Điền số vào ô trống & Tháp số",
+      "videoId": "V-zUXIzo2mI",
+      "dictionaryTypeCode": "L1_CD02_D05",
+      "sha256": "98fb94feebdafde816d30995156ac5d917679923506cfad4c1b301ed0f284f50",
+      "durationSeconds": 276.2,
+      "scriptSha256": "be6bc67b0abc5d87fea24d0e71bd9743d9037a9e37e11d93b7242406401d0d66"
+    },
+    {
+      "id": "g1-l1-cd02-d06",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 6,
+      "title": "Bài toán cho – nhận & Đại lượng không đổi",
+      "videoId": "uevwTE7oR_U",
+      "dictionaryTypeCode": "L1_CD02_D06",
+      "sha256": "636b5dc1245c38807bcac9687be08373fef5e9c59a7e3b93583ae5314108e447",
+      "durationSeconds": 288.37,
+      "scriptSha256": "d595cb47346cd2824edae6ade2e9ce02ed357a49f2f633c3ef1b804e22bdc428"
+    },
+    {
+      "id": "g1-l1-cd03-d07",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 7,
+      "title": "Bài toán thêm – bớt liên tiếp 2 bước",
+      "videoId": "U4mx6WJaN4M",
+      "dictionaryTypeCode": "L1_CD03_D07",
+      "sha256": "ba5ce28e0a3400fda25481606b758e0b9ef4111f116270f7322754ac3d56ace1",
+      "durationSeconds": 259.47,
+      "scriptSha256": "1d9a1289bfcac856185efbcc7f92b1a6650aee742ba182b4f3f4e34280bd3283"
+    },
+    {
+      "id": "g1-l1-cd03-d08",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 8,
+      "title": "So sánh nhiều hơn, ít hơn giữa 2–3 đối tượng",
+      "videoId": "kKVyJpDkAHQ",
+      "dictionaryTypeCode": "L1_CD03_D08",
+      "sha256": "5a540020fce336a536126c4fd06058ec69ad5dcbe9246e6c52833c726ef17c25",
+      "durationSeconds": 285.83,
+      "scriptSha256": "3f4aabfad988e37099325543db060a39244fcb127136d61746c61bd8292875fb"
+    },
+    {
+      "id": "g1-l1-cd03-d09",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 9,
+      "title": "Bài toán xếp hàng (Tìm số người)",
+      "videoId": "U6eGxTAQSGg",
+      "dictionaryTypeCode": "L1_CD03_D09",
+      "sha256": "3294caa6602b6e9b18f8071640be6b28aa382e2dceaf542aa8ab9d7af16aa1e4",
+      "durationSeconds": 273.37,
+      "scriptSha256": "241dd8d29feaa19711dfbcc47ef1a7b5ab8af02ed6ee59081056ba4189ad4255"
+    },
+    {
+      "id": "g1-l1-cd04-d10",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 10,
+      "title": "Dãy số cách đều 1, 2, 5, 10 đơn vị",
+      "videoId": "3ISODrrvhq8",
+      "dictionaryTypeCode": "L1_CD04_D10",
+      "sha256": "f2eb8979438d5c97563e08fc3005f5c3a52d5da7b45851b311d75afbf2c037b5",
+      "durationSeconds": 306.2,
+      "scriptSha256": "c3ef4f2216b45c834b5c3aeb23b38df8c015bd7439e0410e5f9cab05435b33cb"
+    },
+    {
+      "id": "g1-l1-cd04-d11",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 11,
+      "title": "Dãy hình lặp lại theo chu kỳ (AB, ABC, AAB)",
+      "videoId": "7xSff8dI3sA",
+      "dictionaryTypeCode": "L1_CD04_D11",
+      "sha256": "6283d475fcad10301d2394f160460db503b051eb56e6367a78ed25340dc90a92",
+      "durationSeconds": 355.83,
+      "scriptSha256": "151300df953999f8ba56acece5a754d2e9a59063beff2db06a00d3e4fb50a1aa"
+    },
+    {
+      "id": "g1-l1-cd05-d12",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 12,
+      "title": "Đếm hình tam giác, hình vuông, hình chữ nhật lồng nhau",
+      "videoId": "SvNDnVL5ewA",
+      "dictionaryTypeCode": "L1_CD05_D12",
+      "sha256": "300b98f98620c42ab333b697b3d1793f98ddfcadc0a5e9196049476427ee7dfb",
+      "durationSeconds": 365.27,
+      "scriptSha256": "7aefbe9bf3f200a4dc76034e5f68a0239936988aac8a5bed2d996d025bc56f84"
+    },
+    {
+      "id": "g1-l1-cd05-d13",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 13,
+      "title": "Nhận diện hình khối & Đếm khối lập phương xếp chồng",
+      "videoId": "-h-Hr6dzHL0",
+      "dictionaryTypeCode": "L1_CD05_D13",
+      "sha256": "81252808100a07e5536bba788edfc3a22d8d72f5d9f3cb97466d012e82681887",
+      "durationSeconds": 280.93,
+      "scriptSha256": "31084954ce5f70c6dccbe870fa08269643b0a39a29b3f1d5a51508ed0698b500"
+    },
+    {
+      "id": "g1-l1-cd05-d14",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 14,
+      "title": "Cắt ghép hình & Gấp giấy đối xứng",
+      "videoId": "GXqaoGKGAi8",
+      "dictionaryTypeCode": "L1_CD05_D14",
+      "sha256": "59345b59c7fa5f15ec8c307282ffe3832b5eb4070504b4788724fbc950fbe9b6",
+      "durationSeconds": 301.4,
+      "scriptSha256": "04bccb6ef885f38b33cc1cc2e00263151637895e789cf99f48077158d2df7bf6"
+    },
+    {
+      "id": "g1-l1-cd06-d15",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 15,
+      "title": "Đo độ dài đoạn thẳng & Đường gấp khúc",
+      "videoId": "CHgZ42brrsI",
+      "dictionaryTypeCode": "L1_CD06_D15",
+      "sha256": "8b6482b7170f09d059fa62bd4eddec06061f29162b8e036e6ce2d7068c89242a",
+      "durationSeconds": 284.37,
+      "scriptSha256": "b4f1f07b9a19c73b9712b758c2b9c7ee87a7b4ee92306c969b79d4e7665b2486"
+    },
+    {
+      "id": "g1-l1-cd06-d16",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 16,
+      "title": "Xem giờ đúng & Khoảng thời gian (giờ trước/giờ sau)",
+      "videoId": "5MjuTX_7j8w",
+      "dictionaryTypeCode": "L1_CD06_D16",
+      "sha256": "f2fab21c64de5bf5cab3374c1db705caa65d2d255412043c69fef63e5a78771a",
+      "durationSeconds": 387.2,
+      "scriptSha256": "e13c3beeb67fc1865b5260eb0e85c19ae6ce39ed7df461943c13ff8ff813ab34"
+    },
+    {
+      "id": "g1-l1-cd06-d17",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 17,
+      "title": "Lịch tuần & Thứ ngày trong tuần",
+      "videoId": "-XbxlNFa4QU",
+      "dictionaryTypeCode": "L1_CD06_D17",
+      "sha256": "e12820c1bb7e2ec6cbfc55183f3cc074a8cd7327c6f3cdd85d660bfd667ab2e9",
+      "durationSeconds": 277.9,
+      "scriptSha256": "efdc87f96257fe59b958cc14ebbff5c97ac0b173cf27efd26c5f5a190b1f9f90"
+    },
+    {
+      "id": "g1-l1-cd07-d18",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 18,
+      "title": "Bài toán cân thăng bằng (So sánh nặng – nhẹ)",
+      "videoId": "R_6o6sOd6fQ",
+      "dictionaryTypeCode": "L1_CD07_D18",
+      "sha256": "4bc0d02991fdd8f6c82baa620805fd7f2bf949b787b956af28c811d7773b78df",
+      "durationSeconds": 279.9,
+      "scriptSha256": "34e930f3001b639b6e5137fff2de375745849539e078b19a396e2ae3133672f6"
+    },
+    {
+      "id": "g1-l1-cd07-d19",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 19,
+      "title": "Suy luận loại trừ trực quan (Ai nuôi con gì / Mặc áo màu gì)",
+      "videoId": "5BEov4a8LI4",
+      "dictionaryTypeCode": "L1_CD07_D19",
+      "sha256": "6fecb160d372a16daf3cc408d5062f0359c28b146ee85ca7f4957ddc012a20d3",
+      "durationSeconds": 292.27,
+      "scriptSha256": "06362a087c45ed78b7bba751f1164a2260537aeb1eb3d59baf708467224304f9"
+    },
+    {
+      "id": "g1-l1-cd07-d20",
+      "grade": 1,
+      "track": "CDNC",
+      "number": 20,
+      "title": "Bài toán trồng cây & Khoảng cách (Cơ bản)",
+      "videoId": "HejjLvh1bTs",
+      "dictionaryTypeCode": "L1_CD07_D20",
+      "sha256": "8d9ef04051e78e16896291fbfd6bd458fa18a7b677cfe5417d5daba799047fb8",
+      "durationSeconds": 276.8,
+      "scriptSha256": "629a98350ed1e1b81e907abc5c72be45de615e669ad53666ae32bb9121fd5f61"
+    },
+    {
+      "id": "g2-sgk-b01",
+      "grade": 2,
+      "track": "SGK",
+      "number": 1,
+      "title": "Bài 1. Ôn tập các số đến 100",
+      "videoId": "WXsdNW1IF5U"
+    },
+    {
+      "id": "g2-sgk-b02",
+      "grade": 2,
+      "track": "SGK",
+      "number": 2,
+      "title": "Bài 2. Tia số. Số liền trước, số liền sau",
+      "videoId": "EphHG6cGWhk"
+    },
+    {
+      "id": "g2-sgk-b03",
+      "grade": 2,
+      "track": "SGK",
+      "number": 3,
+      "title": "Bài 3. Các thành phần của phép cộng, phép trừ",
+      "videoId": "1T2KIzOflu4"
+    },
+    {
+      "id": "g2-sgk-b04",
+      "grade": 2,
+      "track": "SGK",
+      "number": 4,
+      "title": "Bài 4. Hơn, kém nhau bao nhiêu",
+      "videoId": "48D3dEPLZ10"
+    },
+    {
+      "id": "g2-sgk-b05",
+      "grade": 2,
+      "track": "SGK",
+      "number": 5,
+      "title": "Bài 5. Ôn cộng, trừ không nhớ trong phạm vi 100",
+      "videoId": "Yv8r-OJifT8"
+    },
+    {
+      "id": "g2-sgk-b06",
+      "grade": 2,
+      "track": "SGK",
+      "number": 6,
+      "title": "Bài 6. Luyện tập chung",
+      "videoId": "mKdyfdbD2tU"
+    },
+    {
+      "id": "g2-sgk-b07",
+      "grade": 2,
+      "track": "SGK",
+      "number": 7,
+      "title": "Bài 7. Phép cộng (qua 10) trong phạm vi 20",
+      "videoId": "BnQUJYsEkq0"
+    },
+    {
+      "id": "g2-sgk-b08",
+      "grade": 2,
+      "track": "SGK",
+      "number": 8,
+      "title": "Bài 8. Bảng cộng (qua 10)",
+      "videoId": "k29oRzVRwJw"
+    },
+    {
+      "id": "g2-sgk-b09",
+      "grade": 2,
+      "track": "SGK",
+      "number": 9,
+      "title": "Bài 9. Bài toán về thêm, bớt một số đơn vị",
+      "videoId": "FL5eYVe-nYA"
+    },
+    {
+      "id": "g2-sgk-b10",
+      "grade": 2,
+      "track": "SGK",
+      "number": 10,
+      "title": "Bài 10. Luyện tập chung",
+      "videoId": "Cr7CA8jA5_c"
+    },
+    {
+      "id": "g2-sgk-b11",
+      "grade": 2,
+      "track": "SGK",
+      "number": 11,
+      "title": "Bài 11. Phép trừ (qua 10) trong phạm vi 20",
+      "videoId": "q4Lpwny7tC4"
+    },
+    {
+      "id": "g2-sgk-b12",
+      "grade": 2,
+      "track": "SGK",
+      "number": 12,
+      "title": "Bài 12. Bảng trừ (qua 10)",
+      "videoId": "DLl4HLOu7DA"
+    },
+    {
+      "id": "g2-sgk-b13",
+      "grade": 2,
+      "track": "SGK",
+      "number": 13,
+      "title": "Bài 13. Bài toán về nhiều hơn, ít hơn một số đơn vị",
+      "videoId": "fSeRxYV9k-c"
+    },
+    {
+      "id": "g2-sgk-b14",
+      "grade": 2,
+      "track": "SGK",
+      "number": 14,
+      "title": "Bài 14. Luyện tập chung",
+      "videoId": "jkiEuHFNOig"
+    },
+    {
+      "id": "g2-sgk-b15",
+      "grade": 2,
+      "track": "SGK",
+      "number": 15,
+      "title": "Bài 15. Ki-lô-gam",
+      "videoId": "Up_FT1S5CoQ"
+    },
+    {
+      "id": "g2-sgk-b16",
+      "grade": 2,
+      "track": "SGK",
+      "number": 16,
+      "title": "Bài 16. Lít",
+      "videoId": "FBgUMTNuplg"
+    },
+    {
+      "id": "g2-sgk-b17",
+      "grade": 2,
+      "track": "SGK",
+      "number": 17,
+      "title": "Bài 17. Thực hành và trải nghiệm với các đơn vị ki-lô-gam, lít",
+      "videoId": "_0O-jLjsFpY"
+    },
+    {
+      "id": "g2-sgk-b18",
+      "grade": 2,
+      "track": "SGK",
+      "number": 18,
+      "title": "Bài 18. Luyện tập chung",
+      "videoId": "8JawNME3FT0"
+    },
+    {
+      "id": "g2-sgk-b19",
+      "grade": 2,
+      "track": "SGK",
+      "number": 19,
+      "title": "Bài 19. Phép cộng (có nhớ) số có hai chữ số với số có một chữ số",
+      "videoId": "-q_zHJNyoQ4"
+    },
+    {
+      "id": "g2-sgk-b20",
+      "grade": 2,
+      "track": "SGK",
+      "number": 20,
+      "title": "Bài 20. Phép cộng (có nhớ) số có hai chữ số với số có hai chữ số",
+      "videoId": "kv3-dXtEyJQ"
+    },
+    {
+      "id": "g2-sgk-b21",
+      "grade": 2,
+      "track": "SGK",
+      "number": 21,
+      "title": "Bài 21. Luyện tập chung",
+      "videoId": "D9veE52JCfs"
+    },
+    {
+      "id": "g2-sgk-b22",
+      "grade": 2,
+      "track": "SGK",
+      "number": 22,
+      "title": "Bài 22. Phép trừ (có nhớ) số có hai chữ số cho số có một chữ số",
+      "videoId": "7iw6C8KcqKY"
+    },
+    {
+      "id": "g2-sgk-b23",
+      "grade": 2,
+      "track": "SGK",
+      "number": 23,
+      "title": "Bài 23. Phép trừ (có nhớ) số có hai chữ số cho số có hai chữ số",
+      "videoId": "3bRVFnmWjho"
+    },
+    {
+      "id": "g2-sgk-b24",
+      "grade": 2,
+      "track": "SGK",
+      "number": 24,
+      "title": "Bài 24. Luyện tập chung",
+      "videoId": "ixYxj3e18oI"
+    },
+    {
+      "id": "g2-sgk-b25",
+      "grade": 2,
+      "track": "SGK",
+      "number": 25,
+      "title": "Bài 25. Điểm, đoạn thẳng, đường thẳng, đường cong, ba điểm thẳng hàng",
+      "videoId": "sVcVTmR4QRY"
+    },
+    {
+      "id": "g2-sgk-b26",
+      "grade": 2,
+      "track": "SGK",
+      "number": 26,
+      "title": "Bài 26. Đường gấp khúc. Hình tứ giác",
+      "videoId": "MxnH0LbXjfQ"
+    },
+    {
+      "id": "g2-sgk-b27",
+      "grade": 2,
+      "track": "SGK",
+      "number": 27,
+      "title": "Bài 27. Thực hành gấp, cắt, ghép, xếp hình. Vẽ đoạn thẳng",
+      "videoId": "8oeA2eIXtCI"
+    },
+    {
+      "id": "g2-sgk-b28",
+      "grade": 2,
+      "track": "SGK",
+      "number": 28,
+      "title": "Bài 28. Luyện tập chung",
+      "videoId": "tHY0OobJJeo"
+    },
+    {
+      "id": "g2-sgk-b29",
+      "grade": 2,
+      "track": "SGK",
+      "number": 29,
+      "title": "Bài 29. Ngày – giờ, giờ – phút",
+      "videoId": "sIsIxpiMWg4"
+    },
+    {
+      "id": "g2-sgk-b30",
+      "grade": 2,
+      "track": "SGK",
+      "number": 30,
+      "title": "Bài 30. Ngày – tháng",
+      "videoId": "OT1uWeAotGs"
+    },
+    {
+      "id": "g2-sgk-b31",
+      "grade": 2,
+      "track": "SGK",
+      "number": 31,
+      "title": "Bài 31. Thực hành và trải nghiệm xem đồng hồ, xem lịch",
+      "videoId": "dx3Z4Q5pmvY"
+    },
+    {
+      "id": "g2-sgk-b32",
+      "grade": 2,
+      "track": "SGK",
+      "number": 32,
+      "title": "Bài 32. Luyện tập chung",
+      "videoId": "CBkFISvqkmg"
+    },
+    {
+      "id": "g2-sgk-b33",
+      "grade": 2,
+      "track": "SGK",
+      "number": 33,
+      "title": "Bài 33. Ôn tập phép cộng, phép trừ trong phạm vi 20, 100",
+      "videoId": "V4QKwyvxDtk"
+    },
+    {
+      "id": "g2-sgk-b34",
+      "grade": 2,
+      "track": "SGK",
+      "number": 34,
+      "title": "Bài 34. Ôn tập hình phẳng",
+      "videoId": "x_agkIS4jec"
+    },
+    {
+      "id": "g2-sgk-b35",
+      "grade": 2,
+      "track": "SGK",
+      "number": 35,
+      "title": "Bài 35. Ôn tập đo lường",
+      "videoId": "HXUPtxSge-o"
+    },
+    {
+      "id": "g2-sgk-b36",
+      "grade": 2,
+      "track": "SGK",
+      "number": 36,
+      "title": "Bài 36. Ôn tập chung",
+      "videoId": "gfzQg3A_BMU"
+    },
+    {
+      "id": "g2-sgk-b37",
+      "grade": 2,
+      "track": "SGK",
+      "number": 37,
+      "title": "Bài 37. Phép nhân",
+      "videoId": "Y7XpI7SVGv0"
+    },
+    {
+      "id": "g2-sgk-b38",
+      "grade": 2,
+      "track": "SGK",
+      "number": 38,
+      "title": "Bài 38. Thừa số, tích",
+      "videoId": "C27CfQbxdJ4"
+    },
+    {
+      "id": "g2-sgk-b39",
+      "grade": 2,
+      "track": "SGK",
+      "number": 39,
+      "title": "Bài 39. Bảng nhân 2",
+      "videoId": "jHJlJOcdLdw"
+    },
+    {
+      "id": "g2-sgk-b40",
+      "grade": 2,
+      "track": "SGK",
+      "number": 40,
+      "title": "Bài 40. Bảng nhân 5",
+      "videoId": "tdGjHw9-M78"
+    },
+    {
+      "id": "g2-sgk-b41",
+      "grade": 2,
+      "track": "SGK",
+      "number": 41,
+      "title": "Bài 41. Phép chia",
+      "videoId": "r0RA4mQt3Fw"
+    },
+    {
+      "id": "g2-sgk-b42",
+      "grade": 2,
+      "track": "SGK",
+      "number": 42,
+      "title": "Bài 42. Số bị chia, số chia, thương",
+      "videoId": "cSJGVRuTOn8"
+    },
+    {
+      "id": "g2-sgk-b43",
+      "grade": 2,
+      "track": "SGK",
+      "number": 43,
+      "title": "Bài 43. Bảng chia 2",
+      "videoId": "W6MmqUPXlZk"
+    },
+    {
+      "id": "g2-sgk-b44",
+      "grade": 2,
+      "track": "SGK",
+      "number": 44,
+      "title": "Bài 44. Bảng chia 5",
+      "videoId": "iBGQMRDC2F0"
+    },
+    {
+      "id": "g2-sgk-b45",
+      "grade": 2,
+      "track": "SGK",
+      "number": 45,
+      "title": "Bài 45. Luyện tập chung",
+      "videoId": "MIeGCGpQ8Jg"
+    },
+    {
+      "id": "g2-sgk-b46",
+      "grade": 2,
+      "track": "SGK",
+      "number": 46,
+      "title": "Bài 46. Khối trụ, khối cầu",
+      "videoId": "lIxLB1ss7xw"
+    },
+    {
+      "id": "g2-sgk-b47",
+      "grade": 2,
+      "track": "SGK",
+      "number": 47,
+      "title": "Bài 47. Luyện tập chung",
+      "videoId": "Gk8oB3uN-zM"
+    },
+    {
+      "id": "g2-sgk-b48",
+      "grade": 2,
+      "track": "SGK",
+      "number": 48,
+      "title": "Bài 48. Đơn vị, chục, trăm, nghìn",
+      "videoId": "XyvBRPVKK4Y"
+    },
+    {
+      "id": "g2-sgk-b49",
+      "grade": 2,
+      "track": "SGK",
+      "number": 49,
+      "title": "Bài 49. Các số tròn trăm, tròn chục",
+      "videoId": "ShwvZapDjVc"
+    },
+    {
+      "id": "g2-sgk-b50",
+      "grade": 2,
+      "track": "SGK",
+      "number": 50,
+      "title": "Bài 50. So sánh các số tròn trăm, tròn chục",
+      "videoId": "iTwltYdiOk4"
+    },
+    {
+      "id": "g2-sgk-b51",
+      "grade": 2,
+      "track": "SGK",
+      "number": 51,
+      "title": "Bài 51. Số có ba chữ số",
+      "videoId": "p3-dMYs0GLY"
+    },
+    {
+      "id": "g2-sgk-b52",
+      "grade": 2,
+      "track": "SGK",
+      "number": 52,
+      "title": "Bài 52. Viết số thành tổng các trăm, chục, đơn vị",
+      "videoId": "4IYTGfgqkXs"
+    },
+    {
+      "id": "g2-sgk-b53",
+      "grade": 2,
+      "track": "SGK",
+      "number": 53,
+      "title": "Bài 53. So sánh các số có ba chữ số",
+      "videoId": "eRs8_zuvUBA"
+    },
+    {
+      "id": "g2-sgk-b54",
+      "grade": 2,
+      "track": "SGK",
+      "number": 54,
+      "title": "Bài 54. Luyện tập chung",
+      "videoId": "ZP_HpSVDi8U"
+    },
+    {
+      "id": "g2-sgk-b55",
+      "grade": 2,
+      "track": "SGK",
+      "number": 55,
+      "title": "Bài 55. Đề-xi-mét. Mét. Ki-lô-mét",
+      "videoId": "FjH5k3_4H2w"
+    },
+    {
+      "id": "g2-sgk-b56",
+      "grade": 2,
+      "track": "SGK",
+      "number": 56,
+      "title": "Bài 56. Giới thiệu tiền Việt Nam",
+      "videoId": "WrfsR6tDxxY"
+    },
+    {
+      "id": "g2-sgk-b57",
+      "grade": 2,
+      "track": "SGK",
+      "number": 57,
+      "title": "Bài 57. Thực hành và trải nghiệm đo độ dài",
+      "videoId": "TsMqcOBVt0A"
+    },
+    {
+      "id": "g2-sgk-b58",
+      "grade": 2,
+      "track": "SGK",
+      "number": 58,
+      "title": "Bài 58. Luyện tập chung",
+      "videoId": "GL5862elS-k"
+    },
+    {
+      "id": "g2-sgk-b59",
+      "grade": 2,
+      "track": "SGK",
+      "number": 59,
+      "title": "Bài 59. Phép cộng (không nhớ) trong phạm vi 1 000",
+      "videoId": "Hu7QmpRMTJ0"
+    },
+    {
+      "id": "g2-sgk-b60",
+      "grade": 2,
+      "track": "SGK",
+      "number": 60,
+      "title": "Bài 60. Phép cộng (có nhớ) trong phạm vi 1 000",
+      "videoId": "N8Fuek0ggIk"
+    },
+    {
+      "id": "g2-sgk-b61",
+      "grade": 2,
+      "track": "SGK",
+      "number": 61,
+      "title": "Bài 61. Phép trừ (không nhớ) trong phạm vi 1 000",
+      "videoId": "ao1WBOJW_6M"
+    },
+    {
+      "id": "g2-sgk-b62",
+      "grade": 2,
+      "track": "SGK",
+      "number": 62,
+      "title": "Bài 62. Phép trừ (có nhớ) trong phạm vi 1 000",
+      "videoId": "W1ONpy5uivo"
+    },
+    {
+      "id": "g2-sgk-b63",
+      "grade": 2,
+      "track": "SGK",
+      "number": 63,
+      "title": "Bài 63. Luyện tập chung",
+      "videoId": "s2u1yr8AdEk"
+    },
+    {
+      "id": "g2-sgk-b64",
+      "grade": 2,
+      "track": "SGK",
+      "number": 64,
+      "title": "Bài 64. Thu thập, phân loại, kiểm đếm số liệu",
+      "videoId": "j_flgrWg3ps"
+    },
+    {
+      "id": "g2-sgk-b65",
+      "grade": 2,
+      "track": "SGK",
+      "number": 65,
+      "title": "Bài 65. Biểu đồ tranh",
+      "videoId": "UI9LDvadkww"
+    },
+    {
+      "id": "g2-sgk-b66",
+      "grade": 2,
+      "track": "SGK",
+      "number": 66,
+      "title": "Bài 66. Chắc chắn, có thể, không thể",
+      "videoId": "j-rkwgaZCug"
+    },
+    {
+      "id": "g2-sgk-b67",
+      "grade": 2,
+      "track": "SGK",
+      "number": 67,
+      "title": "Bài 67. Thực hành và trải nghiệm thu thập, phân loại, kiểm đếm số liệu",
+      "videoId": "0r2RXcJfnqE"
+    },
+    {
+      "id": "g2-sgk-b68",
+      "grade": 2,
+      "track": "SGK",
+      "number": 68,
+      "title": "Bài 68. Ôn tập các số trong phạm vi 1 000",
+      "videoId": "BhumjtIVdwk"
+    },
+    {
+      "id": "g2-sgk-b69",
+      "grade": 2,
+      "track": "SGK",
+      "number": 69,
+      "title": "Bài 69. Ôn tập phép cộng, phép trừ trong phạm vi 100",
+      "videoId": "Vv2OWklH5S8"
+    },
+    {
+      "id": "g2-sgk-b70",
+      "grade": 2,
+      "track": "SGK",
+      "number": 70,
+      "title": "Bài 70. Ôn tập phép cộng, phép trừ trong phạm vi 1 000",
+      "videoId": "xX1yRRvWIPw"
+    },
+    {
+      "id": "g2-sgk-b71",
+      "grade": 2,
+      "track": "SGK",
+      "number": 71,
+      "title": "Bài 71. Ôn tập phép nhân, phép chia",
+      "videoId": "188MephVPsA"
+    },
+    {
+      "id": "g2-sgk-b72",
+      "grade": 2,
+      "track": "SGK",
+      "number": 72,
+      "title": "Bài 72. Ôn tập hình học",
+      "videoId": "vBNBuIc28kM"
+    },
+    {
+      "id": "g2-sgk-b73",
+      "grade": 2,
+      "track": "SGK",
+      "number": 73,
+      "title": "Bài 73. Ôn tập đo lường",
+      "videoId": "HAWrozWzG3U"
+    },
+    {
+      "id": "g2-sgk-b74",
+      "grade": 2,
+      "track": "SGK",
+      "number": 74,
+      "title": "Bài 74. Ôn tập kiểm đếm số liệu và lựa chọn khả năng",
+      "videoId": "KVSjnxhwoqQ"
+    },
+    {
+      "id": "g2-sgk-b75",
+      "grade": 2,
+      "track": "SGK",
+      "number": 75,
+      "title": "Bài 75. Ôn tập chung",
+      "videoId": "S8UOhR-NYNM"
+    },
+    {
+      "id": "g2-l2-cd01-d01",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 1,
+      "title": "Cấu tạo số có 3 chữ số (Trăm – Chục – Đơn vị)",
+      "videoId": "c6ShA0YOhSQ",
+      "dictionaryTypeCode": "L2_CD01_D01",
+      "sha256": "a3f2b75d0814bd148e45c77a28ccbc271c61c02cec31478b52eea00a09f18b9d",
+      "durationSeconds": 360.57,
+      "scriptSha256": "4c7b91fc27ced3db679c58e83e7fabf1ca2e8ee756733fb6db3fdba134315ad8"
+    },
+    {
+      "id": "g2-l2-cd01-d02",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 2,
+      "title": "Lập số từ các thẻ chữ số & Tìm số lớn nhất/bé nhất",
+      "videoId": "G_rLWDiwTAY",
+      "dictionaryTypeCode": "L2_CD01_D02",
+      "sha256": "86aa4cf240b725d892ef89e742bb35ba446908ef237c9dba7145efe864ab9a0f",
+      "durationSeconds": 361.6,
+      "scriptSha256": "69416e4f26da098263c799cb75df90d98883995da6f950de583fc6c8ada31855"
+    },
+    {
+      "id": "g2-l2-cd01-d03",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 3,
+      "title": "Bài toán đếm chữ số & Số trang sách cơ bản",
+      "videoId": "h4ZmWKhkv10",
+      "dictionaryTypeCode": "L2_CD01_D03",
+      "sha256": "0fffe26a01140047dc3d2ca58bea3a59ef88d5718c6a4ae40a71f06985a34b6b",
+      "durationSeconds": 341.77,
+      "scriptSha256": "81009193e70bab450ff21c49f2906d09084cd2ff9506ed4d99ddd19c2c0f0ddd"
+    },
+    {
+      "id": "g2-l2-cd02-d04",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 4,
+      "title": "Tính nhanh bằng cách nhóm số tròn chục, tròn trăm",
+      "videoId": "SshmUJYd8b8",
+      "dictionaryTypeCode": "L2_CD02_D04",
+      "sha256": "94d075255ee82f7f09a32ccb3d20747d395c631fa7dc3a50662cec53aef87c2e",
+      "durationSeconds": 362.0,
+      "scriptSha256": "c66c4e24ab0fa9a673cc15ee3b38eb1bb91e3103b7ba8fab66c4f6a5257d07d4"
+    },
+    {
+      "id": "g2-l2-cd02-d05",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 5,
+      "title": "Tìm thành phần chưa biết & Thay đổi số hạng/số bị trừ",
+      "videoId": "SsqVGTSTLOk",
+      "dictionaryTypeCode": "L2_CD02_D05",
+      "sha256": "23f532ef39e0056f1be8f0b5cc4990ef5297ecdc3fd56ffff1fe122cdd2c7082",
+      "durationSeconds": 454.8,
+      "scriptSha256": "3dc03b47111f0ccb00a9b7447273d78d564e110ef12514c7ee933ff9310c2d1e"
+    },
+    {
+      "id": "g2-l2-cd02-d06",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 6,
+      "title": "Điền chữ số vào phép tính cộng trừ có nhớ (Cryptarithm)",
+      "videoId": "WQ_YmKwxUk4",
+      "dictionaryTypeCode": "L2_CD02_D06",
+      "sha256": "2613e7f1303852b04edefc19f88457fddb02e69193d1171a63ef84680a14a9d2",
+      "durationSeconds": 354.6,
+      "scriptSha256": "28dc79e1bd102abe20186af5cf636b483d8934467738bdf35ad687f77c00e78f"
+    },
+    {
+      "id": "g2-l2-cd03-d07",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 7,
+      "title": "Ý nghĩa phép nhân & Chuyển tổng các số hạng bằng nhau",
+      "videoId": "C8JIBl_VKLk",
+      "dictionaryTypeCode": "L2_CD03_D07",
+      "sha256": "41b448cb484e7db7e3d50c01a77a966f0186d82200ee2c7e9991b1dd388e1a1d",
+      "durationSeconds": 336.43,
+      "scriptSha256": "a035c14c8994005c6cdb49838735c99a3c162ecf99a3ff47c171b6dd350fbecf"
+    },
+    {
+      "id": "g2-l2-cd03-d08",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 8,
+      "title": "Phép chia hết, chia đôi (1/2) & Bài toán rút về đơn vị cơ bản",
+      "videoId": "oBc-dYV5hi4",
+      "dictionaryTypeCode": "L2_CD03_D08",
+      "sha256": "dac6be60c88cf1ad50cb0f6e7ddce45d593da4170e830926333c656e9981912c",
+      "durationSeconds": 332.87,
+      "scriptSha256": "7adabe7c1b9438e7e36f54937998e172db000921c09c781aaf00dd1afc9656d7"
+    },
+    {
+      "id": "g2-l2-cd04-d09",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 9,
+      "title": "Bài toán Nhiều hơn – Ít hơn ẩn đại lượng trung gian",
+      "videoId": "pHwJhrkkEVE",
+      "dictionaryTypeCode": "L2_CD04_D09",
+      "sha256": "90d0d46c234ce39c546e1244c7521c8fb1212ce7bfa3fa5d1759a74779a841c5",
+      "durationSeconds": 355.47,
+      "scriptSha256": "82e53ffc4053b24671ea32dcdb0d16bed7ac7c07199ca2b9743e47176dea720b"
+    },
+    {
+      "id": "g2-l2-cd04-d10",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 10,
+      "title": "Bài toán về Tuổi (Hiệu số tuổi không đổi)",
+      "videoId": "iNEaXspT2r8",
+      "dictionaryTypeCode": "L2_CD04_D10",
+      "sha256": "9055b9c34820e390478a4c096db9a2bb17d2f5be0011aff61e4c0c7b5815d035",
+      "durationSeconds": 335.37,
+      "scriptSha256": "9049a2e49dca21ca89ad0c1119e53f47444c67a444f500c6ce1098879edb4da6"
+    },
+    {
+      "id": "g2-l2-cd04-d11",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 11,
+      "title": "Bài toán Tính ngược từ cuối (2–3 bước)",
+      "videoId": "QIDicYT-nmw",
+      "dictionaryTypeCode": "L2_CD04_D11",
+      "sha256": "84043c4af05025befd19225d7b7ad275b729bf354877c5393ae77517cb696a6c",
+      "durationSeconds": 345.8,
+      "scriptSha256": "457cb7baa07276e403d9702ae1724154523b0f3d71b09199a551d58a9afdbdb1"
+    },
+    {
+      "id": "g2-l2-cd04-d12",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 12,
+      "title": "Bài toán Cho – Nhận (Tìm chênh lệch ban đầu)",
+      "videoId": "cTxr3jX9frg",
+      "dictionaryTypeCode": "L2_CD04_D12",
+      "sha256": "37cdecd546d21973881d3a10ed6208d85c00125783baedf63c933763d18367a6",
+      "durationSeconds": 332.6,
+      "scriptSha256": "3977fa8562d900001abff3d040ce5cd66ebfcf950f747d62c8bd469500f6b0f3"
+    },
+    {
+      "id": "g2-l2-cd05-d13",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 13,
+      "title": "Đổi đơn vị đo độ dài (mm, cm, dm, m, km) & Khối lượng, Dung tích",
+      "videoId": "0Pu59vPmO5s",
+      "dictionaryTypeCode": "L2_CD05_D13",
+      "sha256": "e255cc018e233f5bec892b8168c5d882bc29505bda0e3135975702f8c123d32b",
+      "durationSeconds": 469.33,
+      "scriptSha256": "52e983540908f00fb484f5b52c7cd1dd9d2b0dad7109a115ac9673e3a0f8173c"
+    },
+    {
+      "id": "g2-l2-cd05-d14",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 14,
+      "title": "Xem giờ (Giờ hơn, giờ kém 15 phút, 30 phút) & Tính khoảng thời gian",
+      "videoId": "HKhp9xWoai4",
+      "dictionaryTypeCode": "L2_CD05_D14",
+      "sha256": "4d7a6d1034fa4006af727c2392c2228be73d66d65aac4f27c8c0e9d3fc3e0eb5",
+      "durationSeconds": 362.87,
+      "scriptSha256": "de91c42d387d16e88bfcbd1b07caf81628b48e06898c9a2f7f8c75d8a616b281"
+    },
+    {
+      "id": "g2-l2-cd05-d15",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 15,
+      "title": "Lịch tháng & Tính ngày trong tháng (28, 29, 30, 31 ngày)",
+      "videoId": "TvbXhCzA9fw",
+      "dictionaryTypeCode": "L2_CD05_D15",
+      "sha256": "9d76a152927b719ec4e4b34010f50a5958c13d86a75eff4f071af2cad63369c4",
+      "durationSeconds": 363.9,
+      "scriptSha256": "b2eab3007ccb625784b6c0160530b1038358d99e96ada9f78e507435fa4c36bb"
+    },
+    {
+      "id": "g2-l2-cd05-d16",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 16,
+      "title": "Bài toán Tiền Việt Nam & Đổi tiền lẻ",
+      "videoId": "anzbbBT3WtI",
+      "dictionaryTypeCode": "L2_CD05_D16",
+      "sha256": "5958d81603326b22b0e3c692da98b2da919e3ef420d8e122b4f4038868c9f3cd",
+      "durationSeconds": 287.8,
+      "scriptSha256": "2c882e8b0f2dc6878b8257984232f6a0886e75412b8fa1dcee2cdcd4b34a58bf"
+    },
+    {
+      "id": "g2-l2-cd06-d17",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 17,
+      "title": "Tính độ dài đường gấp khúc & Chu vi hình tam giác, tứ giác",
+      "videoId": "hjVfpOqimUA",
+      "dictionaryTypeCode": "L2_CD06_D17",
+      "sha256": "de50a76807a034aa4cfe74bc6384f2dd8f4334628987596e171c41a85d59b4f8",
+      "durationSeconds": 342.8,
+      "scriptSha256": "e1ea4869ceec6bd9383d977304025701fccf179553b70be140c1ea8feddf2dff"
+    },
+    {
+      "id": "g2-l2-cd06-d18",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 18,
+      "title": "Đếm đoạn thẳng, hình tứ giác, hình tam giác có quy luật",
+      "videoId": "z_F2QLtCxdE",
+      "dictionaryTypeCode": "L2_CD06_D18",
+      "sha256": "69b13374bf15b6410d867bde907d57914b1e18357a330de132a85527cccc56cd",
+      "durationSeconds": 351.1,
+      "scriptSha256": "6d2abe5bc336185ccdcc1805a5633570ff9a438d167a2f9209c6979f04ca3bb0"
+    },
+    {
+      "id": "g2-l2-cd06-d19",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 19,
+      "title": "Hình khối (Khối trụ, khối cầu, khối hộp) & Góc nhìn hình chiếu",
+      "videoId": "zkUaqdN25Qs",
+      "dictionaryTypeCode": "L2_CD06_D19",
+      "sha256": "eaff230892620664be216e82f15433319d42fc1e9865c25906b8122ca237bead",
+      "durationSeconds": 287.5,
+      "scriptSha256": "847eacc56e9c9a864efe7bfaec8c0fe3661cd840765fae4b5389068f52e7a1c8"
+    },
+    {
+      "id": "g2-l2-cd07-d20",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 20,
+      "title": "Dãy số cách đều & Dãy số có khoảng cách tăng dần (1, 2, 4, 7, 11...)",
+      "videoId": "WV6SDMVLFRg",
+      "dictionaryTypeCode": "L2_CD07_D20",
+      "sha256": "82797a776d9c0c6363aaf3f58c57546397c8830319bef5ca5c5d6714eeb27d27",
+      "durationSeconds": 368.87,
+      "scriptSha256": "fa0450d9f3bbe7198c2273b9d401522c064212257901c824f7a4c96b56370e92"
+    },
+    {
+      "id": "g2-l2-cd08-d21",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 21,
+      "title": "Bài toán trồng cây (Hai đầu có cây, một đầu có cây, vòng tròn)",
+      "videoId": "WaNNn7ePkko",
+      "dictionaryTypeCode": "L2_CD08_D21",
+      "sha256": "769af01ab682133b1da3612ffd4ac918e102232b3bc310c5aaf399fe583d66ca",
+      "durationSeconds": 331.13,
+      "scriptSha256": "6c660b5f26764a2387c2b75b27b71e71cb2bf7b3115681d340a17ab457bdeb3d"
+    },
+    {
+      "id": "g2-l2-cd08-d22",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 22,
+      "title": "Bài toán bốc đồ vật bảo đảm (Nguyên lý Dirichlet sơ cấp)",
+      "videoId": "BAV5gJeUq88",
+      "dictionaryTypeCode": "L2_CD08_D22",
+      "sha256": "84f6c511e00293c1adb78c342defeb0758fef0ebbd32f50f8a0287949599fcb1",
+      "durationSeconds": 284.2,
+      "scriptSha256": "413bbeeba09ca1879ee85286755e988120ea85d7bf209480751bf430f158ad8c"
+    },
+    {
+      "id": "g2-l2-cd08-d23",
+      "grade": 2,
+      "track": "CDNC",
+      "number": 23,
+      "title": "Suy luận logic xếp thứ tự & Kẻ bảng loại trừ",
+      "videoId": "1CunXpXmqew",
+      "dictionaryTypeCode": "L2_CD08_D23",
+      "sha256": "ea1a077b0509898614825a5bbc4a21b2a4b2648b8879a500c790ac64d051132b",
+      "durationSeconds": 381.37,
+      "scriptSha256": "d5e283f64e33b93076aad0ce4d640e13ec50a60b60d19ae239a1da44af6830d7"
+    },
+    {
+      "id": "g3-sgk-b01",
+      "grade": 3,
+      "track": "SGK",
+      "number": 1,
+      "title": "Bài 1. Ôn tập các số đến 1 000",
+      "videoId": "7GFSwd8sTS0"
+    },
+    {
+      "id": "g3-sgk-b02",
+      "grade": 3,
+      "track": "SGK",
+      "number": 2,
+      "title": "Bài 2. Ôn tập phép cộng, phép trừ trong phạm vi 1 000",
+      "videoId": "MFAqSYSmSsc"
+    },
+    {
+      "id": "g3-sgk-b03",
+      "grade": 3,
+      "track": "SGK",
+      "number": 3,
+      "title": "Bài 3. Tìm thành phần trong phép cộng, phép trừ",
+      "videoId": "kK6kKGV468Q"
+    },
+    {
+      "id": "g3-sgk-b04",
+      "grade": 3,
+      "track": "SGK",
+      "number": 4,
+      "title": "Bài 4. Ôn tập bảng nhân 2; 5, bảng chia 2; 5",
+      "videoId": "i6-MYavyLH8"
+    },
+    {
+      "id": "g3-sgk-b05",
+      "grade": 3,
+      "track": "SGK",
+      "number": 5,
+      "title": "Bài 5. Bảng nhân 3, bảng chia 3",
+      "videoId": "29qWHbannXs"
+    },
+    {
+      "id": "g3-sgk-b06",
+      "grade": 3,
+      "track": "SGK",
+      "number": 6,
+      "title": "Bài 6. Bảng nhân 4, bảng chia 4",
+      "videoId": "ExCdHN-w54M"
+    },
+    {
+      "id": "g3-sgk-b07",
+      "grade": 3,
+      "track": "SGK",
+      "number": 7,
+      "title": "Bài 7. Ôn tập hình học và đo lường",
+      "videoId": "1OX_K0XLju8"
+    },
+    {
+      "id": "g3-sgk-b08",
+      "grade": 3,
+      "track": "SGK",
+      "number": 8,
+      "title": "Bài 8. Luyện tập chung",
+      "videoId": "m7kQWdLQ1VQ"
+    },
+    {
+      "id": "g3-sgk-b09",
+      "grade": 3,
+      "track": "SGK",
+      "number": 9,
+      "title": "Bài 9. Bảng nhân 6, bảng chia 6",
+      "videoId": "0qzrrgqWrgU"
+    },
+    {
+      "id": "g3-sgk-b10",
+      "grade": 3,
+      "track": "SGK",
+      "number": 10,
+      "title": "Bài 10. Bảng nhân 7, bảng chia 7",
+      "videoId": "i5U4UGQZLdE"
+    },
+    {
+      "id": "g3-sgk-b11",
+      "grade": 3,
+      "track": "SGK",
+      "number": 11,
+      "title": "Bài 11. Bảng nhân 8, bảng chia 8",
+      "videoId": "Cd-yijh18yg"
+    },
+    {
+      "id": "g3-sgk-b12",
+      "grade": 3,
+      "track": "SGK",
+      "number": 12,
+      "title": "Bài 12. Bảng nhân 9, bảng chia 9",
+      "videoId": "HxyQeIsnFQw"
+    },
+    {
+      "id": "g3-sgk-b13",
+      "grade": 3,
+      "track": "SGK",
+      "number": 13,
+      "title": "Bài 13. Tìm thành phần trong phép nhân, phép chia",
+      "videoId": "gCzcAJj_5bI"
+    },
+    {
+      "id": "g3-sgk-b14",
+      "grade": 3,
+      "track": "SGK",
+      "number": 14,
+      "title": "Bài 14. Một phần mấy",
+      "videoId": "Hg1IyY4IMRk"
+    },
+    {
+      "id": "g3-sgk-b15",
+      "grade": 3,
+      "track": "SGK",
+      "number": 15,
+      "title": "Bài 15. Luyện tập chung",
+      "videoId": "-13P1CnHGls"
+    },
+    {
+      "id": "g3-sgk-b16",
+      "grade": 3,
+      "track": "SGK",
+      "number": 16,
+      "title": "Bài 16. Điểm ở giữa, trung điểm của đoạn thẳng",
+      "videoId": "P4IRwIHfCao"
+    },
+    {
+      "id": "g3-sgk-b17",
+      "grade": 3,
+      "track": "SGK",
+      "number": 17,
+      "title": "Bài 17. Hình tròn. Tâm, bán kính, đường kính của hình tròn",
+      "videoId": "s7dNw89Yzk0"
+    },
+    {
+      "id": "g3-sgk-b18",
+      "grade": 3,
+      "track": "SGK",
+      "number": 18,
+      "title": "Bài 18. Góc, góc vuông, góc không vuông",
+      "videoId": "his7kT4_88A"
+    },
+    {
+      "id": "g3-sgk-b19",
+      "grade": 3,
+      "track": "SGK",
+      "number": 19,
+      "title": "Bài 19. Hình tam giác, hình tứ giác. Hình chữ nhật, hình vuông",
+      "videoId": "x8bHiiJk-uk"
+    },
+    {
+      "id": "g3-sgk-b20",
+      "grade": 3,
+      "track": "SGK",
+      "number": 20,
+      "title": "Bài 20. Thực hành vẽ góc vuông, vẽ đường tròn, hình vuông, hình chữ nhật và vẽ trang trí",
+      "videoId": "U6wJLPX23Nw"
+    },
+    {
+      "id": "g3-sgk-b21",
+      "grade": 3,
+      "track": "SGK",
+      "number": 21,
+      "title": "Bài 21. Khối lập phương, khối hộp chữ nhật",
+      "videoId": "gfN5HV7Ni8E"
+    },
+    {
+      "id": "g3-sgk-b22",
+      "grade": 3,
+      "track": "SGK",
+      "number": 22,
+      "title": "Bài 22. Luyện tập chung",
+      "videoId": "QtTBbIZCL8w"
+    },
+    {
+      "id": "g3-sgk-b23",
+      "grade": 3,
+      "track": "SGK",
+      "number": 23,
+      "title": "Bài 23. Nhân số có hai chữ số với số có một chữ số",
+      "videoId": "9Ek1v_OtTfw"
+    },
+    {
+      "id": "g3-sgk-b24",
+      "grade": 3,
+      "track": "SGK",
+      "number": 24,
+      "title": "Bài 24. Gấp một số lên một số lần",
+      "videoId": "khZMnjqcphw"
+    },
+    {
+      "id": "g3-sgk-b25",
+      "grade": 3,
+      "track": "SGK",
+      "number": 25,
+      "title": "Bài 25. Phép chia hết, phép chia có dư",
+      "videoId": "9Irz4WwGokw"
+    },
+    {
+      "id": "g3-sgk-b26",
+      "grade": 3,
+      "track": "SGK",
+      "number": 26,
+      "title": "Bài 26. Chia số có hai chữ số cho số có một chữ số",
+      "videoId": "SBcOcX_OPvw"
+    },
+    {
+      "id": "g3-sgk-b27",
+      "grade": 3,
+      "track": "SGK",
+      "number": 27,
+      "title": "Bài 27. Giảm một số đi một số lần",
+      "videoId": "KV3QV8PSGzg"
+    },
+    {
+      "id": "g3-sgk-b28",
+      "grade": 3,
+      "track": "SGK",
+      "number": 28,
+      "title": "Bài 28. Bài toán giải bằng hai bước tính",
+      "videoId": "rywI_xHZ8DQ"
+    },
+    {
+      "id": "g3-sgk-b29",
+      "grade": 3,
+      "track": "SGK",
+      "number": 29,
+      "title": "Bài 29. Luyện tập chung",
+      "videoId": "8buAtiTYpys"
+    },
+    {
+      "id": "g3-sgk-b30",
+      "grade": 3,
+      "track": "SGK",
+      "number": 30,
+      "title": "Bài 30. Mi-li-mét",
+      "videoId": "l6cvh0npuMk"
+    },
+    {
+      "id": "g3-sgk-b31",
+      "grade": 3,
+      "track": "SGK",
+      "number": 31,
+      "title": "Bài 31. Gam",
+      "videoId": "fgV2-vFRyPw"
+    },
+    {
+      "id": "g3-sgk-b32",
+      "grade": 3,
+      "track": "SGK",
+      "number": 32,
+      "title": "Bài 32. Mi-li-lít",
+      "videoId": "zYUkc3HlCM0"
+    },
+    {
+      "id": "g3-sgk-b33",
+      "grade": 3,
+      "track": "SGK",
+      "number": 33,
+      "title": "Bài 33. Nhiệt độ. Đơn vị đo nhiệt độ",
+      "videoId": "CKsgXZjdTek"
+    },
+    {
+      "id": "g3-sgk-b34",
+      "grade": 3,
+      "track": "SGK",
+      "number": 34,
+      "title": "Bài 34. Thực hành và trải nghiệm với các đơn vị mi-li-mét, gam, mi-li-lít, độ C",
+      "videoId": "pefK1Y2aArs"
+    },
+    {
+      "id": "g3-sgk-b35",
+      "grade": 3,
+      "track": "SGK",
+      "number": 35,
+      "title": "Bài 35. Luyện tập chung",
+      "videoId": "3YISzzg8wk8"
+    },
+    {
+      "id": "g3-sgk-b36",
+      "grade": 3,
+      "track": "SGK",
+      "number": 36,
+      "title": "Bài 36. Nhân số có ba chữ số với số có một chữ số",
+      "videoId": "lFJlAUknhuY"
+    },
+    {
+      "id": "g3-sgk-b37",
+      "grade": 3,
+      "track": "SGK",
+      "number": 37,
+      "title": "Bài 37. Chia số có ba chữ số cho số có một chữ số",
+      "videoId": "usZ1LmDPNEw"
+    },
+    {
+      "id": "g3-sgk-b38",
+      "grade": 3,
+      "track": "SGK",
+      "number": 38,
+      "title": "Bài 38. Biểu thức số. Tính giá trị của biểu thức số",
+      "videoId": "iLETx-zinLY"
+    },
+    {
+      "id": "g3-sgk-b39",
+      "grade": 3,
+      "track": "SGK",
+      "number": 39,
+      "title": "Bài 39. So sánh số lớn gấp mấy lần số bé",
+      "videoId": "cANDXt9Ud28"
+    },
+    {
+      "id": "g3-sgk-b40",
+      "grade": 3,
+      "track": "SGK",
+      "number": 40,
+      "title": "Bài 40. Luyện tập chung",
+      "videoId": "cxN-LQlTihU"
+    },
+    {
+      "id": "g3-sgk-b41",
+      "grade": 3,
+      "track": "SGK",
+      "number": 41,
+      "title": "Bài 41. Ôn tập phép nhân, phép chia trong phạm vi 100, 1 000",
+      "videoId": "ddDu7m7LoUk"
+    },
+    {
+      "id": "g3-sgk-b42",
+      "grade": 3,
+      "track": "SGK",
+      "number": 42,
+      "title": "Bài 42. Ôn tập biểu thức số",
+      "videoId": "_-8RJjU8Rco"
+    },
+    {
+      "id": "g3-sgk-b43",
+      "grade": 3,
+      "track": "SGK",
+      "number": 43,
+      "title": "Bài 43. Ôn tập hình học và đo lường",
+      "videoId": "7et4pOs6j6s"
+    },
+    {
+      "id": "g3-sgk-b44",
+      "grade": 3,
+      "track": "SGK",
+      "number": 44,
+      "title": "Bài 44. Ôn tập chung",
+      "videoId": "4tRG3jX4CKQ"
+    },
+    {
+      "id": "g3-sgk-b45",
+      "grade": 3,
+      "track": "SGK",
+      "number": 45,
+      "title": "Bài 45. Các số có bốn chữ số. Số 10 000",
+      "videoId": "5Yml_6ovcQo"
+    },
+    {
+      "id": "g3-sgk-b46",
+      "grade": 3,
+      "track": "SGK",
+      "number": 46,
+      "title": "Bài 46. So sánh các số trong phạm vi 10 000",
+      "videoId": "5Z_2c4ZIDJQ"
+    },
+    {
+      "id": "g3-sgk-b47",
+      "grade": 3,
+      "track": "SGK",
+      "number": 47,
+      "title": "Bài 47. Làm quen với chữ số La Mã",
+      "videoId": "G8MpvwpNcoA"
+    },
+    {
+      "id": "g3-sgk-b48",
+      "grade": 3,
+      "track": "SGK",
+      "number": 48,
+      "title": "Bài 48. Làm tròn số đến hàng chục, hàng trăm",
+      "videoId": "MsSHd15nFXM"
+    },
+    {
+      "id": "g3-sgk-b49",
+      "grade": 3,
+      "track": "SGK",
+      "number": 49,
+      "title": "Bài 49. Luyện tập chung",
+      "videoId": "pkp7zqpGukc"
+    },
+    {
+      "id": "g3-sgk-b50",
+      "grade": 3,
+      "track": "SGK",
+      "number": 50,
+      "title": "Bài 50. Chu vi hình tam giác, hình tứ giác, hình chữ nhật, hình vuông",
+      "videoId": "8imk86LqGBM"
+    },
+    {
+      "id": "g3-sgk-b51",
+      "grade": 3,
+      "track": "SGK",
+      "number": 51,
+      "title": "Bài 51. Diện tích của một hình. Xăng-ti-mét vuông",
+      "videoId": "iUReTmQeNJI"
+    },
+    {
+      "id": "g3-sgk-b52",
+      "grade": 3,
+      "track": "SGK",
+      "number": 52,
+      "title": "Bài 52. Diện tích hình chữ nhật, diện tích hình vuông",
+      "videoId": "3MV36zzwzq0"
+    },
+    {
+      "id": "g3-sgk-b53",
+      "grade": 3,
+      "track": "SGK",
+      "number": 53,
+      "title": "Bài 53. Luyện tập chung",
+      "videoId": "pq7kSl_NGVQ"
+    },
+    {
+      "id": "g3-sgk-b54",
+      "grade": 3,
+      "track": "SGK",
+      "number": 54,
+      "title": "Bài 54. Phép cộng trong phạm vi 10 000",
+      "videoId": "xvYLVJX-rsk"
+    },
+    {
+      "id": "g3-sgk-b55",
+      "grade": 3,
+      "track": "SGK",
+      "number": 55,
+      "title": "Bài 55. Phép trừ trong phạm vi 10 000",
+      "videoId": "BTuDVj3j8P8"
+    },
+    {
+      "id": "g3-sgk-b56",
+      "grade": 3,
+      "track": "SGK",
+      "number": 56,
+      "title": "Bài 56. Nhân số có bốn chữ số với số có một chữ số",
+      "videoId": "i4_jzu6eLoQ"
+    },
+    {
+      "id": "g3-sgk-b57",
+      "grade": 3,
+      "track": "SGK",
+      "number": 57,
+      "title": "Bài 57. Chia số có bốn chữ số cho số có một chữ số",
+      "videoId": "Nv0Xp2ChEDg"
+    },
+    {
+      "id": "g3-sgk-b58",
+      "grade": 3,
+      "track": "SGK",
+      "number": 58,
+      "title": "Bài 58. Luyện tập chung",
+      "videoId": "ZQGK2Y29XpE"
+    },
+    {
+      "id": "g3-sgk-b59",
+      "grade": 3,
+      "track": "SGK",
+      "number": 59,
+      "title": "Bài 59. Các số có năm chữ số. Số 100 000",
+      "videoId": "IZGu9Ct_wAo"
+    },
+    {
+      "id": "g3-sgk-b60",
+      "grade": 3,
+      "track": "SGK",
+      "number": 60,
+      "title": "Bài 60. So sánh các số trong phạm vi 100 000",
+      "videoId": "cQYir9oP-DE"
+    },
+    {
+      "id": "g3-sgk-b61",
+      "grade": 3,
+      "track": "SGK",
+      "number": 61,
+      "title": "Bài 61. Làm tròn số đến hàng nghìn, hàng chục nghìn",
+      "videoId": "DwGzn2JHUlc"
+    },
+    {
+      "id": "g3-sgk-b62",
+      "grade": 3,
+      "track": "SGK",
+      "number": 62,
+      "title": "Bài 62. Luyện tập chung",
+      "videoId": "WwHEvTnmjpM"
+    },
+    {
+      "id": "g3-sgk-b63",
+      "grade": 3,
+      "track": "SGK",
+      "number": 63,
+      "title": "Bài 63. Phép cộng trong phạm vi 100 000",
+      "videoId": "y2Fg7tYq5HE"
+    },
+    {
+      "id": "g3-sgk-b64",
+      "grade": 3,
+      "track": "SGK",
+      "number": 64,
+      "title": "Bài 64. Phép trừ trong phạm vi 100 000",
+      "videoId": "MorNyZ1EsWc"
+    },
+    {
+      "id": "g3-sgk-b65",
+      "grade": 3,
+      "track": "SGK",
+      "number": 65,
+      "title": "Bài 65. Luyện tập chung",
+      "videoId": "cp183GnZiUc"
+    },
+    {
+      "id": "g3-sgk-b66",
+      "grade": 3,
+      "track": "SGK",
+      "number": 66,
+      "title": "Bài 66. Xem đồng hồ. Tháng – năm",
+      "videoId": "brIgaNmdN3I"
+    },
+    {
+      "id": "g3-sgk-b67",
+      "grade": 3,
+      "track": "SGK",
+      "number": 67,
+      "title": "Bài 67. Thực hành xem đồng hồ, xem lịch",
+      "videoId": "HOWnYIsLe3A"
+    },
+    {
+      "id": "g3-sgk-b68",
+      "grade": 3,
+      "track": "SGK",
+      "number": 68,
+      "title": "Bài 68. Tiền Việt Nam",
+      "videoId": "OObUm1qlZ-E"
+    },
+    {
+      "id": "g3-sgk-b69",
+      "grade": 3,
+      "track": "SGK",
+      "number": 69,
+      "title": "Bài 69. Luyện tập chung",
+      "videoId": "eSKZBNVerZM"
+    },
+    {
+      "id": "g3-sgk-b70",
+      "grade": 3,
+      "track": "SGK",
+      "number": 70,
+      "title": "Bài 70. Nhân số có năm chữ số với số có một chữ số",
+      "videoId": "AgxMdbqeyAQ"
+    },
+    {
+      "id": "g3-sgk-b71",
+      "grade": 3,
+      "track": "SGK",
+      "number": 71,
+      "title": "Bài 71. Chia số có năm chữ số cho số có một chữ số",
+      "videoId": "PatIEw07lXg"
+    },
+    {
+      "id": "g3-sgk-b72",
+      "grade": 3,
+      "track": "SGK",
+      "number": 72,
+      "title": "Bài 72. Luyện tập chung",
+      "videoId": "hc5L0dGOVKg"
+    },
+    {
+      "id": "g3-sgk-b73",
+      "grade": 3,
+      "track": "SGK",
+      "number": 73,
+      "title": "Bài 73. Thu thập, phân loại, ghi chép số liệu. Bảng số liệu",
+      "videoId": "Ab7XTz6cmNU"
+    },
+    {
+      "id": "g3-sgk-b74",
+      "grade": 3,
+      "track": "SGK",
+      "number": 74,
+      "title": "Bài 74. Khả năng xảy ra của một sự kiện",
+      "videoId": "IRiQlScepKg"
+    },
+    {
+      "id": "g3-sgk-b75",
+      "grade": 3,
+      "track": "SGK",
+      "number": 75,
+      "title": "Bài 75. Thực hành và trải nghiệm thu thập, phân loại, ghi chép số liệu, đọc bảng số liệu",
+      "videoId": "CGyugJy1Bww"
+    },
+    {
+      "id": "g3-sgk-b76",
+      "grade": 3,
+      "track": "SGK",
+      "number": 76,
+      "title": "Bài 76. Ôn tập các số trong phạm vi 10 000, 100 000",
+      "videoId": "WKpH3gILtLM"
+    },
+    {
+      "id": "g3-sgk-b77",
+      "grade": 3,
+      "track": "SGK",
+      "number": 77,
+      "title": "Bài 77. Ôn tập phép cộng, phép trừ trong phạm vi 100 000",
+      "videoId": "hloKX7Bz2VM"
+    },
+    {
+      "id": "g3-sgk-b78",
+      "grade": 3,
+      "track": "SGK",
+      "number": 78,
+      "title": "Bài 78. Ôn tập phép nhân, phép chia trong phạm vi 100 000",
+      "videoId": "d_bUy6iX_WM"
+    },
+    {
+      "id": "g3-sgk-b79",
+      "grade": 3,
+      "track": "SGK",
+      "number": 79,
+      "title": "Bài 79. Ôn tập hình học và đo lường",
+      "videoId": "v4Dxa0_Y2pg"
+    },
+    {
+      "id": "g3-sgk-b80",
+      "grade": 3,
+      "track": "SGK",
+      "number": 80,
+      "title": "Bài 80. Ôn tập bảng số liệu, khả năng xảy ra của một sự kiện",
+      "videoId": "udMG3zI3z1g"
+    },
+    {
+      "id": "g3-sgk-b81",
+      "grade": 3,
+      "track": "SGK",
+      "number": 81,
+      "title": "Bài 81. Ôn tập chung",
+      "videoId": "TTV8po5dosc"
+    },
+    {
+      "id": "g3-l3-cd01-d01",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 1,
+      "title": "Cấu tạo số có 4–5 chữ số & Lập số theo điều kiện",
+      "videoId": "uu0AQKzekIY",
+      "dictionaryTypeCode": "L3_CD01_D01",
+      "sha256": "459a1b116ab09d4f33bd01a4452a3c89438954ffd4daf813fadfe9ac8f72c1ab",
+      "durationSeconds": 339.13,
+      "scriptSha256": "f964bfde2a271d5b70efdbd53215b2c1a8089b1c0bb4749ceb824107b367103b"
+    },
+    {
+      "id": "g3-l3-cd01-d02",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 2,
+      "title": "Số La Mã (I đến XX) & Chuyển đổi que diêm",
+      "videoId": "JP8OHTcz_Fg",
+      "dictionaryTypeCode": "L3_CD01_D02",
+      "sha256": "509ed61d062473c210ebc1f7cea5004034740d89ef13d57be47043425bb76173",
+      "durationSeconds": 347.13,
+      "scriptSha256": "15b278704648e31a6b0ec31359fef7e0719f204404d3e82a9fa5f0fd273d73f7"
+    },
+    {
+      "id": "g3-l3-cd01-d03",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 3,
+      "title": "Bài toán đếm chữ số & Đánh số trang sách",
+      "videoId": "YaBGvMPWSzI",
+      "dictionaryTypeCode": "L3_CD01_D03",
+      "sha256": "c6bb037a7f9a85b11b2e586225a6f4d58f41a994732f20d6fb4b4e9b899aade8",
+      "durationSeconds": 308.0,
+      "scriptSha256": "e756809d82b259a5a6503b31c4a906cb54d4def5c83babf6b35d56e3d0da5f0e"
+    },
+    {
+      "id": "g3-l3-cd02-d04",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 4,
+      "title": "Tính nhanh biểu thức (Nhóm thừa số chung, nhân với 0, 1)",
+      "videoId": "fzaStQZTHQg",
+      "dictionaryTypeCode": "L3_CD02_D04",
+      "sha256": "76015d04693b53242168d280d17449457cb25a0b7f5a16e15bae1ebcf3187723",
+      "durationSeconds": 291.67,
+      "scriptSha256": "067f0469bddb25bc7280bebe9de430b0c35b5c1fc81222afe701f04b2b345b12"
+    },
+    {
+      "id": "g3-l3-cd02-d05",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 5,
+      "title": "Phép chia có dư & Quan hệ giữa số bị chia, số chia, thương, số dư",
+      "videoId": "IrheCdehoBI",
+      "dictionaryTypeCode": "L3_CD02_D05",
+      "sha256": "32b4d67a1f7e836420f419aab8e7472ff2c068ec822c9abb9eb95c5b50676a15",
+      "durationSeconds": 297.9,
+      "scriptSha256": "5977b86fb5f73af20093b2194f04f395a2cd1f9dbd37480fc275858326bb9b65"
+    },
+    {
+      "id": "g3-l3-cd02-d06",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 6,
+      "title": "Ứng dụng phép chia có dư trong thực tế (Thuyền chở khách, xếp hộp)",
+      "videoId": "u9Di-YuYk8s",
+      "dictionaryTypeCode": "L3_CD02_D06",
+      "sha256": "bb946d28a1d863c8d7764c46e2f7157470ec1d4f21c7a4d12a3a192dccf3a549",
+      "durationSeconds": 298.63,
+      "scriptSha256": "2d71575d51f2b323deaba393ab9eda2e5396dd595fe6b5ffc0d869caae028bb6"
+    },
+    {
+      "id": "g3-l3-cd03-d07",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 7,
+      "title": "Tìm một trong các phần bằng nhau của một số & Ngược lại",
+      "videoId": "rFw-5uCpi_w",
+      "dictionaryTypeCode": "L3_CD03_D07",
+      "sha256": "6980ce715f75e108daa22ebf856f7c54fcb151d04ad21a8b33e9bfc72db0b44f",
+      "durationSeconds": 286.37,
+      "scriptSha256": "89e3204d454596a81ed7af3a710fcd66129b091e4013a0541f706b8d94069f72"
+    },
+    {
+      "id": "g3-l3-cd03-d08",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 8,
+      "title": "Bài toán chia phần liên tiếp (Còn lại sau mỗi lần lấy 1/n)",
+      "videoId": "BXxuX_k8EhU",
+      "dictionaryTypeCode": "L3_CD03_D08",
+      "sha256": "2360ae73e5cdc823998b2148199e21e28688e3db0cc0e49cfead8a9e55176f41",
+      "durationSeconds": 307.3,
+      "scriptSha256": "da598662f221ba4304b0942cbf01ef793b81cba0f387cd004f09829b6e0230e8"
+    },
+    {
+      "id": "g3-l3-cd04-d09",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 9,
+      "title": "Rút về đơn vị dạng 1 và dạng 2 (Thuận và Nghịch cơ bản)",
+      "videoId": "uzqsp80mS94",
+      "dictionaryTypeCode": "L3_CD04_D09",
+      "sha256": "d2b24bb25ac594ef372e3e4bc7250482d447a7c560ac49a0d6d09b0fdc45984a",
+      "durationSeconds": 290.1,
+      "scriptSha256": "a961f2cb3acf8dfa0ffaf4efb1d0b892be9e8d5e3836d7a4acb22ad4d646a737"
+    },
+    {
+      "id": "g3-l3-cd04-d10",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 10,
+      "title": "Gấp một số lên nhiều lần – Giảm một số đi nhiều lần",
+      "videoId": "r_Tqpqv34aU",
+      "dictionaryTypeCode": "L3_CD04_D10",
+      "sha256": "2f4f4858fc75dead136a779a886e266bb1fcf7de5ffe30188180b133763ba3f6",
+      "durationSeconds": 273.27,
+      "scriptSha256": "d2cd9f23e926ba630790b8819200b072b032860854781f989ec0dcbe790be1a0"
+    },
+    {
+      "id": "g3-l3-cd04-d11",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 11,
+      "title": "Bài toán Tổng – Tỉ & Hiệu – Tỉ cơ bản (Số phần bằng nhau)",
+      "videoId": "l2AoK9PgZRk",
+      "dictionaryTypeCode": "L3_CD04_D11",
+      "sha256": "b2f4d9f8815e4c13e085b48ebe255dac41c3350d7061e066d0bb0cf598056bcb",
+      "durationSeconds": 281.9,
+      "scriptSha256": "5b9f352169e4cf46e510a9e8513962fcc854a424d93e03d3cac2a51b2132c9d9"
+    },
+    {
+      "id": "g3-l3-cd05-d12",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 12,
+      "title": "Bài toán Giả thiết tạm cơ bản (Gà và Chó, Xe 2 bánh và 4 bánh)",
+      "videoId": "Hs0OElzL_WI",
+      "dictionaryTypeCode": "L3_CD05_D12",
+      "sha256": "d49932d0920dd793a4e38ed288026c9707701c6c2bde9ffd1aa5e1224ee79d05",
+      "durationSeconds": 316.57,
+      "scriptSha256": "2b456f2dcb9957c6c10d9a8ad9400a82a22cb741b6ebdfd382ae8d1544f1b2e0"
+    },
+    {
+      "id": "g3-l3-cd05-d13",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 13,
+      "title": "Bài toán Thừa – Thiếu (Chia kẹo, xếp chỗ ngồi)",
+      "videoId": "4ZlDrU92dnI",
+      "dictionaryTypeCode": "L3_CD05_D13",
+      "sha256": "95002b4f8d3e517a1318065690085011aa4afdc22c998a65eeab0bc01f2cc1e6",
+      "durationSeconds": 296.5,
+      "scriptSha256": "9fa5f89be6c656a40ae0e31aa5f01fcda7625daaf84efe421644cd1639dcc7cd"
+    },
+    {
+      "id": "g3-l3-cd05-d14",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 14,
+      "title": "Phương pháp Khử cơ bản (Mua 2 loại đồ vật)",
+      "videoId": "N17zaCFj6As",
+      "dictionaryTypeCode": "L3_CD05_D14",
+      "sha256": "f9e229f00f8bb168010f955e2bbf7848492377b35857f03eb1d281d74d073416",
+      "durationSeconds": 311.0,
+      "scriptSha256": "288a78d86050a20a92a40b76b01887185f3446b12cac22bd1c953d5e7e33eabb"
+    },
+    {
+      "id": "g3-l3-cd06-d15",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 15,
+      "title": "Tính chu vi, diện tích & Tìm cạnh khi biết chu vi/diện tích",
+      "videoId": "gKLacm8-big",
+      "dictionaryTypeCode": "L3_CD06_D15",
+      "sha256": "dc9f94b90696736b15d2cc674feb9ac79bf5d47d3fe7ae1b9bf9396527b425e4",
+      "durationSeconds": 378.97,
+      "scriptSha256": "bb829ab150dedac0f8a38fff4e0fa6be3cdd7046d879b0ddd847d6688a02b32b"
+    },
+    {
+      "id": "g3-l3-cd06-d16",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 16,
+      "title": "Cắt ghép hình & Chia hình chữ nhật thành các hình vuông bằng nhau",
+      "videoId": "q8psWyGpLWg",
+      "dictionaryTypeCode": "L3_CD06_D16",
+      "sha256": "e15ee42226334a06d11c3dae1bc3d70cb5fdb57660111df13c5437d5ae829837",
+      "durationSeconds": 321.3,
+      "scriptSha256": "a8124c04e8a63bc95ec10af602c469cf9f526d0bf904fd88a5aa70b48b251c0b"
+    },
+    {
+      "id": "g3-l3-cd06-d17",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 17,
+      "title": "Mở rộng hoặc thu hẹp cạnh hình chữ nhật, hình vuông",
+      "videoId": "CCdkJ1hm154",
+      "dictionaryTypeCode": "L3_CD06_D17",
+      "sha256": "22d59de55515eb5927379c8c62970c2619c5f5a9516ae1733ef308712a68e4ae",
+      "durationSeconds": 294.5,
+      "scriptSha256": "21c05efc289e3de6c317bffd3437c2c9ec8a53a346c0315fe1794e97cdaf4278"
+    },
+    {
+      "id": "g3-l3-cd07-d18",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 18,
+      "title": "Đổi đơn vị đo (mm, cm, dm, m, km; gam, kg; ml, lít; cm2)",
+      "videoId": "icS3Ed3X24s",
+      "dictionaryTypeCode": "L3_CD07_D18",
+      "sha256": "27ca17b235ea91fbdf23fab4e4209ee523b298bcc53df61d1cc6a3e659a3601d",
+      "durationSeconds": 502.17,
+      "scriptSha256": "cd9dfd008a009f47f70f9560cd1bbb8a031354c407918723c1c9640ff0e3ce50"
+    },
+    {
+      "id": "g3-l3-cd07-d19",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 19,
+      "title": "Tính thời gian trôi qua & Xem giờ chính xác đến từng phút",
+      "videoId": "8ftzHLyrYeE",
+      "dictionaryTypeCode": "L3_CD07_D19",
+      "sha256": "850d0f061b9dc4460f500a8fceb9ecc2a83414c5f61e63b32a51da1c10e7fab7",
+      "durationSeconds": 405.87,
+      "scriptSha256": "4e89c795a5bf753fce26cb1f03fca24b701bd89269dc10cedf582693de581cb8"
+    },
+    {
+      "id": "g3-l3-cd08-d20",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 20,
+      "title": "Dãy số cách đều (Tìm số số hạng, tìm số hạng thứ n)",
+      "videoId": "5J2kdHQod90",
+      "dictionaryTypeCode": "L3_CD08_D20",
+      "sha256": "7d2e05b06e8ad0f3f2f9269e954248864282570f4ed12bdf7714549f154e971a",
+      "durationSeconds": 285.53,
+      "scriptSha256": "26bf16d02cd1567a88a39452ad8cfb8afad1d421fa3a6e22f50cefd34884bbd5"
+    },
+    {
+      "id": "g3-l3-cd08-d21",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 21,
+      "title": "Tìm chữ số tận cùng của tích (Tận cùng 0, 5, chẵn)",
+      "videoId": "1E5i5Xh5CFw",
+      "dictionaryTypeCode": "L3_CD08_D21",
+      "sha256": "9f2813c0af1a3cf41211a11b85adffa3d86914f3654ed5f547074599256171b7",
+      "durationSeconds": 280.77,
+      "scriptSha256": "0e3c8b9670d3a46c78aacd0079b50b081a45efd1eb2198541bb3a5d68ad6dd52"
+    },
+    {
+      "id": "g3-l3-cd09-d22",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 22,
+      "title": "Bài toán trồng cây (Có chướng ngại vật ở đầu/cuối)",
+      "videoId": "dnZ_kyclFrU",
+      "dictionaryTypeCode": "L3_CD09_D22",
+      "sha256": "6771194d1af3c7de78f9fe9a67ccf0954b5669f71f7e9c7ec9198a746e0f6da2",
+      "durationSeconds": 280.17,
+      "scriptSha256": "1530b58da8eabc90a1db0c2e3e9f56b007a92e1222cb91fa8f542e03fb9d1be6"
+    },
+    {
+      "id": "g3-l3-cd09-d23",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 23,
+      "title": "Quy tắc cộng, quy tắc nhân (Lập số, chọn trang phục, đường đi)",
+      "videoId": "jgLn6LHheBA",
+      "dictionaryTypeCode": "L3_CD09_D23",
+      "sha256": "69f53db71a1c442ff0d68333e064ed78e806a57c014e0a53a3adf78252659c1a",
+      "durationSeconds": 367.97,
+      "scriptSha256": "d8fd9f362473915e393c57b51d4e72108f61f57222459b2890ef6ce0af1577d9"
+    },
+    {
+      "id": "g3-l3-cd09-d24",
+      "grade": 3,
+      "track": "CDNC",
+      "number": 24,
+      "title": "Suy luận Logic (Nói thật – Nói dối & Kẻ bảng loại trừ)",
+      "videoId": "NpotdOjl6j0",
+      "dictionaryTypeCode": "L3_CD09_D24",
+      "sha256": "2a1e76726d3bc337062f28bf4e4bfdf75c805508015c16720ee8a7c5a2cd0a19",
+      "durationSeconds": 298.73,
+      "scriptSha256": "3c34ff0d52c700959f6aee30ea0d9a450f391ec967c57ac873e90874e53bd106"
+    },
+    {
+      "id": "g4-sgk-b01",
+      "grade": 4,
+      "track": "SGK",
+      "number": 1,
+      "title": "Bài 1. Ôn tập các số đến 100 000",
+      "videoId": "EcoEXOyksVI"
+    },
+    {
+      "id": "g4-sgk-b02",
+      "grade": 4,
+      "track": "SGK",
+      "number": 2,
+      "title": "Bài 2. Ôn tập các phép tính trong phạm vi 100 000",
+      "videoId": "N95wIQZTYKc"
+    },
+    {
+      "id": "g4-sgk-b03",
+      "grade": 4,
+      "track": "SGK",
+      "number": 3,
+      "title": "Bài 3. Số chẵn, số lẻ",
+      "videoId": "FIMsNjA9UUE"
+    },
+    {
+      "id": "g4-sgk-b04",
+      "grade": 4,
+      "track": "SGK",
+      "number": 4,
+      "title": "Bài 4. Biểu thức chứa chữ",
+      "videoId": "wMzHd0EchIA"
+    },
+    {
+      "id": "g4-sgk-b05",
+      "grade": 4,
+      "track": "SGK",
+      "number": 5,
+      "title": "Bài 5. Giải bài toán có ba bước tính",
+      "videoId": "MQtD1zVRC3g"
+    },
+    {
+      "id": "g4-sgk-b06",
+      "grade": 4,
+      "track": "SGK",
+      "number": 6,
+      "title": "Bài 6. Luyện tập chung",
+      "videoId": "beJZCvipVIg"
+    },
+    {
+      "id": "g4-sgk-b07",
+      "grade": 4,
+      "track": "SGK",
+      "number": 7,
+      "title": "Bài 7. Đo góc, đơn vị đo góc",
+      "videoId": "8ABt8lVdZMk"
+    },
+    {
+      "id": "g4-sgk-b08",
+      "grade": 4,
+      "track": "SGK",
+      "number": 8,
+      "title": "Bài 8. Góc nhọn, góc tù, góc bẹt",
+      "videoId": "jxg87klgiKg"
+    },
+    {
+      "id": "g4-sgk-b09",
+      "grade": 4,
+      "track": "SGK",
+      "number": 9,
+      "title": "Bài 9. Luyện tập chung",
+      "videoId": "KysPs2puVj4"
+    },
+    {
+      "id": "g4-sgk-b10",
+      "grade": 4,
+      "track": "SGK",
+      "number": 10,
+      "title": "Bài 10. Số có sáu chữ số. Số 1 000 000",
+      "videoId": "H0FP5v09BPo"
+    },
+    {
+      "id": "g4-sgk-b11",
+      "grade": 4,
+      "track": "SGK",
+      "number": 11,
+      "title": "Bài 11. Hàng và lớp",
+      "videoId": "Iu2TgYg_5NE"
+    },
+    {
+      "id": "g4-sgk-b12",
+      "grade": 4,
+      "track": "SGK",
+      "number": 12,
+      "title": "Bài 12. Các số trong phạm vi lớp triệu",
+      "videoId": "rcF2Bxi4gAg"
+    },
+    {
+      "id": "g4-sgk-b13",
+      "grade": 4,
+      "track": "SGK",
+      "number": 13,
+      "title": "Bài 13. Làm tròn số đến hàng trăm nghìn",
+      "videoId": "gmUoSbBJNGc"
+    },
+    {
+      "id": "g4-sgk-b14",
+      "grade": 4,
+      "track": "SGK",
+      "number": 14,
+      "title": "Bài 14. So sánh các số có nhiều chữ số",
+      "videoId": "Wu98NBgIQ8E"
+    },
+    {
+      "id": "g4-sgk-b15",
+      "grade": 4,
+      "track": "SGK",
+      "number": 15,
+      "title": "Bài 15. Làm quen với dãy số tự nhiên",
+      "videoId": "jrHz6vFV3mM"
+    },
+    {
+      "id": "g4-sgk-b16",
+      "grade": 4,
+      "track": "SGK",
+      "number": 16,
+      "title": "Bài 16. Luyện tập chung",
+      "videoId": "3zDWOBwjROw"
+    },
+    {
+      "id": "g4-sgk-b17",
+      "grade": 4,
+      "track": "SGK",
+      "number": 17,
+      "title": "Bài 17. Yến, tạ, tấn",
+      "videoId": "fcukPVxoWNc"
+    },
+    {
+      "id": "g4-sgk-b18",
+      "grade": 4,
+      "track": "SGK",
+      "number": 18,
+      "title": "Bài 18. Đề-xi-mét vuông, mét vuông, mi-li-mét vuông",
+      "videoId": "AOu71AXLHfU"
+    },
+    {
+      "id": "g4-sgk-b19",
+      "grade": 4,
+      "track": "SGK",
+      "number": 19,
+      "title": "Bài 19. Giây, thế kỉ",
+      "videoId": "7oDy26TC2oI"
+    },
+    {
+      "id": "g4-sgk-b20",
+      "grade": 4,
+      "track": "SGK",
+      "number": 20,
+      "title": "Bài 20. Thực hành và trải nghiệm sử dụng một số đơn vị đo đại lượng",
+      "videoId": "xzSPc5i1cxM"
+    },
+    {
+      "id": "g4-sgk-b21",
+      "grade": 4,
+      "track": "SGK",
+      "number": 21,
+      "title": "Bài 21. Luyện tập chung",
+      "videoId": "yCW_qp0Ec8M"
+    },
+    {
+      "id": "g4-sgk-b22",
+      "grade": 4,
+      "track": "SGK",
+      "number": 22,
+      "title": "Bài 22. Phép cộng các số có nhiều chữ số",
+      "videoId": "kjipLk3FQz4"
+    },
+    {
+      "id": "g4-sgk-b23",
+      "grade": 4,
+      "track": "SGK",
+      "number": 23,
+      "title": "Bài 23. Phép trừ các số có nhiều chữ số",
+      "videoId": "jn0VLtpJ-jM"
+    },
+    {
+      "id": "g4-sgk-b24",
+      "grade": 4,
+      "track": "SGK",
+      "number": 24,
+      "title": "Bài 24. Tính chất giao hoán và kết hợp của phép cộng",
+      "videoId": "aI6FB9Bn-UA"
+    },
+    {
+      "id": "g4-sgk-b25",
+      "grade": 4,
+      "track": "SGK",
+      "number": 25,
+      "title": "Bài 25. Tìm hai số biết tổng và hiệu của hai số đó",
+      "videoId": "jUPhiFEm5-o"
+    },
+    {
+      "id": "g4-sgk-b26",
+      "grade": 4,
+      "track": "SGK",
+      "number": 26,
+      "title": "Bài 26. Luyện tập chung",
+      "videoId": "lyH4i1zVdXk"
+    },
+    {
+      "id": "g4-sgk-b27",
+      "grade": 4,
+      "track": "SGK",
+      "number": 27,
+      "title": "Bài 27. Hai đường thẳng vuông góc",
+      "videoId": "j82yVlVwI4s"
+    },
+    {
+      "id": "g4-sgk-b28",
+      "grade": 4,
+      "track": "SGK",
+      "number": 28,
+      "title": "Bài 28. Thực hành và trải nghiệm về hai đường thẳng vuông góc",
+      "videoId": "vVCZrUlkS0k"
+    },
+    {
+      "id": "g4-sgk-b29",
+      "grade": 4,
+      "track": "SGK",
+      "number": 29,
+      "title": "Bài 29. Hai đường thẳng song song",
+      "videoId": "Kzb0oTTFpgk"
+    },
+    {
+      "id": "g4-sgk-b30",
+      "grade": 4,
+      "track": "SGK",
+      "number": 30,
+      "title": "Bài 30. Thực hành và trải nghiệm về hai đường thẳng song song",
+      "videoId": "GJsny3ima6I"
+    },
+    {
+      "id": "g4-sgk-b31",
+      "grade": 4,
+      "track": "SGK",
+      "number": 31,
+      "title": "Bài 31. Hình bình hành, hình thoi",
+      "videoId": "ZnSZvfQF2sA"
+    },
+    {
+      "id": "g4-sgk-b32",
+      "grade": 4,
+      "track": "SGK",
+      "number": 32,
+      "title": "Bài 32. Luyện tập chung",
+      "videoId": "Pz3a5FBSZok"
+    },
+    {
+      "id": "g4-sgk-b33",
+      "grade": 4,
+      "track": "SGK",
+      "number": 33,
+      "title": "Bài 33. Ôn tập các số đến lớp triệu",
+      "videoId": "3zvglH1eGFM"
+    },
+    {
+      "id": "g4-sgk-b34",
+      "grade": 4,
+      "track": "SGK",
+      "number": 34,
+      "title": "Bài 34. Ôn tập phép cộng, phép trừ",
+      "videoId": "l2DCRbacFYw"
+    },
+    {
+      "id": "g4-sgk-b35",
+      "grade": 4,
+      "track": "SGK",
+      "number": 35,
+      "title": "Bài 35. Ôn tập hình học",
+      "videoId": "H3Bw9I7yLgs"
+    },
+    {
+      "id": "g4-sgk-b36",
+      "grade": 4,
+      "track": "SGK",
+      "number": 36,
+      "title": "Bài 36. Ôn tập đo lường",
+      "videoId": "LHWQaRDphK0"
+    },
+    {
+      "id": "g4-sgk-b37",
+      "grade": 4,
+      "track": "SGK",
+      "number": 37,
+      "title": "Bài 37. Ôn tập chung",
+      "videoId": "imVVsPfp3ac"
+    },
+    {
+      "id": "g4-sgk-b38",
+      "grade": 4,
+      "track": "SGK",
+      "number": 38,
+      "title": "Bài 38. Nhân với số có một chữ số",
+      "videoId": "JkIIsC8xuQo"
+    },
+    {
+      "id": "g4-sgk-b39",
+      "grade": 4,
+      "track": "SGK",
+      "number": 39,
+      "title": "Bài 39. Chia cho số có một chữ số",
+      "videoId": "MWXWvhLx8To"
+    },
+    {
+      "id": "g4-sgk-b40",
+      "grade": 4,
+      "track": "SGK",
+      "number": 40,
+      "title": "Bài 40. Tính chất giao hoán và kết hợp của phép nhân",
+      "videoId": "UqEyacR1FCk"
+    },
+    {
+      "id": "g4-sgk-b41",
+      "grade": 4,
+      "track": "SGK",
+      "number": 41,
+      "title": "Bài 41. Nhân, chia với 10, 100, 1 000,...",
+      "videoId": "SpyMcffjS-A"
+    },
+    {
+      "id": "g4-sgk-b42",
+      "grade": 4,
+      "track": "SGK",
+      "number": 42,
+      "title": "Bài 42. Tính chất phân phối của phép nhân đối với phép cộng",
+      "videoId": "6fn69BXzrQI"
+    },
+    {
+      "id": "g4-sgk-b43",
+      "grade": 4,
+      "track": "SGK",
+      "number": 43,
+      "title": "Bài 43. Nhân với số có hai chữ số",
+      "videoId": "Vqukhx4qs0k"
+    },
+    {
+      "id": "g4-sgk-b44",
+      "grade": 4,
+      "track": "SGK",
+      "number": 44,
+      "title": "Bài 44. Chia cho số có hai chữ số",
+      "videoId": "7NfoCRAkAZo"
+    },
+    {
+      "id": "g4-sgk-b45",
+      "grade": 4,
+      "track": "SGK",
+      "number": 45,
+      "title": "Bài 45. Thực hành và trải nghiệm ước lượng trong tính toán",
+      "videoId": "YpHuUGWgoVU"
+    },
+    {
+      "id": "g4-sgk-b46",
+      "grade": 4,
+      "track": "SGK",
+      "number": 46,
+      "title": "Bài 46. Tìm số trung bình cộng",
+      "videoId": "wvmX_BgeCUM"
+    },
+    {
+      "id": "g4-sgk-b47",
+      "grade": 4,
+      "track": "SGK",
+      "number": 47,
+      "title": "Bài 47. Bài toán liên quan đến rút về đơn vị",
+      "videoId": "H7veYMAZnOQ"
+    },
+    {
+      "id": "g4-sgk-b48",
+      "grade": 4,
+      "track": "SGK",
+      "number": 48,
+      "title": "Bài 48. Luyện tập chung",
+      "videoId": "YGKo3mlOIaY"
+    },
+    {
+      "id": "g4-sgk-b49",
+      "grade": 4,
+      "track": "SGK",
+      "number": 49,
+      "title": "Bài 49. Dãy số liệu thống kê",
+      "videoId": "eTgvJroOAos"
+    },
+    {
+      "id": "g4-sgk-b50",
+      "grade": 4,
+      "track": "SGK",
+      "number": 50,
+      "title": "Bài 50. Biểu đồ cột",
+      "videoId": "VQyAYhLQCTs"
+    },
+    {
+      "id": "g4-sgk-b51",
+      "grade": 4,
+      "track": "SGK",
+      "number": 51,
+      "title": "Bài 51. Số lần xuất hiện của một sự kiện",
+      "videoId": "4Vdx_TQH-IQ"
+    },
+    {
+      "id": "g4-sgk-b52",
+      "grade": 4,
+      "track": "SGK",
+      "number": 52,
+      "title": "Bài 52. Luyện tập chung",
+      "videoId": "lpy1Dl2RMTo"
+    },
+    {
+      "id": "g4-sgk-b53",
+      "grade": 4,
+      "track": "SGK",
+      "number": 53,
+      "title": "Bài 53. Khái niệm phân số",
+      "videoId": "ac2EoDyt5Lc"
+    },
+    {
+      "id": "g4-sgk-b54",
+      "grade": 4,
+      "track": "SGK",
+      "number": 54,
+      "title": "Bài 54. Phân số và phép chia số tự nhiên",
+      "videoId": "WX81-8kl1d8"
+    },
+    {
+      "id": "g4-sgk-b55",
+      "grade": 4,
+      "track": "SGK",
+      "number": 55,
+      "title": "Bài 55. Tính chất cơ bản của phân số",
+      "videoId": "UoaawBT44-o"
+    },
+    {
+      "id": "g4-sgk-b56",
+      "grade": 4,
+      "track": "SGK",
+      "number": 56,
+      "title": "Bài 56. Rút gọn phân số",
+      "videoId": "FvJ410t2NF4"
+    },
+    {
+      "id": "g4-sgk-b57",
+      "grade": 4,
+      "track": "SGK",
+      "number": 57,
+      "title": "Bài 57. Quy đồng mẫu số các phân số",
+      "videoId": "FSnHrNRyPmk"
+    },
+    {
+      "id": "g4-sgk-b58",
+      "grade": 4,
+      "track": "SGK",
+      "number": 58,
+      "title": "Bài 58. So sánh phân số",
+      "videoId": "rJ2IUrwxKFE"
+    },
+    {
+      "id": "g4-sgk-b59",
+      "grade": 4,
+      "track": "SGK",
+      "number": 59,
+      "title": "Bài 59. Luyện tập chung",
+      "videoId": "c36wZhdyiEI"
+    },
+    {
+      "id": "g4-sgk-b60",
+      "grade": 4,
+      "track": "SGK",
+      "number": 60,
+      "title": "Bài 60. Phép cộng phân số",
+      "videoId": "nNKKn_NP6dc"
+    },
+    {
+      "id": "g4-sgk-b61",
+      "grade": 4,
+      "track": "SGK",
+      "number": 61,
+      "title": "Bài 61. Phép trừ phân số",
+      "videoId": "qEIxN22-hME"
+    },
+    {
+      "id": "g4-sgk-b62",
+      "grade": 4,
+      "track": "SGK",
+      "number": 62,
+      "title": "Bài 62. Luyện tập chung",
+      "videoId": "zD_tmka8k8M"
+    },
+    {
+      "id": "g4-sgk-b63",
+      "grade": 4,
+      "track": "SGK",
+      "number": 63,
+      "title": "Bài 63. Phép nhân phân số",
+      "videoId": "-B1W3juOIRQ"
+    },
+    {
+      "id": "g4-sgk-b64",
+      "grade": 4,
+      "track": "SGK",
+      "number": 64,
+      "title": "Bài 64. Phép chia phân số",
+      "videoId": "b0LliOsZg5E"
+    },
+    {
+      "id": "g4-sgk-b65",
+      "grade": 4,
+      "track": "SGK",
+      "number": 65,
+      "title": "Bài 65. Tìm phân số của một số",
+      "videoId": "VstTQlmpyhM"
+    },
+    {
+      "id": "g4-sgk-b66",
+      "grade": 4,
+      "track": "SGK",
+      "number": 66,
+      "title": "Bài 66. Luyện tập chung",
+      "videoId": "sU1ew61ER-4"
+    },
+    {
+      "id": "g4-sgk-b67",
+      "grade": 4,
+      "track": "SGK",
+      "number": 67,
+      "title": "Bài 67. Ôn tập số tự nhiên",
+      "videoId": "sQZGNImDPHI"
+    },
+    {
+      "id": "g4-sgk-b68",
+      "grade": 4,
+      "track": "SGK",
+      "number": 68,
+      "title": "Bài 68. Ôn tập phép tính với số tự nhiên",
+      "videoId": "iGqBthzn91E"
+    },
+    {
+      "id": "g4-sgk-b69",
+      "grade": 4,
+      "track": "SGK",
+      "number": 69,
+      "title": "Bài 69. Ôn tập phân số",
+      "videoId": "KCHcpPPehKc"
+    },
+    {
+      "id": "g4-sgk-b70",
+      "grade": 4,
+      "track": "SGK",
+      "number": 70,
+      "title": "Bài 70. Ôn tập phép tính với phân số",
+      "videoId": "neVJdlrLD5w"
+    },
+    {
+      "id": "g4-sgk-b71",
+      "grade": 4,
+      "track": "SGK",
+      "number": 71,
+      "title": "Bài 71. Ôn tập hình học và đo lường",
+      "videoId": "1DEQIPBjQ24"
+    },
+    {
+      "id": "g4-sgk-b72",
+      "grade": 4,
+      "track": "SGK",
+      "number": 72,
+      "title": "Bài 72. Ôn tập một số yếu tố thống kê và xác suất",
+      "videoId": "e8CrkcstDVQ"
+    },
+    {
+      "id": "g4-sgk-b73",
+      "grade": 4,
+      "track": "SGK",
+      "number": 73,
+      "title": "Bài 73. Ôn tập chung",
+      "videoId": "mycQIPVjH-M"
+    },
+    {
+      "id": "g4-l4-cd01-d01",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 1,
+      "title": "Cấu tạo số & Bài toán xóa, viết thêm chữ số vào bên trái/phải",
+      "videoId": "FGDMeksyOYQ",
+      "dictionaryTypeCode": "L4_CD01_D01",
+      "sha256": "5ca2572e989ac53b6d5a509bdb766cc9e500c00355f2940bd955a6f0d9ce722e",
+      "durationSeconds": 405.9,
+      "scriptSha256": "0c0907a6512ff92dcee69faffc4734e455f5033503605801fc125566b6e29aee"
+    },
+    {
+      "id": "g4-l4-cd01-d02",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 2,
+      "title": "Dấu hiệu chia hết cho 2, 3, 5, 9 & Kết hợp điều kiện",
+      "videoId": "PT2hli7cGV8",
+      "dictionaryTypeCode": "L4_CD01_D02",
+      "sha256": "2004003a0b94a03be5ddee687daf698629073753b215f5c095d34ff2329ae0e4",
+      "durationSeconds": 318.7,
+      "scriptSha256": "b098c912d47281cb0c299f72ced67fdbf8f376c30b3568c04a6642c06a8da125"
+    },
+    {
+      "id": "g4-l4-cd01-d03",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 3,
+      "title": "Đếm số lượng số & Tính chữ số trang sách nâng cao",
+      "videoId": "q0xNXUq0bko",
+      "dictionaryTypeCode": "L4_CD01_D03",
+      "sha256": "1e3afd4d90808fa1f1b76b6cf0ac29e86c70aee80ed53fae0d92267cb1e1177b",
+      "durationSeconds": 313.57,
+      "scriptSha256": "ca055e13402b4154a31aa5e2ca5e99f207efb9b1995fec9f7dfac65e73b0f39a"
+    },
+    {
+      "id": "g4-l4-cd02-d04",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 4,
+      "title": "Tính chất phân phối & Nhóm thừa số chung",
+      "videoId": "cDxYH25Uafk",
+      "dictionaryTypeCode": "L4_CD02_D04",
+      "sha256": "01efde66aceda9765211d467ccafb3883b153da069efb698e5302f595bfdd6f8",
+      "durationSeconds": 296.2,
+      "scriptSha256": "d56e8255e0f644199c8e267bfd8157ff4d4ee2b961d56ff0afb58f14251eb968"
+    },
+    {
+      "id": "g4-l4-cd02-d05",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 5,
+      "title": "Thay đổi thành phần phép tính (Tích mới, thương mới)",
+      "videoId": "oeLMlFaBbcg",
+      "dictionaryTypeCode": "L4_CD02_D05",
+      "sha256": "28d49f9b6805c9fe23064efe074174174ae96b5a796dbcb5c053fdbcb6debef3",
+      "durationSeconds": 306.67,
+      "scriptSha256": "427e9ce0fc5df2497c8d3e7d36fba7468ec9a55a2b18e2234e59af1d0c2c1c5f"
+    },
+    {
+      "id": "g4-l4-cd03-d06",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 6,
+      "title": "Trung bình cộng cơ bản & Tìm một số khi biết TBC",
+      "videoId": "XLk6tVLns3g",
+      "dictionaryTypeCode": "L4_CD03_D06",
+      "sha256": "fb46572218953c2afc10edc088b0223fa3aa304cc3be2df23146def57e323085",
+      "durationSeconds": 290.73,
+      "scriptSha256": "0509cf681c27cbfdb1260217a892405a24b62c869e18d6135367e81ac2c304e2"
+    },
+    {
+      "id": "g4-l4-cd03-d07",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 7,
+      "title": "Bài toán Nhiều hơn / Ít hơn trung bình cộng của cả nhóm",
+      "videoId": "NmHjveXt1lE",
+      "dictionaryTypeCode": "L4_CD03_D07",
+      "sha256": "ac1177d943a730e3524414bd86df0a17a742f8e911009fbd1c617c0a78d91c29",
+      "durationSeconds": 334.03,
+      "scriptSha256": "0184668d6959a3de2dbd80be05281a2f94efdbe5860979b34f57424ee14b3a00"
+    },
+    {
+      "id": "g4-l4-cd03-d08",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 8,
+      "title": "Dãy số cách đều & Tính chất số ở chính giữa",
+      "videoId": "Fgfz_g_CrgI",
+      "dictionaryTypeCode": "L4_CD03_D08",
+      "sha256": "57dcd297b7f0764037d91f5fee5b7b5de6f7eee3fdc732c8a86d41551525f446",
+      "durationSeconds": 306.1,
+      "scriptSha256": "35b29d3686f27847fe1c1ac032660bd87483e3a52742653246a431a5158680fe"
+    },
+    {
+      "id": "g4-l4-cd04-d09",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 9,
+      "title": "Tổng – Hiệu ẩn tổng hoặc ẩn hiệu (Chu vi hình chữ nhật, cho nhận)",
+      "videoId": "09X0UN3_lmw",
+      "dictionaryTypeCode": "L4_CD04_D09",
+      "sha256": "9af187a240303a7ab2fbc9ca7462a210886bb993aba1d6f43a5f29d22e7ea52c",
+      "durationSeconds": 300.23,
+      "scriptSha256": "60153b81125641edb4fbeabe099ad0dff632309b2e34fa6fe0390b0d3bc87f29"
+    },
+    {
+      "id": "g4-l4-cd04-d10",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 10,
+      "title": "Tổng – Tỉ & Hiệu – Tỉ (Tỉ số cho dưới dạng phân số hoặc phép chia có dư)",
+      "videoId": "iOFgE-QWNCc",
+      "dictionaryTypeCode": "L4_CD04_D10",
+      "sha256": "7de8d41a4ea2905c22b17daafc5521cd88869efd029e68741c2dc5cd5a8b6d64",
+      "durationSeconds": 389.2,
+      "scriptSha256": "a682de5500925340e0b45180d086a98e9cdb3d403919af10d54ffc2a0b597166"
+    },
+    {
+      "id": "g4-l4-cd04-d11",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 11,
+      "title": "Đại lượng không đổi (Bài toán Tuổi & Thêm bớt cùng một số)",
+      "videoId": "bYW9h67WxO4",
+      "dictionaryTypeCode": "L4_CD04_D11",
+      "sha256": "d789726b809a4ef2a3c9ad56f55ffc01e4057f4a11335d375638631c694824a7",
+      "durationSeconds": 302.57,
+      "scriptSha256": "02a3972bb1dc4dd6ba7b01e37b78611af1bbe0b2e296530bef87d6f92b5b481f"
+    },
+    {
+      "id": "g4-l4-cd04-d12",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 12,
+      "title": "Bài toán Hai hiệu số (Thừa – Thiếu nâng cao)",
+      "videoId": "FJWvRAhg_yQ",
+      "dictionaryTypeCode": "L4_CD04_D12",
+      "sha256": "a02df946eecf699ef02e157ed0016fe06ecf7890c5c096a77749b38ae5910421",
+      "durationSeconds": 302.3,
+      "scriptSha256": "5390ed82c8415f47c51d78bd38c22ffc9534180b2fe8988a90ff6c768e9940d5"
+    },
+    {
+      "id": "g4-l4-cd05-d13",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 13,
+      "title": "So sánh phân số (Phần bù với 1, Phần hơn với 1, Phân số trung gian)",
+      "videoId": "io0xxo442tk",
+      "dictionaryTypeCode": "L4_CD05_D13",
+      "sha256": "0232ba0ea39f0f9e33ddff55423c7b416e06da791be57460866efb5c0f072958",
+      "durationSeconds": 396.47,
+      "scriptSha256": "a92cb85d35deb2ea7a970d9760a62c2b6b4e264b6ecda966e71529da0954c944"
+    },
+    {
+      "id": "g4-l4-cd05-d14",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 14,
+      "title": "Tính tổng dãy phân số có quy luật (Khử liên tiếp)",
+      "videoId": "Md7YLZk73Mw",
+      "dictionaryTypeCode": "L4_CD05_D14",
+      "sha256": "96e5220b1257aee03aed3b2cac33b0d412b3097eb756f9bf73a773fed915c5d0",
+      "durationSeconds": 310.07,
+      "scriptSha256": "6406cecc52efb357fa14d4b67f46d4bb102ba6bd85cb3af185c1675654a5fd29"
+    },
+    {
+      "id": "g4-l4-cd05-d15",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 15,
+      "title": "Tìm x trong biểu thức phân số nhiều tầng",
+      "videoId": "XBgntdCVy0U",
+      "dictionaryTypeCode": "L4_CD05_D15",
+      "sha256": "7bbeee66fa448278c6063b65c0c7032d09391f6757e3a3422882c0fe75eacac1",
+      "durationSeconds": 272.93,
+      "scriptSha256": "047fba43164457cfe7c8ca197b8511260278ebd92ba3a6c7871353f6070b744f"
+    },
+    {
+      "id": "g4-l4-cd06-d16",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 16,
+      "title": "Tìm phân số của một số & Tìm một số biết giá trị phân số",
+      "videoId": "AalZW6w5Jv0",
+      "dictionaryTypeCode": "L4_CD06_D16",
+      "sha256": "e7cd05ab059f2a19adb157ec5bd24025d9cd242171434e739c2662c90c7a9a9a",
+      "durationSeconds": 290.1,
+      "scriptSha256": "aecbdc703b9ca84704f0a6ac54453089b90ca163b4f5ef7055acfb6631fe6843"
+    },
+    {
+      "id": "g4-l4-cd06-d17",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 17,
+      "title": "Bài toán Thêm bớt ở tử số và mẫu số (Tổng hoặc Hiệu không đổi)",
+      "videoId": "XOCz5syTW8M",
+      "dictionaryTypeCode": "L4_CD06_D17",
+      "sha256": "e56bfa0794acf1f33e14ce204108b1356e7af29605cfb9f851be21668ab04669",
+      "durationSeconds": 309.57,
+      "scriptSha256": "059127d4c058c706ca2b93e6d0173404a99b94a98d75c41a90f94fd63ec27a6f"
+    },
+    {
+      "id": "g4-l4-cd06-d18",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 18,
+      "title": "Bài toán Công việc chung (Quy ước 1 đơn vị công việc)",
+      "videoId": "0f9YM6xpPdM",
+      "dictionaryTypeCode": "L4_CD06_D18",
+      "sha256": "2e6f58b883572789e20dbb1fddade87c2d9bd5be6bd4f4b53767a5b16dc5c495",
+      "durationSeconds": 308.7,
+      "scriptSha256": "3e531aa034053d244b96be5ebd08c00daf410e6099ae5500378455a3963fd9e0"
+    },
+    {
+      "id": "g4-l4-cd07-d19",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 19,
+      "title": "Giả thiết tạm nâng cao (Bài toán thi trắc nghiệm cộng điểm – trừ điểm)",
+      "videoId": "6MnjjbS-hoQ",
+      "dictionaryTypeCode": "L4_CD07_D19",
+      "sha256": "55a2ef6f86a34de2e9c16849a1b35ed23f8c6ef14a4989b7b68d87d908d8ef5b",
+      "durationSeconds": 294.17,
+      "scriptSha256": "b71dab10daad29fbd4ba6974e7949db01dd6dfab3f07b09063350a65c3f6fd79"
+    },
+    {
+      "id": "g4-l4-cd07-d20",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 20,
+      "title": "Tính ngược từ cuối kết hợp phân số (Bán cam, bán vải từng lần)",
+      "videoId": "aKg5PeWzKMo",
+      "dictionaryTypeCode": "L4_CD07_D20",
+      "sha256": "e7a9df8a67ba539f858727c6f5f7bb2c571e578725f2cc8284c9e434a1dc8a02",
+      "durationSeconds": 304.97,
+      "scriptSha256": "7c8792bd1ec177138b1bedbf8aede026f712c521d792b76bb0ac5697a213c1e8"
+    },
+    {
+      "id": "g4-l4-cd08-d21",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 21,
+      "title": "Chu vi, diện tích Hình bình hành & Hình thoi",
+      "videoId": "hlEdRORAW5U",
+      "dictionaryTypeCode": "L4_CD08_D21",
+      "sha256": "5884d800c73756cd4b7af961f716b1fe46765dbe59c6c93226399afe73c3f537",
+      "durationSeconds": 286.1,
+      "scriptSha256": "cfc0e541634c7940eb1800be466943b03104a27ce46acbb9eadcbe5dce576640"
+    },
+    {
+      "id": "g4-l4-cd08-d22",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 22,
+      "title": "Mở rộng, thu hẹp cạnh hình chữ nhật & Cắt ghép hình phức hợp",
+      "videoId": "yPRJK8tXfmA",
+      "dictionaryTypeCode": "L4_CD08_D22",
+      "sha256": "95444a8e9f9e9f2084d48f625b732040a7663e591540e85be34d05cc755fea3c",
+      "durationSeconds": 332.5,
+      "scriptSha256": "e83dc98cc4d1683ddcbb93962ebbb55d41be6429de4ab0fc6d83377d5745260f"
+    },
+    {
+      "id": "g4-l4-cd09-d23",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 23,
+      "title": "Đổi đơn vị diện tích (mm2, cm2, dm2, m2) & Khối lượng (yến, tạ, tấn)",
+      "videoId": "8QMCoebG0zU",
+      "dictionaryTypeCode": "L4_CD09_D23",
+      "sha256": "c2dcaeb29b757f434d67141864e9009cc4ac0f9823269d2ef578d55ccd726661",
+      "durationSeconds": 301.0,
+      "scriptSha256": "8139b37660c32ccb6ef80b307009576e11f5b8d16c0b4dae1ebe6b3ef7ecf19c"
+    },
+    {
+      "id": "g4-l4-cd10-d24",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 24,
+      "title": "Dãy số cách đều (Tính tổng dãy số cách đều)",
+      "videoId": "cNZSGI3VjbA",
+      "dictionaryTypeCode": "L4_CD10_D24",
+      "sha256": "6e826815f7bda07ee15f6eefe555d57464e892a068e221335246e0e3e964b123",
+      "durationSeconds": 301.77,
+      "scriptSha256": "9f131776a566444a8a6d0a35207ad99ad7f66ad2b3a8b1dbf6d3935ab5e1e4ff"
+    },
+    {
+      "id": "g4-l4-cd10-d25",
+      "grade": 4,
+      "track": "CDNC",
+      "number": 25,
+      "title": "Nguyên lý Dirichlet & Bài toán Bốc đồ vật bảo đảm",
+      "videoId": "3PRs8gpALDQ",
+      "dictionaryTypeCode": "L4_CD10_D25",
+      "sha256": "6a1dfea3b9823de4c3c71a44add0bbd6c0c03e787cfa9ae20679f941501823e9",
+      "durationSeconds": 301.47,
+      "scriptSha256": "f26d5e21db79bb8277ef3b5c9d6404763d501d90d780df6a8494b7d09ce0f4f4"
+    },
+    {
+      "id": "g5-sgk-b01",
+      "grade": 5,
+      "track": "SGK",
+      "number": 1,
+      "title": "Bài 1. Ôn tập số tự nhiên",
+      "videoId": "6oIBnkrBNps"
+    },
+    {
+      "id": "g5-sgk-b02",
+      "grade": 5,
+      "track": "SGK",
+      "number": 2,
+      "title": "Bài 2. Ôn tập các phép tính với số tự nhiên",
+      "videoId": "GJMotQt9cXA"
+    },
+    {
+      "id": "g5-sgk-b03",
+      "grade": 5,
+      "track": "SGK",
+      "number": 3,
+      "title": "Bài 3. Ôn tập phân số",
+      "videoId": "3r2wPOm65H8"
+    },
+    {
+      "id": "g5-sgk-b04",
+      "grade": 5,
+      "track": "SGK",
+      "number": 4,
+      "title": "Bài 4. Phân số thập phân",
+      "videoId": "u1H3Ah6YTF0"
+    },
+    {
+      "id": "g5-sgk-b05",
+      "grade": 5,
+      "track": "SGK",
+      "number": 5,
+      "title": "Bài 5. Ôn tập các phép tính với phân số",
+      "videoId": "LzoYXvOKzYg"
+    },
+    {
+      "id": "g5-sgk-b06",
+      "grade": 5,
+      "track": "SGK",
+      "number": 6,
+      "title": "Bài 6. Cộng, trừ hai phân số khác mẫu số",
+      "videoId": "BF4vl4WPkCo"
+    },
+    {
+      "id": "g5-sgk-b07",
+      "grade": 5,
+      "track": "SGK",
+      "number": 7,
+      "title": "Bài 7. Hỗn số",
+      "videoId": "OjT6MoUNlMU"
+    },
+    {
+      "id": "g5-sgk-b08",
+      "grade": 5,
+      "track": "SGK",
+      "number": 8,
+      "title": "Bài 8. Ôn tập hình học và đo lường",
+      "videoId": "f611FmPmaBE"
+    },
+    {
+      "id": "g5-sgk-b09",
+      "grade": 5,
+      "track": "SGK",
+      "number": 9,
+      "title": "Bài 9. Luyện tập chung",
+      "videoId": "IS0INgN-3wA"
+    },
+    {
+      "id": "g5-sgk-b10",
+      "grade": 5,
+      "track": "SGK",
+      "number": 10,
+      "title": "Bài 10. Khái niệm số thập phân",
+      "videoId": "9wFzeU6bAqw"
+    },
+    {
+      "id": "g5-sgk-b11",
+      "grade": 5,
+      "track": "SGK",
+      "number": 11,
+      "title": "Bài 11. So sánh số thập phân",
+      "videoId": "hixAvx3QBZY"
+    },
+    {
+      "id": "g5-sgk-b12",
+      "grade": 5,
+      "track": "SGK",
+      "number": 12,
+      "title": "Bài 12. Viết số đo đại lượng dưới dạng số thập phân",
+      "videoId": "4APZkZsWm1g"
+    },
+    {
+      "id": "g5-sgk-b13",
+      "grade": 5,
+      "track": "SGK",
+      "number": 13,
+      "title": "Bài 13. Làm tròn số thập phân",
+      "videoId": "24fbIU-TePI"
+    },
+    {
+      "id": "g5-sgk-b14",
+      "grade": 5,
+      "track": "SGK",
+      "number": 14,
+      "title": "Bài 14. Luyện tập chung",
+      "videoId": "YqrC_vgW6pw"
+    },
+    {
+      "id": "g5-sgk-b15",
+      "grade": 5,
+      "track": "SGK",
+      "number": 15,
+      "title": "Bài 15. Ki-lô-mét vuông. Héc-ta",
+      "videoId": "eU2WZla_2Qc"
+    },
+    {
+      "id": "g5-sgk-b16",
+      "grade": 5,
+      "track": "SGK",
+      "number": 16,
+      "title": "Bài 16. Các đơn vị đo diện tích",
+      "videoId": "mOH5xiFBVEY"
+    },
+    {
+      "id": "g5-sgk-b17",
+      "grade": 5,
+      "track": "SGK",
+      "number": 17,
+      "title": "Bài 17. Thực hành và trải nghiệm với một số đơn vị đo đại lượng",
+      "videoId": "UYJqvAhs0nY"
+    },
+    {
+      "id": "g5-sgk-b18",
+      "grade": 5,
+      "track": "SGK",
+      "number": 18,
+      "title": "Bài 18. Luyện tập chung",
+      "videoId": "xsvszFNT4i4"
+    },
+    {
+      "id": "g5-sgk-b19",
+      "grade": 5,
+      "track": "SGK",
+      "number": 19,
+      "title": "Bài 19. Phép cộng số thập phân",
+      "videoId": "Thv6YDjv6DI"
+    },
+    {
+      "id": "g5-sgk-b20",
+      "grade": 5,
+      "track": "SGK",
+      "number": 20,
+      "title": "Bài 20. Phép trừ số thập phân",
+      "videoId": "qIEvEptpVIw"
+    },
+    {
+      "id": "g5-sgk-b21",
+      "grade": 5,
+      "track": "SGK",
+      "number": 21,
+      "title": "Bài 21. Phép nhân số thập phân",
+      "videoId": "IB_PA93upt0"
+    },
+    {
+      "id": "g5-sgk-b22",
+      "grade": 5,
+      "track": "SGK",
+      "number": 22,
+      "title": "Bài 22. Phép chia số thập phân",
+      "videoId": "K551QbGTrqs"
+    },
+    {
+      "id": "g5-sgk-b23",
+      "grade": 5,
+      "track": "SGK",
+      "number": 23,
+      "title": "Bài 23. Nhân, chia số thập phân với 10; 100; 1 000;… hoặc với 0,1; 0,01;…",
+      "videoId": "7eQfNDy2I4U"
+    },
+    {
+      "id": "g5-sgk-b24",
+      "grade": 5,
+      "track": "SGK",
+      "number": 24,
+      "title": "Bài 24. Luyện tập chung",
+      "videoId": "VyjXWb5MSZo"
+    },
+    {
+      "id": "g5-sgk-b25",
+      "grade": 5,
+      "track": "SGK",
+      "number": 25,
+      "title": "Bài 25. Hình tam giác. Diện tích hình tam giác",
+      "videoId": "aSLQPMHEauk"
+    },
+    {
+      "id": "g5-sgk-b26",
+      "grade": 5,
+      "track": "SGK",
+      "number": 26,
+      "title": "Bài 26. Hình thang. Diện tích hình thang",
+      "videoId": "Hu3aeG54zm0"
+    },
+    {
+      "id": "g5-sgk-b27",
+      "grade": 5,
+      "track": "SGK",
+      "number": 27,
+      "title": "Bài 27. Đường tròn. Chu vi và diện tích hình tròn",
+      "videoId": "vFPsWcogSrc"
+    },
+    {
+      "id": "g5-sgk-b28",
+      "grade": 5,
+      "track": "SGK",
+      "number": 28,
+      "title": "Bài 28. Thực hành và trải nghiệm đo, vẽ, lắp ghép, tạo hình",
+      "videoId": "bTu6sRbIk4Q"
+    },
+    {
+      "id": "g5-sgk-b29",
+      "grade": 5,
+      "track": "SGK",
+      "number": 29,
+      "title": "Bài 29. Luyện tập chung",
+      "videoId": "OIwbqyDnAzY"
+    },
+    {
+      "id": "g5-sgk-b30",
+      "grade": 5,
+      "track": "SGK",
+      "number": 30,
+      "title": "Bài 30. Ôn tập số thập phân",
+      "videoId": "xKQSAnQ2lcM"
+    },
+    {
+      "id": "g5-sgk-b31",
+      "grade": 5,
+      "track": "SGK",
+      "number": 31,
+      "title": "Bài 31. Ôn tập các phép tính với số thập phân",
+      "videoId": "0GnQFiWxt1Q"
+    },
+    {
+      "id": "g5-sgk-b32",
+      "grade": 5,
+      "track": "SGK",
+      "number": 32,
+      "title": "Bài 32. Ôn tập một số hình phẳng",
+      "videoId": "om8wvktHQD4"
+    },
+    {
+      "id": "g5-sgk-b33",
+      "grade": 5,
+      "track": "SGK",
+      "number": 33,
+      "title": "Bài 33. Ôn tập diện tích, chu vi một số hình phẳng",
+      "videoId": "iNUGlpYLQbg"
+    },
+    {
+      "id": "g5-sgk-b34",
+      "grade": 5,
+      "track": "SGK",
+      "number": 34,
+      "title": "Bài 34. Ôn tập đo lường",
+      "videoId": "IhY3EuQAJ7Q"
+    },
+    {
+      "id": "g5-sgk-b35",
+      "grade": 5,
+      "track": "SGK",
+      "number": 35,
+      "title": "Bài 35. Ôn tập chung",
+      "videoId": "Ev7AsLZPhio"
+    },
+    {
+      "id": "g5-sgk-b36",
+      "grade": 5,
+      "track": "SGK",
+      "number": 36,
+      "title": "Bài 36. Tỉ số. Tỉ số phần trăm",
+      "videoId": "FvtZUUnJHYo"
+    },
+    {
+      "id": "g5-sgk-b37",
+      "grade": 5,
+      "track": "SGK",
+      "number": 37,
+      "title": "Bài 37. Tỉ lệ bản đồ và ứng dụng",
+      "videoId": "Y0Shphvgrqw"
+    },
+    {
+      "id": "g5-sgk-b38",
+      "grade": 5,
+      "track": "SGK",
+      "number": 38,
+      "title": "Bài 38. Tìm hai số khi biết tổng và tỉ số của hai số đó",
+      "videoId": "WYq2qwBVBcU"
+    },
+    {
+      "id": "g5-sgk-b39",
+      "grade": 5,
+      "track": "SGK",
+      "number": 39,
+      "title": "Bài 39. Tìm hai số khi biết hiệu và tỉ số của hai số đó",
+      "videoId": "sZOpYTJO2c4"
+    },
+    {
+      "id": "g5-sgk-b40",
+      "grade": 5,
+      "track": "SGK",
+      "number": 40,
+      "title": "Bài 40. Tìm tỉ số phần trăm của hai số",
+      "videoId": "f4BKqbAZwlc"
+    },
+    {
+      "id": "g5-sgk-b41",
+      "grade": 5,
+      "track": "SGK",
+      "number": 41,
+      "title": "Bài 41. Tìm giá trị phần trăm của một số",
+      "videoId": "xWdunh3LXpo"
+    },
+    {
+      "id": "g5-sgk-b42",
+      "grade": 5,
+      "track": "SGK",
+      "number": 42,
+      "title": "Bài 42. Máy tính cầm tay",
+      "videoId": "l1Xg9GvN2cQ"
+    },
+    {
+      "id": "g5-sgk-b43",
+      "grade": 5,
+      "track": "SGK",
+      "number": 43,
+      "title": "Bài 43. Thực hành và trải nghiệm sử dụng máy tính cầm tay",
+      "videoId": "01Pn3nmNwQ4"
+    },
+    {
+      "id": "g5-sgk-b44",
+      "grade": 5,
+      "track": "SGK",
+      "number": 44,
+      "title": "Bài 44. Luyện tập chung",
+      "videoId": "oi7SG0gTJMI"
+    },
+    {
+      "id": "g5-sgk-b45",
+      "grade": 5,
+      "track": "SGK",
+      "number": 45,
+      "title": "Bài 45. Thể tích của một hình",
+      "videoId": "-mf4BuaLAJg"
+    },
+    {
+      "id": "g5-sgk-b46",
+      "grade": 5,
+      "track": "SGK",
+      "number": 46,
+      "title": "Bài 46. Xăng-ti-mét khối. Đề-xi-mét khối",
+      "videoId": "K2H0N-ggE3Y"
+    },
+    {
+      "id": "g5-sgk-b47",
+      "grade": 5,
+      "track": "SGK",
+      "number": 47,
+      "title": "Bài 47. Mét khối",
+      "videoId": "_03IARZug08"
+    },
+    {
+      "id": "g5-sgk-b48",
+      "grade": 5,
+      "track": "SGK",
+      "number": 48,
+      "title": "Bài 48. Luyện tập chung",
+      "videoId": "1Y-eJbdwC2w"
+    },
+    {
+      "id": "g5-sgk-b49",
+      "grade": 5,
+      "track": "SGK",
+      "number": 49,
+      "title": "Bài 49. Hình khai triển của hình lập phương, hình hộp chữ nhật và hình trụ",
+      "videoId": "gjMUJfAeU7I"
+    },
+    {
+      "id": "g5-sgk-b50",
+      "grade": 5,
+      "track": "SGK",
+      "number": 50,
+      "title": "Bài 50. Diện tích xung quanh và diện tích toàn phần của hình hộp chữ nhật",
+      "videoId": "zAnyaFem1Q8"
+    },
+    {
+      "id": "g5-sgk-b51",
+      "grade": 5,
+      "track": "SGK",
+      "number": 51,
+      "title": "Bài 51. Diện tích xung quanh và diện tích toàn phần của hình lập phương",
+      "videoId": "8pfn0LtloMw"
+    },
+    {
+      "id": "g5-sgk-b52",
+      "grade": 5,
+      "track": "SGK",
+      "number": 52,
+      "title": "Bài 52. Thể tích của hình hộp chữ nhật",
+      "videoId": "mK__B3UssDg"
+    },
+    {
+      "id": "g5-sgk-b53",
+      "grade": 5,
+      "track": "SGK",
+      "number": 53,
+      "title": "Bài 53. Thể tích của hình lập phương",
+      "videoId": "Hb_XMzhCMQE"
+    },
+    {
+      "id": "g5-sgk-b54",
+      "grade": 5,
+      "track": "SGK",
+      "number": 54,
+      "title": "Bài 54. Thực hành tính toán và ước lượng thể tích một số hình khối",
+      "videoId": "kbrgA8-RImI"
+    },
+    {
+      "id": "g5-sgk-b55",
+      "grade": 5,
+      "track": "SGK",
+      "number": 55,
+      "title": "Bài 55. Luyện tập chung",
+      "videoId": "LtWFhWb2LVI"
+    },
+    {
+      "id": "g5-sgk-b56",
+      "grade": 5,
+      "track": "SGK",
+      "number": 56,
+      "title": "Bài 56. Các đơn vị đo thời gian",
+      "videoId": "aK6DCZvvOfg"
+    },
+    {
+      "id": "g5-sgk-b57",
+      "grade": 5,
+      "track": "SGK",
+      "number": 57,
+      "title": "Bài 57. Cộng, trừ số đo thời gian",
+      "videoId": "IGLSuxnxLN8"
+    },
+    {
+      "id": "g5-sgk-b58",
+      "grade": 5,
+      "track": "SGK",
+      "number": 58,
+      "title": "Bài 58. Nhân, chia số đo thời gian với một số",
+      "videoId": "oKow9Vg2_SY"
+    },
+    {
+      "id": "g5-sgk-b59",
+      "grade": 5,
+      "track": "SGK",
+      "number": 59,
+      "title": "Bài 59. Vận tốc của một chuyển động đều",
+      "videoId": "OSUQ9o7q7kk"
+    },
+    {
+      "id": "g5-sgk-b60",
+      "grade": 5,
+      "track": "SGK",
+      "number": 60,
+      "title": "Bài 60. Quãng đường, thời gian của một chuyển động đều",
+      "videoId": "uVSovc92APY"
+    },
+    {
+      "id": "g5-sgk-b61",
+      "grade": 5,
+      "track": "SGK",
+      "number": 61,
+      "title": "Bài 61. Thực hành tính toán và ước lượng về vận tốc, quãng đường, thời gian trong chuyển động đều",
+      "videoId": "1sJPlRw04hs"
+    },
+    {
+      "id": "g5-sgk-b62",
+      "grade": 5,
+      "track": "SGK",
+      "number": 62,
+      "title": "Bài 62. Luyện tập chung",
+      "videoId": "ShNIODP4BUw"
+    },
+    {
+      "id": "g5-sgk-b63",
+      "grade": 5,
+      "track": "SGK",
+      "number": 63,
+      "title": "Bài 63. Thu thập, phân loại, sắp xếp các số liệu",
+      "videoId": "FbQcZm_v9RE"
+    },
+    {
+      "id": "g5-sgk-b64",
+      "grade": 5,
+      "track": "SGK",
+      "number": 64,
+      "title": "Bài 64. Biểu đồ hình quạt tròn",
+      "videoId": "24ZzcKafGh0"
+    },
+    {
+      "id": "g5-sgk-b65",
+      "grade": 5,
+      "track": "SGK",
+      "number": 65,
+      "title": "Bài 65. Tỉ số của số lần lặp lại một sự kiện so với tổng số lần thực hiện",
+      "videoId": "LOuUWW-7_ak"
+    },
+    {
+      "id": "g5-sgk-b66",
+      "grade": 5,
+      "track": "SGK",
+      "number": 66,
+      "title": "Bài 66. Thực hành và trải nghiệm thu thập, phân tích, biểu diễn các số liệu thống kê",
+      "videoId": "vm_c5FoQBVw"
+    },
+    {
+      "id": "g5-sgk-b67",
+      "grade": 5,
+      "track": "SGK",
+      "number": 67,
+      "title": "Bài 67. Luyện tập chung",
+      "videoId": "JqsALUfoDtM"
+    },
+    {
+      "id": "g5-sgk-b68",
+      "grade": 5,
+      "track": "SGK",
+      "number": 68,
+      "title": "Bài 68. Ôn tập số tự nhiên, phân số, số thập phân",
+      "videoId": "bEYdzkTSwSQ"
+    },
+    {
+      "id": "g5-sgk-b69",
+      "grade": 5,
+      "track": "SGK",
+      "number": 69,
+      "title": "Bài 69. Ôn tập các phép tính với số tự nhiên, phân số, số thập phân",
+      "videoId": "lFFxzZnOeL0"
+    },
+    {
+      "id": "g5-sgk-b70",
+      "grade": 5,
+      "track": "SGK",
+      "number": 70,
+      "title": "Bài 70. Ôn tập tỉ số, tỉ số phần trăm",
+      "videoId": "jDBgerZZoXA"
+    },
+    {
+      "id": "g5-sgk-b71",
+      "grade": 5,
+      "track": "SGK",
+      "number": 71,
+      "title": "Bài 71. Ôn tập hình học",
+      "videoId": "3FYtEwuYNoo"
+    },
+    {
+      "id": "g5-sgk-b72",
+      "grade": 5,
+      "track": "SGK",
+      "number": 72,
+      "title": "Bài 72. Ôn tập đo lường",
+      "videoId": "Cv5W7G0pL7Y"
+    },
+    {
+      "id": "g5-sgk-b73",
+      "grade": 5,
+      "track": "SGK",
+      "number": 73,
+      "title": "Bài 73. Ôn tập toán chuyển động đều",
+      "videoId": "wr4BC3j_nr0"
+    },
+    {
+      "id": "g5-sgk-b74",
+      "grade": 5,
+      "track": "SGK",
+      "number": 74,
+      "title": "Bài 74. Ôn tập một số yếu tố thống kê và xác suất",
+      "videoId": "GwuK6eB753E"
+    },
+    {
+      "id": "g5-sgk-b75",
+      "grade": 5,
+      "track": "SGK",
+      "number": 75,
+      "title": "Bài 75. Ôn tập chung",
+      "videoId": "sUczIqBxufU"
+    },
+    {
+      "id": "g5-cd01-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 1,
+      "title": "Cấu tạo số tự nhiên & số thập phân",
+      "videoId": "19af9trAHsw",
+      "dictionaryTypeCode": "CD01_01",
+      "sha256": "4d3188dce2da2e118c9ed0680815b1de60fdd9f40a35e836632f1cd219227cf7",
+      "durationSeconds": 501.3,
+      "scriptSha256": "4b1f5cab3244ec690cec47d57584abc25418b854c1ea917080e7f79bce9c41ce"
+    },
+    {
+      "id": "g5-cd01-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 2,
+      "title": "Dấu hiệu chia hết kết hợp nhiều điều kiện",
+      "videoId": "gM1w__79D5Q",
+      "dictionaryTypeCode": "CD01_02",
+      "sha256": "34f82f2f5845ded387b3c543e1546e051b003927cc0a73950ed036df3eea81f0",
+      "durationSeconds": 324.5,
+      "scriptSha256": "749e2049a54a46994de8d8d7a420e18a15b9c4afa7ac87dbb9fe427959cc013c"
+    },
+    {
+      "id": "g5-cd01-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 3,
+      "title": "Phép chia có dư & Đồng dư sơ cấp",
+      "videoId": "RKtDtblvDL0",
+      "dictionaryTypeCode": "CD01_03",
+      "sha256": "241be3a10277ebdd251897ef77b00234bc8ee37082248cbc29399d1af74ac9b8",
+      "durationSeconds": 304.27,
+      "scriptSha256": "6111226b714b27aaa9957034356d88c9bc1d63d0b1d388142d964f86bf4d5bcf"
+    },
+    {
+      "id": "g5-cd01-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 4,
+      "title": "Rút gọn phân số và vận dụng",
+      "videoId": "wJlr4XbqryE",
+      "dictionaryTypeCode": "CD01_04",
+      "sha256": "8ece6193a16b6ab9dab2032089e66e0016be8b9bde617974ce90e07e564a9817",
+      "durationSeconds": 412.9,
+      "scriptSha256": "6a7266e2be637ab2035b0020cc08a2786d190bc120f3b890e1a7c4ae8243d624"
+    },
+    {
+      "id": "g5-cd01-05",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 5,
+      "title": "Điền chữ số thay chữ (Alphabetic Puzzles)",
+      "videoId": "w59FGI5Wkno",
+      "dictionaryTypeCode": "CD01_05",
+      "sha256": "34c7cf78dc1c2cd30fda9fdaf730a665f18b2f1b5cf620d87a7784a15fc6f2ed",
+      "durationSeconds": 307.43,
+      "scriptSha256": "a34bda43972f7fe15212698b86532e9a2aaa0c0b676027df94fc1cb33425848d"
+    },
+    {
+      "id": "g5-cd02-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 6,
+      "title": "Tính thuận tiện & Tìm x cơ bản – nâng cao",
+      "videoId": "sCCm7qgpTBQ",
+      "dictionaryTypeCode": "CD02_01",
+      "sha256": "f5105d2ad0e3cc32509337d64f29fdf547303daee7fb2c110ebd559d03aed92f",
+      "durationSeconds": 377.7,
+      "scriptSha256": "793fad632d45bb7ef08c93656fa34c0ab7e09e12bd2c66bd120872eb657fce4b"
+    },
+    {
+      "id": "g5-cd02-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 7,
+      "title": "Dãy số cách đều & Dãy truy hồi",
+      "videoId": "V2GFOiUm9bE",
+      "dictionaryTypeCode": "CD02_02",
+      "sha256": "5bfd8f708f2f00b64377305481a8e9f209e2296d4796cdb686bc69c46d20d99b",
+      "durationSeconds": 286.2,
+      "scriptSha256": "95bf2b2faf8f780e51cff48a3d075bc4e44bfe4af6285f6bcad2faf66d98c816"
+    },
+    {
+      "id": "g5-cd02-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 8,
+      "title": "Dãy chữ, dãy số lặp lại theo chu kỳ",
+      "videoId": "q9f4iArZjRs",
+      "dictionaryTypeCode": "CD02_03",
+      "sha256": "24fde3894c998577fe61b7a094664a1b1ca973482f29df5abaa179414155dc49",
+      "durationSeconds": 368.1,
+      "scriptSha256": "bf107be7574d1456979d1669c68e964c6613bcd27cf9a92bd95535128e29e949"
+    },
+    {
+      "id": "g5-cd02-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 9,
+      "title": "Đánh số trang sách & Đếm chữ số",
+      "videoId": "iVsVcevLAeY",
+      "dictionaryTypeCode": "CD02_04",
+      "sha256": "934b11041f9b6d147827e6d1bf90e04adbe9545387fe04f8c884674d75d4fcd4",
+      "durationSeconds": 290.1,
+      "scriptSha256": "01501e60ef4ea1a715ad094a42fe1ee10e1c7ec70683ab4077c6ad4dd29537e4"
+    },
+    {
+      "id": "g5-cd02-05",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 10,
+      "title": "Tính tổng phân số có quy luật (Khử liên tiếp)",
+      "videoId": "blW8fowswJo",
+      "dictionaryTypeCode": "CD02_05",
+      "sha256": "5ba2f17614d634ffc09262f4fcb512ef45d60491c0e2cc2c8de8c605ae4ce850",
+      "durationSeconds": 399.3,
+      "scriptSha256": "2732f499b5620d689f1a250ed1baae0f19404b1574f4dfc94fc5022f5e332047"
+    },
+    {
+      "id": "g5-cd02-06",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 11,
+      "title": "So sánh phân số & Biểu thức đặc biệt",
+      "videoId": "wl6p6KWCGNk",
+      "dictionaryTypeCode": "CD02_06",
+      "sha256": "c2d998c6fab7204231c1adcead3ebb5cde99fe0031fd7edda318a428be1a9699",
+      "durationSeconds": 394.83,
+      "scriptSha256": "dd8a37fb78dc1dbf6ac58d1af3a9dea7a2b29c7f93d954b3c0e9cacd8ab266c9"
+    },
+    {
+      "id": "g5-cd03-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 12,
+      "title": "Trung bình cộng & Tìm hai số (Tổng – Hiệu – Tỉ)",
+      "videoId": "lNgY-iQEeHA",
+      "dictionaryTypeCode": "CD03_01",
+      "sha256": "5d709b0185d168eae1519a77721b9affc6a49a975bda62fab1c4c5f58079e8e1",
+      "durationSeconds": 440.3,
+      "scriptSha256": "beb78fcfa9adc9c027cc3c2d5d7f11a9d74638b3c3c629202f5c51106229fca6"
+    },
+    {
+      "id": "g5-cd03-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 13,
+      "title": "Bài toán Hai hiệu số (Thừa – Thiếu)",
+      "videoId": "5cZyLf7h-Z8",
+      "dictionaryTypeCode": "CD03_02",
+      "sha256": "ef139657ba7b13163161865a169e7ed156b6b70d79c1f43250c7f1e42d259ad3",
+      "durationSeconds": 390.23,
+      "scriptSha256": "3dec4d5006b4bb03db13eed32ef3a7866a29393c59dbecf31f67ea5cd3246c43"
+    },
+    {
+      "id": "g5-cd03-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 14,
+      "title": "Đại lượng không đổi: Tổng hoặc Hiệu không đổi",
+      "videoId": "9JtwSnm0cgw",
+      "dictionaryTypeCode": "CD03_03",
+      "sha256": "1dc7207cf4d8d223e8bf995d9f25cd3bfd85fd1f9c330551984c1435ae43d746",
+      "durationSeconds": 312.4,
+      "scriptSha256": "e04e419efa80e1774b2f776a454062399f0d1922fdfba19a3691f8d4839c283d"
+    },
+    {
+      "id": "g5-cd03-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 15,
+      "title": "Đại lượng không đổi: Một đại lượng giữ nguyên",
+      "videoId": "xOuJM1ePif8",
+      "dictionaryTypeCode": "CD03_04",
+      "sha256": "63b7ee595cbee78a6912e7a2ecee01b53398391578eac4f56e8b5e2155cd6f64",
+      "durationSeconds": 301.17,
+      "scriptSha256": "ada707efcb9510d419739e6faaee6ca28aa11efaed781346d37255b0cf684468"
+    },
+    {
+      "id": "g5-cd03-05",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 16,
+      "title": "Tỉ số kép & Liên hoàn nhiều đại lượng",
+      "videoId": "tGuYz_oCDRk",
+      "dictionaryTypeCode": "CD03_05",
+      "sha256": "6563ceafdc411f437a0a2655acea052b63421b7dfbe614515a54cc37d280a021",
+      "durationSeconds": 303.6,
+      "scriptSha256": "024d11168a962a456c0e347da08f5f06133c57dce7602941e68bda7885f2264c"
+    },
+    {
+      "id": "g5-cd04-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 17,
+      "title": "Giả thiết tạm (2 – 3 đối tượng)",
+      "videoId": "Lq7M2hgwZQI",
+      "dictionaryTypeCode": "CD04_01",
+      "sha256": "aaafc25d015411a7a031e8240a89e81178929004579d51bec61c59ef784ff2d3",
+      "durationSeconds": 309.67,
+      "scriptSha256": "2a6b38d7fd99d6fcf81ea0f103ffac4085cbd9b7f13215467ddc2dc2e5a9e69d"
+    },
+    {
+      "id": "g5-cd04-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 18,
+      "title": "Phương pháp khử",
+      "videoId": "1TogOTsJ6Yw",
+      "dictionaryTypeCode": "CD04_02",
+      "sha256": "9f1eab38c04a0a981b8742c54651e7d4201210d7e0c32adfcb282be41c148740",
+      "durationSeconds": 297.63,
+      "scriptSha256": "6349a410ed25a74b0841c21694de3ca5a1038891acd476cb3102d4285f6ca788"
+    },
+    {
+      "id": "g5-cd04-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 19,
+      "title": "Tính ngược từ cuối",
+      "videoId": "IxZ-ViVPFoE",
+      "dictionaryTypeCode": "CD04_03",
+      "sha256": "04bdee6748386c07f4c76e6a9090558963e1f109427642a3701e1a70ce679ed6",
+      "durationSeconds": 292.87,
+      "scriptSha256": "77e9c162550978778bec1f6b0ae8d1bf3a184eaab0480df6638b0e004725be48"
+    },
+    {
+      "id": "g5-cd04-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 20,
+      "title": "Cân thăng bằng & Đong nước",
+      "videoId": "mr1ncOinciY",
+      "dictionaryTypeCode": "CD04_04",
+      "sha256": "c88425ca6436e86e9ae5c63520ed72d54b578ff1eb52058af447cd45ebcaaa2f",
+      "durationSeconds": 295.9,
+      "scriptSha256": "3e00179d88f02fff7b96dd78586f46e8e8f50cb5a14353ec2d8cd1cde8c2c475"
+    },
+    {
+      "id": "g5-cd05-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 21,
+      "title": "Ba bài toán cơ bản về Tỉ số phần trăm",
+      "videoId": "ot3my1fEUQo",
+      "dictionaryTypeCode": "CD05_01",
+      "sha256": "c58af807a29c482bdbcc6a306035e94d3ae4cad08c5a48e1e11b4766ba50b51f",
+      "durationSeconds": 335.6,
+      "scriptSha256": "35d7917f0ef981468b75f29be8ba51569002d895f50dc5ef883ee1e4f2980984"
+    },
+    {
+      "id": "g5-cd05-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 22,
+      "title": "Tăng – Giảm phần trăm liên tiếp",
+      "videoId": "-ZDlTM5GiiE",
+      "dictionaryTypeCode": "CD05_02",
+      "sha256": "75b8f71f9d81b8e25d5b015cd61f6aff8eb530fd9a793abfd850709cac7c2098",
+      "durationSeconds": 308.27,
+      "scriptSha256": "794bfa1fcf9a951437b311a1d2dbd2810bbf45167bd69efa69c01060380dcbec"
+    },
+    {
+      "id": "g5-cd05-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 23,
+      "title": "Bài toán Hạt tươi – Hạt khô & Dung dịch",
+      "videoId": "Nmavoog96g0",
+      "dictionaryTypeCode": "CD05_03",
+      "sha256": "9fc0b31ebb0cc36d3d5bf9b0e386d7aca5b4455f082bdc7b884f0d69962e5564",
+      "durationSeconds": 383.57,
+      "scriptSha256": "7d8d3da89bab691c0c1fc6b07a661dcc588f17e4b2ff73e0623d2ae4cd02f9d0"
+    },
+    {
+      "id": "g5-cd05-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 24,
+      "title": "Lãi suất, Thuế VAT & Chiết khấu thương mại",
+      "videoId": "JQyZIRMG1EI",
+      "dictionaryTypeCode": "CD05_04",
+      "sha256": "3b30a7de4e92977485cf49ca50b0d181b3bec58ceabcc06169179329a7c63f06",
+      "durationSeconds": 362.57,
+      "scriptSha256": "e78a690fcd2906a694e88b21b84b6235881657ca89db3aa5b2089a47231c6428"
+    },
+    {
+      "id": "g5-cd06-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 25,
+      "title": "Hai hoặc ba người/vòi cùng làm chung",
+      "videoId": "LzKOl0UFaws",
+      "dictionaryTypeCode": "CD06_01",
+      "sha256": "1b3561f0bf109599f1f325164a8391416fa91c5e6c1f9e093252b3c0f6ee2d00",
+      "durationSeconds": 385.67,
+      "scriptSha256": "4186a07195e04ffb5865780dd677f3951d8118f9006a5464b3d816bd0a05c961"
+    },
+    {
+      "id": "g5-cd06-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 26,
+      "title": "Làm chung một thời gian rồi nghỉ / làm thêm",
+      "videoId": "XcE95qrIAmE",
+      "dictionaryTypeCode": "CD06_02",
+      "sha256": "98e9abaf971061c6c4415914f43de42c6834f948b01e9bdd6e672a340312fc3b",
+      "durationSeconds": 289.77,
+      "scriptSha256": "cc5780e9638fa333d1796dd264f52d48c144b84e76e9c40096d221023e958a40"
+    },
+    {
+      "id": "g5-cd06-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 27,
+      "title": "Vòi chảy vào và vòi chảy ra hoạt động",
+      "videoId": "WCjg-_fIHbo",
+      "dictionaryTypeCode": "CD06_03",
+      "sha256": "40ddcd6d0abdc64e2fb80318dd09cfd2ed52f8f7b27072b3640763c4bb264ef9",
+      "durationSeconds": 376.7,
+      "scriptSha256": "7808f1bd34f21bf88c5a2f77412592d1c13b74b02e8135f988d980180c5a8011"
+    },
+    {
+      "id": "g5-cd07-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 28,
+      "title": "Chuyển động ngược chiều & cùng chiều",
+      "videoId": "bgsGfx-POjA",
+      "dictionaryTypeCode": "CD07_01",
+      "sha256": "99353d492a359932ed8e948e5e2cde378c82d68279a73d13ae6a259b51411ab0",
+      "durationSeconds": 394.13,
+      "scriptSha256": "6867bd8ede00e8106bc8abceec47cae48820125e194214e456d8cd6ccd0dbd42"
+    },
+    {
+      "id": "g5-cd07-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 29,
+      "title": "Chuyển động trên dòng nước",
+      "videoId": "TKOWAd24Swo",
+      "dictionaryTypeCode": "CD07_02",
+      "sha256": "958e40b293e393aec334188265fdfa5e08e42cfb0b831e85c891ec86fa227e71",
+      "durationSeconds": 389.5,
+      "scriptSha256": "c592c155729abe837cd6e675032a7d8c6007bb7bb0e5d1f8e82debbdb5da2b5a"
+    },
+    {
+      "id": "g5-cd07-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 30,
+      "title": "Vật chuyển động có chiều dài đáng kể",
+      "videoId": "k3OHvw-prhM",
+      "dictionaryTypeCode": "CD07_03",
+      "sha256": "8e447b5ebe8b2726e7fdabe5e9c985bd8b756ca2ce3f1d1190758b90b1fa1b11",
+      "durationSeconds": 390.9,
+      "scriptSha256": "ecb26f2561c5780b1bcaf6785b4d3da1f64d5cd77d0daf3ee43a451eb3e2aa52"
+    },
+    {
+      "id": "g5-cd07-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 31,
+      "title": "Chuyển động thay đổi vận tốc & Vận tốc TB",
+      "videoId": "xJpAhNtQLlw",
+      "dictionaryTypeCode": "CD07_04",
+      "sha256": "f245d096cab3b27903895d7f83da1285600a078bd6a8f97c1460f887619a365a",
+      "durationSeconds": 303.07,
+      "scriptSha256": "9d79c83d1478c9c4f80593bbddeaf38ca52fd5027e46fa7d391e3905a334aafc"
+    },
+    {
+      "id": "g5-cd07-05",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 32,
+      "title": "Gặp nhau nhiều lần & Chuyển động đường tròn",
+      "videoId": "YEdCmicSLJc",
+      "dictionaryTypeCode": "CD07_05",
+      "sha256": "09837bcf9dfc763a77368f7efb9d2b6678ad092f809600f546c7426e26d5a81d",
+      "durationSeconds": 341.23,
+      "scriptSha256": "82ac00c87f68a040f040c34fb84a4cbeaf9d7f7f7c3e4545f675d65b5879dea0"
+    },
+    {
+      "id": "g5-cd07-06",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 33,
+      "title": "Bài toán đồng hồ",
+      "videoId": "vg-1fZOZFSY",
+      "dictionaryTypeCode": "CD07_06",
+      "sha256": "5ecd4a152607a9297573adfa572721cfaea528465c0434e0f0cd285271dc5890",
+      "durationSeconds": 401.33,
+      "scriptSha256": "496d22f282640162987cda6da88155c5be5bb841d6d04348db475f9855dd5786"
+    },
+    {
+      "id": "g5-cd08-00",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 34,
+      "title": "Chu vi, diện tích cơ bản & Tính chất tứ giác",
+      "videoId": "afBp3fjFeRQ",
+      "dictionaryTypeCode": "CD08_00",
+      "sha256": "81802eb2ab9b282b98fca570cbf76bc19476372dc4a065716242332d4039f1b8",
+      "durationSeconds": 439.03,
+      "scriptSha256": "6defc87502b4a0c190632980fbfc2312d5ea4105c29caeacdd32ff41acfc11b1"
+    },
+    {
+      "id": "g5-cd08-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 35,
+      "title": "Ba định lý tỉ số diện tích tam giác",
+      "videoId": "a7fQBy9PlAg",
+      "dictionaryTypeCode": "CD08_01",
+      "sha256": "f0c09a183b37bb54702fb35594ced6847cc17ef3e5c80ba29ebee700ed176d4d",
+      "durationSeconds": 446.7,
+      "scriptSha256": "b8c90937aef9ee0e994b535a8e9a6cb81a6b73b10a652d5d54c13dba50271273"
+    },
+    {
+      "id": "g5-cd08-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 36,
+      "title": "Hình thang & Tính chất tam giác cánh bướm",
+      "videoId": "gUIvhQcW4I4",
+      "dictionaryTypeCode": "CD08_02",
+      "sha256": "fac216429ff9388ff911cc7670bf7835b10b7d1c31ecb9665978b91bbcfc69b7",
+      "durationSeconds": 370.07,
+      "scriptSha256": "337c673378bd0bfdbba5c9674f3ccba09fc3d8abfaa3c10377867e933601e99c"
+    },
+    {
+      "id": "g5-cd08-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 37,
+      "title": "Kỹ thuật nối thêm hình & Tính tỉ số đoạn thẳng",
+      "videoId": "zSgi-fiWgsA",
+      "dictionaryTypeCode": "CD08_03",
+      "sha256": "e5a911733469bca19a22e6e8c27832f8ff735e891bc9793af1bcf3b9dac010ec",
+      "durationSeconds": 376.77,
+      "scriptSha256": "5e481d7ae06261b528ac29322c055c0cbc1b7d1f6e1fe76feba9826668922a7c"
+    },
+    {
+      "id": "g5-cd08-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 38,
+      "title": "Phương pháp phần bù diện tích",
+      "videoId": "9UqPiZUny5M",
+      "dictionaryTypeCode": "CD08_04",
+      "sha256": "6d00cd02795f4209cebe9b80a468ae6948b107cc74ac74d85cd19664a5c50486",
+      "durationSeconds": 343.23,
+      "scriptSha256": "d989a4faa2f218d943872f92b489a05480ff2b02b520b097eddca154123cc20a"
+    },
+    {
+      "id": "g5-cd08-05",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 39,
+      "title": "Nguyên lý diện tích phần chồng lấn",
+      "videoId": "mI7aiTV4LSE",
+      "dictionaryTypeCode": "CD08_05",
+      "sha256": "5aa9acac9aff6a50540ffda51b84189ed8be91eb878a5116bb73f2a26e4c949f",
+      "durationSeconds": 363.77,
+      "scriptSha256": "046b06a8759d8176fcc70582b7686111521a4c3ac4a5c8096157775b6e44c1ff"
+    },
+    {
+      "id": "g5-cd08-06",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 40,
+      "title": "Cắt ghép hình & Mở rộng/thu hẹp cạnh",
+      "videoId": "L7SCmhZtAp4",
+      "dictionaryTypeCode": "CD08_06",
+      "sha256": "0db35f135b70a9f03470f6ea163f2ce6cae1890cf95b71ffce8efb45bc623148",
+      "durationSeconds": 361.8,
+      "scriptSha256": "4f1fc52fe90a5010b95a38782c7a18e1c9283651b83d3abaf63b822084735894"
+    },
+    {
+      "id": "g5-cd09-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 41,
+      "title": "Chu vi, diện tích hình tròn & Hình vành khăn",
+      "videoId": "zoIpECqBUt4",
+      "dictionaryTypeCode": "CD09_01",
+      "sha256": "7d7e16e15fd99942bab07c5390865140517185a56fbd036201950422419bc062",
+      "durationSeconds": 351.23,
+      "scriptSha256": "adc504027e00f697f01369a694f0f19f8ceacb0fc9fb4d1d78ed2f0b654b4882"
+    },
+    {
+      "id": "g5-cd09-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 42,
+      "title": "Hình tròn kết hợp hình vuông / tam giác",
+      "videoId": "IBcEUv4Od-o",
+      "dictionaryTypeCode": "CD09_02",
+      "sha256": "a61dade48e0c6b480bbe258dc8193ab627c7fe02ead96be246da5bc7866b746b",
+      "durationSeconds": 467.87,
+      "scriptSha256": "a8922685a016f5b0b29308f0ee893a7b0763d483d0feb5eac4275c6b458879aa"
+    },
+    {
+      "id": "g5-cd09-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 43,
+      "title": "Bài toán bánh xe lăn trên đường & đa giác",
+      "videoId": "e6egEWM2uvw",
+      "dictionaryTypeCode": "CD09_03",
+      "sha256": "f1254f1c2ddb0818b4964aa1a7a5ee49455abbe8ddffdbce3105e32aad53f23e",
+      "durationSeconds": 355.33,
+      "scriptSha256": "d59e4a5ce0f241f6219fa9585cef93b02c72c5f73c3a06779039e85e7564473e"
+    },
+    {
+      "id": "g5-cd10-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 44,
+      "title": "Diện tích, thể tích & Mực nước dâng",
+      "videoId": "wj4OkPbu4Fo",
+      "dictionaryTypeCode": "CD10_01",
+      "sha256": "302a11fe8c690efaaedd5eb72fd7f55bd1834b99a1ff60773d6df05cdc84599f",
+      "durationSeconds": 365.67,
+      "scriptSha256": "08013bd5019732e5e390a381a8f689240bd65295d50a09cc8d1192ba3f185583"
+    },
+    {
+      "id": "g5-cd10-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 45,
+      "title": "Xếp hình lập phương nhỏ & Sơn mặt",
+      "videoId": "X_-DfV5UvKw",
+      "dictionaryTypeCode": "CD10_02",
+      "sha256": "55e8fbb1bdfadac8035fa6865bfc3d26e20c918f4d464fd20bf3bd82db64bc7b",
+      "durationSeconds": 374.53,
+      "scriptSha256": "eddec12dc65f0e502ac8d798b03c5957612cdd83e17c081c91a43fb0ce4b8d57"
+    },
+    {
+      "id": "g5-cd10-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 46,
+      "title": "Khoét lỗ, cắt góc & Ghép khối không gian",
+      "videoId": "czyU3fQ7Jhw",
+      "dictionaryTypeCode": "CD10_03",
+      "sha256": "091d53d0fb64baf895116be337b222daed95e89467dc2b0d558c34f8dc6cad84",
+      "durationSeconds": 590.6,
+      "scriptSha256": "53696e5deaee8c0ef85f15cefb4fb34596f7cd752c137c3e9d92dcee308aed83"
+    },
+    {
+      "id": "g5-cd11-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 47,
+      "title": "Đếm hình có quy luật trên lưới",
+      "videoId": "iYlvzqGjAc0",
+      "dictionaryTypeCode": "CD11_01",
+      "sha256": "1ba93db0dab81d1866cd05b36d10e69023edf5e09ca83f2a694ba6e621e25de5",
+      "durationSeconds": 338.17,
+      "scriptSha256": "4b037c289cd19f88e3081ede30117792437878d255307dd5b0264b972cb30c28"
+    },
+    {
+      "id": "g5-cd11-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 48,
+      "title": "Quy tắc cộng, quy tắc nhân & Đếm đường đi",
+      "videoId": "3RKBXT3mxT0",
+      "dictionaryTypeCode": "CD11_02",
+      "sha256": "b601ed6873578153ead137b8200a51e7f558309d92941574868c7654909eb9e4",
+      "durationSeconds": 471.23,
+      "scriptSha256": "b087eeca9ece0dbe8c61465f12aeecddf17b7d1078b4091fb218e94053106dd2"
+    },
+    {
+      "id": "g5-cd11-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 49,
+      "title": "Nguyên lý Dirichlet (Bài toán bốc bi/bốc tất)",
+      "videoId": "Vt8g-OQM67M",
+      "dictionaryTypeCode": "CD11_03",
+      "sha256": "3257b7844f3c34c95f1f6090ee0c4ef0c41fd7a8ed41a0663cf8a7b0bd2bbb4a",
+      "durationSeconds": 352.6,
+      "scriptSha256": "3573d2ecb684410376bd89f68183041bd5aa197a949321311598b2b3b3d2768e"
+    },
+    {
+      "id": "g5-cd12-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 50,
+      "title": "Suy luận logic bảng đúng/sai",
+      "videoId": "I0nws_mS5Ic",
+      "dictionaryTypeCode": "CD12_01",
+      "sha256": "4758685eacae601cba56589c84a2c1f7f432fb75bef034a6c5802244f42f3ba8",
+      "durationSeconds": 338.9,
+      "scriptSha256": "77a6d60a0ad19403f5483463946450ee3150d464368dd092c36c57ba70ca2f92"
+    },
+    {
+      "id": "g5-cd12-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 51,
+      "title": "Nguyên lý bất biến (Chẵn – Lẻ / Tổng / Hiệu)",
+      "videoId": "nDX_K-eUKDI",
+      "dictionaryTypeCode": "CD12_02",
+      "sha256": "d72842d5ac91aa6a0e713f018387769f54799b1fe427e0818e0c80ba23f2cfbe",
+      "durationSeconds": 357.1,
+      "scriptSha256": "6fdf7fd25387f780276b7ebfee24e534e866fbf4a111b876d38321b85ff19ca4"
+    },
+    {
+      "id": "g5-cd12-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 52,
+      "title": "Tô màu bàn cờ & Lát gạch",
+      "videoId": "p1-biahdJcc",
+      "dictionaryTypeCode": "CD12_03",
+      "sha256": "940877c082d9ce144d3dd4ddd7c7b958aa301e538e66d6d77646ec5f0866ab82",
+      "durationSeconds": 465.67,
+      "scriptSha256": "ab7a9e54c4d0131310e1871b5df3c73e78812ae02a90e1a68a5fc0250b08453c"
+    },
+    {
+      "id": "g5-cd12-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 53,
+      "title": "Trò chơi chiến thuật thắng",
+      "videoId": "IU9LjKW6aYc",
+      "dictionaryTypeCode": "CD12_04",
+      "sha256": "654b39dcb42c36db71a5d4a610dc9b8d1c50320c35a56e9555a5a0809ab50343",
+      "durationSeconds": 375.03,
+      "scriptSha256": "43a0d169af850c01bf7f3e40a4a31862bbc697f85d168f593cb3a7eb78fefeee"
+    },
+    {
+      "id": "g5-cd13-01",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 54,
+      "title": "Đọc và xử lý số liệu Biểu đồ hình quạt tròn",
+      "videoId": "rQZ983EGu2Q",
+      "dictionaryTypeCode": "CD13_01",
+      "sha256": "3b4d0e33750aa22feb99fce2d6c8cbac945ea6fb79986c8ca1322e8b5a39b644",
+      "durationSeconds": 379.17,
+      "scriptSha256": "a86ef62ed34729ab9fc3caae9610e1cbfdbfb712bb407f2eb728607881bc31c2"
+    },
+    {
+      "id": "g5-cd13-02",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 55,
+      "title": "Đọc bảng thống kê & Biểu đồ cột",
+      "videoId": "Bqq2ihWO6A8",
+      "dictionaryTypeCode": "CD13_02",
+      "sha256": "a5b6e715d9d9215870b55d69686d0214790f0abd19e61e94857150f205f6938c",
+      "durationSeconds": 370.07,
+      "scriptSha256": "e06d7429d25951b75428d316afb8ac21c854f85d46bafb938ac2d872d258f8e2"
+    },
+    {
+      "id": "g5-cd13-03",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 56,
+      "title": "Xác suất thực nghiệm của sự kiện",
+      "videoId": "6GRMLvlhxxk",
+      "dictionaryTypeCode": "CD13_03",
+      "sha256": "195ad86c6415b1c0b32796877b0f884e6b61bcdf07a74bd1fec0a20627d1a483",
+      "durationSeconds": 375.2,
+      "scriptSha256": "6d5ad908441d506567797f0fefe9d1a1181f801086c4582b076634f1f2b706fd"
+    },
+    {
+      "id": "g5-cd13-04",
+      "grade": 5,
+      "track": "CDNC",
+      "number": 57,
+      "title": "Đổi đơn vị đo đại lượng hỗn hợp (Gỡ điểm)",
+      "videoId": "2nE7Fu43tIg",
+      "dictionaryTypeCode": "CD13_04",
+      "sha256": "b1ce3a199d129500b4d9bfc90f74b39cd9a8fc4db9b3ff70e8848f5560a350ac",
+      "durationSeconds": 596.37,
+      "scriptSha256": "f169295ea120298304a6e4f65e970a71b5ee4c48769447a0e5a1f6ae02158dee"
+    }
+  ]
+}

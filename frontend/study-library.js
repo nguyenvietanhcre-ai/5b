@@ -43,7 +43,13 @@
     if(!row||!type){panel.innerHTML='<p role="alert">Bài học chưa có trong danh mục của khối lớp này.</p>';return;}
     const heading=`<a class="btn outline" href="/chuyen-de/">← Chuyên đề nâng cao</a><header class="section-head"><div><h1>${e(type.title)}</h1><p>Khối ${grade} · ${e(group.title)}</p></div></header>`;
     if(row.accessible!==true){panel.innerHTML=heading+'<section class="card card-pad"><p>Bài giảng dành cho gói VIP. Em có thể xem lại thông tin gói học.</p><a class="btn dark" href="/nang-cap/">Xem gói học</a></section>';return;}
-    panel.innerHTML=heading+LessonStudy.render({sgk:true,completed:row.completed,videoTitle:type.title,videoHTML:`<video data-dictionary-player controls playsinline preload="metadata" aria-label="${e(type.title)}"></video>`})+`<article class="card card-pad lesson-reading"><h2>Nội dung bài học</h2><dl class="lesson-sgk-meta"><div><dt>Chuyên đề</dt><dd>${e(group.title)}</dd></div><div><dt>Dạng toán</dt><dd>${e(type.title)}</dd></div></dl><p>Em theo dõi video, ghi lại cách làm và đối chiếu các ví dụ trong bài.</p></article>`;
+    let youtubeRef='';
+    if(row.provider==='youtube'){
+      const result=await request('dictionary-videos/'+id+'/playback',{});if(!valid(token))return;
+      if(result.playback?.provider!=='youtube'||!/^https:\/\/youtu\.be\/[A-Za-z0-9_-]{11}$/.test(result.playback.url))throw Error('Đường dẫn video chưa hợp lệ.');
+      youtubeRef=result.playback.url;
+    }
+    panel.innerHTML=heading+LessonStudy.render({sgk:true,completed:row.completed,videoTitle:type.title,videoRef:youtubeRef,videoHTML:`<video data-dictionary-player controls playsinline preload="metadata" aria-label="${e(type.title)}"></video>`})+`<article class="card card-pad lesson-reading"><h2>Nội dung bài học</h2><dl class="lesson-sgk-meta"><div><dt>Chuyên đề</dt><dd>${e(group.title)}</dd></div><div><dt>Dạng toán</dt><dd>${e(type.title)}</dd></div></dl><p>Em theo dõi video, ghi lại cách làm và đối chiếu các ví dụ trong bài.</p></article>`;
     let exerciseKey=null;
     stopDictionaryLesson=LessonStudy.mount(panel,{onComplete:async()=>{if(!valid(token))throw new DOMException('Hồ sơ đã đổi','AbortError');await request('dictionary-videos/'+id+'/complete',{});if(!valid(token))throw new DOMException('Hồ sơ đã đổi','AbortError');row.completed=true;return {completed:true};},onExercise:async()=>{
       if(!valid(token))return;
@@ -55,6 +61,10 @@
         throw error;
       }
     }});
+    if(youtubeRef){
+      if(!row.completed)try{sessionStorage.setItem(dictionaryProgressKey(),id);}catch{}
+      return;
+    }
     const player=panel.querySelector('[data-dictionary-player]');
     player.addEventListener('ended',()=>{if(valid(token))panel.querySelector('[data-lesson-study-action="complete"]')?.click();});
     player.addEventListener('error',()=>{if(valid(token))panel.querySelector('[data-lesson-study-status]').textContent='Chưa tải được video. Em kiểm tra kết nối rồi mở lại bài nhé.';});

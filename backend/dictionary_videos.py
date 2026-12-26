@@ -322,31 +322,35 @@ class Stream:
 
 
 def request(handler, db, session, method, path, body):
+    from . import youtube_lessons
     grade, role = _permissions(handler, db, session)
     try:
         root = _root(handler)
         catalogue = _catalogue(root)
     except NotReady:
-        if path == PREFIX and method == 'GET':
-            return {'videos': [], 'grade': grade}, 200
-        raise api.APIError('Bài giảng đang chuẩn bị.', 404) from None
+        # Public references are bundled on both runtimes; no local MP4 or
+        # authoring directory is required on the production Python Worker.
+        root, catalogue = None, youtube_lessons.dictionary_catalogue()
     if path == PREFIX and method == 'GET':
         rows = []
         completed = {(r[0],r[1]) for r in db.execute('SELECT video_id,video_sha256 FROM dictionary_video_progress_v1 WHERE student_id=?',(session['student_id'],))}
         for row in catalogue['videos']:
             if row.get('grade') != grade:
                 continue
-            ready, duration = False, None
-            try:
-                source, _, duration = _ready(root, catalogue, row)
-                source.close()
-                ready = True
-            except (NotReady, OSError, KeyError, TypeError, ValueError):
-                pass
+            published = youtube_lessons.dictionary_video(row)
+            ready, duration = bool(published), published['durationSeconds'] if published else None
+            if not published:
+                try:
+                    source, _, duration = _ready(root, catalogue, row)
+                    source.close()
+                    ready = True
+                except (NotReady, OSError, KeyError, TypeError, ValueError):
+                    pass
             rows.append({'id': row['id'], 'dictionaryTypeCode': row['dictionaryTypeCode'],
                          'status': 'ready' if ready else 'preparing',
                          'accessible': ready and role != 'Free', 'durationSeconds': duration,
-                         'requiresMembership': 'VIP', 'completed': (row['id'],row.get('sha256')) in completed})
+                         'requiresMembership': 'VIP', 'completed': (row['id'],row.get('sha256')) in completed,
+                         'provider': 'youtube' if published else 'file'})
         return {'videos': rows, 'grade': grade}, 200
     match = ROUTE.fullmatch(path)
     if not match or method != ('POST' if match[2] in ('playback','complete') else 'GET'):
@@ -356,6 +360,18 @@ def request(handler, db, session, method, path, body):
     row = next((r for r in catalogue['videos'] if r.get('id') == identity and r.get('grade') == grade), None)
     if not row:
         raise api.APIError('Không tìm thấy video của khối lớp này.', 404)
+    published = youtube_lessons.dictionary_video(row)
+    if published:
+        if body != {}:
+            raise api.APIError('Yêu cầu mở video không hợp lệ.')
+        if action == 'complete':
+            db.execute('INSERT OR IGNORE INTO dictionary_video_progress_v1 VALUES (?,?,?,?)',
+                       (session['student_id'], identity, row['sha256'], api.stamp()))
+            return {'progress': {'id': identity, 'completed': True}}, 200
+        if action == 'playback':
+            return {'playback': {'provider': 'youtube', 'url': youtube_lessons.href(published),
+                                 'durationSeconds': published['durationSeconds']}}, 200
+        raise api.APIError('Video bài giảng được xem trên YouTube.', 404)
     if action == 'stream':
         query = parse_qs(urlsplit(handler.path).query, keep_blank_values=True)
         if set(query) != {'token'} or len(query['token']) != 1:

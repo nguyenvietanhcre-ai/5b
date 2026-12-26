@@ -84,6 +84,10 @@ def bunny_reference(presentation):
 
 
 def lesson_video(presentation, legacy):
+    from .youtube_lessons import lesson, href
+    published = lesson(presentation.get('id'), presentation.get('grade'), 'SGK') if isinstance(presentation, dict) else None
+    if published:
+        return video_preview(href(published))
     ref = bunny_reference(presentation)
     if ref:
         return {'provider': 'bunny', 'durationSeconds': ref.get('durationSeconds', 0)}
