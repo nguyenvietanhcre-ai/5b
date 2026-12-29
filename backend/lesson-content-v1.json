@@ -1,0 +1,3471 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "68a826ecd16c047ccdf4c4318c3e48412276cebe21f9d868bffb6354f3163601",
+  "lessons": [
+    {
+      "id": "g1-sgk-b00",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Tiết học đầu tiên",
+      "description": "Hướng dẫn học sinh làm quen với phương pháp học Toán trực quan tại Vườn Toán cùng thầy Mầm Sách. Bài học giúp con biết cách chuẩn bị đồ dùng học tập gọn gàng, nắm vững quy tắc đếm từng đồ vật đúng một lần và rèn kỹ năng tự suy nghĩ, kiểm tra lại kết quả qua thao tác xếp que tính."
+    },
+    {
+      "id": "g1-sgk-b01",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 1. Các số 0, 1, 2, 3, 4, 5",
+      "description": "Giúp học sinh nhận biết, đọc, viết và đếm thành thạo các số từ 0 đến 5 thông qua hình ảnh giỏ táo trực quan. Con sẽ nắm vững thứ tự đếm xuôi từ 0 đến 5, đếm ngược từ 5 về 0 và biết cách chọn chữ số tương ứng với số lượng đồ vật trong từng nhóm."
+    },
+    {
+      "id": "g1-sgk-b02",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 2. Các số 6, 7, 8, 9, 10",
+      "description": "Bài giảng giúp học sinh nhận biết, đọc và viết các số từ 6 đến 10 thông qua cách đếm thêm từng bông hoa. Thầy Mầm Sách hướng dẫn con hiểu cấu tạo số 10 gồm hai chữ số, rèn kỹ năng đọc xuôi – đọc ngược và biết số đếm cuối cùng chính là số lượng của cả nhóm."
+    },
+    {
+      "id": "g1-sgk-b03",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 3. Nhiều hơn, ít hơn, bằng nhau",
+      "description": "Giúp học sinh hiểu bản chất so sánh nhiều hơn, ít hơn và bằng nhau bằng phương pháp ghép cặp trực quan. Thông qua hình ảnh cốc với đĩa và hoa với bướm, con biết cách quan sát nhóm nào còn thừa đối tượng chưa ghép cặp để kết luận chính xác mà chưa cần dùng đến phép tính."
+    },
+    {
+      "id": "g1-sgk-b04",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 4. So sánh số",
+      "description": "Hướng dẫn học sinh nhận biết và sử dụng thành thạo các dấu lớn hơn (>), bé hơn (<) và dấu bằng (=) để so sánh hai số trong phạm vi 10. Thầy Mầm Sách giúp con ghi nhớ mẹo đặt đầu nhọn của dấu luôn hướng về phía số bé hơn và hiểu sự đổi chiều dấu khi hoán đổi vị trí hai số."
+    },
+    {
+      "id": "g1-sgk-b05",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 5. Mấy và mấy",
+      "description": "Bài giảng giúp học sinh làm quen với thao tác tách một nhóm đồ vật thành hai phần và gộp lại để kiểm tra số lượng ban đầu. Thông qua hình ảnh những bông hoa trực quan, thầy Mầm Sách hướng dẫn con nhận ra một số như 5 hay 6 có nhiều cách tách khác nhau, tạo nền tảng cho phép cộng trừ sau này."
+    },
+    {
+      "id": "g1-sgk-b06",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 6. Luyện tập chung",
+      "description": "Củng cố toàn diện kỹ năng đếm đồ vật, điền số còn thiếu trên dãy số, so sánh số và tách gộp trong phạm vi 10. Bài học rèn cho con thói quen giải quyết bài toán có nhiều yêu cầu theo từng bước rõ ràng và biết dùng đồ vật trực quan để tự kiểm tra đáp án."
+    },
+    {
+      "id": "g1-sgk-b07",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 7. Hình vuông, hình tròn, hình tam giác, hình chữ nhật",
+      "description": "Giúp học sinh nhận diện và gọi đúng tên bốn hình phẳng cơ bản qua đặc điểm đường bao, số cạnh và số góc. Thầy Mầm Sách lưu ý con cách quan sát đặc điểm hình học thay vì chỉ nhìn màu sắc, đồng thời nhận ra hình vuông hay tam giác khi xoay nghiêng vẫn giữ nguyên tên gọi."
+    },
+    {
+      "id": "g1-sgk-b08",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 8. Thực hành lắp ghép, xếp hình",
+      "description": "Hướng dẫn học sinh thực hành lắp ghép các miếng hình đơn giản thành hình ngôi nhà hoặc hình mới theo mẫu. Con sẽ học được nguyên tắc ghép sát mép các mảnh, không đặt chồng lấn hay để khe hở, đồng thời phát triển tư duy không gian qua việc ghép hai tam giác thành hình vuông."
+    },
+    {
+      "id": "g1-sgk-b09",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 9. Luyện tập chung",
+      "description": "Giúp học sinh vận dụng kiến thức nhận dạng hình phẳng vào quan sát các đồ vật quen thuộc trong đời sống như bánh xe, mặt bàn. Con được rèn kỹ năng phân tích cấu tạo các bộ phận của một hình ghép phức tạp và biết cách đếm rõ từng miếng ghép nhỏ hay cả hình bao ngoài."
+    },
+    {
+      "id": "g1-sgk-b10",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 10. Phép cộng trong phạm vi 10",
+      "description": "Giúp học sinh hiểu bản chất phép cộng là thao tác gộp hai nhóm hoặc thêm vào trong phạm vi 10. Con được hướng dẫn cách đếm tiếp để tìm kết quả nhanh, làm quen với phép cộng có số 0, tính chất giao hoán khi đổi chỗ hai nhóm và bước đầu trình bày lời giải toán có lời văn."
+    },
+    {
+      "id": "g1-sgk-b11",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 11. Phép trừ trong phạm vi 10",
+      "description": "Hướng dẫn học sinh hiểu ý nghĩa phép trừ là hành động bớt đi hoặc tìm phần còn lại trong phạm vi 10. Thầy Mầm Sách dạy con cách đếm lùi, nhận biết quy luật trừ cho 0 hoặc trừ hết chính số đó, đồng thời biết cách gộp phần còn lại với phần đã bớt để tự kiểm tra kết quả."
+    },
+    {
+      "id": "g1-sgk-b12",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 12. Bảng cộng, bảng trừ trong phạm vi 10",
+      "description": "Giúp học sinh biết cách tra cứu bảng cộng, bảng trừ theo hàng và cột, đồng thời hiểu sâu mối liên hệ ngược nhau giữa hai phép tính. Con cũng ghi nhớ được các cặp số có tổng bằng 10 và biết vận dụng phép cộng để kiểm tra lại kết quả phép trừ một cách chủ động."
+    },
+    {
+      "id": "g1-sgk-b13",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 13. Luyện tập chung",
+      "description": "Rèn luyện kỹ năng tính nhẩm cộng trừ trong phạm vi 10, thực hiện dãy tính có hai phép tính theo thứ tự từ trái sang phải. Bên cạnh đó, con học cách đọc hiểu các từ khóa tình huống như \"được thêm\" hay \"cho đi\" để lựa chọn đúng phép tính và trình bày bài giải hoàn chỉnh."
+    },
+    {
+      "id": "g1-sgk-b14",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 14. Khối lập phương, khối hộp chữ nhật",
+      "description": "Giúp học sinh nhận biết khối lập phương và khối hộp chữ nhật thông qua hình ảnh xúc xắc và hộp bút quen thuộc. Thầy Mầm Sách hướng dẫn con phân biệt rõ hình phẳng một mặt (như hình vuông) với hình khối ba chiều có nhiều mặt trong không gian."
+    },
+    {
+      "id": "g1-sgk-b15",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 15. Vị trí, định hướng trong không gian",
+      "description": "Hướng dẫn học sinh xác định và sử dụng chính xác các từ chỉ vị trí: trước, sau, ở giữa, trên, dưới, trái, phải. Qua ví dụ đoàn tàu và đồ vật quanh bàn, con hiểu được tầm quan trọng của việc xác định đúng hướng nhìn và vật làm mốc trước khi mô tả vị trí."
+    },
+    {
+      "id": "g1-sgk-b16",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 16. Luyện tập chung",
+      "description": "Củng cố kỹ năng phân biệt khối lập phương với khối hộp chữ nhật và mô tả vị trí các vật trong không gian. Bài giảng giúp con tránh nhầm lẫn tên gọi giữa hình vuông phẳng với khối lập phương và rèn thói quen diễn đạt trọn câu vị trí của vật so với vật làm mốc."
+    },
+    {
+      "id": "g1-sgk-b17",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 17. Ôn tập các số trong phạm vi 10",
+      "description": "Hệ thống hóa toàn bộ kiến thức về đếm, đọc, viết, sắp xếp thứ tự và tách gộp các số từ 0 đến 10. Bài học giúp con nắm chắc vị trí số đứng trước, đứng sau và sử dụng thành thạo sơ đồ tách gộp số để chuẩn bị cho kỳ kiểm tra giữa năm."
+    },
+    {
+      "id": "g1-sgk-b18",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 18. Ôn tập phép cộng, phép trừ trong phạm vi 10",
+      "description": "Ôn luyện tổng hợp kỹ năng tính cộng, trừ, thực hiện dãy tính hai bước và giải toán có lời văn trong phạm vi 10. Con được rèn thói quen kiểm tra lại phép tính bằng quan hệ ngược giữa cộng và trừ để hạn chế tối đa sai sót khi làm bài."
+    },
+    {
+      "id": "g1-sgk-b19",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 19. Ôn tập hình học",
+      "description": "Ôn tập nhận diện hình tròn, tam giác, vuông, chữ nhật cùng các khối lập phương, khối hộp chữ nhật. Con được củng cố tư duy quan sát đặc điểm cạnh – góc bất kể hướng xoay của hình và rèn kỹ năng phân tích các mảnh nhỏ trong một mô hình lắp ghép."
+    },
+    {
+      "id": "g1-sgk-b20",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 20. Ôn tập chung",
+      "description": "Tổng hợp toàn diện kiến thức học kỳ I gồm đếm số, sắp xếp thứ tự, cộng trừ trong phạm vi 10, nhận dạng hình khối và định hướng vị trí. Thầy Mầm Sách rèn cho con quy trình làm bài chuẩn mực: đọc kỹ yêu cầu, quan sát hình, tính từng bước và thử lại kết quả."
+    },
+    {
+      "id": "g1-sgk-b21",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 21. Số có hai chữ số",
+      "description": "Giúp học sinh hiểu cấu tạo số có hai chữ số gồm hàng chục và hàng đơn vị thông qua mô hình bó chục que tính. Con nắm được quy tắc viết chữ số hàng chục bên trái, hàng đơn vị bên phải, nhận biết các số tròn chục và đọc chuẩn các trường hợp đặc biệt như hai mươi mốt, hai mươi lăm."
+    },
+    {
+      "id": "g1-sgk-b22",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 22. So sánh số có hai chữ số",
+      "description": "Hướng dẫn học sinh quy tắc so sánh số có hai chữ số: so sánh hàng chục trước, nếu hàng chục bằng nhau mới xét đến hàng đơn vị. Bài giảng giúp con tránh bẫy nhìn chữ số hàng đơn vị lớn hơn mà kết luận sai giá trị của cả số, đồng thời biết sắp xếp dãy số theo thứ tự."
+    },
+    {
+      "id": "g1-sgk-b23",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 23. Bảng các số từ 1 đến 100",
+      "description": "Giúp học sinh khám phá quy luật sắp xếp của bảng số từ 1 đến 100: đi sang phải một ô thì số tăng 1 đơn vị, đi xuống dưới một hàng thì số tăng 10 đơn vị. Con cũng nhận biết được số 100 gồm 10 chục và là số có ba chữ số đầu tiên."
+    },
+    {
+      "id": "g1-sgk-b24",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 24. Luyện tập chung",
+      "description": "Củng cố kỹ năng đọc, viết, phân tích chục – đơn vị, so sánh và tìm số còn thiếu trong bảng số phạm vi 100. Bài học giúp con thành thạo việc giữ chỗ bằng chữ số 0 ở hàng đơn vị đối với các số tròn chục và tự tin sắp xếp dãy số có hai chữ số."
+    },
+    {
+      "id": "g1-sgk-b25",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 25. Dài hơn, ngắn hơn",
+      "description": "Hướng dẫn học sinh cách so sánh độ dài trực tiếp giữa hai hoặc ba đồ vật bằng quy tắc đặt thẳng hàng và cho một đầu trùng nhau. Con hiểu được nếu đặt lệch đầu sẽ dễ nhìn nhầm, từ đó biết cách quan sát đầu còn lại để xác định vật dài nhất hay ngắn nhất."
+    },
+    {
+      "id": "g1-sgk-b26",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 26. Đơn vị đo độ dài",
+      "description": "Giới thiệu cho học sinh đơn vị đo độ dài chuẩn xăng-ti-mét (cm) và cách sử dụng thước kẻ có vạch chia. Thầy Mầm Sách hướng dẫn con đặt một đầu vật trùng đúng vạch số 0 trên thước (không lấy mép nhựa đầu thước) và đọc kết quả kèm đơn vị đo chính xác."
+    },
+    {
+      "id": "g1-sgk-b27",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 27. Thực hành ước lượng và đo độ dài",
+      "description": "Rèn luyện cho học sinh kỹ năng ước lượng độ dài đồ vật bằng mắt trước khi dùng thước kẻ đo kiểm tra thực tế. Con hiểu được sự khác biệt giữa dự đoán gần đúng với số đo chính xác trên thước và biết cách đo vật thật thay vì đo hình thu phóng trên màn hình."
+    },
+    {
+      "id": "g1-sgk-b28",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 28. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng so sánh chiều dài, đọc số đo trên thước kẻ và sắp xếp các vật theo thứ tự từ ngắn đến dài. Bài giảng lưu ý con chỉ so sánh trực tiếp các con số khi chúng được đo bằng cùng một đơn vị đo độ dài."
+    },
+    {
+      "id": "g1-sgk-b29",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 29. Phép cộng số có hai chữ số với số có một chữ số",
+      "description": "Hướng dẫn học sinh kỹ thuật đặt tính theo cột dọc và thực hiện phép cộng không nhớ giữa số có hai chữ số với số có một chữ số. Con nắm vững quy tắc đặt hàng đơn vị thẳng cột đơn vị, cộng từ phải sang trái và giữ nguyên chữ số hàng chục."
+    },
+    {
+      "id": "g1-sgk-b30",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 30. Phép cộng số có hai chữ số với số có hai chữ số",
+      "description": "Giúp học sinh thành thạo cách đặt tính thẳng cột (chục thẳng chục, đơn vị thẳng đơn vị) và tính phép cộng không nhớ trong phạm vi 100. Con cũng được luyện kỹ năng cộng nhẩm nhanh các số tròn chục và biết đổi chỗ hai số hạng để tự kiểm tra kết quả."
+    },
+    {
+      "id": "g1-sgk-b31",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 31. Phép trừ số có hai chữ số cho số có một chữ số",
+      "description": "Hướng dẫn học sinh đặt tính thẳng cột và thực hiện phép trừ không nhớ số có hai chữ số cho số có một chữ số. Con biết trừ hàng đơn vị trước, giữ nguyên hàng chục, ghi đúng chữ số 0 khi trừ hết hàng đơn vị và dùng phép cộng ngược để kiểm tra lại bài."
+    },
+    {
+      "id": "g1-sgk-b32",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 32. Phép trừ số có hai chữ số cho số có hai chữ số",
+      "description": "Giúp học sinh nắm vững quy trình đặt tính và tính phép trừ không nhớ giữa hai số có hai chữ số trong phạm vi 100. Con thực hành trừ theo thứ tự từ hàng đơn vị sang hàng chục, nhẩm nhanh phép trừ số tròn chục và rèn thói quen thử lại bằng phép cộng."
+    },
+    {
+      "id": "g1-sgk-b33",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 33. Luyện tập chung",
+      "description": "Củng cố tổng hợp các phép cộng, phép trừ không nhớ trong phạm vi 100, tính giá trị dãy tính hai bước và giải toán có lời văn. Bài học giúp con rèn sự cẩn thận khi quan sát dấu phép tính và biết ước lượng số chục để kiểm tra tính hợp lý của đáp số."
+    },
+    {
+      "id": "g1-sgk-b34",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 34. Xem giờ đúng trên đồng hồ",
+      "description": "Giúp học sinh phân biệt kim ngắn chỉ giờ, kim dài chỉ phút và nắm vững quy tắc đọc giờ đúng trên đồng hồ kim. Con hiểu được khi kim dài chỉ đúng số 12 thì đọc giờ theo vị trí kim ngắn, đồng thời biết cần kết hợp thông tin buổi trong ngày để xác định rõ thời điểm."
+    },
+    {
+      "id": "g1-sgk-b35",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 35. Các ngày trong tuần",
+      "description": "Hướng dẫn học sinh gọi tên và ghi nhớ thứ tự 7 ngày trong một tuần lễ từ thứ Hai đến Chủ nhật. Con nắm được quy luật lặp lại của tuần mới sau Chủ nhật và biết cách xác định ngày hôm qua, ngày mai dựa trên mốc ngày hôm nay."
+    },
+    {
+      "id": "g1-sgk-b36",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 36. Thực hành xem lịch và giờ",
+      "description": "Giúp học sinh thực hành tra cứu tờ lịch tuần bằng cách gióng cột thứ với số ngày tương ứng và đặt kim đồng hồ chỉ giờ đúng. Con biết cách tìm ngày hôm qua, ngày mai trên lịch và rèn kỹ năng lập thời gian biểu sinh hoạt hằng ngày gắn với thứ, giờ và buổi."
+    },
+    {
+      "id": "g1-sgk-b37",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 37. Luyện tập chung",
+      "description": "Củng cố kỹ năng xem giờ đúng trên đồng hồ và xác định thứ, ngày trên tờ lịch tuần. Bài giảng giúp con tránh nhầm lẫn vai trò giữa kim giờ với kim phút, đồng thời thành thạo quy luật chuyển tiếp từ Chủ nhật sang thứ Hai của tuần kế tiếp."
+    },
+    {
+      "id": "g1-sgk-b38",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 38. Ôn tập các số và phép tính trong phạm vi 10",
+      "description": "Hệ thống lại toàn bộ kiến thức về thứ tự số, so sánh, sơ đồ tách gộp và phép cộng trừ trong phạm vi 10. Con được rèn kỹ năng sử dụng mối quan hệ giữa phép cộng và phép trừ để kiểm tra ngược đáp số một cách nhanh chóng và chính xác."
+    },
+    {
+      "id": "g1-sgk-b39",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 39. Ôn tập các số và phép tính trong phạm vi 100",
+      "description": "Ôn tập tổng hợp cấu tạo chục – đơn vị, so sánh số và kỹ thuật đặt tính cộng, trừ không nhớ trong phạm vi 100. Bài học giúp con củng cố quy tắc tính từ hàng đơn vị sang hàng chục và nắm vững cột mốc từ 99 tiến lên 100."
+    },
+    {
+      "id": "g1-sgk-b40",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 40. Ôn tập hình học và đo lường",
+      "description": "Tổng hợp kiến thức nhận dạng hình phẳng, hình khối, mô tả vị trí không gian và cách đo độ dài bằng thước kẻ. Con được ôn lại nguyên tắc phân biệt hình phẳng với hình khối, đặt vật đúng vạch 0 khi đo và ghi kèm đơn vị xăng-ti-mét."
+    },
+    {
+      "id": "g1-sgk-b41",
+      "grade": 1,
+      "track": "SGK",
+      "title": "Bài 41. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết toàn bộ chương trình Toán Lớp 1 gồm số học, phép tính phạm vi 100, hình học, đo độ dài và xem lịch – giờ. Thầy Mầm Sách giúp con rèn tư duy đọc kỹ đề, chọn đúng phép tính phù hợp tình huống và tự kiểm tra trước khi hoàn thành bài."
+    },
+    {
+      "id": "g1-l1-cd01-d01",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Đếm, đọc, viết và cấu tạo chục – đơn vị",
+      "description": "Chuyên đề nâng cao giúp học sinh hiểu sâu bản chất cấu tạo số có hai chữ số qua mô hình bó chục và que tính rời. Thầy Mầm Sách hướng dẫn con phân biệt chính xác giá trị của hàng chục với hàng đơn vị, tránh lỗi đếm nhầm cả bó chục thành một đơn vị hoặc viết đảo vị trí chữ số."
+    },
+    {
+      "id": "g1-l1-cd01-d02",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "So sánh và sắp xếp dãy số",
+      "description": "Giúp học sinh nắm vững chiến thuật so sánh và sắp xếp dãy số có hai chữ số theo thứ tự tăng dần hoặc giảm dần. Con cũng được rèn kỹ năng lập số lớn nhất, số bé nhất từ các thẻ chữ số cho trước và hiểu rõ vì sao chữ số 0 không thể đứng ở hàng chục."
+    },
+    {
+      "id": "g1-l1-cd01-d03",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Số liền trước, số liền sau & Tia số",
+      "description": "Hướng dẫn học sinh làm chủ các bài toán di chuyển tiến, lùi từng bước trên tia số để tìm số liền trước và số liền sau. Thầy Mầm Sách giúp con tránh lỗi đếm chính vị trí xuất phát thành bước đầu tiên và biết xử lý chính xác các bài toán có hai thao tác nối tiếp."
+    },
+    {
+      "id": "g1-l1-cd02-d04",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Tính nhẩm nhanh & Nhóm số tròn chục",
+      "description": "Trang bị cho học sinh kỹ thuật nhóm các cặp số có tổng bằng 10 (như 8 với 2, 7 với 3) để tính nhẩm nhanh biểu thức nhiều số hạng. Con cũng nhận biết được quy luật thêm rồi bớt cùng một lượng sẽ triệt tiêu lẫn nhau, từ đó rút gọn phép tính một cách thông minh."
+    },
+    {
+      "id": "g1-l1-cd02-d05",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Điền số vào ô trống & Tháp số",
+      "description": "Hướng dẫn học sinh tư duy tìm thành phần còn thiếu trong phép tính có ô trống và giải bài toán tháp số theo quy tắc cộng hai ô kề nhau phía dưới. Con biết cách đi từ cặp ô đủ dữ kiện lên từng tầng tháp, tránh sai lầm cộng dồn tất cả các ô đáy vào đỉnh tháp."
+    },
+    {
+      "id": "g1-l1-cd02-d06",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Bài toán cho – nhận & Đại lượng không đổi",
+      "description": "Giúp học sinh hiểu quy luật bảo toàn tổng số đồ vật khi hai bạn chuyển đồ qua lại cho nhau. Con nắm được cách tính số lượng sau khi cho – nhận và kỹ thuật làm ngược lại để tìm số đồ vật ban đầu của mỗi bạn một cách chính xác."
+    },
+    {
+      "id": "g1-l1-cd03-d07",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Bài toán thêm – bớt liên tiếp 2 bước",
+      "description": "Rèn luyện cho học sinh kỹ năng theo dõi diễn biến câu chuyện qua ba trạng thái: lúc đầu, sau lần thay đổi thứ nhất và sau lần thay đổi thứ hai. Con biết cách lưu giữ kết quả trung gian làm điểm xuất phát cho bước tiếp theo thay vì tính sai trên số lượng ban đầu."
+    },
+    {
+      "id": "g1-l1-cd03-d08",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "So sánh nhiều hơn, ít hơn giữa 2–3 đối tượng",
+      "description": "Hướng dẫn học sinh vẽ sơ đồ băng giấy để giải bài toán so sánh nhiều hơn, ít hơn giữa ba đối tượng thông qua một đối tượng trung gian. Con học được cách đọc đúng chiều quan hệ của từng cặp tên, tránh chọn nhầm phép tính chỉ vì nhìn thấy một từ khóa rời rạc."
+    },
+    {
+      "id": "g1-l1-cd03-d09",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Bài toán xếp hàng (Tìm số người)",
+      "description": "Chuyên đề nâng cao giúp học sinh chinh phục dạng toán xếp hàng kinh điển bằng sơ đồ chấm tròn trực quan. Thầy Mầm Sách chỉ ra điểm mấu chốt khiến nhiều bạn hay nhầm lẫn là đếm trùng người đứng ở vị trí mốc hai lần, từ đó giúp con biết cách tìm chính xác tổng số người trong hàng hoặc số bạn đứng ở giữa."
+    },
+    {
+      "id": "g1-l1-cd04-d10",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Dãy số cách đều 1, 2, 5, 10 đơn vị",
+      "description": "Giúp học sinh phát hiện quy luật tăng đều hoặc giảm đều 1, 2, 5, 10 đơn vị của một dãy số. Thầy Mầm Sách rèn cho con thói quen kiểm tra khoảng cách ở ít nhất hai cặp số liên tiếp và xác định đúng chiều tăng hay giảm trước khi điền các số tiếp theo."
+    },
+    {
+      "id": "g1-l1-cd04-d11",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Dãy hình lặp lại theo chu kỳ (AB, ABC, AAB)",
+      "description": "Hướng dẫn học sinh tìm nhóm mẫu hoàn chỉnh (chu kỳ AB, ABC, AAB) để xác định hình ở các vị trí tiếp theo trong dãy lặp lại. Con học được kỹ thuật khoanh tròn từng nhóm mẫu và đếm thứ tự từng vị trí trong nhóm, không bỏ sót khi có hai hình giống nhau đứng liền kề."
+    },
+    {
+      "id": "g1-l1-cd05-d12",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Đếm hình tam giác, hình vuông, hình chữ nhật lồng nhau",
+      "description": "Trang bị cho học sinh phương pháp đếm hình có hệ thống để không bỏ sót hay đếm trùng các hình lồng nhau. Con biết cách đánh dấu các mảnh đơn nhỏ nhất trước, sau đó lần lượt ghép hai mảnh, ba mảnh và xét cả đường bao lớn bên ngoài."
+    },
+    {
+      "id": "g1-l1-cd05-d13",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Nhận diện hình khối & Đếm khối lập phương xếp chồng",
+      "description": "Rèn luyện tư duy không gian qua việc phân loại hình khối và đếm số khối lập phương xếp nhiều tầng. Con nắm được kỹ thuật đếm theo từng tầng hoặc từng cột để tính đủ cả những khối nằm ở góc khuất phía sau mà không đếm nhầm số mặt nhìn thấy thành số khối."
+    },
+    {
+      "id": "g1-l1-cd05-d14",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Cắt ghép hình & Gấp giấy đối xứng",
+      "description": "Giúp học sinh phát triển trí tưởng tượng hình học qua thao tác cắt hình vuông theo đường chéo và đục lỗ trên tờ giấy gấp đôi. Con hiểu được tính chất đối xứng qua nếp gấp để dự đoán chính xác số lỗ và vị trí đối xứng khi mở tờ giấy ra."
+    },
+    {
+      "id": "g1-l1-cd06-d15",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Đo độ dài đoạn thẳng & Đường gấp khúc",
+      "description": "Hướng dẫn học sinh xử lý tình huống đo vật trên thước khi đầu trái không đặt ở vạch 0 bằng cách đếm khoảng đơn vị hoặc lấy mốc cuối trừ mốc đầu. Con cũng học được cách tính tổng độ dài đường gấp khúc bằng việc cộng liên tiếp tất cả các đoạn thẳng tạo nên đường đi."
+    },
+    {
+      "id": "g1-l1-cd06-d16",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Xem giờ đúng & Khoảng thời gian (giờ trước/giờ sau)",
+      "description": "Giúp học sinh thành thạo việc tính mốc thời gian sau một số giờ hoặc trước một số giờ từ giờ đúng trên đồng hồ. Con biết cách đếm tiến hoặc đếm lùi qua mốc 12 giờ trưa mà vẫn giữ chính xác buổi sáng hay buổi chiều theo ngữ cảnh câu chuyện."
+    },
+    {
+      "id": "g1-l1-cd06-d17",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Lịch tuần & Thứ ngày trong tuần",
+      "description": "Rèn luyện cho học sinh tư duy tính thứ trong tuần cho các mốc \"hôm qua\", \"ngày mai\", \"ngày kia\" và sau 7 ngày, 8 ngày. Con hiểu được quy luật vòng lặp 7 ngày của tuần lễ để xác định chính xác thứ của tuần tiếp theo sau Chủ nhật."
+    },
+    {
+      "id": "g1-l1-cd07-d18",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Bài toán cân thăng bằng (So sánh nặng – nhẹ)",
+      "description": "Hướng dẫn học sinh đọc thông tin từ cân thăng bằng: đĩa thấp hơn chứa vật nặng hơn, cân ngang biểu thị hai bên bằng nhau. Con học được tư duy bắc cầu để xếp thứ tự nặng – nhẹ của ba vật và biết cách bớt cùng một vật giống nhau ở hai đĩa cân để tìm kết quả."
+    },
+    {
+      "id": "g1-l1-cd07-d19",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Suy luận loại trừ trực quan (Ai nuôi con gì / Mặc áo màu gì)",
+      "description": "Phát triển tư duy logic sơ cấp qua dạng toán ghép đôi bằng phương pháp kẻ bảng loại trừ. Thầy Mầm Sách hướng dẫn con cách điền các dữ kiện khẳng định chắc chắn trước, gạch bỏ lựa chọn đã dùng và loại trừ dần các dữ kiện phủ định để tìm đáp án duy nhất."
+    },
+    {
+      "id": "g1-l1-cd07-d20",
+      "grade": 1,
+      "track": "CDNC",
+      "title": "Bài toán trồng cây & Khoảng cách (Cơ bản)",
+      "description": "Giúp học sinh làm quen với bài toán trồng cây thẳng hàng có cây ở cả hai đầu đường. Qua sơ đồ chấm và đoạn nối trực quan, con hiểu sâu mối quan hệ \"số cây nhiều hơn số khoảng trống là 1\" để tính đúng số cây hoặc chiều dài đoạn đường."
+    },
+    {
+      "id": "g2-sgk-b01",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 1. Ôn tập các số đến 100",
+      "description": "Hệ thống hóa toàn bộ kiến thức về đọc, viết, tách số theo hàng chục – đơn vị, so sánh và lập số từ các thẻ chữ số trong phạm vi 100. Bài giảng còn hướng dẫn con cách ước lượng nhanh số lượng đồ vật theo nhóm 10 và tìm quy luật hàng ngang, cột dọc trong bảng số."
+    },
+    {
+      "id": "g2-sgk-b02",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 2. Tia số. Số liền trước, số liền sau",
+      "description": "Giúp học sinh nhận biết cấu tạo của tia số bắt đầu từ 0 với các vạch chia cách đều nhau và quy luật số bên phải lớn hơn số bên trái. Con sẽ nắm vững cách tìm số liền trước (bớt 1), số liền sau (thêm 1) và biết rằng số 0 không có số tự nhiên liền trước."
+    },
+    {
+      "id": "g2-sgk-b03",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 3. Các thành phần của phép cộng, phép trừ",
+      "description": "Hướng dẫn học sinh gọi đúng tên các thành phần: số hạng, tổng trong phép cộng và số bị trừ, số trừ, hiệu trong phép trừ. Con hiểu được ý nghĩa của từng thành phần qua tình huống thực tế và biết cách chuyển tên gọi thành phép tính đặt cột dọc chính xác."
+    },
+    {
+      "id": "g2-sgk-b04",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 4. Hơn, kém nhau bao nhiêu",
+      "description": "Giúp học sinh hiểu bản chất cách tìm phần chênh lệch hơn kém giữa hai nhóm bằng phương pháp ghép đôi trực quan. Thầy Mầm Sách hướng dẫn con luôn lấy số lớn trừ đi số bé để trả lời cả câu hỏi \"nhiều hơn bao nhiêu\" lẫn \"ít hơn bao nhiêu\"."
+    },
+    {
+      "id": "g2-sgk-b05",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 5. Ôn cộng, trừ không nhớ trong phạm vi 100",
+      "description": "Củng cố kỹ năng tính nhẩm theo số chục và đặt tính thẳng cột đối với phép cộng, phép trừ không nhớ trong phạm vi 100. Con được rèn luyện cách tính chuỗi nhiều bước, tìm chữ số còn thiếu trong phép đặt tính và giải bài toán sơ đồ tam giác."
+    },
+    {
+      "id": "g2-sgk-b06",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 6. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng phân tích cấu tạo số, xác định số liền trước qua mốc chục, tính giá trị hai vế để so sánh và lập số có hai chữ số. Con cũng được luyện giải bài toán so sánh hơn kém với đầy đủ câu lời giải, phép tính và đáp số."
+    },
+    {
+      "id": "g2-sgk-b07",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 7. Phép cộng (qua 10) trong phạm vi 20",
+      "description": "Hướng dẫn học sinh làm chủ kỹ thuật cộng qua 10 trong phạm vi 20 bằng phương pháp tách số hạng sau để gộp với số hạng đầu cho đủ 10. Con hiểu sâu bản chất cộng tròn chục trước rồi cộng phần còn lại, đồng thời vận dụng tính chất giao hoán để tính nhanh hơn."
+    },
+    {
+      "id": "g2-sgk-b08",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 8. Bảng cộng (qua 10)",
+      "description": "Giúp học sinh xây dựng và ghi nhớ có quy luật toàn bộ bảng cộng qua 10 từ nền tảng phương pháp tách số đủ 10. Con nhận ra quy luật khi giữ nguyên số hạng đầu và tăng số hạng sau thêm 1 thì tổng cũng tăng 1, giúp tự kiểm tra kết quả khi quên bảng."
+    },
+    {
+      "id": "g2-sgk-b09",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 9. Bài toán về thêm, bớt một số đơn vị",
+      "description": "Rèn luyện cho học sinh kỹ năng đọc hiểu tình huống thực tế có sự thay đổi thêm vào hoặc bớt đi một số đơn vị. Con biết cách tóm tắt dữ kiện ngắn gọn, lựa chọn phép cộng khi gộp thêm, phép trừ khi lấy bớt và trình bày lời giải chuẩn xác."
+    },
+    {
+      "id": "g2-sgk-b10",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 10. Luyện tập chung",
+      "description": "Củng cố phép cộng qua 10 trong dãy tính nhiều bước, so sánh các tổng qua 10 và đếm số khối lập phương xếp theo từng tầng. Bài giảng cũng giúp con phân biệt rõ tình huống thêm người vào nhóm với tình huống rời khỏi nhóm ban đầu."
+    },
+    {
+      "id": "g2-sgk-b11",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 11. Phép trừ (qua 10) trong phạm vi 20",
+      "description": "Hướng dẫn học sinh nắm vững kỹ thuật trừ qua 10 trong phạm vi 20 bằng phương pháp tách số bị trừ thành 10 và phần lẻ. Con hiểu rõ bản chất trừ trong 10 trước rồi cộng lại phần lẻ thay vì học vẹt, đồng thời biết dùng phép cộng để tự kiểm tra kết quả."
+    },
+    {
+      "id": "g2-sgk-b12",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 12. Bảng trừ (qua 10)",
+      "description": "Giúp học sinh hoàn thiện bảng trừ qua 10 và nhận ra quy luật trong mỗi hàng: khi giữ nguyên số bị trừ và tăng số trừ thêm 1 thì hiệu giảm 1. Con được rèn kỹ năng tìm thành phần còn thiếu và so sánh hai hiệu bằng cách tính cụ thể từng vế."
+    },
+    {
+      "id": "g2-sgk-b13",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 13. Bài toán về nhiều hơn, ít hơn một số đơn vị",
+      "description": "Hướng dẫn học sinh sử dụng sơ đồ đoạn thẳng để phân biệt phần bằng nhau và phần chênh lệch trong bài toán nhiều hơn, ít hơn. Thầy Mầm Sách giúp con nắm chắc quy tắc cộng thêm phần hơn để tìm nhóm nhiều hơn và trừ bớt phần chênh để tìm nhóm ít hơn."
+    },
+    {
+      "id": "g2-sgk-b14",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 14. Luyện tập chung",
+      "description": "Ôn tập tổng hợp kỹ năng tính nhẩm cộng trừ qua 10, phát hiện và sửa lỗi sai trong các phép tính cho sẵn và giải toán có lời văn. Bài giảng rèn cho con khả năng phân biệt rạch ròi bài toán gộp hai nhóm với bài toán tìm nhóm ít hơn."
+    },
+    {
+      "id": "g2-sgk-b15",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 15. Ki-lô-gam",
+      "description": "Giới thiệu cho học sinh đơn vị đo khối lượng ki-lô-gam (kg) và cách đọc thông tin từ cân đĩa thăng bằng cũng như cân đồng hồ. Con nắm được cách cộng khối lượng các quả cân trên cùng một đĩa và thực hiện phép tính cộng trừ số đo khối lượng kèm đơn vị."
+    },
+    {
+      "id": "g2-sgk-b16",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 16. Lít",
+      "description": "Giúp học sinh làm quen với đơn vị đo dung tích lít (l) và hiểu rằng lượng chất lỏng phụ thuộc dung tích bình chứa chứ không phụ thuộc hình dáng cao thấp. Con được thực hành tính tổng lượng nước khi gộp nhiều ca và tìm lượng còn lại sau khi rót bớt."
+    },
+    {
+      "id": "g2-sgk-b17",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 17. Thực hành và trải nghiệm với các đơn vị ki-lô-gam, lít",
+      "description": "Hướng dẫn học sinh quy trình sử dụng cân và ca đong 1 lít đúng kỹ thuật như kiểm tra kim cân ở vạch 0 trước khi cân và đong nước ngang vạch chuẩn. Con cũng học cách ghi chép bảng số liệu thực hành rõ ràng kèm tên đối tượng và đơn vị đo."
+    },
+    {
+      "id": "g2-sgk-b18",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 18. Luyện tập chung",
+      "description": "Củng cố kỹ năng cộng trừ các số đo cùng đơn vị ki-lô-gam hoặc lít, lưu ý tuyệt đối không cộng lẫn hai đơn vị khác loại. Con còn được rèn tư duy quy đổi tương đương trên cân thăng bằng và tìm cặp túi đạt tổng khối lượng cho trước."
+    },
+    {
+      "id": "g2-sgk-b19",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 19. Phép cộng (có nhớ) số có hai chữ số với số có một chữ số",
+      "description": "Giúp học sinh hiểu bản chất phép cộng có nhớ thông qua mô hình đổi 10 que tính rời thành 1 bó chục. Con nắm vững kỹ thuật đặt tính thẳng cột, cộng hàng đơn vị trước, ghi nhớ 1 sang hàng chục và giữ đúng chữ số 0 khi tổng đơn vị tròn chục."
+    },
+    {
+      "id": "g2-sgk-b20",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 20. Phép cộng (có nhớ) số có hai chữ số với số có hai chữ số",
+      "description": "Hướng dẫn học sinh đặt tính và thực hiện thành thạo phép cộng có nhớ giữa hai số có hai chữ số trong phạm vi 100. Con được rèn kỹ năng cộng thêm 1 chục nhớ vào tổng hàng chục, tính độ dài đường đi gồm nhiều đoạn và giải tháp số cộng có nhớ."
+    },
+    {
+      "id": "g2-sgk-b21",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 21. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng cộng có nhớ trong phạm vi 100 gắn với các bài toán đo lường ki-lô-gam, lít và so sánh độ dài các quãng đường. Bài giảng giúp con hình thành thói quen cộng đủ các chặng đường trước khi so sánh dài ngắn."
+    },
+    {
+      "id": "g2-sgk-b22",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 22. Phép trừ (có nhớ) số có hai chữ số cho số có một chữ số",
+      "description": "Giải thích rõ bản chất phép trừ có nhớ bằng thao tác đổi 1 bó chục thành 10 que rời khi hàng đơn vị không đủ trừ. Con nắm vững quy tắc đặt tính thẳng cột, trừ hàng đơn vị sau khi đổi và nhớ giảm 1 chục ở hàng chục trong bước tiếp theo."
+    },
+    {
+      "id": "g2-sgk-b23",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 23. Phép trừ (có nhớ) số có hai chữ số cho số có hai chữ số",
+      "description": "Hướng dẫn học sinh thực hiện phép trừ có nhớ giữa hai số có hai chữ số, bao gồm cả trường hợp số bị trừ là số tròn chục. Con học được cách phát hiện lỗi quên bớt 1 chục khi đổi, tìm chữ số bị che trong phép đặt tính và thử lại bằng phép cộng."
+    },
+    {
+      "id": "g2-sgk-b24",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 24. Luyện tập chung",
+      "description": "Củng cố toàn diện phép cộng và phép trừ có nhớ trong phạm vi 100 thông qua chuỗi tính nhiều bước, lập số từ thẻ chữ số và điền chữ số thỏa mãn dấu so sánh. Bài học rèn cho con tính cẩn thận và kiểm tra đầy đủ mọi điều kiện của đề bài."
+    },
+    {
+      "id": "g2-sgk-b25",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 25. Điểm, đoạn thẳng, đường thẳng, đường cong, ba điểm thẳng hàng",
+      "description": "Bài giảng giúp học sinh nhận biết và phân biệt rõ điểm, đoạn thẳng có hai đầu mút, đường thẳng kéo dài về hai phía và đường cong. Con cũng được thực hành cách đặt thước đo độ dài đoạn thẳng từ vạch 0 và dùng mép thước kiểm tra điều kiện ba điểm thẳng hàng."
+    },
+    {
+      "id": "g2-sgk-b26",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 26. Đường gấp khúc. Hình tứ giác",
+      "description": "Giúp học sinh nhận diện đường gấp khúc gồm nhiều đoạn thẳng nối tiếp và nắm vững quy tắc tính độ dài bằng tổng các đoạn thành phần. Con cũng được học cách nhận biết hình tứ giác là hình kín có 4 cạnh thẳng bất kể hình dáng nghiêng hay thẳng đứng."
+    },
+    {
+      "id": "g2-sgk-b27",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 27. Thực hành gấp, cắt, ghép, xếp hình. Vẽ đoạn thẳng",
+      "description": "Hướng dẫn học sinh thực hành gấp và cắt giấy tạo hình vuông, ghép bốn mảnh tam giác không chồng lấn hay để hở. Bên cạnh đó, con nắm chắc quy trình 4 bước dùng thước kẻ vẽ đoạn thẳng có độ dài cho trước bắt đầu từ vạch số 0."
+    },
+    {
+      "id": "g2-sgk-b28",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 28. Luyện tập chung",
+      "description": "Ôn luyện tổng hợp kỹ năng đếm đoạn thẳng trên một đường thẳng, đếm hình tứ giác lồng nhau, kiểm tra ba điểm thẳng hàng và tính độ dài đường gấp khúc. Thầy Mầm Sách giúp con tránh bỏ sót hình bao ngoài khi đếm các hình ghép."
+    },
+    {
+      "id": "g2-sgk-b29",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 29. Ngày – giờ, giờ – phút",
+      "description": "Giúp học sinh nắm vững mối quan hệ 1 ngày có 24 giờ, 1 giờ có 60 phút và cách quy đổi giờ buổi chiều, tối sang cách đọc 24 giờ. Con được hướng dẫn đọc chính xác giờ hơn 15 phút, 30 phút trên cả đồng hồ kim lẫn đồng hồ điện tử."
+    },
+    {
+      "id": "g2-sgk-b30",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 30. Ngày – tháng",
+      "description": "Hướng dẫn học sinh cách tra cứu tờ lịch tháng, ghi nhớ số ngày của từng tháng (30 ngày, 31 ngày và tháng Hai có 28 hoặc 29 ngày). Con biết cách tìm ngày hôm trước, ngày hôm sau, đặc biệt là quy tắc chuyển sang ngày mùng 1 khi đi qua ngày cuối tháng."
+    },
+    {
+      "id": "g2-sgk-b31",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 31. Thực hành và trải nghiệm xem đồng hồ, xem lịch",
+      "description": "Rèn luyện cho học sinh kỹ năng xoay kim đồng hồ đúng vị trí (lưu ý kim giờ dịch chuyển dần khi kim phút đi qua nửa vòng) và so sánh mốc giờ để xác định đến sớm hay muộn. Con cũng thực hành tìm ngày cùng thứ ở tuần trước hoặc tuần sau bằng cách trừ hoặc cộng 7 ngày."
+    },
+    {
+      "id": "g2-sgk-b32",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 32. Luyện tập chung",
+      "description": "Củng cố kỹ năng theo dõi sự dịch chuyển của hai kim đồng hồ, tra cứu lịch trình các sự kiện theo ngày và đối chiếu mốc giờ mở cửa. Bài giảng giúp con thành thạo việc so sánh hai thời điểm bằng cách so giờ trước rồi mới so phút."
+    },
+    {
+      "id": "g2-sgk-b33",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 33. Ôn tập phép cộng, phép trừ trong phạm vi 20, 100",
+      "description": "Hệ thống hóa toàn diện kỹ năng cộng trừ nhẩm qua 10 trong phạm vi 20 và đặt tính cộng trừ có nhớ trong phạm vi 100. Con được rèn thói quen dùng quan hệ ngược giữa phép cộng và phép trừ để kiểm tra lại số nhớ trong từng phép tính."
+    },
+    {
+      "id": "g2-sgk-b34",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 34. Ôn tập hình phẳng",
+      "description": "Ôn tập nhận dạng hình tứ giác, kiểm tra ba điểm thẳng hàng, đo độ dài đoạn thẳng và đếm hình có thứ tự. Thầy Mầm Sách hướng dẫn con kỹ thuật đếm hình tam giác ghép từ nhiều phần nhỏ theo quy luật để không bị lặp hay sót."
+    },
+    {
+      "id": "g2-sgk-b35",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 35. Ôn tập đo lường",
+      "description": "Tổng hợp kiến thức đo khối lượng bằng ki-lô-gam và đo dung tích bằng lít thông qua các bài toán cân thăng bằng và đong nước. Con được luyện tư duy xét đủ các cặp đối tượng để thỏa mãn điều kiện giới hạn tải trọng hoặc dung tích cho trước."
+    },
+    {
+      "id": "g2-sgk-b36",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 36. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết học kỳ I bao quát tia số, xem lịch – giờ, đặt tính cộng trừ có nhớ, tính độ dài đường gấp khúc và đo lường. Con được củng cố quy trình đọc kỹ đề bài, giải từng bước rõ ràng và đối chiếu đơn vị trước khi kết luận."
+    },
+    {
+      "id": "g2-sgk-b37",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 37. Phép nhân",
+      "description": "Giới thiệu cho học sinh khái niệm phép nhân là cách viết gọn của tổng các số hạng bằng nhau. Qua hình ảnh các đĩa quả và lọ hoa, con hiểu rõ ý nghĩa thừa số thứ nhất là số lượng trong mỗi nhóm, thừa số thứ hai là số nhóm được lấy."
+    },
+    {
+      "id": "g2-sgk-b38",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 38. Thừa số, tích",
+      "description": "Giúp học sinh nhận biết tên gọi thừa số và tích trong phép nhân, đồng thời khám phá tính chất giao hoán: khi đổi chỗ hai thừa số thì tích không thay đổi. Con được rèn kỹ năng tính tích bằng tổng các số hạng bằng nhau và so sánh giá trị hai vế."
+    },
+    {
+      "id": "g2-sgk-b39",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 39. Bảng nhân 2",
+      "description": "Hướng dẫn học sinh tự xây dựng và ghi nhớ bảng nhân 2 thông qua quy luật thêm một nhóm 2 thì tích tăng thêm 2 đơn vị. Con vận dụng bảng nhân 2 để tính nhẩm nhanh, giải chuỗi phép tính và tính tổng số lượng trong các tình huống thực tế."
+    },
+    {
+      "id": "g2-sgk-b40",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 40. Bảng nhân 5",
+      "description": "Giúp học sinh lập và thành thạo bảng nhân 5 dựa trên việc đếm thêm các nhóm 5 đơn vị, nhận ra đặc điểm các tích luôn tận cùng bằng 0 hoặc 5. Con được luyện so sánh tích với tích khác và giải toán có lời văn áp dụng bảng nhân 5."
+    },
+    {
+      "id": "g2-sgk-b41",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 41. Phép chia",
+      "description": "Giúp học sinh hiểu ý nghĩa phép chia qua hai tình huống cơ bản: chia đều thành các phần bằng nhau và chia theo nhóm có số lượng cho trước. Con cũng nắm được mối liên hệ mật thiết giữa phép nhân và phép chia để tự kiểm tra kết quả."
+    },
+    {
+      "id": "g2-sgk-b42",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 42. Số bị chia, số chia, thương",
+      "description": "Hướng dẫn học sinh gọi đúng tên số bị chia, số chia và thương trong phép chia, đồng thời giữ đúng thứ tự vị trí của chúng khi lập phép tính. Con biết cách tìm thương từ phép nhân tương ứng và xác định đúng đơn vị cho câu trả lời."
+    },
+    {
+      "id": "g2-sgk-b43",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 43. Bảng chia 2",
+      "description": "Giúp học sinh xây dựng và thuộc lòng bảng chia 2 từ nền tảng bảng nhân 2 đã học. Con vận dụng bảng chia 2 để giải các bài toán thực tế như chia đôi (tìm số đôi đũa), chia đều vào hai rổ và thực hiện chuỗi phép tính liên tiếp."
+    },
+    {
+      "id": "g2-sgk-b44",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 44. Bảng chia 5",
+      "description": "Hướng dẫn học sinh lập và ghi nhớ bảng chia 5 dựa trên quan hệ ngược với bảng nhân 5. Con được rèn kỹ năng giải toán chia theo nhóm 5, kết hợp nhân – chia trong chuỗi tính và kiểm tra đầy đủ tất cả các thẻ phép tính thỏa mãn điều kiện."
+    },
+    {
+      "id": "g2-sgk-b45",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 45. Luyện tập chung",
+      "description": "Củng cố toàn diện kiến thức phép nhân, phép chia trong bảng 2 và bảng 5, đồng thời rèn cách tính các phép nhân ngoài bảng bằng tổng các số hạng bằng nhau. Bài giảng giúp con phân biệt chính xác khi nào dùng phép nhân và khi nào dùng phép chia."
+    },
+    {
+      "id": "g2-sgk-b46",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 46. Khối trụ, khối cầu",
+      "description": "Giúp học sinh nhận biết khối trụ (có hai mặt đáy tròn bằng nhau) và khối cầu (tròn đều về mọi phía) qua các đồ vật quen thuộc như lon sữa, quả bóng. Con phân biệt được hình khối trong không gian với hình tròn phẳng và luyện đếm khối theo tầng."
+    },
+    {
+      "id": "g2-sgk-b47",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 47. Luyện tập chung",
+      "description": "Rèn luyện kỹ năng phân loại, đếm các hình khối, tìm quy luật dãy hình khối lặp lại theo chu kỳ và lọc đường đi theo điều kiện hình khối. Con cũng lưu ý đọc số đo khối lượng trên nhãn thay vì đoán nặng nhẹ dựa vào kích thước hình vẽ."
+    },
+    {
+      "id": "g2-sgk-b48",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 48. Đơn vị, chục, trăm, nghìn",
+      "description": "Mở rộng phạm vi đếm số cho học sinh thông qua quy tắc gộp 10 đơn vị thành 1 chục, 10 chục thành 1 trăm và 10 trăm thành 1 nghìn. Con hiểu rõ giá trị của từng cỡ nhóm và vai trò giữ chỗ của chữ số 0 khi viết số."
+    },
+    {
+      "id": "g2-sgk-b49",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 49. Các số tròn trăm, tròn chục",
+      "description": "Giúp học sinh nhận biết, đọc, viết các số tròn trăm (từ 100 đến 1 000) và các số tròn chục có ba chữ số. Con nắm được đặc điểm chữ số tận cùng bằng 0, biết đếm thêm – đếm bớt theo bước nhảy 10 hoặc 100 và ước lượng số lượng theo nhóm mẫu."
+    },
+    {
+      "id": "g2-sgk-b50",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 50. So sánh các số tròn trăm, tròn chục",
+      "description": "Hướng dẫn học sinh quy tắc so sánh các số có ba chữ số tròn trăm, tròn chục: so sánh hàng trăm trước, nếu hàng trăm bằng nhau mới so sánh hàng chục. Con cũng được thực hành sắp xếp dãy số giảm dần và suy luận thứ tự nặng nhẹ từ cân thăng bằng."
+    },
+    {
+      "id": "g2-sgk-b51",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 51. Số có ba chữ số",
+      "description": "Giúp học sinh đọc, viết và phân tích cấu tạo số có ba chữ số gồm hàng trăm, hàng chục và hàng đơn vị. Thầy Mầm Sách nhấn mạnh cách đọc \"linh\" khi hàng chục bằng 0 và quy tắc giữ nguyên chữ số 0 ở giữa để không làm sai lệch giá trị của số."
+    },
+    {
+      "id": "g2-sgk-b52",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 52. Viết số thành tổng các trăm, chục, đơn vị",
+      "description": "Hướng dẫn học sinh phân tích một số có ba chữ số thành tổng các trăm, chục và đơn vị theo đúng giá trị từng hàng, và ngược lại ghép tổng thành số hoàn chỉnh. Con hiểu được khi một hàng bằng 0 thì có thể bỏ qua trong phép cộng nhưng vẫn phải giữ chỗ khi viết số."
+    },
+    {
+      "id": "g2-sgk-b53",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 53. So sánh các số có ba chữ số",
+      "description": "Rèn luyện cho học sinh quy trình so sánh số có ba chữ số chuẩn xác từ trái sang phải: hàng trăm → hàng chục → hàng đơn vị. Con vận dụng quy tắc này để sắp xếp thứ tự tăng dần và lập số lớn nhất, bé nhất từ ba chữ số cho trước."
+    },
+    {
+      "id": "g2-sgk-b54",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 54. Luyện tập chung",
+      "description": "Củng cố toàn diện kiến thức số học trong phạm vi 1 000 gồm tìm số liền trước qua mốc trăm, tách số thành tổng, phân loại số theo mốc so sánh và tìm số lớn nhất, bé nhất có ba chữ số khác nhau."
+    },
+    {
+      "id": "g2-sgk-b55",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 55. Đề-xi-mét. Mét. Ki-lô-mét",
+      "description": "Giới thiệu cho học sinh các đơn vị đo độ dài đề-xi-mét (dm), mét (m), ki-lô-mét (km) cùng bảng quy đổi chuẩn xác giữa chúng. Con biết cách chọn đơn vị phù hợp với độ lớn của vật, quy đổi về cùng đơn vị trước khi so sánh và tính độ dài hành trình nhiều chặng."
+    },
+    {
+      "id": "g2-sgk-b56",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 56. Giới thiệu tiền Việt Nam",
+      "description": "Giúp học sinh nhận biết các mệnh giá tiền Việt Nam cơ bản (100 đồng, 200 đồng, 500 đồng, 1 000 đồng) qua con số và đơn vị ghi trên tờ tiền. Con phân biệt được số lượng tờ tiền với tổng giá trị tiền và biết cách ghép các tờ tiền lẻ thành 1 000 đồng."
+    },
+    {
+      "id": "g2-sgk-b57",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 57. Thực hành và trải nghiệm đo độ dài",
+      "description": "Hướng dẫn học sinh kỹ năng thực hành đo độ dài vật dài hơn thước bằng cách đặt thước nối tiếp nhau, đảm bảo không để hở hay chồng lấn. Con cũng học cách phân biệt số đo ước lượng gần đúng (khoảng, hơn, gần) với số đo chính xác trên vạch thước."
+    },
+    {
+      "id": "g2-sgk-b58",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 58. Luyện tập chung",
+      "description": "Tổng hợp kiến thức đo độ dài trong phạm vi 1 000: đổi đơn vị mét – xăng-ti-mét, đếm số khoảng cách giữa các cọc thẳng hàng, tính chiều dài hàng rào ba cạnh và kiểm tra điều kiện chở hàng phù hợp với chiều dài xe."
+    },
+    {
+      "id": "g2-sgk-b59",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 59. Phép cộng (không nhớ) trong phạm vi 1 000",
+      "description": "Hướng dẫn học sinh kỹ thuật đặt tính thẳng cột (đơn vị, chục, trăm) và thực hiện phép cộng không nhớ trong phạm vi 1 000. Thầy Mầm Sách lưu ý con luôn căn thẳng cột đơn vị đối với các số có ít chữ số hơn và giữ chữ số 0 ở hàng chục khi cần."
+    },
+    {
+      "id": "g2-sgk-b60",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 60. Phép cộng (có nhớ) trong phạm vi 1 000",
+      "description": "Giúp học sinh nắm vững quy tắc nhớ trong phép cộng phạm vi 1 000: đổi 10 đơn vị thành 1 chục nhớ sang hàng chục, hoặc đổi 10 chục thành 1 trăm nhớ sang hàng trăm. Con được thực hành nhẩm nhanh các số tròn trăm và giải bài toán có lời văn."
+    },
+    {
+      "id": "g2-sgk-b61",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 61. Phép trừ (không nhớ) trong phạm vi 1 000",
+      "description": "Hướng dẫn học sinh đặt tính thẳng cột và tính phép trừ không nhớ trong phạm vi 1 000 theo thứ tự từ hàng đơn vị sang hàng trăm. Con được luyện kỹ năng điền chữ số còn thiếu trong phép trừ cột dọc và giải bài toán tư duy di chuyển que tính."
+    },
+    {
+      "id": "g2-sgk-b62",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 62. Phép trừ (có nhớ) trong phạm vi 1 000",
+      "description": "Giúp học sinh thành thạo kỹ thuật trừ có nhớ trong phạm vi 1 000 bằng cách đổi một nhóm ở hàng cao hơn và giảm tương ứng chữ số ở hàng đã cho đổi. Con biết cách xử lý số bị trừ có chữ số 0 ở hàng chục và phát hiện lỗi quên bớt phần đã đổi."
+    },
+    {
+      "id": "g2-sgk-b63",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 63. Luyện tập chung",
+      "description": "Củng cố toàn diện phép cộng và phép trừ có nhớ trong phạm vi 1 000 thông qua các bài tập kết hợp nhận dạng hình khối, tính dãy tính từ trái sang phải và kiểm tra ngược kết quả của các phép tính cho sẵn."
+    },
+    {
+      "id": "g2-sgk-b64",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 64. Thu thập, phân loại, kiểm đếm số liệu",
+      "description": "Hướng dẫn học sinh quy trình thu thập số liệu thống kê: chốt tiêu chí phân loại rõ ràng, quét và đánh dấu từng đối tượng để không đếm trùng hay bỏ sót, sau đó ghi vào bảng số liệu để tìm nhóm nhiều nhất, ít nhất và tính chênh lệch."
+    },
+    {
+      "id": "g2-sgk-b65",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 65. Biểu đồ tranh",
+      "description": "Giúp học sinh biết cách đọc và khai thác thông tin từ biểu đồ tranh theo hàng ngang hoặc cột dọc. Thầy Mầm Sách đặc biệt nhấn mạnh bước đọc kỹ phần chú thích quy ước (mỗi hình biểu thị 1 đối tượng hay 10 đối tượng) trước khi tính toán."
+    },
+    {
+      "id": "g2-sgk-b66",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 66. Chắc chắn, có thể, không thể",
+      "description": "Làm quen với tư duy xác suất sơ cấp qua ba khái niệm: chắc chắn, có thể và không thể. Thông qua trò chơi bốc bóng trong hộp và gieo xúc xắc, con học cách phân tích toàn bộ các khả năng thực tế có thể xảy ra thay vì đoán theo cảm tính."
+    },
+    {
+      "id": "g2-sgk-b67",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 67. Thực hành và trải nghiệm thu thập, phân loại, kiểm đếm số liệu",
+      "description": "Hướng dẫn học sinh thực hành khảo sát, ghi chép số liệu thực tế trung thực và kiểm tra tổng số phiếu dựa trên quy ước mỗi bạn chọn một ý. Con nắm được cách đối chiếu tổng các nhóm với tổng số người tham gia để phát hiện sai sót."
+    },
+    {
+      "id": "g2-sgk-b68",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 68. Ôn tập các số trong phạm vi 1 000",
+      "description": "Hệ thống hóa kiến thức về đọc, viết số có chữ số 0 ở hàng chục, tìm quy luật tăng đều của dãy số, sắp xếp thứ tự và lập số có ba chữ số từ các thẻ chữ số cho trước."
+    },
+    {
+      "id": "g2-sgk-b69",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 69. Ôn tập phép cộng, phép trừ trong phạm vi 100",
+      "description": "Ôn luyện tổng hợp kỹ năng nhẩm tròn chục, đặt tính cộng trừ có nhớ trong phạm vi 100, tìm chữ số ẩn trong cột tính và phân tích sự thay đổi của hiệu khi thay đổi số trừ."
+    },
+    {
+      "id": "g2-sgk-b70",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 70. Ôn tập phép cộng, phép trừ trong phạm vi 1 000",
+      "description": "Củng cố kỹ năng cộng trừ có nhớ trong phạm vi 1 000, lọc các phép tính thỏa mãn điều kiện lớn hơn hoặc bé hơn một mốc cho trước và đọc kỹ điều kiện các chữ số khác nhau khi tìm hiệu của số lớn nhất, bé nhất."
+    },
+    {
+      "id": "g2-sgk-b71",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 71. Ôn tập phép nhân, phép chia",
+      "description": "Ôn tập ý nghĩa phép nhân, phép chia, viết phép nhân ngoài bảng thành tổng các số hạng bằng nhau và giải bài toán chia đều độ dài. Con còn được rèn tư duy xét trường hợp logic với bài toán đếm số chân gà và thỏ."
+    },
+    {
+      "id": "g2-sgk-b72",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 72. Ôn tập hình học",
+      "description": "Tổng hợp kỹ năng đếm đoạn thẳng, đếm hình tứ giác ghép từ các tam giác, phân biệt hình phẳng với hình khối và sao chép hình trên giấy ô vuông. Con cũng được khám phá cách xếp 7 cây thành 3 hàng thẳng nhờ tận dụng cây chung ở giao điểm."
+    },
+    {
+      "id": "g2-sgk-b73",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 73. Ôn tập đo lường",
+      "description": "Ôn luyện toàn diện các đơn vị đo khối lượng (kg), dung tích (l), độ dài (cm, dm, m, km) và xem đồng hồ, xem lịch. Bài giảng lồng ghép câu chuyện cân voi bằng đá giúp con hiểu sâu nguyên lý cân bằng khối lượng tương đương."
+    },
+    {
+      "id": "g2-sgk-b74",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 74. Ôn tập kiểm đếm số liệu và lựa chọn khả năng",
+      "description": "Củng cố kỹ năng phân loại một tập hình theo nhiều tiêu chí khác nhau (hình dạng, màu sắc hoặc kết hợp cả hai), đọc biểu đồ nhóm chục – đơn vị và đánh giá khả năng chắc chắn, có thể, không thể trong tình huống lấy bóng không hoàn lại."
+    },
+    {
+      "id": "g2-sgk-b75",
+      "grade": 2,
+      "track": "SGK",
+      "title": "Bài 75. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết toàn bộ chương trình Toán Lớp 2 bao gồm cấu tạo số đến 1 000, bốn phép tính cộng trừ nhân chia, hình học phẳng, tính quãng đường theo từng chặng và giải toán có lời văn cuối năm."
+    },
+    {
+      "id": "g2-l2-cd01-d01",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Cấu tạo số có 3 chữ số (Trăm – Chục – Đơn vị)",
+      "description": "Chuyên đề nâng cao giúp học sinh làm chủ cấu tạo số có ba chữ số thông qua bảng phân tích hàng trăm, chục, đơn vị. Thầy Mầm Sách hướng dẫn con giải quyết các bài toán tìm số khi biết tổng các chữ số và phân biệt rõ chữ số với giá trị theo vị trí của nó."
+    },
+    {
+      "id": "g2-l2-cd01-d02",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Lập số từ các thẻ chữ số & Tìm số lớn nhất/bé nhất",
+      "description": "Trang bị cho học sinh chiến thuật lập số lớn nhất, số bé nhất có ba chữ số từ bộ 3 hoặc 4 thẻ chữ số cho trước. Con nắm vững nguyên tắc ưu tiên chọn chữ số hàng trăm trước và tuyệt đối không đặt chữ số 0 đứng đầu số có ba chữ số."
+    },
+    {
+      "id": "g2-l2-cd01-d03",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán đếm chữ số & Số trang sách cơ bản",
+      "description": "Hướng dẫn học sinh phân biệt bài toán đếm số trang với bài toán đếm số chữ số dùng để đánh số trang sách mỏng dưới 100 trang. Con học được cách tách riêng nhóm trang 1 chữ số (1–9) và nhóm trang 2 chữ số (từ 10 trở đi), đồng thời biết giải ngược từ tổng chữ số ra số trang."
+    },
+    {
+      "id": "g2-l2-cd02-d04",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Tính nhanh bằng cách nhóm số tròn chục, tròn trăm",
+      "description": "Rèn luyện cho học sinh kỹ thuật tính thuận tiện bằng cách ghép các cặp số có hàng đơn vị, hàng chục bù nhau thành 10 hoặc 100. Con cũng nắm được quy tắc trừ liên tiếp hai số thì có thể gộp hai số trừ lại rồi bớt một lần khỏi số ban đầu."
+    },
+    {
+      "id": "g2-l2-cd02-d05",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Tìm thành phần chưa biết & Thay đổi số hạng/số bị trừ",
+      "description": "Giúp học sinh tìm thành phần ẩn khi một vế là biểu thức và hiểu quy luật biến thiên của tổng, hiệu khi thay đổi các thành phần. Thầy Mầm Sách chỉ rõ điểm mấu chốt: tăng số hạng làm tổng tăng, nhưng tăng số trừ lại làm hiệu giảm đi."
+    },
+    {
+      "id": "g2-l2-cd02-d06",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Điền chữ số vào phép tính cộng trừ có nhớ (Cryptarithm)",
+      "description": "Phát triển tư duy suy luận số học qua dạng toán tìm chữ số bị che trong phép cộng và phép trừ đặt cột dọc có nhớ. Con học cách xét từ hàng đơn vị trước để phát hiện trường hợp cộng vượt 10 hoặc đổi 1 chục khi trừ thiếu."
+    },
+    {
+      "id": "g2-l2-cd03-d07",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Ý nghĩa phép nhân & Chuyển tổng các số hạng bằng nhau",
+      "description": "Đào sâu bản chất phép nhân là sự viết gọn tổng của nhiều nhóm bằng nhau. Thầy Mầm Sách giúp con tránh lỗi đếm số dấu cộng thay vì đếm số số hạng và phân biệt rõ thừa số chỉ cỡ một nhóm với thừa số chỉ số nhóm."
+    },
+    {
+      "id": "g2-l2-cd03-d08",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Phép chia hết, chia đôi (1/2) & Bài toán rút về đơn vị cơ bản",
+      "description": "Hướng dẫn học sinh phân biệt hai ý nghĩa của phép chia để gắn đúng đơn vị cho thương, hiểu khái niệm chia đôi (một nửa) và làm quen bài toán rút về đơn vị. Con nắm được quy trình tìm giá trị 1 nhóm trước rồi nhân lên cho nhiều nhóm cùng cỡ."
+    },
+    {
+      "id": "g2-l2-cd04-d09",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán Nhiều hơn – Ít hơn ẩn đại lượng trung gian",
+      "description": "Rèn luyện kỹ năng giải bài toán có ba đối tượng so sánh bắc cầu bằng cách vẽ sơ đồ mũi tên xác định mắt xích trung gian. Con học được cách đọc đúng chiều quan hệ của từng cặp đối tượng, tránh bỏ qua bước trung gian hay chọn nhầm phép tính."
+    },
+    {
+      "id": "g2-l2-cd04-d10",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán về Tuổi (Hiệu số tuổi không đổi)",
+      "description": "Giúp học sinh khám phá quy luật bất biến: mỗi năm mỗi người đều tăng thêm 1 tuổi nên hiệu số tuổi của hai người không bao giờ thay đổi. Con biết cách tính tuổi của từng người ở mốc thời gian \"sau này\" hoặc \"trước đây\" một cách chính xác."
+    },
+    {
+      "id": "g2-l2-cd04-d11",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán Tính ngược từ cuối (2–3 bước)",
+      "description": "Bài giảng trang bị cho học sinh phương pháp tư duy ngược từ kết quả cuối cùng để tìm lại số lượng ban đầu qua 2–3 bước biến đổi. Thầy Mầm Sách hướng dẫn con vẽ sơ đồ mũi tên theo trình tự câu chuyện và thực hiện phép tính ngược tương ứng (đã cho đi thì cộng lại, đã gấp đôi thì chia 2) một cách mạch lạc."
+    },
+    {
+      "id": "g2-l2-cd04-d12",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán Cho – Nhận (Tìm chênh lệch ban đầu)",
+      "description": "Giúp học sinh hiểu sâu sự thay đổi khoảng cách khi chuyển đồ vật từ người nhiều sang người ít: người cho giảm và người nhận tăng đồng thời nên chênh lệch giảm đi hai lần lượng chuyển. Con biết cách tính hiệu ban đầu cả khi hai bạn bằng nhau lẫn khi vẫn còn chênh lệch."
+    },
+    {
+      "id": "g2-l2-cd05-d13",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Đổi đơn vị đo độ dài (mm, cm, dm, m, km) & Khối lượng, Dung tích",
+      "description": "Hệ thống hóa kỹ năng quy đổi các đơn vị đo độ dài (mm, cm, dm, m, km) và phân biệt rạch ròi ba loại đại lượng độ dài, khối lượng (kg), dung tích (l). Con nắm vững nguyên tắc chỉ cộng trừ khi các số đo cùng loại đại lượng và đã quy về cùng một đơn vị."
+    },
+    {
+      "id": "g2-l2-cd05-d14",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Xem giờ (Giờ hơn, giờ kém 15 phút, 30 phút) & Tính khoảng thời gian",
+      "description": "Hướng dẫn học sinh đọc đồng hồ theo hai cách (giờ hơn và giờ kém 15 phút), đồng thời rèn kỹ năng tính khoảng thời gian trôi qua hoặc tìm giờ bắt đầu khi đi qua mốc giờ tròn. Con học cách tách khoảng thời gian tại mốc giờ tròn để tránh sai sót."
+    },
+    {
+      "id": "g2-l2-cd05-d15",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Lịch tháng & Tính ngày trong tháng (28, 29, 30, 31 ngày)",
+      "description": "Trang bị cho học sinh phương pháp tính thứ trong tuần cho một ngày bất kỳ trong tháng dựa trên chu kỳ 7 ngày (hiệu số ngày chia hết cho 7 thì giữ nguyên thứ). Con cũng thành thạo cách đếm ngày bước qua ranh giới cuối tháng sang đầu tháng tiếp theo."
+    },
+    {
+      "id": "g2-l2-cd05-d16",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán Tiền Việt Nam & Đổi tiền lẻ",
+      "description": "Rèn luyện kỹ năng tính tổng tiền mua nhiều món hàng, tính tiền thừa nhận lại và liệt kê có thứ tự các cách đổi một tờ tiền lớn ra các tờ tiền lẻ (5 000 đồng, 2 000 đồng) mà vẫn giữ nguyên tổng giá trị."
+    },
+    {
+      "id": "g2-l2-cd06-d17",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Tính độ dài đường gấp khúc & Chu vi hình tam giác, tứ giác",
+      "description": "Giúp học sinh nắm chắc định nghĩa chu vi hình tam giác, tứ giác là tổng độ dài các cạnh bao quanh hình, phân biệt rõ với các đường chéo bên trong. Con cũng biết cách tìm độ dài một cạnh còn thiếu khi biết chu vi và các cạnh còn lại."
+    },
+    {
+      "id": "g2-l2-cd06-d18",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Đếm đoạn thẳng, hình tứ giác, hình tam giác có quy luật",
+      "description": "Hướng dẫn học sinh phương pháp đếm đoạn thẳng, tam giác và tứ giác lồng nhau theo trình tự khoa học từ hình đơn lẻ đến hình ghép nhiều phần. Thầy Mầm Sách giúp con tránh lỗi ba điểm thẳng hàng không tạo tam giác và không bỏ sót hình bao ngoài."
+    },
+    {
+      "id": "g2-l2-cd06-d19",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Hình khối (Khối trụ, khối cầu, khối hộp) & Góc nhìn hình chiếu",
+      "description": "Phát triển tư duy hình học không gian qua việc nhận dạng khối trụ, khối cầu từ nhiều góc nhìn (nhìn từ trên xuống, nhìn từ phía trước) và đếm số khối lập phương xếp nhiều tầng có tính đến các khối bị che khuất."
+    },
+    {
+      "id": "g2-l2-cd07-d20",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Dãy số cách đều & Dãy số có khoảng cách tăng dần (1, 2, 4, 7, 11...)",
+      "description": "Giúp học sinh khám phá cả hai quy luật dãy số: dãy cách đều (tăng hoặc giảm cùng một bước nhảy) và dãy có khoảng cách tăng dần theo quy luật (+1, +2, +3, +4...). Con biết cách điền số khuyết ở giữa và kiểm tra tính hợp lý ở cả hai phía."
+    },
+    {
+      "id": "g2-l2-cd08-d21",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán trồng cây (Hai đầu có cây, một đầu có cây, vòng tròn)",
+      "description": "Hệ thống hóa trọn vẹn 3 trường hợp của bài toán trồng cây cách đều: trồng cả hai đầu (số cây = số khoảng + 1), chỉ trồng một đầu hoặc trồng quanh vòng tròn khép kín (số cây = số khoảng). Con nắm chắc cách vẽ sơ đồ chấm – đoạn để không bao giờ nhầm lẫn."
+    },
+    {
+      "id": "g2-l2-cd08-d22",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Bài toán bốc đồ vật bảo đảm (Nguyên lý Dirichlet sơ cấp)",
+      "description": "Làm quen với tư duy suy luận trong trường hợp bất lợi nhất (Nguyên lý Dirichlet sơ cấp) qua bài toán lấy bi trong hộp không nhìn. Con hiểu được muốn chắc chắn có 2 viên cùng màu hay đủ cả 3 màu thì cần tính trường hợp lấy được nhiều nhất mà vẫn chưa đạt yêu cầu rồi cộng thêm 1."
+    },
+    {
+      "id": "g2-l2-cd08-d23",
+      "grade": 2,
+      "track": "CDNC",
+      "title": "Suy luận logic xếp thứ tự & Kẻ bảng loại trừ",
+      "description": "Phát triển tư duy suy luận logic chặt chẽ qua hai dạng bài: kẻ bảng loại trừ ghép đôi một–một và nối chuỗi quan hệ thứ tự trước – sau, cao – thấp. Con rèn được thói quen đối chiếu đầy đủ mọi gợi ý trước khi đưa ra kết luận cuối cùng."
+    },
+    {
+      "id": "g3-sgk-b01",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 1. Ôn tập các số đến 1 000",
+      "description": "Hệ thống hóa kiến thức đọc, viết, phân tích giá trị từng hàng (trăm, chục, đơn vị) và so sánh các số đến 1 000. Thầy Mầm Sách giúp con củng cố quy tắc giữ chữ số 0 ở hàng chục khi đọc \"linh\" và biết ghép các dữ kiện loại trừ để xác định đúng số đo của từng đối tượng."
+    },
+    {
+      "id": "g3-sgk-b02",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 2. Ôn tập phép cộng, phép trừ trong phạm vi 1 000",
+      "description": "Củng cố kỹ năng tính nhẩm theo số chục, số trăm và đặt tính cộng, trừ có nhớ trong phạm vi 1 000. Con được rèn luyện cách xử lý phép trừ có nhiều chữ số 0 ở số bị trừ, tính chuỗi biểu thức liên tiếp và giải bài toán so sánh ít hơn."
+    },
+    {
+      "id": "g3-sgk-b03",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 3. Tìm thành phần trong phép cộng, phép trừ",
+      "description": "Hướng dẫn học sinh cách tìm thành phần chưa biết dựa trên mối quan hệ giữa các thành phần: tìm số hạng (tổng trừ số hạng đã biết), tìm số bị trừ (hiệu cộng số trừ) và tìm số trừ (số bị trừ trừ hiệu). Con nắm vững cách gọi đúng tên vị trí ẩn trước khi chọn phép tính."
+    },
+    {
+      "id": "g3-sgk-b04",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 4. Ôn tập bảng nhân 2; 5, bảng chia 2; 5",
+      "description": "Ôn luyện toàn diện bảng nhân 2, bảng nhân 5 cùng hai bảng chia tương ứng dựa trên ý nghĩa các nhóm bằng nhau. Con được thực hành tính giá trị hai vế để so sánh và phân biệt rõ bài toán tìm số lượng mỗi nhóm với bài toán tìm số nhóm."
+    },
+    {
+      "id": "g3-sgk-b05",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 5. Bảng nhân 3, bảng chia 3",
+      "description": "Giúp học sinh xây dựng và thành thạo bảng nhân 3, bảng chia 3 từ quy luật thêm một nhóm 3 thì tổng tăng thêm 3 đơn vị. Con biết vận dụng quan hệ ngược giữa nhân và chia để tìm nhanh thương và giải bài toán có lời văn trong thực tế."
+    },
+    {
+      "id": "g3-sgk-b06",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 6. Bảng nhân 4, bảng chia 4",
+      "description": "Hướng dẫn học sinh lập và ghi nhớ bảng nhân 4, bảng chia 4 thông qua việc đếm thêm các nhóm 4 đồ vật. Con được rèn kỹ năng tính chuỗi phép tính nhân – chia kết hợp, tìm thành phần ẩn trong phép nhân chia và trình bày lời giải rõ ràng."
+    },
+    {
+      "id": "g3-sgk-b07",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 7. Ôn tập hình học và đo lường",
+      "description": "Tổng hợp kiến thức nhận dạng khối lập phương, khối hộp chữ nhật, khối trụ, khối cầu, tính độ dài đường gấp khúc, đo khối lượng (kg), dung tích (l) và xem giờ rưỡi. Con cũng được rèn tư duy giải bài toán đong nước 1 lít từ hai bình 3 lít và 5 lít."
+    },
+    {
+      "id": "g3-sgk-b08",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 8. Luyện tập chung",
+      "description": "Củng cố kỹ năng cộng trừ có nhớ đến 1 000, nắm vững quy tắc nhân chia với số 1 và số 0 (lưu ý không chia cho 0), tính chuỗi phép tính và tìm thừa số, số chia chưa biết trong phạm vi các bảng nhân chia đã học."
+    },
+    {
+      "id": "g3-sgk-b09",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 9. Bảng nhân 6, bảng chia 6",
+      "description": "Giúp học sinh tự xây dựng và thuộc lòng bảng nhân 6, bảng chia 6 theo quy luật tăng thêm 6 đơn vị sau mỗi nhóm. Con thực hành tính toán qua chuỗi mũi tên, tìm thành phần chưa biết và giải bài toán chia đều thành 6 nhóm."
+    },
+    {
+      "id": "g3-sgk-b10",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 10. Bảng nhân 7, bảng chia 7",
+      "description": "Hướng dẫn học sinh lập và ghi nhớ bảng nhân 7, bảng chia 7 dựa trên các nhóm 7 đồ vật bằng nhau. Con được luyện tập tìm số còn thiếu trên dãy số cách đều 7 đơn vị, so sánh hai vế biểu thức và giải toán có lời văn."
+    },
+    {
+      "id": "g3-sgk-b11",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 11. Bảng nhân 8, bảng chia 8",
+      "description": "Giúp học sinh hoàn thiện bảng nhân 8, bảng chia 8 thông qua quan hệ tăng thêm 8 đơn vị ở mỗi tích liên tiếp. Con nắm vững cách dùng phép nhân 8 để kiểm tra nhanh kết quả bảng chia 8 và vận dụng vào giải toán thực tế."
+    },
+    {
+      "id": "g3-sgk-b12",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 12. Bảng nhân 9, bảng chia 9",
+      "description": "Hướng dẫn học sinh xây dựng và ghi nhớ bảng nhân 9, bảng chia 9 bằng quy luật thêm 9 đơn vị mỗi nhóm. Con thành thạo việc tìm thừa số, số bị chia chưa biết trong bảng 9 và giải quyết các tình huống chia đều 9 phần."
+    },
+    {
+      "id": "g3-sgk-b13",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 13. Tìm thành phần trong phép nhân, phép chia",
+      "description": "Hệ thống hóa quy tắc tìm thành phần chưa biết trong phép nhân và phép chia: tìm thừa số (tích chia thừa số kia), tìm số bị chia (thương nhân số chia) và tìm số chia (số bị chia chia cho thương). Con biết gọi đúng tên vị trí ẩn để không nhầm lẫn giữa hai phép chia."
+    },
+    {
+      "id": "g3-sgk-b14",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 14. Một phần mấy",
+      "description": "Giúp học sinh hiểu ý nghĩa của \"một phần mấy\" (từ 1/2 đến 1/9) trên cả hình học lẫn nhóm đồ vật cụ thể. Thầy Mầm Sách nhấn mạnh điều kiện tiên quyết là toàn thể phải được chia thành các phần bằng nhau trước khi gọi tên phân số."
+    },
+    {
+      "id": "g3-sgk-b15",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 15. Luyện tập chung",
+      "description": "Củng cố toàn diện các bảng nhân chia từ 2 đến 9, tìm thành phần ẩn, nhận diện phần tô màu \"một phần mấy\" của hình và tính một phần mấy của một nhóm đồ vật bằng phép chia."
+    },
+    {
+      "id": "g3-sgk-b16",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 16. Điểm ở giữa, trung điểm của đoạn thẳng",
+      "description": "Giúp học sinh phân biệt hai khái niệm \"điểm ở giữa\" (ba điểm thẳng hàng và điểm nằm trong đoạn) với \"trung điểm của đoạn thẳng\" (điểm ở giữa đồng thời chia đoạn thẳng thành hai phần dài bằng nhau). Con cũng thực hành tìm trung điểm bằng thước đo và gấp đôi đoạn dây."
+    },
+    {
+      "id": "g3-sgk-b17",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 17. Hình tròn. Tâm, bán kính, đường kính của hình tròn",
+      "description": "Giới thiệu cho học sinh các yếu tố của hình tròn: tâm, bán kính (nối tâm với đường tròn) và đường kính (đi qua tâm, gấp đôi bán kính). Con cũng nắm vững quy trình dùng com-pa mở đúng độ dài bán kính và giữ cố định mũi nhọn tại tâm để vẽ hình tròn."
+    },
+    {
+      "id": "g3-sgk-b18",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 18. Góc, góc vuông, góc không vuông",
+      "description": "Giúp học sinh nhận biết cấu tạo một góc gồm 1 đỉnh và 2 cạnh chung gốc, phân biệt góc vuông với góc không vuông. Con thực hành đặt đỉnh góc vuông và cạnh của ê-ke trùng khít với góc cần đo để kiểm tra và vẽ góc vuông chính xác."
+    },
+    {
+      "id": "g3-sgk-b19",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 19. Hình tam giác, hình tứ giác. Hình chữ nhật, hình vuông",
+      "description": "Củng cố đặc điểm đỉnh, cạnh, góc của hình tam giác, tứ giác và đi sâu vào tính chất cạnh – góc của hình chữ nhật (4 góc vuông, các cạnh đối bằng nhau) và hình vuông (4 góc vuông, 4 cạnh bằng nhau). Con lưu ý không đếm đường chéo làm cạnh của tứ giác."
+    },
+    {
+      "id": "g3-sgk-b20",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 20. Thực hành vẽ góc vuông, vẽ đường tròn, hình vuông, hình chữ nhật và vẽ trang trí",
+      "description": "Hướng dẫn học sinh thực hành phối hợp thước thẳng, ê-ke và com-pa để vẽ góc vuông, đường tròn theo bán kính cho trước, vẽ hình chữ nhật – hình vuông trên giấy ô vuông và sáng tạo họa tiết ba đường tròn đồng bán kính đan xen."
+    },
+    {
+      "id": "g3-sgk-b21",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 21. Khối lập phương, khối hộp chữ nhật",
+      "description": "Giúp học sinh nhận biết đặc điểm hình học của khối lập phương và khối hộp chữ nhật: đều có 6 mặt, 8 đỉnh và 12 cạnh. Thầy Mầm Sách lưu ý con cần đếm đủ cả các đỉnh, cạnh bị khuất phía sau hình vẽ hai chiều và tính đúng số vật liệu làm khung, dán mặt."
+    },
+    {
+      "id": "g3-sgk-b22",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 22. Luyện tập chung",
+      "description": "Tổng hợp kiến thức hình học phẳng và hình khối: xác định trung điểm bốn cạnh hình vuông, tính cạnh hình vuông ngoại tiếp hình tròn, đếm tam giác ghép và đếm số mặt ngoài được tô màu của khối lập phương lớn ghép từ các khối nhỏ."
+    },
+    {
+      "id": "g3-sgk-b23",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 23. Nhân số có hai chữ số với số có một chữ số",
+      "description": "Hướng dẫn học sinh đặt tính thẳng hàng và thực hiện phép nhân số có hai chữ số với số có một chữ số (cả trường hợp không nhớ và có nhớ). Con nắm vững quy tắc nhân từ phải sang trái và cộng đủ phần nhớ sang hàng chục."
+    },
+    {
+      "id": "g3-sgk-b24",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 24. Gấp một số lên một số lần",
+      "description": "Giúp học sinh hiểu bản chất \"gấp một số lên một số lần\" là lấy số đó nhân với số lần, phân biệt rạch ròi với \"thêm một số đơn vị\" (phép cộng). Con cũng biết cách làm ngược lại bằng phép chia để tìm số ban đầu trước khi gấp."
+    },
+    {
+      "id": "g3-sgk-b25",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 25. Phép chia hết, phép chia có dư",
+      "description": "Giới thiệu khái niệm phép chia hết (số dư bằng 0) và phép chia có dư. Thầy Mầm Sách nhấn mạnh quy tắc vàng: số dư luôn là số tự nhiên bé hơn số chia, đồng thời hướng dẫn con giải bài toán thực tế xếp hộp bánh và tìm số bánh còn dư."
+    },
+    {
+      "id": "g3-sgk-b26",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 26. Chia số có hai chữ số cho số có một chữ số",
+      "description": "Hướng dẫn học sinh đặt tính chia số có hai chữ số cho số có một chữ số từ trái sang phải, biết hạ chữ số hàng đơn vị ghép với phần dư hàng chục để chia tiếp. Con cũng rèn tư duy xử lý số dư thực tế qua bài toán xếp bàn học cho học sinh."
+    },
+    {
+      "id": "g3-sgk-b27",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 27. Giảm một số đi một số lần",
+      "description": "Giúp học sinh nắm vững quy tắc \"giảm một số đi một số lần\" bằng cách lấy số đó chia cho số lần, tránh nhầm lẫn với \"bớt đi một số đơn vị\" (phép trừ). Con thực hành kết hợp gấp và giảm trong chuỗi sơ đồ mũi tên nhiều bước."
+    },
+    {
+      "id": "g3-sgk-b28",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 28. Bài toán giải bằng hai bước tính",
+      "description": "Rèn luyện cho học sinh phương pháp tư duy ngược từ câu hỏi để tìm ra đại lượng trung gian ẩn trong bài toán hai bước tính. Con biết cách trình bày hai lời giải mạch lạc theo đúng trình tự và dùng kết quả bước một để giải bước hai."
+    },
+    {
+      "id": "g3-sgk-b29",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 29. Luyện tập chung",
+      "description": "Củng cố toàn diện kỹ năng nhân chia số có hai chữ số với số có một chữ số, vận dụng quan hệ gấp – giảm một số lần, xử lý số dư khi cắt dây làm quai túi và giải bài toán hai bước tính."
+    },
+    {
+      "id": "g3-sgk-b30",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 30. Mi-li-mét",
+      "description": "Giới thiệu đơn vị đo độ dài nhỏ mi-li-mét (mm) và bảng quy đổi chuẩn: 1 cm = 10 mm, 1 m = 1 000 mm. Con được thực hành đọc vạch chia nhỏ trên thước kẻ, quy đổi đơn vị và thực hiện phép tính cộng trừ số đo mi-li-mét."
+    },
+    {
+      "id": "g3-sgk-b31",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 31. Gam",
+      "description": "Giúp học sinh làm quen với đơn vị đo khối lượng nhỏ gam (g) và mối quan hệ 1 kg = 1 000 g. Con học cách cộng khối lượng các quả cân trên cân đĩa thăng bằng, đổi đơn vị khối lượng và so sánh các số đo khác đơn vị."
+    },
+    {
+      "id": "g3-sgk-b32",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 32. Mi-li-lít",
+      "description": "Giới thiệu đơn vị đo dung tích nhỏ mi-li-lít (ml) cùng quy ước 1 l = 1 000 ml. Thầy Mầm Sách lưu ý con cách đọc vạch mức nước thực tế trong ca đong thay vì đọc dung tích tối đa ghi trên thành ca, đồng thời luyện tính cộng trừ số đo mi-li-lít."
+    },
+    {
+      "id": "g3-sgk-b33",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 33. Nhiệt độ. Đơn vị đo nhiệt độ",
+      "description": "Giúp học sinh hiểu khái niệm nhiệt độ, ký hiệu độ C (°C) và cách đọc nhiệt kế bằng việc xác định giá trị mỗi khoảng chia nhỏ. Con thực hành đọc bảng số liệu nhiệt độ theo thời điểm trong ngày và tính mức tăng giảm nhiệt độ."
+    },
+    {
+      "id": "g3-sgk-b34",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 34. Thực hành và trải nghiệm với các đơn vị mi-li-mét, gam, mi-li-lít, độ C",
+      "description": "Rèn luyện kỹ năng đo thực tế với các đơn vị mm, g, ml, °C: đo độ dài vật khi đầu không đặt ở vạch 0, ghép bộ quả cân đủ 1 000 g (1 kg), chọn cặp ca nước đạt dung tích cho trước và ghi chép bảng số liệu đúng đơn vị."
+    },
+    {
+      "id": "g3-sgk-b35",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 35. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng tính toán với các đơn vị mm, g, ml: tìm khối lượng vật trên cân thăng bằng khi có quả cân đi kèm, tính chiều dài chỉ may nhiều sản phẩm và giải bài toán tư duy đong 100 ml nước từ hai ca 200 ml và 500 ml."
+    },
+    {
+      "id": "g3-sgk-b36",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 36. Nhân số có ba chữ số với số có một chữ số",
+      "description": "Hướng dẫn học sinh đặt tính và thực hiện phép nhân số có ba chữ số với số có một chữ số từ hàng đơn vị sang hàng trăm. Con lưu ý cách xử lý chữ số 0 ở hàng chục khi có phần nhớ từ hàng đơn vị chuyển sang."
+    },
+    {
+      "id": "g3-sgk-b37",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 37. Chia số có ba chữ số cho số có một chữ số",
+      "description": "Giúp học sinh thành thạo phép chia số có ba chữ số cho số có một chữ số theo quy trình \"chia – nhân – trừ – hạ\". Thầy Mầm Sách đặc biệt nhấn mạnh việc ghi chữ số 0 vào thương khi lượt chia sau chữ số đầu tiên có số bị chia nhỏ hơn số chia."
+    },
+    {
+      "id": "g3-sgk-b38",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 38. Biểu thức số. Tính giá trị của biểu thức số",
+      "description": "Trang bị cho học sinh bộ quy tắc vàng khi tính giá trị biểu thức số: làm trong ngoặc trước; nhân chia trước, cộng trừ sau; nếu chỉ có cộng trừ hoặc chỉ có nhân chia thì thực hiện lần lượt từ trái sang phải."
+    },
+    {
+      "id": "g3-sgk-b39",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 39. So sánh số lớn gấp mấy lần số bé",
+      "description": "Hướng dẫn học sinh quy tắc tìm số lớn gấp mấy lần số bé bằng phép chia (số lớn chia số bé), phân biệt rõ với câu hỏi \"hơn bao nhiêu đơn vị\" (phép trừ) và lưu ý đổi cùng đơn vị đo trước khi chia."
+    },
+    {
+      "id": "g3-sgk-b40",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 40. Luyện tập chung",
+      "description": "Củng cố toàn diện phép nhân chia số có ba chữ số, phân biệt ba khái niệm (gấp lên một số lần, giảm đi một số lần, so sánh số lớn gấp mấy lần số bé), tìm thành phần ẩn và tính giá trị biểu thức có dấu ngoặc."
+    },
+    {
+      "id": "g3-sgk-b41",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 41. Ôn tập phép nhân, phép chia trong phạm vi 100, 1 000",
+      "description": "Hệ thống hóa kỹ năng nhân chia có nhớ trong phạm vi 1 000, tìm thành phần chưa biết, tính một phần mấy của nhóm đồ vật và giải bài toán có hai bước tính."
+    },
+    {
+      "id": "g3-sgk-b42",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 42. Ôn tập biểu thức số",
+      "description": "Ôn luyện chuyên sâu thứ tự thực hiện phép tính trong các biểu thức số phức tạp hơn (có ngoặc đơn, phối hợp cộng trừ với nhân chia) và biết lập biểu thức tính tổng khối lượng nhiều túi hàng."
+    },
+    {
+      "id": "g3-sgk-b43",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 43. Ôn tập hình học và đo lường",
+      "description": "Tổng hợp kiến thức trung điểm đoạn thẳng, bán kính – đường kính hình tròn, kiểm tra góc vuông, đếm khối lập phương góc được sơn ba mặt và giải bài toán cân thăng bằng."
+    },
+    {
+      "id": "g3-sgk-b44",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 44. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết học kỳ I bao quát phép nhân chia số có ba chữ số, tính độ dài đường gấp khúc, tính giá trị biểu thức có ngoặc và giải bài toán hai bước tính gắn với thực tế."
+    },
+    {
+      "id": "g3-sgk-b45",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 45. Các số có bốn chữ số. Số 10 000",
+      "description": "Mở rộng phạm vi số học lên hàng nghìn với các số có bốn chữ số và số 10 000 (một vạn). Con nắm vững cấu tạo 4 hàng (nghìn, trăm, chục, đơn vị), giữ đúng vị trí các chữ số 0 ở giữa và biết lập số bé nhất từ các thẻ chữ số."
+    },
+    {
+      "id": "g3-sgk-b46",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 46. So sánh các số trong phạm vi 10 000",
+      "description": "Hướng dẫn học sinh quy trình so sánh số trong phạm vi 10 000: so số chữ số trước, nếu bằng nhau thì so lần lượt từng hàng từ trái sang phải và dừng lại ở hàng đầu tiên khác nhau. Con cũng thực hành đổi cùng đơn vị đo trước khi so sánh."
+    },
+    {
+      "id": "g3-sgk-b47",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 47. Làm quen với chữ số La Mã",
+      "description": "Giới thiệu cho học sinh cách đọc và viết các số La Mã từ I đến XX dựa trên ba ký hiệu cơ bản I (1), V (5), X (10). Thầy Mầm Sách lưu ý con quy tắc viết ghép đặc biệt IV (4), IX (9) và cách xem đồng hồ mặt số La Mã."
+    },
+    {
+      "id": "g3-sgk-b48",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 48. Làm tròn số đến hàng chục, hàng trăm",
+      "description": "Giúp học sinh hiểu ý nghĩa số gần đúng và nắm vững quy tắc làm tròn: làm tròn đến hàng chục thì xét hàng đơn vị, làm tròn đến hàng trăm thì xét hàng chục (dưới 5 làm tròn xuống, từ 5 trở lên làm tròn lên)."
+    },
+    {
+      "id": "g3-sgk-b49",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 49. Luyện tập chung",
+      "description": "Củng cố kỹ năng phân tích số có bốn chữ số thành tổng, tìm số còn thiếu trên dãy số cách đều 100 đơn vị, tìm tất cả chữ số thỏa mãn điều kiện so sánh và làm tròn số theo từng yêu cầu riêng biệt."
+    },
+    {
+      "id": "g3-sgk-b50",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 50. Chu vi hình tam giác, hình tứ giác, hình chữ nhật, hình vuông",
+      "description": "Hệ thống hóa cách tính chu vi các hình phẳng: chu vi tam giác, tứ giác bằng tổng độ dài các cạnh bao quanh; chu vi hình chữ nhật bằng tổng chiều dài và chiều rộng nhân 2; chu vi hình vuông bằng độ dài một cạnh nhân 4."
+    },
+    {
+      "id": "g3-sgk-b51",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 51. Diện tích của một hình. Xăng-ti-mét vuông",
+      "description": "Giới thiệu khái niệm diện tích là độ lớn phần bề mặt của hình (phân biệt với chu vi đo đường bao) và đơn vị đo xăng-ti-mét vuông (cm²). Con thực hành so sánh diện tích qua việc đếm số ô vuông đơn vị bằng nhau."
+    },
+    {
+      "id": "g3-sgk-b52",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 52. Diện tích hình chữ nhật, diện tích hình vuông",
+      "description": "Giúp học sinh hiểu bản chất cách tính diện tích hình chữ nhật và hình vuông thông qua việc đếm số ô vuông đơn vị 1 cm² xếp theo hàng và cột. Con nắm chắc công thức tính, phân biệt rõ đơn vị đo chu vi (cm) với diện tích (cm²) và biết tính diện tích phần hình còn lại khi cắt ghép."
+    },
+    {
+      "id": "g3-sgk-b53",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 53. Luyện tập chung",
+      "description": "Củng cố kỹ năng tính ngược độ dài cạnh từ chu vi hình vuông, quy đổi cùng đơn vị đo trước khi tính chu vi hình chữ nhật và nhận ra hai hình chữ nhật có cùng chu vi nhưng vẫn có thể có diện tích khác nhau."
+    },
+    {
+      "id": "g3-sgk-b54",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 54. Phép cộng trong phạm vi 10 000",
+      "description": "Hướng dẫn học sinh đặt tính thẳng cột và thực hiện phép cộng có nhớ trong phạm vi 10 000 từ hàng đơn vị sang hàng nghìn. Con được rèn kỹ năng cộng nhẩm nhanh các số tròn nghìn, tròn trăm và giải bài toán hai bước tính."
+    },
+    {
+      "id": "g3-sgk-b55",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 55. Phép trừ trong phạm vi 10 000",
+      "description": "Giúp học sinh thành thạo phép trừ có đổi nhóm trong phạm vi 10 000, đặc biệt là cách đổi liên tiếp qua nhiều chữ số 0 ở số bị trừ. Con cũng rèn kỹ năng giải bài toán xuất kho hai lần liên tiếp."
+    },
+    {
+      "id": "g3-sgk-b56",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 56. Nhân số có bốn chữ số với số có một chữ số",
+      "description": "Hướng dẫn học sinh đặt tính và thực hiện phép nhân số có bốn chữ số với số có một chữ số từ phải sang trái. Con nắm vững cách cộng phần nhớ vào hàng kế tiếp và giữ đúng vị trí của các hàng có chữ số 0."
+    },
+    {
+      "id": "g3-sgk-b57",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 57. Chia số có bốn chữ số cho số có một chữ số",
+      "description": "Rèn luyện cho học sinh quy trình chia số có bốn chữ số cho số có một chữ số (bao gồm cả trường hợp hai chữ số đầu mới đủ chia, thương có chữ số 0 ở giữa và phép chia có dư). Con áp dụng phép chia có dư để tính số hộp đựng đầy."
+    },
+    {
+      "id": "g3-sgk-b58",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 58. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng nhân chia số có bốn chữ số, tìm thành phần ẩn, tính giá trị biểu thức có dấu ngoặc và giải các bài toán thực tế nhiều bước như tính tổng khối lượng hộp cùng vật bên trong hay chiều dài dây gắn khung lập phương."
+    },
+    {
+      "id": "g3-sgk-b59",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 59. Các số có năm chữ số. Số 100 000",
+      "description": "Mở rộng phạm vi số tự nhiên lên hàng chục nghìn với các số có năm chữ số và số 100 000 (10 chục nghìn). Con nắm chắc giá trị từng hàng từ chục nghìn đến đơn vị, cách viết số có nhiều chữ số 0 ở giữa và mốc chuyển tiếp từ 99 999 lên 100 000."
+    },
+    {
+      "id": "g3-sgk-b60",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 60. So sánh các số trong phạm vi 100 000",
+      "description": "Củng cố quy tắc so sánh số có năm chữ số từ trái sang phải, sắp xếp số liệu bảng thống kê theo thứ tự tăng dần và tìm tất cả chữ số thỏa mãn bất đẳng thức ở hàng đơn vị."
+    },
+    {
+      "id": "g3-sgk-b61",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 61. Làm tròn số đến hàng nghìn, hàng chục nghìn",
+      "description": "Hướng dẫn học sinh quy tắc làm tròn số đến hàng nghìn (xét chữ số hàng trăm) và làm tròn đến hàng chục nghìn (xét chữ số hàng nghìn). Thầy Mầm Sách lưu ý con luôn dùng từ \"khoảng\" khi diễn đạt kết quả làm tròn gần đúng."
+    },
+    {
+      "id": "g3-sgk-b62",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 62. Luyện tập chung",
+      "description": "Ôn luyện tổng hợp cấu tạo số có năm chữ số, điền số trên dãy số cách đều 100 đơn vị, làm tròn một số theo nhiều mức hàng khác nhau và lọc số đồng thời thỏa mãn hai điều kiện vị trí chữ số."
+    },
+    {
+      "id": "g3-sgk-b63",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 63. Phép cộng trong phạm vi 100 000",
+      "description": "Hướng dẫn học sinh đặt tính thẳng cột và thực hiện phép cộng có nhớ các số có năm chữ số trong phạm vi 100 000. Con được rèn kỹ năng căn thẳng hàng đơn vị khi cộng số năm chữ số với số ba chữ số và tính nhẩm tròn nghìn."
+    },
+    {
+      "id": "g3-sgk-b64",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 64. Phép trừ trong phạm vi 100 000",
+      "description": "Giúp học sinh thành thạo kỹ thuật đặt tính và tính phép trừ có đổi nhóm trong phạm vi 100 000, kể cả trường hợp số bị trừ có nhiều chữ số 0 ở giữa. Con áp dụng phép trừ để tìm chênh lệch số lượng giữa hai khu vực."
+    },
+    {
+      "id": "g3-sgk-b65",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 65. Luyện tập chung",
+      "description": "Củng cố phép cộng trừ có nhớ trong phạm vi 100 000, phát hiện lỗi đặt tính lệch cột, tính giá trị biểu thức có dấu ngoặc và tìm hiệu giữa số lớn nhất có năm chữ số với số bé nhất có ba chữ số khác nhau."
+    },
+    {
+      "id": "g3-sgk-b66",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 66. Xem đồng hồ. Tháng – năm",
+      "description": "Hướng dẫn học sinh đọc đồng hồ chính xác đến từng phút (cả cách đọc giờ hơn và giờ kém), quy đổi giờ buổi chiều sang định dạng 24 giờ và ghi nhớ số ngày của 12 tháng trong năm."
+    },
+    {
+      "id": "g3-sgk-b67",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 67. Thực hành xem đồng hồ, xem lịch",
+      "description": "Rèn luyện kỹ năng tính thời điểm kết thúc hoặc khoảng thời gian trôi qua khi đi qua mốc giờ tròn, đếm số ngày diễn ra sự kiện trên lịch (tính cả ngày đầu và ngày cuối) và kiểm tra lịch trình không trùng lặp."
+    },
+    {
+      "id": "g3-sgk-b68",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 68. Tiền Việt Nam",
+      "description": "Giới thiệu các mệnh giá tiền Việt Nam từ 1 000 đồng đến 500 000 đồng. Con học cách tính tổng giá trị nhiều tờ tiền khác mệnh giá, kiểm tra điều kiện đổi tiền ngang giá và tính tiền trả lại khi mua hàng."
+    },
+    {
+      "id": "g3-sgk-b69",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 69. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng so sánh mốc thời gian, quy đổi đơn vị thời gian (giờ – phút, tuần – ngày, năm – tháng), đếm số buổi học theo thứ Bảy trên lịch tháng và giải bài toán mua bán tiền Việt Nam."
+    },
+    {
+      "id": "g3-sgk-b70",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 70. Nhân số có năm chữ số với số có một chữ số",
+      "description": "Hướng dẫn học sinh đặt tính và thực hiện phép nhân số có năm chữ số với số có một chữ số từ hàng đơn vị sang hàng chục nghìn. Con nắm vững cách cộng phần nhớ vào hàng có chữ số 0 và tính giá trị biểu thức phối hợp nhân – cộng."
+    },
+    {
+      "id": "g3-sgk-b71",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 71. Chia số có năm chữ số cho số có một chữ số",
+      "description": "Giúp học sinh thành thạo phép chia số có năm chữ số cho số có một chữ số, giữ đầy đủ các chữ số 0 ở giữa thương khi chia không được và xử lý số dư trong bài toán đóng hộp sản phẩm."
+    },
+    {
+      "id": "g3-sgk-b72",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 72. Luyện tập chung",
+      "description": "Củng cố kỹ năng nhân chia số có năm chữ số, phát hiện lỗi thiếu chữ số 0 trong thương, thực hiện đúng thứ tự biểu thức có nhân chia hoặc ngoặc đơn và giải bài toán có lời văn hai bước tính."
+    },
+    {
+      "id": "g3-sgk-b73",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 73. Thu thập, phân loại, ghi chép số liệu. Bảng số liệu",
+      "description": "Hướng dẫn học sinh quy trình thống nhất tiêu chí phân loại, dùng ký hiệu vạch nhóm 5 để kiểm đếm chính xác và cách đọc thông tin giao giữa hàng và cột trên bảng số liệu hai chiều."
+    },
+    {
+      "id": "g3-sgk-b74",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 74. Khả năng xảy ra của một sự kiện",
+      "description": "Rèn luyện tư duy đánh giá các khả năng \"chắc chắn\", \"có thể\" và \"không thể\" thông qua trò chơi lấy bóng trong hộp, tung đồng xu và gieo xúc xắc. Con hiểu được kết quả lần trước không ép buộc kết quả của lần thực hiện tiếp theo."
+    },
+    {
+      "id": "g3-sgk-b75",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 75. Thực hành và trải nghiệm thu thập, phân loại, ghi chép số liệu, đọc bảng số liệu",
+      "description": "Giúp học sinh thực hành quy ước khảo sát \"mỗi bạn một phiếu chọn\", kiểm tra tổng số phiếu, tính thời lượng của từng khung giờ hoạt động và phân biệt việc chọn theo số phiếu cao nhất với chọn theo kết quả gieo xúc xắc."
+    },
+    {
+      "id": "g3-sgk-b76",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 76. Ôn tập các số trong phạm vi 10 000, 100 000",
+      "description": "Hệ thống hóa kiến thức đọc, tách số có năm chữ số thành tổng, điền số qua mốc 10 000, sắp xếp dãy số tăng dần và tìm số tròn chục lớn nhất, bé nhất có bốn chữ số khác nhau."
+    },
+    {
+      "id": "g3-sgk-b77",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 77. Ôn tập phép cộng, phép trừ trong phạm vi 100 000",
+      "description": "Ôn luyện tổng hợp đặt tính cộng trừ có nhớ trong phạm vi 100 000, tính biểu thức có dấu ngoặc, lọc kết quả bé hơn một mốc cho trước và tìm chữ số ẩn trong phép cộng cột dọc."
+    },
+    {
+      "id": "g3-sgk-b78",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 78. Ôn tập phép nhân, phép chia trong phạm vi 100 000",
+      "description": "Củng cố kỹ năng nhân chia số có năm chữ số với số có một chữ số, tính giá trị biểu thức có ngoặc, giải bài toán tìm số lần tuổi bố gấp tuổi con và điền dấu phép tính thích hợp."
+    },
+    {
+      "id": "g3-sgk-b79",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 79. Ôn tập hình học và đo lường",
+      "description": "Tổng hợp kiến thức trung điểm đường chéo hình vuông nội tiếp đường tròn, so sánh tổng chu vi hai tam giác với chu vi hình chữ nhật, quy đổi đơn vị đo lường và đọc giờ kém trên đồng hồ."
+    },
+    {
+      "id": "g3-sgk-b80",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 80. Ôn tập bảng số liệu, khả năng xảy ra của một sự kiện",
+      "description": "Ôn tập kỹ năng khai thác số liệu theo buổi và theo ngày trên bảng thống kê, tính tổng giá trị các tờ tiền khác mệnh giá và lập luận các khả năng chắc chắn, có thể xảy ra."
+    },
+    {
+      "id": "g3-sgk-b81",
+      "grade": 3,
+      "track": "SGK",
+      "title": "Bài 81. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết toàn bộ chương trình Toán Lớp 3 bao gồm cấu tạo số đến 100 000, bốn phép tính cộng trừ nhân chia, bài toán hai bước tính, đo lường và phối hợp tính diện tích hình vuông với chu vi hình chữ nhật."
+    },
+    {
+      "id": "g3-l3-cd01-d01",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Cấu tạo số có 4–5 chữ số & Lập số theo điều kiện",
+      "description": "Chuyên đề nâng cao giúp học sinh làm chủ cấu tạo số có 4–5 chữ số và chiến thuật lập số lớn nhất, bé nhất từ các thẻ chữ số cho trước. Thầy Mầm Sách hướng dẫn con phân biệt rõ sự thay đổi giá trị khi tăng một chữ số ở hàng nghìn so với tăng ở hàng đơn vị."
+    },
+    {
+      "id": "g3-l3-cd01-d02",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Số La Mã (I đến XX) & Chuyển đổi que diêm",
+      "description": "Trang bị cho học sinh kỹ năng đọc, sắp xếp thứ tự các số La Mã từ I đến XX và giải bài toán tư duy di chuyển que diêm để tạo thành số La Mã mới hợp lệ mà vẫn giữ nguyên tổng số que."
+    },
+    {
+      "id": "g3-l3-cd01-d03",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Bài toán đếm chữ số & Đánh số trang sách",
+      "description": "Hướng dẫn học sinh phương pháp tách nhóm trang 1 chữ số (1–9) và nhóm trang 2 chữ số (từ 10 trở đi) để tính tổng chữ số đánh trang sách, đồng thời thành thạo kỹ thuật giải ngược từ tổng chữ số ra số trang của quyển vở."
+    },
+    {
+      "id": "g3-l3-cd02-d04",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Tính nhanh biểu thức (Nhóm thừa số chung, nhân với 0, 1)",
+      "description": "Rèn luyện cho học sinh kỹ thuật đặt thừa số chung để gộp nhanh các tích có cùng cỡ nhóm và nắm vững quy tắc nhân với 0, nhân với 1. Con tránh được sai lầm kết luận cả tổng bằng 0 chỉ vì thấy một hạng tử nhân với 0."
+    },
+    {
+      "id": "g3-l3-cd02-d05",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Phép chia có dư & Quan hệ giữa số bị chia, số chia, thương, số dư",
+      "description": "Giúp học sinh nắm chắc công thức liên hệ giữa 4 thành phần của phép chia có dư và điều kiện số dư lớn nhất luôn kém số chia 1 đơn vị. Con biết cách trừ phần dư trước khi chia để tìm số chia chưa biết."
+    },
+    {
+      "id": "g3-l3-cd02-d06",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Ứng dụng phép chia có dư trong thực tế (Thuyền chở khách, xếp hộp)",
+      "description": "Hướng dẫn học sinh cách xử lý phần dư linh hoạt theo từng ngữ cảnh thực tế: bài toán chở hết khách qua sông phải cộng thêm 1 thuyền cho phần dư, còn bài toán bán hộp bánh đầy chỉ lấy phần thương nguyên và tính số bánh thiếu để đầy hộp tiếp theo."
+    },
+    {
+      "id": "g3-l3-cd03-d07",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Tìm một trong các phần bằng nhau của một số & Ngược lại",
+      "description": "Hệ thống hóa hai bài toán ngược nhau: biết toàn bộ tìm một phần (dùng phép chia) và biết giá trị một phần khôi phục toàn bộ (dùng phép nhân). Con học cách vẽ sơ đồ băng chia phần bằng nhau để không bao giờ nhầm lẫn phép tính."
+    },
+    {
+      "id": "g3-l3-cd03-d08",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Bài toán chia phần liên tiếp (Còn lại sau mỗi lần lấy 1/n)",
+      "description": "Rèn luyện tư duy theo dõi sự thay đổi của toàn thể qua từng lần lấy đi \"một phần mấy số còn lại\". Thầy Mầm Sách giúp con tránh bẫy lấy phân số của lần sau chia cho số lượng ban đầu thay vì chia cho số lượng mới còn lại."
+    },
+    {
+      "id": "g3-l3-cd04-d09",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Rút về đơn vị dạng 1 và dạng 2 (Thuận và Nghịch cơ bản)",
+      "description": "Phân biệt rạch ròi hai dạng toán rút về đơn vị: sau bước chia tìm giá trị 1 nhóm, nếu hỏi lượng của nhiều nhóm thì dùng phép nhân (dạng thuận), còn nếu hỏi số nhóm tạo được từ tổng mới thì dùng phép chia (dạng nghịch)."
+    },
+    {
+      "id": "g3-l3-cd04-d10",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Gấp một số lên nhiều lần – Giảm một số đi nhiều lần",
+      "description": "Hướng dẫn học sinh phối hợp các quan hệ gấp lên, giảm đi nhiều lần với hơn kém một số đơn vị trong bài toán nhiều bước, đồng thời thành thạo kỹ thuật tính ngược từ cuối để tìm lại số ban đầu."
+    },
+    {
+      "id": "g3-l3-cd04-d11",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Bài toán Tổng – Tỉ & Hiệu – Tỉ cơ bản (Số phần bằng nhau)",
+      "description": "Trang bị cho học sinh phương pháp vẽ sơ đồ đoạn thẳng chia phần bằng nhau để giải bài toán Tổng – Tỉ và Hiệu – Tỉ cơ bản. Con nắm vững quy tắc lấy tổng chia tổng số phần và lấy hiệu chia hiệu số phần để tìm giá trị một phần."
+    },
+    {
+      "id": "g3-l3-cd05-d12",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Bài toán Giả thiết tạm cơ bản (Gà và Chó, Xe 2 bánh và 4 bánh)",
+      "description": "Chuyên đề hướng dẫn học sinh giải quyết lớp bài toán tư duy kinh điển bằng phương pháp giả thiết tạm một cách trực quan, dễ hiểu. Con sẽ nắm được cách giả sử toàn bộ đối tượng thuộc một nhóm, tính phần chênh lệch tổng và chia cho mức chênh mỗi lần đổi để tìm chính xác số lượng từng loại."
+    },
+    {
+      "id": "g3-l3-cd05-d13",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Bài toán Thừa – Thiếu (Chia kẹo, xếp chỗ ngồi)",
+      "description": "Chuyên đề hướng dẫn học sinh giải lớp bài toán chia đồ vật theo hai mức khác nhau dẫn đến thừa hoặc thiếu. Thầy Mầm Sách giúp con phân biệt rõ hai trường hợp thường gặp (một thừa – một thiếu thì cộng chênh lệch; cùng thừa thì trừ chênh lệch) để tìm chính xác số người tham gia và tổng số đồ vật ban đầu."
+    },
+    {
+      "id": "g3-l3-cd05-d14",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Phương pháp Khử cơ bản (Mua 2 loại đồ vật)",
+      "description": "Giới thiệu phương pháp khử phần chung để tìm đơn giá của hai loại đồ vật khi biết tổng tiền hai lần mua có một loại bằng nhau về số lượng. Con biết cách lấy hiệu tổng tiền chia cho chênh lệch số lượng loại còn lại để tìm giá từng món."
+    },
+    {
+      "id": "g3-l3-cd06-d15",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Tính chu vi, diện tích & Tìm cạnh khi biết chu vi/diện tích",
+      "description": "Rèn luyện kỹ năng giải ngược hình học: tìm chiều dài từ chu vi hình chữ nhật (nhớ chia chu vi cho 2 để tìm nửa chu vi trước), tìm chiều rộng từ diện tích và tìm độ dài cạnh hình vuông khi biết diện tích."
+    },
+    {
+      "id": "g3-l3-cd06-d16",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Cắt ghép hình & Chia hình chữ nhật thành các hình vuông bằng nhau",
+      "description": "Hướng dẫn học sinh cách tính số ô vuông bằng nhau lát kín hình chữ nhật theo hàng và cột, đồng thời khám phá quy luật bảo toàn diện tích nhưng thay đổi chu vi khi cắt ghép các mảnh hình không chồng lấn."
+    },
+    {
+      "id": "g3-l3-cd06-d17",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Mở rộng hoặc thu hẹp cạnh hình chữ nhật, hình vuông",
+      "description": "Giúp học sinh phân tích phần diện tích tăng thêm hoặc giảm đi khi mở rộng, thu hẹp cạnh hình chữ nhật hay hình vuông. Con nắm vững cách tính diện tích dải thêm khi đổi một chiều và cách lấy hiệu hai diện tích khi hình vuông đổi cả hai chiều."
+    },
+    {
+      "id": "g3-l3-cd07-d18",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Đổi đơn vị đo (mm, cm, dm, m, km; gam, kg; ml, lít; cm2)",
+      "description": "Hệ thống hóa kỹ năng quy đổi các số đo ghép gồm hai đơn vị (độ dài, khối lượng, dung tích) về một đơn vị chung trước khi cộng trừ, đồng thời lưu ý đổi cạnh hình chữ nhật về cùng đơn vị đo độ dài trước khi nhân tính diện tích."
+    },
+    {
+      "id": "g3-l3-cd07-d19",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Tính thời gian trôi qua & Xem giờ chính xác đến từng phút",
+      "description": "Hướng dẫn học sinh đọc đồng hồ chính xác đến từng vạch phút nhỏ và làm chủ kỹ thuật tính khoảng thời gian trôi qua hay tìm giờ kết thúc khi đi qua mốc giờ tròn bằng cách tách chặng tại mốc tròn giờ."
+    },
+    {
+      "id": "g3-l3-cd08-d20",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Dãy số cách đều (Tìm số số hạng, tìm số hạng thứ n)",
+      "description": "Trang bị cho học sinh hai công thức nền tảng của dãy số cách đều: tìm số số hạng từ đầu đến cuối bằng (số cuối - số đầu) : khoảng cách + 1 và tìm số hạng thứ n bằng cách lấy số đầu cộng (n - 1) bước nhảy."
+    },
+    {
+      "id": "g3-l3-cd08-d21",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Tìm chữ số tận cùng của tích (Tận cùng 0, 5, chẵn)",
+      "description": "Rèn luyện tư duy số học thông minh qua việc xác định chữ số tận cùng của một tích nhiều thừa số mà không cần tính toàn bộ tích. Con nắm vững quy luật: số tận cùng 5 nhân số chẵn cho tận cùng 0, nhân toàn số lẻ cho tận cùng 5."
+    },
+    {
+      "id": "g3-l3-cd09-d22",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Bài toán trồng cây (Có chướng ngại vật ở đầu/cuối)",
+      "description": "Nâng cao bài toán trồng cây cách đều với tình huống có cổng hoặc tường chắn ở một đầu hay cả hai đầu đường. Con hiểu được vật cản chỉ loại bớt vị trí đặt cây chứ không làm thay đổi số khoảng cách trên đoạn đường."
+    },
+    {
+      "id": "g3-l3-cd09-d23",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Quy tắc cộng, quy tắc nhân (Lập số, chọn trang phục, đường đi)",
+      "description": "Giới thiệu cho học sinh cách vận dụng quy tắc nhân (cho các bước lựa chọn nối tiếp nhau như chọn áo và quần, chọn chữ số từng hàng) và quy tắc cộng (cho các trường hợp thay thế không trùng nhau như chọn tuyến đường đi)."
+    },
+    {
+      "id": "g3-l3-cd09-d24",
+      "grade": 3,
+      "track": "CDNC",
+      "title": "Suy luận Logic (Nói thật – Nói dối & Kẻ bảng loại trừ)",
+      "description": "Phát triển tư duy suy luận phản chứng qua dạng toán \"nói thật – nói dối\" bên cạnh kỹ thuật kẻ bảng loại trừ. Con học cách giả sử từng trường hợp và kiểm tra đồng thời tất cả các lời nói để tìm ra phương án duy nhất thỏa mãn đề bài."
+    },
+    {
+      "id": "g4-sgk-b01",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 1. Ôn tập các số đến 100 000",
+      "description": "Hệ thống hóa kiến thức đọc, viết, phân tích giá trị theo từng hàng (từ hàng đơn vị đến hàng chục nghìn) và so sánh các số đến 100 000. Thầy Mầm Sách giúp con củng cố quy tắc giữ đúng các chữ số 0 ở giữa số và biết lập số lớn nhất, bé nhất theo điều kiện cho trước."
+    },
+    {
+      "id": "g4-sgk-b02",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 2. Ôn tập các phép tính trong phạm vi 100 000",
+      "description": "Ôn luyện toàn diện kỹ thuật đặt tính và tính cộng, trừ có nhớ cùng phép nhân, phép chia số có năm chữ số với số có một chữ số. Bài giảng rèn cho con thói quen tính từ phải sang trái với cộng trừ nhân, từ trái sang phải với chia và giữ đủ chữ số 0 ở thương."
+    },
+    {
+      "id": "g4-sgk-b03",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 3. Số chẵn, số lẻ",
+      "description": "Giúp học sinh nhận biết và phân biệt số chẵn (tận cùng là 0, 2, 4, 6, 8) với số lẻ (tận cùng là 1, 3, 5, 7, 9). Con nắm được quy luật hai số tự nhiên liên tiếp hơn kém nhau 1 đơn vị, còn hai số chẵn liên tiếp hoặc hai số lẻ liên tiếp hơn kém nhau 2 đơn vị."
+    },
+    {
+      "id": "g4-sgk-b04",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 4. Biểu thức chứa chữ",
+      "description": "Giới thiệu cho học sinh khái niệm biểu thức có chứa một, hai hoặc ba chữ cái thay cho số chưa cố định. Thầy Mầm Sách hướng dẫn con quy trình thay giá trị cụ thể của từng chữ vào biểu thức rồi tính toán theo đúng thứ tự thực hiện phép tính."
+    },
+    {
+      "id": "g4-sgk-b05",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 5. Giải bài toán có ba bước tính",
+      "description": "Rèn luyện cho học sinh phương pháp phân tích ngược từ câu hỏi để xác định hai đại lượng trung gian cần tìm trong bài toán có ba bước tính. Con biết cách lập kế hoạch giải mạch lạc, không gộp vội các dữ kiện khi chưa cùng đơn vị hay chưa tìm đủ thành phần."
+    },
+    {
+      "id": "g4-sgk-b06",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 6. Luyện tập chung",
+      "description": "Củng cố tổng hợp kỹ năng phân biệt số chẵn lẻ, tính giá trị biểu thức chứa hai chữ, tính giá trị biểu thức số có dấu ngoặc và giải bài toán có lời văn ba bước tính gắn với các tình huống mua sắm, tính tổng sản phẩm thực tế."
+    },
+    {
+      "id": "g4-sgk-b07",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 7. Đo góc, đơn vị đo góc",
+      "description": "Giới thiệu đơn vị đo góc độ (°) và hướng dẫn học sinh quy trình 3 bước sử dụng thước đo góc: đặt tâm thước trùng đỉnh góc, một cạnh đi qua vạch 0 và đọc số đo trên đúng vòng thang bắt đầu từ vạch 0 đó."
+    },
+    {
+      "id": "g4-sgk-b08",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 8. Góc nhọn, góc tù, góc bẹt",
+      "description": "Giúp học sinh nhận biết và phân loại bốn loại góc cơ bản dựa vào mốc góc vuông (90°): góc nhọn bé hơn 90°, góc tù lớn hơn 90° nhưng bé hơn 180°, và góc bẹt bằng 180° (hai cạnh tạo thành đường thẳng)."
+    },
+    {
+      "id": "g4-sgk-b09",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 9. Luyện tập chung",
+      "description": "Rèn luyện kỹ năng đo góc chính xác đến từng độ, phân biệt các loại góc dựa vào số đo thực tế thay vì ước lượng cảm tính bằng mắt, đồng thời thực hành tìm số đo góc trên mặt đồng hồ kim."
+    },
+    {
+      "id": "g4-sgk-b10",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 10. Số có sáu chữ số. Số 1 000 000",
+      "description": "Mở rộng phạm vi số tự nhiên lên hàng trăm nghìn với các số có sáu chữ số và cột mốc 1 000 000 (một triệu). Con nắm vững cấu tạo 6 hàng từ trăm nghìn đến đơn vị, biết đọc chuẩn các số có chữ số 0 ở giữa và phân tích số thành tổng theo hàng."
+    },
+    {
+      "id": "g4-sgk-b11",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 11. Hàng và lớp",
+      "description": "Hướng dẫn học sinh cách phân chia các hàng của số tự nhiên thành từng lớp từ phải sang trái (lớp đơn vị gồm đơn vị, chục, trăm; lớp nghìn gồm nghìn, chục nghìn, trăm nghìn). Con biết cách tách lớp để đọc và viết nhanh các số có sáu chữ số mà không bị nhầm hàng."
+    },
+    {
+      "id": "g4-sgk-b12",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 12. Các số trong phạm vi lớp triệu",
+      "description": "Giới thiệu lớp triệu gồm các hàng triệu, chục triệu, trăm triệu và hướng dẫn học sinh đọc, viết các số có từ bảy đến chín chữ số. Thầy Mầm Sách nhấn mạnh quy tắc đọc gọn từng lớp từ trái sang phải kèm tên lớp và giữ đủ các chữ số 0 ở giữa."
+    },
+    {
+      "id": "g4-sgk-b13",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 13. Làm tròn số đến hàng trăm nghìn",
+      "description": "Giúp học sinh nắm vững quy tắc làm tròn số lớn đến hàng trăm nghìn bằng cách xét chữ số ngay bên phải ở hàng chục nghìn (dưới 5 làm tròn xuống, từ 5 trở lên làm tròn lên). Con cũng rèn thói quen diễn đạt số làm tròn kèm từ \"khoảng\" hoặc tên hàng làm tròn."
+    },
+    {
+      "id": "g4-sgk-b14",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 14. So sánh các số có nhiều chữ số",
+      "description": "Hệ thống hóa quy trình so sánh hai số tự nhiên bất kỳ: so số chữ số trước (số có nhiều chữ số hơn thì lớn hơn), nếu số chữ số bằng nhau thì so lần lượt từng hàng từ trái sang phải và dừng lại ở hàng đầu tiên khác nhau."
+    },
+    {
+      "id": "g4-sgk-b15",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 15. Làm quen với dãy số tự nhiên",
+      "description": "Giúp học sinh hiểu đặc điểm của dãy số tự nhiên (0, 1, 2, 3, ...): bắt đầu từ số 0, tăng liên tiếp 1 đơn vị và kéo dài mãi không có số lớn nhất. Con cũng nắm chắc quy tắc tìm số liền trước, số liền sau và tìm số ở giữa hai mốc cho trước."
+    },
+    {
+      "id": "g4-sgk-b16",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 16. Luyện tập chung",
+      "description": "Củng cố toàn diện kiến thức số học lớp triệu: đọc và tách số thành tổng giá trị các hàng, sắp xếp dãy số nhiều chữ số theo thứ tự, làm tròn số đến hàng trăm nghìn và lập số từ các thẻ chữ số theo điều kiện."
+    },
+    {
+      "id": "g4-sgk-b17",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 17. Yến, tạ, tấn",
+      "description": "Giới thiệu các đơn vị đo khối lượng lớn hơn ki-lô-gam là yến, tạ, tấn cùng bảng quan hệ gấp nhau 10 lần giữa hai đơn vị liền kề (1 tấn = 10 tạ = 100 yến = 1 000 kg). Con biết cách quy đổi số đo khối lượng hai đơn vị trước khi tính toán."
+    },
+    {
+      "id": "g4-sgk-b18",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 18. Đề-xi-mét vuông, mét vuông, mi-li-mét vuông",
+      "description": "Mở rộng hệ thống đơn vị đo diện tích với mm², dm², m² và quy luật vàng: hai đơn vị đo diện tích liền kề hơn kém nhau 100 lần. Thầy Mầm Sách giúp con tránh lỗi đổi nhầm theo hệ số 10 của độ dài và thành thạo việc đổi các số đo diện tích hỗn hợp."
+    },
+    {
+      "id": "g4-sgk-b19",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 19. Giây, thế kỉ",
+      "description": "Giúp học sinh nắm vững quan hệ 1 phút = 60 giây và 1 thế kỉ = 100 năm. Con biết cách đổi giờ – phút – giây để so sánh thời gian chạy và nắm quy tắc xác định một năm lịch sử thuộc thế kỉ nào (từ năm 1 đến năm 100 là thế kỉ I)."
+    },
+    {
+      "id": "g4-sgk-b20",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 20. Thực hành và trải nghiệm sử dụng một số đơn vị đo đại lượng",
+      "description": "Rèn luyện kỹ năng chọn đơn vị đo phù hợp với kích thước thực tế của đồ vật, quy đổi các số đo hỗn hợp về một đơn vị chung và giải bài toán thực tế như tính tổng khối lượng hàng hóa hay đếm số viên gạch lát nền phòng học."
+    },
+    {
+      "id": "g4-sgk-b21",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 21. Luyện tập chung",
+      "description": "Tổng hợp kiến thức đổi đơn vị đo khối lượng (yến, tạ, tấn, kg), diện tích (m², dm², cm², mm²) và thời gian (giây, phút, giờ, thế kỉ), kết hợp giải toán có lời văn nhiều bước gắn với đơn vị đo lường."
+    },
+    {
+      "id": "g4-sgk-b22",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 22. Phép cộng các số có nhiều chữ số",
+      "description": "Hướng dẫn học sinh đặt tính thẳng cột từ hàng đơn vị và thực hiện phép cộng có nhớ các số có nhiều chữ số. Con được rèn kỹ năng cộng nhẩm tròn nghìn, tròn triệu và kiểm tra độ hợp lý của kết quả bằng cách ước lượng."
+    },
+    {
+      "id": "g4-sgk-b23",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 23. Phép trừ các số có nhiều chữ số",
+      "description": "Giúp học sinh thành thạo kỹ thuật đặt tính và tính phép trừ có đổi nhóm với các số có nhiều chữ số, đặc biệt là trường hợp số bị trừ có nhiều chữ số 0 liên tiếp. Con nắm vững thói quen dùng phép cộng ngược để thử lại kết quả."
+    },
+    {
+      "id": "g4-sgk-b24",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 24. Tính chất giao hoán và kết hợp của phép cộng",
+      "description": "Khám phá tính chất giao hoán (đổi chỗ hai số hạng) và tính chất kết hợp (ghép nhóm các số hạng) của phép cộng. Con học cách vận dụng hai tính chất này để nhóm các số có tổng tròn chục, tròn trăm, tròn nghìn giúp tính thuận tiện nhất."
+    },
+    {
+      "id": "g4-sgk-b25",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 25. Tìm hai số biết tổng và hiệu của hai số đó",
+      "description": "Hướng dẫn học sinh giải dạng toán điển hình Tìm hai số khi biết tổng và hiệu bằng sơ đồ đoạn thẳng trực quan. Con hiểu rõ bản chất của hai cách làm (bớt phần hiệu để tìm số bé trước hoặc thêm phần hiệu để tìm số lớn trước) và biết áp dụng linh hoạt vào bài toán thực tế."
+    },
+    {
+      "id": "g4-sgk-b26",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 26. Luyện tập chung",
+      "description": "Củng cố toàn diện phép cộng trừ số có nhiều chữ số, vận dụng tính chất giao hoán – kết hợp để tính nhanh và giải bài toán Tìm hai số khi biết tổng và hiệu (bao gồm cả trường hợp ẩn tổng trong chu vi hình chữ nhật)."
+    },
+    {
+      "id": "g4-sgk-b27",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 27. Hai đường thẳng vuông góc",
+      "description": "Giúp học sinh nhận biết hai đường thẳng vuông góc là hai đường thẳng cắt nhau tạo thành bốn góc vuông. Con được thực hành cách kiểm tra góc vuông bằng ê-ke và nhận diện các cặp cạnh vuông góc trong hình chữ nhật, hình vuông."
+    },
+    {
+      "id": "g4-sgk-b28",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 28. Thực hành và trải nghiệm vẽ hai đường thẳng vuông góc",
+      "description": "Hướng dẫn học sinh quy trình dùng thước thẳng và ê-ke để vẽ đường thẳng đi qua một điểm cho trước (nằm trên hoặc nằm ngoài đường thẳng) và vuông góc với đường thẳng ban đầu, đồng thời kiểm tra lại bằng góc vuông của ê-ke."
+    },
+    {
+      "id": "g4-sgk-b29",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 29. Hai đường thẳng song song",
+      "description": "Giới thiệu khái niệm hai đường thẳng song song trong cùng một mặt phẳng là hai đường thẳng không bao giờ cắt nhau dù kéo dài mãi về hai phía. Con nắm được tính chất khoảng cách vuông góc giữa hai đường thẳng song song luôn không đổi."
+    },
+    {
+      "id": "g4-sgk-b30",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 30. Thực hành và trải nghiệm vẽ hai đường thẳng song song",
+      "description": "Hướng dẫn học sinh kỹ thuật trượt ê-ke dọc theo thước thẳng để vẽ đường thẳng đi qua một điểm cho trước và song song với đường thẳng đã biết, từ đó ứng dụng vào vẽ hình chữ nhật đúng kích thước."
+    },
+    {
+      "id": "g4-sgk-b31",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 31. Hình bình hành, hình thoi",
+      "description": "Giúp học sinh nhận diện và phân biệt hình bình hành (có hai cặp cạnh đối diện song song và bằng nhau) với hình thoi (có bốn cạnh bằng nhau và hai cặp cạnh đối diện song song), đồng thời tránh nhầm lẫn hai hình này với hình vuông hay hình chữ nhật."
+    },
+    {
+      "id": "g4-sgk-b32",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 32. Luyện tập chung",
+      "description": "Tổng hợp kiến thức hình học: nhận biết quan hệ song song và vuông góc trong hình học phẳng, nhận diện hình bình hành và hình thoi, đồng thời giải thích vì sao hai đường thẳng cùng vuông góc với một đường thẳng thứ ba thì song song với nhau."
+    },
+    {
+      "id": "g4-sgk-b33",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 33. Ôn tập các số đến lớp triệu",
+      "description": "Hệ thống hóa kiến thức đọc, viết, phân tích giá trị các hàng thuộc lớp đơn vị, lớp nghìn, lớp triệu; sắp xếp dãy số nhiều chữ số; làm tròn số đến hàng trăm nghìn và lập số từ các thẻ chữ số theo điều kiện."
+    },
+    {
+      "id": "g4-sgk-b34",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 34. Ôn tập phép cộng, phép trừ",
+      "description": "Ôn luyện tổng hợp kỹ năng đặt tính cộng trừ có nhớ với số nhiều chữ số, vận dụng tính chất giao hoán và kết hợp để tính thuận tiện và giải bài toán Tìm hai số khi biết tổng và hiệu."
+    },
+    {
+      "id": "g4-sgk-b35",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 35. Ôn tập hình học",
+      "description": "Ôn tập cách đo góc bằng thước đo độ, phân loại góc nhọn – vuông – tù – bẹt, kiểm tra hai đường thẳng vuông góc hay song song và nhận dạng hình bình hành, hình thoi."
+    },
+    {
+      "id": "g4-sgk-b36",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 36. Ôn tập đo lường",
+      "description": "Củng cố kỹ năng quy đổi và tính toán với các đơn vị đo khối lượng (tấn, tạ, yến, kg), diện tích (m², dm², cm², mm²) và thời gian (thế kỉ, năm, giờ, phút, giây)."
+    },
+    {
+      "id": "g4-sgk-b37",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 37. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết học kỳ I bao quát đọc số lớp triệu, cộng trừ số nhiều chữ số, đo góc, đổi đơn vị đo lường và giải bài toán Tìm hai số khi biết tổng và hiệu gắn với hình học."
+    },
+    {
+      "id": "g4-sgk-b38",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 38. Nhân với số có một chữ số",
+      "description": "Hướng dẫn học sinh đặt tính thẳng cột và thực hiện phép nhân số có nhiều chữ số với số có một chữ số từ phải sang trái. Con nắm vững quy tắc cộng phần nhớ vào hàng kế tiếp và nhân nhẩm nhanh các số tròn nghìn, tròn trăm."
+    },
+    {
+      "id": "g4-sgk-b39",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 39. Chia cho số có một chữ số",
+      "description": "Giúp học sinh thành thạo phép chia số có nhiều chữ số cho số có một chữ số theo quy trình \"chia – nhân – trừ – hạ\" từ trái sang phải, biết ghi chữ số 0 vào thương khi lượt chia sau nhỏ hơn số chia và kiểm tra số dư luôn bé hơn số chia."
+    },
+    {
+      "id": "g4-sgk-b40",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 40. Tính chất giao hoán và kết hợp của phép nhân",
+      "description": "Khám phá tính chất giao hoán và kết hợp của phép nhân để đổi chỗ, ghép nhóm các thừa số tạo tích tròn chục, tròn trăm (như 5 x 2 = 10), giúp rút gọn tính toán trong các biểu thức nhiều thừa số."
+    },
+    {
+      "id": "g4-sgk-b41",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 41. Nhân, chia với 10, 100, 1 000,...",
+      "description": "Hướng dẫn học sinh quy tắc tính nhẩm nhanh: nhân số tự nhiên với 10, 100, 1 000 thì viết thêm một, hai, ba chữ số 0 vào bên phải; chia hết số tròn chục, tròn trăm, tròn nghìn thì bớt đúng số chữ số 0 tương ứng ở tận cùng."
+    },
+    {
+      "id": "g4-sgk-b42",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 42. Tính chất phân phối của phép nhân đối với phép cộng",
+      "description": "Giúp học sinh hiểu và vận dụng tính chất nhân một số với một tổng hoặc một hiệu (nhân từng số hạng với số đó rồi cộng hoặc trừ kết quả), đồng thời biết đặt thừa số chung ra ngoài để tính nhanh biểu thức."
+    },
+    {
+      "id": "g4-sgk-b43",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 43. Nhân với số có hai chữ số",
+      "description": "Hướng dẫn học sinh kỹ thuật đặt tính và thực hiện phép nhân với số có hai chữ số bằng cách tính hai tích riêng. Thầy Mầm Sách nhấn mạnh quy tắc viết tích riêng thứ hai lùi sang trái một cột vì đang nhân với hàng chục."
+    },
+    {
+      "id": "g4-sgk-b44",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 44. Chia cho số có hai chữ số",
+      "description": "Trang bị cho học sinh kỹ năng ước lượng thương khi chia cho số có hai chữ số, thực hiện đều đặn quy trình \"chia – nhân – trừ – hạ\", giữ chữ số 0 ở giữa thương khi cần và rút gọn cùng số chữ số 0 ở cả số bị chia và số chia."
+    },
+    {
+      "id": "g4-sgk-b45",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 45. Thực hành và trải nghiệm ước lượng trong tính toán",
+      "description": "Rèn luyện cho học sinh kỹ năng làm tròn số để ước lượng nhanh kết quả của tổng, hiệu, tích và chiều rộng hình chữ nhật. Con hiểu được ý nghĩa của ước lượng để định cỡ đáp số và phân biệt số gần đúng với kết quả chính xác."
+    },
+    {
+      "id": "g4-sgk-b46",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 46. Tìm số trung bình cộng",
+      "description": "Giúp học sinh hiểu bản chất số trung bình cộng là mức san đều của tổng các giá trị, nắm vững công thức lấy tổng chia cho số các số hạng và biết cách tìm lại tổng hoặc một số hạng chưa biết khi cho trước trung bình cộng."
+    },
+    {
+      "id": "g4-sgk-b47",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 47. Bài toán liên quan đến rút về đơn vị",
+      "description": "Hướng dẫn học sinh giải cả hai dạng bài toán rút về đơn vị: bước đầu luôn chia đều để tìm giá trị của 1 nhóm, bước sau dùng phép nhân nếu hỏi lượng của nhiều nhóm, hoặc dùng phép chia nếu hỏi số nhóm tạo được."
+    },
+    {
+      "id": "g4-sgk-b48",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 48. Luyện tập chung",
+      "description": "Củng cố toàn diện phép nhân chia với số có hai chữ số, phát hiện lỗi đặt sai cột tích riêng, giải bài toán rút về đơn vị, tìm số trung bình cộng nhiều nhóm và so sánh chu vi – diện tích hình vuông, hình chữ nhật."
+    },
+    {
+      "id": "g4-sgk-b49",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 49. Dãy số liệu thống kê",
+      "description": "Hướng dẫn học sinh cách đọc, phân tích và sắp xếp dãy số liệu thống kê theo thứ tự. Con nắm vững quy tắc giữ nguyên vị trí gắn với từng đối tượng ban đầu, đếm đủ các số liệu lặp lại và tính trung bình cộng của dãy số liệu."
+    },
+    {
+      "id": "g4-sgk-b50",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 50. Biểu đồ cột",
+      "description": "Giúp học sinh biết cách đọc và lập biểu đồ cột từ bảng số liệu. Thầy Mầm Sách lưu ý con luôn đọc kỹ tên biểu đồ, đơn vị đo và giá trị của mỗi khoảng chia trên trục đứng trước khi so sánh độ cao các cột."
+    },
+    {
+      "id": "g4-sgk-b51",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 51. Số lần xuất hiện của một sự kiện",
+      "description": "Rèn luyện kỹ năng ghi chép bảng kiểm đếm theo nhóm 5 vạch cho các phép thử lặp lại (như lấy bóng có hoàn lại), kiểm tra tổng số lần xuất hiện khớp với tổng số lượt thử và hiểu rằng kết quả đã ghi không ép buộc lượt thử tiếp theo."
+    },
+    {
+      "id": "g4-sgk-b52",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 52. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng khai thác dãy số liệu, đọc biểu đồ cột có thang chia nhiều đơn vị, tính trung bình cộng dãy số liệu nhiều phần tử và kiểm tra tính hợp lý của bảng kiểm đếm xác suất thực nghiệm."
+    },
+    {
+      "id": "g4-sgk-b53",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 53. Khái niệm phân số",
+      "description": "Giới thiệu cho học sinh khái niệm phân số gồm tử số (số phần được lấy) và mẫu số (tổng số phần bằng nhau chia một đơn vị, luôn khác 0). Con hiểu được điều kiện tiên quyết là toàn thể phải được chia thành các phần bằng nhau."
+    },
+    {
+      "id": "g4-sgk-b54",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 54. Phân số và phép chia số tự nhiên",
+      "description": "Giúp học sinh hiểu thương của phép chia số tự nhiên cho số tự nhiên (khác 0) có thể viết thành phân số có tử số là số bị chia và mẫu số là số chia. Con nhận biết được phân số bé hơn 1, bằng 1, lớn hơn 1 và cách viết số tự nhiên dưới dạng phân số có mẫu số 1."
+    },
+    {
+      "id": "g4-sgk-b55",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 55. Tính chất cơ bản của phân số",
+      "description": "Khám phá tính chất cơ bản của phân số: khi nhân hoặc chia cả tử số và mẫu số của một phân số với cùng một số tự nhiên khác 0 thì được phân số mới bằng phân số đã cho. Con tránh được lỗi cộng tùy ý cùng một số vào tử và mẫu."
+    },
+    {
+      "id": "g4-sgk-b56",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 56. Rút gọn phân số",
+      "description": "Hướng dẫn học sinh quy trình rút gọn phân số bằng cách chia cả tử số và mẫu số cho cùng một số tự nhiên lớn hơn 1 cho đến khi nhận được phân số tối giản mà giá trị của phân số vẫn giữ nguyên."
+    },
+    {
+      "id": "g4-sgk-b57",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 57. Quy đồng mẫu số các phân số",
+      "description": "Giúp học sinh biết cách chọn mẫu số chung (chia hết cho tất cả các mẫu số ban đầu) và nhân cả tử và mẫu của từng phân số với thừa số phụ tương ứng để đưa các phân số về cùng mẫu số."
+    },
+    {
+      "id": "g4-sgk-b58",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 58. So sánh phân số",
+      "description": "Hệ thống hóa đầy đủ các quy tắc so sánh phân số: cùng mẫu số thì so tử số; khác mẫu số thì quy đồng về cùng mẫu; so sánh với 1 bằng cách xét tử số với mẫu số; và cùng tử số dương thì phân số nào có mẫu lớn hơn sẽ bé hơn."
+    },
+    {
+      "id": "g4-sgk-b59",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 59. Luyện tập chung",
+      "description": "Củng cố tổng hợp kỹ năng rút gọn phân số lớn hơn 1 đến tối giản, quy đồng mẫu số ba phân số, viết số tự nhiên thành phân số có mẫu cho trước và sắp xếp dãy phân số theo thứ tự tăng dần."
+    },
+    {
+      "id": "g4-sgk-b60",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 60. Phép cộng phân số",
+      "description": "Hướng dẫn học sinh thực hiện phép cộng hai phân số cùng mẫu (cộng tử giữ nguyên mẫu) và khác mẫu (quy đồng mẫu số rồi cộng tử), đồng thời biết vận dụng tính chất giao hoán, kết hợp để tính thuận tiện và rút gọn kết quả."
+    },
+    {
+      "id": "g4-sgk-b61",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 61. Phép trừ phân số",
+      "description": "Giúp học sinh nắm vững quy tắc trừ hai phân số cùng mẫu (trừ tử giữ nguyên mẫu) và khác mẫu (quy đồng về cùng mẫu rồi trừ tử), biết rút gọn kết quả tối giản và giải toán có lời văn xác định đúng lượng gốc."
+    },
+    {
+      "id": "g4-sgk-b62",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 62. Luyện tập chung",
+      "description": "Rèn luyện kỹ năng cộng trừ phân số phối hợp với số tự nhiên (chuyển số tự nhiên thành phân số có cùng mẫu), tính giá trị biểu thức phân số từ trái sang phải và phát hiện lỗi cộng cả tử lẫn mẫu sai quy tắc."
+    },
+    {
+      "id": "g4-sgk-b63",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 63. Phép nhân phân số",
+      "description": "Giúp học sinh hiểu ý nghĩa phép nhân phân số qua mô hình diện tích hình chữ nhật và thành thạo quy tắc lấy tử số nhân tử số, mẫu số nhân mẫu số, biết nhân phân số với số tự nhiên và rút gọn thừa số chung trước khi nhân."
+    },
+    {
+      "id": "g4-sgk-b64",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 64. Phép chia phân số",
+      "description": "Hướng dẫn học sinh tìm phân số đảo ngược và nắm vững quy tắc chia hai phân số: giữ nguyên phân số thứ nhất, nhân với phân số đảo ngược của phân số thứ hai, đồng thời thành thạo phép chia giữa phân số với số tự nhiên."
+    },
+    {
+      "id": "g4-sgk-b65",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 65. Tìm phân số của một số",
+      "description": "Trang bị cho học sinh quy tắc tìm phân số của một số bằng cách lấy số đó nhân với phân số (hoặc chia cho mẫu số rồi nhân với tử số), áp dụng giải các bài toán thực tế về tìm phần đã dùng và phần còn lại."
+    },
+    {
+      "id": "g4-sgk-b66",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 66. Luyện tập chung",
+      "description": "Củng cố toàn diện bốn phép tính với phân số, thứ tự thực hiện biểu thức phân số, tìm thừa số chưa biết dựa vào phân số đảo ngược và giải toán có lời văn kết hợp đổi đơn vị đo lường, tính diện tích hình học."
+    },
+    {
+      "id": "g4-sgk-b67",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 67. Ôn tập số tự nhiên",
+      "description": "Hệ thống hóa kiến thức số tự nhiên đến lớp triệu: đọc, viết, phân tích cấu tạo thập phân theo hàng và lớp, xác định quy luật dãy số chẵn lẻ liên tiếp, lập số chẵn bé nhất từ thẻ chữ số và làm tròn số lớn."
+    },
+    {
+      "id": "g4-sgk-b68",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 68. Ôn tập phép tính với số tự nhiên",
+      "description": "Ôn luyện tổng hợp đặt tính cộng, trừ, nhân, chia với số tự nhiên nhiều chữ số, vận dụng tính chất phân phối để tính thuận tiện và giải bài toán Tìm hai số khi biết tổng – hiệu, tìm trung bình cộng nhiều nhóm."
+    },
+    {
+      "id": "g4-sgk-b69",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 69. Ôn tập phân số",
+      "description": "Củng cố khái niệm phân số của một hình hay nhóm đồ vật, rút gọn phân số đến tối giản, quy đồng mẫu số nhiều phân số và so sánh, sắp xếp các số đo phân số cùng đơn vị."
+    },
+    {
+      "id": "g4-sgk-b70",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 70. Ôn tập phép tính với phân số",
+      "description": "Ôn tập đầy đủ quy tắc cộng, trừ, nhân, chia phân số, tính giá trị biểu thức phân số có dấu ngoặc, áp dụng tính chất phân phối của phép nhân phân số và giải bài toán tìm phân số của một số."
+    },
+    {
+      "id": "g4-sgk-b71",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 71. Ôn tập hình học và đo lường",
+      "description": "Tổng hợp kiến thức nhận dạng góc, đường thẳng song song – vuông góc, tính chất hình thoi và hình bình hành, quy đổi đơn vị khối lượng – diện tích – thời gian và tính số viên gạch lát nền phòng học."
+    },
+    {
+      "id": "g4-sgk-b72",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 72. Ôn tập một số yếu tố thống kê và xác suất",
+      "description": "Ôn luyện cách đọc bảng số liệu, biểu đồ cột có khoảng chia nhiều đơn vị, tính trung bình cộng các nhóm và phân biệt kết quả thống kê đã ghi nhận với khả năng xảy ra ở lượt thử tiếp theo."
+    },
+    {
+      "id": "g4-sgk-b73",
+      "grade": 4,
+      "track": "SGK",
+      "title": "Bài 73. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết toàn bộ chương trình Toán Lớp 4 bao quát số tự nhiên lớp triệu, bốn phép tính số tự nhiên và phân số, bài toán Tìm hai số khi biết tổng – hiệu và giải toán có lời văn kết hợp đổi đơn vị."
+    },
+    {
+      "id": "g4-l4-cd01-d01",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Cấu tạo số & Bài toán xóa, viết thêm chữ số vào bên trái/phải",
+      "description": "Chuyên đề nâng cao giúp học sinh hiểu sâu sự thay đổi giá trị khi viết thêm hoặc xóa chữ số ở bên phải (gấp 10 lần và cộng chữ số thêm) hay bên trái (tăng một lượng cố định theo hàng). Thầy Mầm Sách hướng dẫn con giải bài toán bằng sơ đồ phần bằng nhau mạch lạc."
+    },
+    {
+      "id": "g4-l4-cd01-d02",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Dấu hiệu chia hết cho 2, 3, 5, 9 & Kết hợp điều kiện",
+      "description": "Trang bị cho học sinh chiến thuật phối hợp dấu hiệu chia hết cho 2, 5 (xét chữ số tận cùng trước) với dấu hiệu chia hết cho 3, 9 (xét tổng các chữ số sau) để tìm chữ số ẩn hoặc lập số lớn nhất, bé nhất thỏa mãn đồng thời nhiều điều kiện."
+    },
+    {
+      "id": "g4-l4-cd01-d03",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Đếm số lượng số & Tính chữ số trang sách nâng cao",
+      "description": "Hướng dẫn học sinh phương pháp đếm số lượng số chia hết trong một khoảng và tính tổng chữ số đánh trang sách vượt qua mốc 100 trang. Con học cách tách riêng nhóm trang 1, 2, 3 chữ số để tính đúng từng phần và cộng gộp chính xác."
+    },
+    {
+      "id": "g4-l4-cd02-d04",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Tính chất phân phối & Nhóm thừa số chung",
+      "description": "Rèn luyện cho học sinh kỹ thuật đặt thừa số chung ra ngoài dấu ngoặc để gộp các tích thành số tròn trăm, đồng thời biết tách số gần tròn trăm (như 99 = 100 - 1) để nhân nhẩm nhanh và hạn chế tối đa sai sót tính toán."
+    },
+    {
+      "id": "g4-l4-cd02-d05",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Thay đổi thành phần phép tính (Tích mới, thương mới)",
+      "description": "Giúp học sinh phân tích quy luật biến thiên của tích và thương khi thay đổi một thành phần: tăng thừa số làm tích tăng theo bội của thừa số kia; giữ số bị chia mà gấp số chia lên nhiều lần thì thương giảm đi bấy nhiêu lần."
+    },
+    {
+      "id": "g4-l4-cd03-d06",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Trung bình cộng cơ bản & Tìm một số khi biết TBC",
+      "description": "Đào sâu ý nghĩa san đều của trung bình cộng và rèn luyện kỹ năng giải ngược: nhân trung bình cộng với đầy đủ số đối tượng tham gia để khôi phục tổng, sau đó trừ đi các số hạng đã biết để tìm số còn thiếu."
+    },
+    {
+      "id": "g4-l4-cd03-d07",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Bài toán Nhiều hơn / Ít hơn trung bình cộng của cả nhóm",
+      "description": "Hướng dẫn học sinh giải lớp bài toán nâng cao khi một đối tượng nhiều hơn hoặc ít hơn trung bình cộng của chính cả nhóm bao gồm đối tượng đó. Qua phép san đều trực quan, con biết cách cộng thêm phần hơn hoặc trừ bớt phần kém vào tổng các số đã biết."
+    },
+    {
+      "id": "g4-l4-cd03-d08",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Dãy số cách đều & Tính chất số ở chính giữa",
+      "description": "Khám phá mối liên hệ đặc biệt giữa trung bình cộng và dãy số cách đều: trung bình cộng của cả dãy luôn bằng trung bình cộng của số đầu và số cuối, và chính bằng số hạng đứng ở chính giữa nếu dãy có lẻ số hạng."
+    },
+    {
+      "id": "g4-l4-cd04-d09",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Tổng – Hiệu ẩn tổng hoặc ẩn hiệu (Chu vi hình chữ nhật, cho nhận)",
+      "description": "Giúp học sinh nhận diện và giải mã tổng hoặc hiệu bị ẩn trong các tình huống quen thuộc: chia đôi chu vi để tìm tổng dài và rộng, hoặc nhân đôi lượng chuyển từ người nhiều sang người ít để tìm hiệu ban đầu khi hai bạn bằng nhau."
+    },
+    {
+      "id": "g4-l4-cd04-d10",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Tổng – Tỉ & Hiệu – Tỉ (Tỉ số cho dưới dạng phân số hoặc phép chia có dư)",
+      "description": "Mở rộng bài toán Tổng – Tỉ và Hiệu – Tỉ sang tỉ số dạng phân số và phép chia có dư. Thầy Mầm Sách hướng dẫn con tách bỏ phần dư ra khỏi tổng hoặc hiệu trước khi chia cho số phần bằng nhau để tìm hai số chuẩn xác."
+    },
+    {
+      "id": "g4-l4-cd04-d11",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Đại lượng không đổi (Bài toán Tuổi & Thêm bớt cùng một số)",
+      "description": "Trang bị cho học sinh tư duy bất biến: khi cùng thêm hoặc cùng bớt một lượng bằng nhau (hay khi thời gian trôi qua với bài toán tuổi), hiệu hai đại lượng luôn không đổi. Con biết cách dùng hiệu không đổi để giải bài toán ở mốc thời gian có tỉ số rõ ràng."
+    },
+    {
+      "id": "g4-l4-cd04-d12",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Bài toán Hai hiệu số (Thừa – Thiếu nâng cao)",
+      "description": "Rèn luyện kỹ năng giải bài toán Thừa – Thiếu nâng cao khi dữ kiện cho biết số người chưa được nhận đồ vật. Con học cách quy đổi số người chưa nhận sang số lượng đồ vật thiếu theo mức chia mới để đưa hai vế chênh lệch về cùng đơn vị."
+    },
+    {
+      "id": "g4-l4-cd05-d13",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "So sánh phân số (Phần bù với 1, Phần hơn với 1, Phân số trung gian)",
+      "description": "Cung cấp cho học sinh bộ ba kỹ thuật so sánh phân số nhanh mà không cần quy đồng mẫu số lớn: so sánh phần bù với 1 (phân số nào thiếu ít hơn thì lớn hơn), so sánh phần hơn 1 và dùng phân số trung gian 1/2 làm mốc ngăn cách."
+    },
+    {
+      "id": "g4-l4-cd05-d14",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Tính tổng dãy phân số có quy luật (Khử liên tiếp)",
+      "description": "Hướng dẫn học sinh cách tách mỗi phân số có mẫu là tích hai số cách đều thành hiệu hai phân số đơn giản, kiểm tra hệ số tử số và thực hiện triệt tiêu các số hạng đối nhau ở giữa để tính nhanh tổng cả dãy."
+    },
+    {
+      "id": "g4-l4-cd05-d15",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Tìm x trong biểu thức phân số nhiều tầng",
+      "description": "Rèn luyện cho học sinh phương pháp tháo gỡ từng lớp phép tính từ ngoài vào trong khi tìm thành phần ẩn x trong biểu thức phân số có dấu ngoặc, luôn coi cả cụm trong ngoặc là một thành phần trung gian duy nhất."
+    },
+    {
+      "id": "g4-l4-cd06-d16",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Tìm phân số của một số & Tìm một số biết giá trị phân số",
+      "description": "Phân biệt rạch ròi hai bài toán ngược nhau về phân số: biết toàn bộ tìm một phần (chia mẫu nhân tử) và biết giá trị một phần khôi phục toàn bộ (chia tử nhân mẫu). Con rèn kỹ năng xác định đúng toàn thể gốc cho từng phân số."
+    },
+    {
+      "id": "g4-l4-cd06-d17",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Bài toán Thêm bớt ở tử số và mẫu số (Tổng hoặc Hiệu không đổi)",
+      "description": "Giúp học sinh nhận ra đại lượng bất biến khi biến đổi phân số: cùng thêm hoặc bớt ở tử và mẫu thì hiệu mẫu trừ tử không đổi; còn chuyển một lượng từ tử xuống mẫu thì tổng tử cộng mẫu không đổi. Con dùng sơ đồ phần bằng nhau để tìm số cần tìm."
+    },
+    {
+      "id": "g4-l4-cd06-d18",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Bài toán Công việc chung (Quy ước 1 đơn vị công việc)",
+      "description": "Giới thiệu phương pháp quy ước toàn bộ công việc là 1 đơn vị để giải bài toán làm chung, làm riêng. Con biết cách tính năng suất mỗi giờ (1 chia thời gian làm riêng), cộng năng suất khi làm chung và xử lý tình huống một người nghỉ giữa chừng."
+    },
+    {
+      "id": "g4-l4-cd07-d19",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Giả thiết tạm nâng cao (Bài toán thi trắc nghiệm cộng điểm – trừ điểm)",
+      "description": "Nâng cao phương pháp giả thiết tạm qua bài toán thi trắc nghiệm cộng điểm câu đúng, trừ điểm câu sai. Thầy Mầm Sách giúp con hiểu rõ mỗi câu sai làm hụt đi tổng của điểm cộng bị mất và điểm bị trừ thêm."
+    },
+    {
+      "id": "g4-l4-cd07-d20",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Tính ngược từ cuối kết hợp phân số (Bán cam, bán vải từng lần)",
+      "description": "Rèn luyện kỹ năng giải ngược từ cuối qua nhiều lần bán phân số số còn lại kèm một lượng cố định. Con học cách cộng trả phần bán thêm trước rồi dùng phân số còn lại để khôi phục lượng hàng trước mỗi lần bán."
+    },
+    {
+      "id": "g4-l4-cd08-d21",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Chu vi, diện tích Hình bình hành & Hình thoi",
+      "description": "Hệ thống hóa công thức tính chu vi và diện tích hình bình hành (đáy nhân chiều cao vuông góc) và hình thoi (nửa tích hai đường chéo). Con nắm vững cách phân biệt chiều cao với cạnh nghiêng, đường chéo với cạnh ngoài."
+    },
+    {
+      "id": "g4-l4-cd08-d22",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Mở rộng, thu hẹp cạnh hình chữ nhật & Cắt ghép hình phức hợp",
+      "description": "Hướng dẫn học sinh phân tích sự thay đổi diện tích khi tăng giảm đồng thời cả hai chiều hình chữ nhật và cách tính chu vi, diện tích hình chữ L bị khoét góc bằng cách theo dõi cả cạnh mất lẫn cạnh lõm mới tạo thành."
+    },
+    {
+      "id": "g4-l4-cd09-d23",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Đổi đơn vị diện tích (mm2, cm2, dm2, m2) & Khối lượng (yến, tạ, tấn)",
+      "description": "Củng cố kỹ năng quy đổi các số đo hỗn hợp diện tích (theo hệ số 100 mỗi bậc) và khối lượng (theo hệ số 10 mỗi bậc) về một đơn vị duy nhất trước khi thực hiện các phép tính cộng, trừ hoặc chia đều."
+    },
+    {
+      "id": "g4-l4-cd10-d24",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Dãy số cách đều (Tính tổng dãy số cách đều)",
+      "description": "Trang bị cho học sinh quy trình tính nhanh tổng dãy số cách đều nhiều số hạng: đếm số số hạng, ghép các cặp đối xứng đầu – cuối có tổng bằng nhau và xử lý chính xác trường hợp dãy có lẻ số hạng (giữ thêm số hạng ở chính giữa)."
+    },
+    {
+      "id": "g4-l4-cd10-d25",
+      "grade": 4,
+      "track": "CDNC",
+      "title": "Nguyên lý Dirichlet & Bài toán Bốc đồ vật bảo đảm",
+      "description": "Rèn luyện tư duy suy luận trường hợp bất lợi nhất (Nguyên lý Dirichlet) để tìm số lượng ít nhất cần lấy ra mà không nhìn nhằm bảo đảm có đủ số viên bi cùng màu bất kỳ hoặc đủ số viên của một màu được chỉ định cụ thể."
+    },
+    {
+      "id": "g5-sgk-b01",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 1. Ôn tập số tự nhiên",
+      "description": "Hệ thống hóa toàn diện kiến thức về số tự nhiên đến lớp triệu gồm đọc, viết, phân tích giá trị chữ số theo từng hàng, tìm số liền trước – liền sau qua mốc trăm nghìn, sắp xếp thứ tự, làm tròn số và đổi chỗ thẻ chữ số theo điều kiện."
+    },
+    {
+      "id": "g5-sgk-b02",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 2. Ôn tập các phép tính với số tự nhiên",
+      "description": "Ôn luyện kỹ thuật đặt tính và tính cộng, trừ có nhớ cùng phép nhân, phép chia số nhiều chữ số, vận dụng tính chất giao hoán – kết hợp – phân phối để tính thuận tiện và giải bài toán tìm số trung bình cộng nhiều ngày."
+    },
+    {
+      "id": "g5-sgk-b03",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 3. Ôn tập phân số",
+      "description": "Củng cố khái niệm phân số dựa trên các phần bằng nhau, tính chất cơ bản để rút gọn phân số đến tối giản, quy đồng mẫu số, so sánh hai phân số cùng tử hoặc khác mẫu và giải bài toán tìm phân số của một số."
+    },
+    {
+      "id": "g5-sgk-b04",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 4. Phân số thập phân",
+      "description": "Giới thiệu khái niệm phân số thập phân có mẫu số là 10, 100, 1 000… và hướng dẫn học sinh chuyển đổi các phân số thường sang phân số thập phân bằng cách nhân hoặc chia cả tử số và mẫu số với cùng một số thích hợp."
+    },
+    {
+      "id": "g5-sgk-b05",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 5. Ôn tập các phép tính với phân số",
+      "description": "Hệ thống hóa quy tắc cộng, trừ, nhân, chia phân số, thứ tự thực hiện biểu thức có dấu ngoặc, áp dụng tính chất phân phối của phép nhân phân số và giải bài toán có lời văn xác định đúng toàn thể gốc cho từng lần lấy phân số."
+    },
+    {
+      "id": "g5-sgk-b06",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 6. Cộng, trừ hai phân số khác mẫu số",
+      "description": "Rèn luyện kỹ năng quy đồng mẫu số trước khi cộng hoặc trừ hai phân số khác mẫu số, biết chuyển đổi số tự nhiên thành phân số có mẫu số tương ứng để thực hiện phép tính và biểu diễn kết quả phép chia đều bằng phân số."
+    },
+    {
+      "id": "g5-sgk-b07",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 7. Hỗn số",
+      "description": "Giới thiệu cấu tạo hỗn số gồm phần nguyên và phần phân số bé hơn 1. Thầy Mầm Sách hướng dẫn con quy tắc đổi hỗn số thành phân số (lấy phần nguyên nhân mẫu số cộng tử số, giữ nguyên mẫu số) và đổi ngược từ phân số lớn hơn 1 ra hỗn số."
+    },
+    {
+      "id": "g5-sgk-b08",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 8. Ôn tập hình học và đo lường",
+      "description": "Ôn tập quy đổi đơn vị khối lượng (tấn, tạ, yến, kg) và thời gian (giờ, phút), đo và phân loại góc nhọn – vuông – tù, nhận diện đường thẳng song song – vuông góc, tính chu vi – diện tích hình chữ nhật và giải toán phân số gắn với đo lường."
+    },
+    {
+      "id": "g5-sgk-b09",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 9. Luyện tập chung",
+      "description": "Củng cố kỹ năng ước lượng kết quả phép tính bằng cách làm tròn số, thực hiện biểu thức phối hợp nhân chia – cộng trừ, cộng phân số lớn hơn 1 rồi đổi sang hỗn số và giải bài toán tìm diện tích hình chữ nhật từ nửa chu vi."
+    },
+    {
+      "id": "g5-sgk-b10",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 10. Khái niệm số thập phân",
+      "description": "Giúp học sinh nhận biết cấu tạo số thập phân gồm phần nguyên và phần thập phân ngăn cách bởi dấu phẩy, nắm vững giá trị các hàng phần mười, phần trăm, phần nghìn và chuyển đổi qua lại giữa phân số thập phân với số thập phân."
+    },
+    {
+      "id": "g5-sgk-b11",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 11. So sánh số thập phân",
+      "description": "Trang bị cho học sinh quy trình so sánh số thập phân chuẩn xác: so sánh phần nguyên trước, nếu bằng nhau mới so sánh lần lượt từng hàng sau dấu phẩy từ trái sang phải, đồng thời biết thêm hoặc bớt chữ số 0 ở tận cùng bên phải phần thập phân."
+    },
+    {
+      "id": "g5-sgk-b12",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 12. Viết số đo đại lượng dưới dạng số thập phân",
+      "description": "Hướng dẫn học sinh quy đổi các số đo độ dài, khối lượng và diện tích gồm hai đơn vị về một đơn vị duy nhất dưới dạng số thập phân, lưu ý giữ đúng hàng thập phân bằng chữ số 0 khi phần lẻ chưa đủ bậc đơn vị."
+    },
+    {
+      "id": "g5-sgk-b13",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 13. Làm tròn số thập phân",
+      "description": "Giúp học sinh nắm vững quy tắc làm tròn số thập phân đến số tự nhiên gần nhất, hàng phần mười và hàng phần trăm bằng cách xét chữ số ngay bên phải hàng cần làm tròn (dưới 5 làm tròn xuống, từ 5 trở lên làm tròn lên)."
+    },
+    {
+      "id": "g5-sgk-b14",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 14. Luyện tập chung",
+      "description": "Củng cố toàn diện kiến thức cấu tạo số thập phân, lập số thập phân bé hơn 1 từ các thẻ chữ số, quy đổi cùng đơn vị đo độ dài để so sánh và thực hành làm tròn một số thập phân trực tiếp theo nhiều mức hàng khác nhau."
+    },
+    {
+      "id": "g5-sgk-b15",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 15. Ki-lô-mét vuông. Héc-ta",
+      "description": "Giới thiệu hai đơn vị đo diện tích lớn là ki-lô-mét vuông (km²) và héc-ta (ha) cùng bảng quy đổi chuẩn: 1 ha = 10 000 m², 1 km² = 100 ha = 1 000 000 m². Con thực hành quy đổi hai chiều và tính diện tích ruộng đất theo héc-ta."
+    },
+    {
+      "id": "g5-sgk-b16",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 16. Các đơn vị đo diện tích",
+      "description": "Hệ thống hóa toàn bộ bảng đơn vị đo diện tích đã học (km², ha, m², dm², cm², mm²), nhấn mạnh quy luật gấp 100 lần giữa hai đơn vị liền kề từ m² trở xuống và viết số đo diện tích hỗn hợp dưới dạng số thập phân."
+    },
+    {
+      "id": "g5-sgk-b17",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 17. Thực hành và trải nghiệm với một số đơn vị đo đại lượng",
+      "description": "Rèn luyện kỹ năng đo đạc và tính toán thực tế qua các bài toán lát gạch nền phòng học, tính số hộp gạch, tính diện tích các tấm gỗ đóng giá sách và quy đổi sang mét vuông để ước tính chi phí vật liệu."
+    },
+    {
+      "id": "g5-sgk-b18",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 18. Luyện tập chung",
+      "description": "Tổng hợp kỹ năng quy đổi các đơn vị đo diện tích (km², ha, m², dm²), so sánh số đo diện tích hỗn hợp, tính diện tích phần đất còn lại và tính tổng diện tích nhiều tấm kính ghép không chồng lấn."
+    },
+    {
+      "id": "g5-sgk-b19",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 19. Phép cộng số thập phân",
+      "description": "Hướng dẫn học sinh kỹ thuật đặt tính thẳng cột các hàng và dấu phẩy khi cộng hai số thập phân, biết viết thêm chữ số 0 ở tận cùng phần thập phân để dễ quan sát và vận dụng tính chất giao hoán, kết hợp để tính thuận tiện."
+    },
+    {
+      "id": "g5-sgk-b20",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 20. Phép trừ số thập phân",
+      "description": "Giúp học sinh thành thạo phép trừ hai số thập phân (kể cả trường hợp trừ số tự nhiên cho số thập phân), biết viết thêm chữ số 0 vào bên phải phần thập phân của số bị trừ để đổi nhóm chính xác và tìm thành phần chưa biết."
+    },
+    {
+      "id": "g5-sgk-b21",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 21. Phép nhân số thập phân",
+      "description": "Trang bị cho học sinh quy trình nhân số thập phân với số tự nhiên và nhân hai số thập phân: thực hiện nhân như nhân các số tự nhiên rồi đếm tổng chữ số ở phần thập phân của cả hai thừa số để tách dấu phẩy ở tích từ phải sang trái."
+    },
+    {
+      "id": "g5-sgk-b22",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 22. Phép chia số thập phân",
+      "description": "Hướng dẫn học sinh đầy đủ các trường hợp chia số thập phân: chia số thập phân cho số tự nhiên, chia hai số tự nhiên cho thương thập phân và chia cho số thập phân bằng cách chuyển dấu phẩy của cả số bị chia lẫn số chia sang phải."
+    },
+    {
+      "id": "g5-sgk-b23",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 23. Nhân, chia số thập phân với 10; 100; 1 000;… hoặc với 0,1; 0,01;…",
+      "description": "Giúp học sinh làm chủ quy tắc dịch chuyển dấu phẩy khi nhân hoặc chia số thập phân với \\(10, 100, 1\\,000\\dots\\) và \\(0,1; 0,01; 0,001\\dots\\), phân biệt rõ khi nào dịch dấu phẩy sang phải hay sang trái và thêm chữ số 0 khi thiếu hàng."
+    },
+    {
+      "id": "g5-sgk-b24",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 24. Luyện tập chung",
+      "description": "Củng cố tổng hợp cả bốn phép tính cộng, trừ, nhân, chia số thập phân, thực hiện đúng thứ tự biểu thức có dấu ngoặc, áp dụng tính chất phân phối với số thập phân và giải bài toán Tìm hai số khi biết tổng và hiệu."
+    },
+    {
+      "id": "g5-sgk-b25",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 25. Hình tam giác. Diện tích hình tam giác",
+      "description": "Giới thiệu đặc điểm các loại hình tam giác, cách xác định đáy và đường cao vuông góc tương ứng (kể cả khi chân đường cao nằm ngoài cạnh đáy) và công thức tính diện tích hình tam giác bằng độ dài đáy nhân chiều cao rồi chia cho 2."
+    },
+    {
+      "id": "g5-sgk-b26",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 26. Hình thang. Diện tích hình thang",
+      "description": "Giúp học sinh nhận diện hình thang có một cặp cạnh đối diện song song là hai đáy, phân biệt chiều cao vuông góc với cạnh bên nghiêng và nắm vững công thức tính diện tích hình thang bằng tổng hai đáy nhân chiều cao rồi chia cho 2."
+    },
+    {
+      "id": "g5-sgk-b27",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 27. Đường tròn. Chu vi và diện tích hình tròn",
+      "description": "Hướng dẫn học sinh vẽ đường tròn bằng com-pa, nắm vững quan hệ đường kính gấp đôi bán kính và vận dụng thành thạo công thức tính chu vi (d × 3,14) cùng diện tích hình tròn (r × r × 3,14) vào các bài toán hình ghép."
+    },
+    {
+      "id": "g5-sgk-b28",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 28. Thực hành và trải nghiệm đo, vẽ, lắp ghép, tạo hình",
+      "description": "Rèn luyện kỹ năng đo vẽ, cắt ghép hình thang – hình vuông – hình chữ nhật – đường tròn tạo mô hình thực tế, hiểu được tính bảo toàn diện tích khi cắt ghép không chồng lấn và thực hành gấp giấy đúng trình tự các bước."
+    },
+    {
+      "id": "g5-sgk-b29",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 29. Luyện tập chung",
+      "description": "Tổng hợp kiến thức diện tích tam giác, hình thang, hình tròn trong các bài toán hình ghép phức hợp, lưu ý cộng thêm đường kính khi tính chu vi nửa hình tròn và tính diện tích phần hình vuông nằm ngoài hình tròn nội tiếp."
+    },
+    {
+      "id": "g5-sgk-b30",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 30. Ôn tập số thập phân",
+      "description": "Hệ thống hóa kiến thức viết số thập phân theo cấu tạo hàng, so sánh các số thập phân có nhiều chữ số ở phần thập phân, quy đổi đơn vị đo độ dài – khối lượng – diện tích sang số thập phân và làm tròn số thập phân trực tiếp."
+    },
+    {
+      "id": "g5-sgk-b31",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 31. Ôn tập các phép tính với số thập phân",
+      "description": "Ôn luyện tổng hợp đặt tính cộng, trừ, nhân, chia số thập phân, tính thuận tiện bằng cách ghép cặp tròn chục, giải bài toán nhiều bước về chiều cao và xử lý phần dư trong bài toán cắt dây thành các đoạn nguyên."
+    },
+    {
+      "id": "g5-sgk-b32",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 32. Ôn tập một số hình phẳng",
+      "description": "Củng cố đặc điểm cạnh và góc của hình bình hành, hình thoi, hình vuông; tính diện tích tam giác trên lưới ô vuông; tính diện tích phần hình còn lại khi cắt góc và so sánh độ dài dây quấn với chu vi hình tròn."
+    },
+    {
+      "id": "g5-sgk-b33",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 33. Ôn tập diện tích, chu vi một số hình phẳng",
+      "description": "Ôn tập công thức tính diện tích tam giác, hình thang, chu vi và diện tích hình tròn; rèn kỹ năng giải ngược tìm độ dài đáy tam giác khi biết diện tích và chiều cao, đồng thời áp dụng tính năng suất thu hoạch trên ruộng hình thang."
+    },
+    {
+      "id": "g5-sgk-b34",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 34. Ôn tập đo lường",
+      "description": "Tổng hợp kỹ năng quy đổi đa dạng các đơn vị đo độ dài, khối lượng, diện tích và thời gian (giờ, phút, giây, thế kỉ) theo đúng hệ số từng loại đại lượng, kết hợp giải bài toán tính độ dài tuyến đường gồm nhiều chặng."
+    },
+    {
+      "id": "g5-sgk-b35",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 35. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết học kỳ I bao quát đổi hỗn số ra phân số và số thập phân, tính giá trị biểu thức số thập phân, bài toán rút về đơn vị, tính diện tích hình khoét lỗ tròn và giải toán có lời văn nhiều bước."
+    },
+    {
+      "id": "g5-sgk-b36",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 36. Tỉ số. Tỉ số phần trăm",
+      "description": "Giới thiệu khái niệm tỉ số và tỉ số phần trăm biểu thị số phần trên 100 phần bằng nhau. Thầy Mầm Sách giúp con nắm vững cách viết phân số dưới dạng tỉ số phần trăm và luôn xác định rõ đại lượng mốc ứng với 100%."
+    },
+    {
+      "id": "g5-sgk-b37",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 37. Tỉ lệ bản đồ và ứng dụng",
+      "description": "Giúp học sinh hiểu ý nghĩa tỉ lệ bản đồ (ví dụ 1 : 2 000 cho biết 1 đơn vị trên bản đồ ứng với 2 000 đơn vị thật cùng loại) và thành thạo cả hai bài toán ngược nhau: tính độ dài thật từ bản đồ và tính độ dài thu nhỏ trên bản đồ."
+    },
+    {
+      "id": "g5-sgk-b38",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 38. Tìm hai số khi biết tổng và tỉ số của hai số đó",
+      "description": "Hướng dẫn học sinh giải bài toán Tìm hai số khi biết tổng và tỉ số bằng sơ đồ đoạn thẳng chia phần bằng nhau: tìm tổng số phần, chia tổng cho tổng số phần để tìm giá trị 1 phần rồi nhân với số phần của từng đại lượng."
+    },
+    {
+      "id": "g5-sgk-b39",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 39. Tìm hai số khi biết hiệu và tỉ số của hai số đó",
+      "description": "Giúp học sinh làm chủ dạng toán Tìm hai số khi biết hiệu và tỉ số: tìm hiệu số phần bằng nhau, lấy hiệu chia cho hiệu số phần để tìm giá trị 1 phần và áp dụng linh hoạt vào bài toán tuổi có hiệu số tuổi không đổi theo thời gian."
+    },
+    {
+      "id": "g5-sgk-b40",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 40. Tìm tỉ số phần trăm của hai số",
+      "description": "Trang bị cho học sinh quy tắc tìm tỉ số phần trăm của hai số (tìm thương của hai số, nhân thương với 100 rồi viết thêm kí hiệu %), lưu ý đổi cùng đơn vị đo trước khi chia và phân biệt tỉ lệ đạt kế hoạch với tỉ lệ vượt kế hoạch."
+    },
+    {
+      "id": "g5-sgk-b41",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 41. Tìm giá trị phần trăm của một số",
+      "description": "Hướng dẫn học sinh quy tắc tìm giá trị phần trăm của một số (lấy số đó nhân với số chỉ phần trăm rồi chia cho 100), áp dụng giải các bài toán thực tế về tính tiền giảm giá, tiền phải trả và tỉ lệ phần trăm phần còn lại."
+    },
+    {
+      "id": "g5-sgk-b42",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 42. Máy tính cầm tay",
+      "description": "Giới thiệu chức năng các phím cơ bản trên máy tính cầm tay và hướng dẫn học sinh thao tác tính toán bốn phép tính số thập phân, tính tỉ số phần trăm cũng như cách bấm đúng thứ tự toán học cho biểu thức có phép nhân chia lẫn cộng trừ."
+    },
+    {
+      "id": "g5-sgk-b43",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 43. Thực hành và trải nghiệm sử dụng máy tính cầm tay",
+      "description": "Rèn luyện kỹ năng sử dụng máy tính cầm tay để giải quyết bài toán tình huống hội chợ mẫu nhiều bước: tính tiền mua hàng, kiểm tra điều kiện áp dụng giảm giá 20%, tính đơn giá lượt bán cuối và tính tổng tiền góp quỹ kèm phần hỗ trợ."
+    },
+    {
+      "id": "g5-sgk-b44",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 44. Luyện tập chung",
+      "description": "Củng cố tổng hợp cách chuyển đổi tỉ số sang số thập phân và phần trăm, tính khoảng cách thực tế trên bản đồ tỉ lệ, giải bài toán Tìm hai số khi biết tổng và tỉ số và tính khối lượng sản phẩm đạt chuẩn theo tỉ lệ phần trăm."
+    },
+    {
+      "id": "g5-sgk-b45",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 45. Thể tích của một hình",
+      "description": "Giới thiệu khái niệm thể tích là phần không gian mà vật chiếm chỗ, phân biệt thể tích với diện tích một mặt và hướng dẫn học sinh so sánh thể tích các hình khối thông qua việc đếm số khối lập phương đơn vị bằng nhau (kể cả khối bị che)."
+    },
+    {
+      "id": "g5-sgk-b46",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 46. Xăng-ti-mét khối. Đề-xi-mét khối",
+      "description": "Giới thiệu hai đơn vị đo thể tích xăng-ti-mét khối (cm³) và đề-xi-mét khối (dm³) cùng quy luật 1 dm³ = 1 000 cm³ và 1 lít = 1 dm³. Con thực hành đổi đơn vị thể tích hai chiều và tính số cốc nước rót đầy."
+    },
+    {
+      "id": "g5-sgk-b47",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 47. Mét khối",
+      "description": "Mở rộng hệ thống đo thể tích với đơn vị mét khối (m³) và bảng quy đổi chuẩn: 1 m³ = 1 000 dm³ = 1 000 000 cm³ và 1 m³ = 1 000 lít. Con được luyện cộng trừ số đo thể tích và giải toán phần trăm lượng nước trong bể."
+    },
+    {
+      "id": "g5-sgk-b48",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 48. Luyện tập chung",
+      "description": "Củng cố kỹ năng ước lượng thể tích theo vật mẫu, đếm số khối lập phương xếp theo tầng, quy đổi về cùng đơn vị để so sánh các số đo thể tích và giải bài toán thực tế tính tiền nước sinh hoạt theo từng bậc thang tiêu thụ."
+    },
+    {
+      "id": "g5-sgk-b49",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 49. Hình khai triển của hình lập phương, hình hộp chữ nhật và hình trụ",
+      "description": "Giúp học sinh nhận biết hình khai triển phẳng của hình lập phương (6 hình vuông nối khớp), hình hộp chữ nhật (3 cặp mặt chữ nhật đối diện bằng nhau) và hình trụ (1 hình chữ nhật và 2 mặt đáy tròn bằng nhau ở hai mép đối diện)."
+    },
+    {
+      "id": "g5-sgk-b50",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 50. Diện tích xung quanh và diện tích toàn phần của hình hộp chữ nhật",
+      "description": "Hướng dẫn học sinh xây dựng và vận dụng công thức tính diện tích xung quanh (chu vi đáy nhân chiều cao) và diện tích toàn phần (diện tích xung quanh cộng diện tích hai đáy) của hình hộp chữ nhật, kể cả trường hợp bể không nắp."
+    },
+    {
+      "id": "g5-sgk-b51",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 51. Diện tích xung quanh và diện tích toàn phần của hình lập phương",
+      "description": "Giúp học sinh thành thạo cách tính diện tích xung quanh (diện tích một mặt nhân 4) và diện tích toàn phần (diện tích một mặt nhân 6) của hình lập phương, biết chọn đúng số mặt cần phủ theo thực tế và trừ mặt tiếp xúc khi ghép hai khối."
+    },
+    {
+      "id": "g5-sgk-b52",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 52. Thể tích của hình hộp chữ nhật",
+      "description": "Trang bị cho học sinh công thức tính thể tích hình hộp chữ nhật (chiều dài nhân chiều rộng nhân chiều cao cùng đơn vị đo), ứng dụng tính dung tích bể nước theo lít, tính thể tích khối ghép và tính thể tích vật chìm làm nước dâng lên."
+    },
+    {
+      "id": "g5-sgk-b53",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 53. Thể tích của hình lập phương",
+      "description": "Hướng dẫn học sinh công thức tính thể tích hình lập phương (cạnh nhân cạnh nhân cạnh), tính thể tích phần gỗ còn lại khi cắt bỏ khối lập phương và khám phá quy luật khi cạnh gấp lên k lần thì thể tích gấp lên k × k × k lần."
+    },
+    {
+      "id": "g5-sgk-b54",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 54. Thực hành tính toán và ước lượng thể tích một số hình khối",
+      "description": "Rèn luyện kỹ năng ước lượng và đo đạc kích thước lòng trong hình hộp chữ nhật, phân biệt giới hạn số hộp theo phép chia thể tích với cách xếp thẳng hàng thực tế và tính thể tích phòng học trống."
+    },
+    {
+      "id": "g5-sgk-b55",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 55. Luyện tập chung",
+      "description": "Tổng hợp kiến thức hình khai triển, diện tích xung quanh – toàn phần – thể tích hình lập phương và hình hộp chữ nhật, đồng thời giải bài toán tính chiều cao mực nước mới khi đổi tư thế đặt hộp kín chứa nước."
+    },
+    {
+      "id": "g5-sgk-b56",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 56. Các đơn vị đo thời gian",
+      "description": "Hệ thống hóa bảng quy đổi đơn vị thời gian (thế kỉ, năm, tháng, ngày, giờ, phút, giây), quy tắc xác định năm nhuận dương lịch có tháng Hai 29 ngày và cách đổi số đo thời gian hỗn hợp sang số thập phân."
+    },
+    {
+      "id": "g5-sgk-b57",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 57. Cộng, trừ số đo thời gian",
+      "description": "Hướng dẫn học sinh đặt tính và thực hiện phép cộng, phép trừ số đo thời gian theo từng loại đơn vị, biết đổi 60 phút = 1 giờ hoặc 60 giây = 1 phút khi nhớ hoặc mượn, và tính thời gian di chuyển qua mốc nửa đêm."
+    },
+    {
+      "id": "g5-sgk-b58",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 58. Nhân, chia số đo thời gian với một số",
+      "description": "Giúp học sinh nắm vững kỹ thuật nhân số đo thời gian với một số (đổi phần vượt 60 sang đơn vị lớn hơn) và chia số đo thời gian cho một số (đổi phần dư sang đơn vị nhỏ hơn liền kề để chia tiếp), kết hợp tính thời gian trung bình."
+    },
+    {
+      "id": "g5-sgk-b59",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 59. Vận tốc của một chuyển động đều",
+      "description": "Giới thiệu khái niệm vận tốc (v = s : t), đơn vị đo vận tốc (km/giờ, m/giây), cách quy đổi qua lại giữa km/giờ và m/giây và phân biệt vận tốc lúc xe chạy với vận tốc trung bình cả chuyến kể cả thời gian nghỉ."
+    },
+    {
+      "id": "g5-sgk-b60",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 60. Quãng đường, thời gian của một chuyển động đều",
+      "description": "Trang bị cho học sinh hai công thức tính quãng đường (s = v × t) và thời gian (t = s : v) của chuyển động đều, lưu ý đổi phút sang phân số hoặc số thập phân của giờ theo hệ số 60 và cộng thời gian nghỉ khi tìm thời điểm đến."
+    },
+    {
+      "id": "g5-sgk-b61",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 61. Thực hành tính toán và ước lượng về vận tốc, quãng đường, thời gian trong chuyển động đều",
+      "description": "Rèn luyện kỹ năng đo quãng đường và bấm thời gian thực hành để tính vận tốc trung bình, ước lượng độ dài vòng sân theo nhịp đi đều và tính vận tốc từng chặng trên tuyến đường có dừng nghỉ."
+    },
+    {
+      "id": "g5-sgk-b62",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 62. Luyện tập chung",
+      "description": "Củng cố tổng hợp kỹ năng đổi đơn vị vận tốc – thời gian, tính khoảng cách còn lại trên hành trình, tính thời gian đoàn tàu chạy qua cột mốc (tính theo chiều dài tàu) và tìm khoảng cách ban đầu của hai người đi ngược chiều gặp nhau."
+    },
+    {
+      "id": "g5-sgk-b63",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 63. Thu thập, phân loại, sắp xếp các số liệu",
+      "description": "Hướng dẫn học sinh quy trình thu thập dữ liệu trung thực, phân nhóm theo tiêu chí ranh giới rõ ràng để không đếm trùng hay bỏ sót và sắp xếp số liệu theo thứ tự tăng hoặc giảm dần kèm đúng nhãn đối tượng."
+    },
+    {
+      "id": "g5-sgk-b64",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 64. Biểu đồ hình quạt tròn",
+      "description": "Giúp học sinh biết cách đọc và phân tích biểu đồ hình quạt tròn: nắm vững tổng cả hình tròn là 100%, tìm tỉ lệ phần trăm nhóm còn thiếu và nhân tổng số đối tượng với tỉ lệ phần trăm để tính số lượng từng nhóm."
+    },
+    {
+      "id": "g5-sgk-b65",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 65. Tỉ số của số lần lặp lại một sự kiện so với tổng số lần thực hiện",
+      "description": "Rèn luyện kỹ năng tính tỉ số thực nghiệm bằng cách lấy số lần sự kiện xuất hiện chia cho tổng số lần thực hiện phép thử, biết gộp đúng số liệu qua hai đợt thử và hiểu rằng tỉ số đã ghi không bảo đảm kết quả lượt tiếp theo."
+    },
+    {
+      "id": "g5-sgk-b66",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 66. Thực hành và trải nghiệm thu thập, phân tích, biểu diễn các số liệu thống kê",
+      "description": "Hướng dẫn học sinh thực hành lập phiếu khảo sát, kiểm tra tổng số phiếu trước khi tính tỉ lệ phần trăm các nhóm trên biểu đồ hình quạt tròn và giải bài toán quy đổi vật phẩm thu gom theo bảng định mức."
+    },
+    {
+      "id": "g5-sgk-b67",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 67. Luyện tập chung",
+      "description": "Tổng hợp kiến thức khai thác biểu đồ hình quạt tròn, tính tỉ số thực nghiệm rút gọn từ bảng kiểm đếm, suy luận bài toán lấy tất bảo đảm cùng màu (Nguyên lý Dirichlet) và tính thời lượng theo biểu đồ lịch trình 24 giờ."
+    },
+    {
+      "id": "g5-sgk-b68",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 68. Ôn tập số tự nhiên, phân số, số thập phân",
+      "description": "Hệ thống hóa toàn diện kiến thức ba loại số đã học ở tiểu học: đọc viết số tự nhiên lớp triệu và làm tròn số, rút gọn – quy đồng – so sánh phân số, chuyển đổi qua lại giữa hỗn số – phân số – số thập phân và sắp xếp dãy số thập phân."
+    },
+    {
+      "id": "g5-sgk-b69",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 69. Ôn tập các phép tính với số tự nhiên, phân số, số thập phân",
+      "description": "Ôn luyện tổng hợp bốn phép tính trên số tự nhiên, phân số và số thập phân; tính giá trị biểu thức theo thứ tự phép tính; tìm thành phần chưa biết; tính đơn giá trung bình và giải bài toán may quần áo tìm số bộ nguyên tối đa."
+    },
+    {
+      "id": "g5-sgk-b70",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 70. Ôn tập tỉ số, tỉ số phần trăm",
+      "description": "Củng cố cách lập tỉ số đúng thứ tự đại lượng, giải bài toán Tìm hai số khi biết tổng – tỉ hoặc hiệu – tỉ, tính diện tích thực tế khu đất từ tỉ lệ bản đồ và giải bài toán giảm giá phần trăm theo đúng giá gốc."
+    },
+    {
+      "id": "g5-sgk-b71",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 71. Ôn tập hình học",
+      "description": "Tổng hợp kiến thức chu vi và diện tích các hình phẳng (vuông, chữ nhật, tam giác, hình thang, hình tròn), diện tích xung quanh – toàn phần – thể tích hình hộp chữ nhật và hình lập phương, cùng bài toán tính thể tích vật qua mực nước dâng."
+    },
+    {
+      "id": "g5-sgk-b72",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 72. Ôn tập đo lường",
+      "description": "Ôn tập quy đổi thành thạo các đơn vị đo độ dài, khối lượng, diện tích, thể tích và thời gian sang dạng số thập phân theo đúng hệ số từng loại đại lượng, kết hợp giải bài toán phân số tính lượng nước cần hút thêm."
+    },
+    {
+      "id": "g5-sgk-b73",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 73. Ôn tập toán chuyển động đều",
+      "description": "Củng cố mối quan hệ giữa vận tốc, quãng đường và thời gian; đổi đơn vị vận tốc; tính thời điểm đến có cộng thời gian nghỉ; chia chặng đường đi bộ – đi xe và tính thời gian đoàn tàu chạy qua hết cây cầu."
+    },
+    {
+      "id": "g5-sgk-b74",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 74. Ôn tập một số yếu tố thống kê và xác suất",
+      "description": "Ôn luyện cách phân loại số liệu theo bảng hai tiêu chí không đếm trùng, đọc biểu đồ cột tính trung bình cộng, đánh giá khả năng chắc chắn – có thể – không thể khi gieo xúc xắc hoặc lấy bóng và tính tỉ số thực nghiệm."
+    },
+    {
+      "id": "g5-sgk-b75",
+      "grade": 5,
+      "track": "SGK",
+      "title": "Bài 75. Ôn tập chung",
+      "description": "Bài ôn tập tổng kết toàn bộ chương trình Toán Tiểu học bao quát số học, tính thuận tiện, toán chuyển động đều, tỉ số phần trăm, diện tích các hình phẳng và tính phần trăm thể tích nước trong bể hình hộp chữ nhật."
+    },
+    {
+      "id": "g5-cd01-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Cấu tạo số tự nhiên & số thập phân",
+      "description": "Chuyên đề nâng cao giúp học sinh đào sâu cấu tạo thập phân của số tự nhiên và số thập phân, giải quyết lớp bài toán viết thêm chữ số vào bên phải hoặc dịch chuyển dấu phẩy sang phải, sang trái bằng phương pháp sơ đồ phần bằng nhau mạch lạc."
+    },
+    {
+      "id": "g5-cd01-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Dấu hiệu chia hết kết hợp nhiều điều kiện",
+      "description": "Rèn luyện tư duy phối hợp dấu hiệu chia hết cho 2, 5 (xét chữ số tận cùng để khoanh vùng trước) với dấu hiệu chia hết cho 3, 9 (xét tổng các chữ số sau) nhằm tìm chữ số ẩn hoặc lập số thỏa mãn đồng thời nhiều điều kiện."
+    },
+    {
+      "id": "g5-cd01-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Phép chia có dư & Đồng dư sơ cấp",
+      "description": "Trang bị cho học sinh phương pháp tìm số thỏa mãn đồng thời nhiều điều kiện phép chia có dư trong một khoảng và kỹ thuật tách số thành phần chia trọn cộng số dư để tìm nhanh số dư của một tích mà không cần nhân đầy đủ."
+    },
+    {
+      "id": "g5-cd01-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Rút gọn phân số và vận dụng",
+      "description": "Củng cố bản chất chia đồng thời cả tử số và mẫu số cho cùng một số tự nhiên lớn hơn 1 qua nhiều bước hoặc một bước để đưa phân số về dạng tối giản, đồng thời vận dụng lập phân số biểu thị phần đã dùng so với toàn thể."
+    },
+    {
+      "id": "g5-cd01-05",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Điền chữ số thay chữ (Alphabetic Puzzles)",
+      "description": "Phát triển tư duy suy luận logic số học qua dạng toán tìm chữ số thay cho các chữ cái trong phép cộng đặt cột dọc. Thầy Mầm Sách hướng dẫn con cách xét giới hạn hàng cao nhất kết hợp theo dõi số nhớ từ hàng đơn vị sang trái."
+    },
+    {
+      "id": "g5-cd02-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Tính thuận tiện & Tìm x cơ bản – nâng cao",
+      "description": "Hướng dẫn học sinh nhận diện thừa số chung để vận dụng tính chất phân phối tính nhanh biểu thức, đồng thời nắm vững kỹ thuật tháo gỡ từng lớp phép tính từ ngoài vào trong khi giải bài toán tìm x có chứa dấu ngoặc và phân số."
+    },
+    {
+      "id": "g5-cd02-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Dãy số cách đều & Dãy truy hồi",
+      "description": "Phân biệt rạch ròi dãy số cách đều (áp dụng công thức đếm số khoảng cộng 1 để tìm số số hạng) với dãy số truy hồi (tính tuần tự từng số hạng theo quy tắc cộng các số đứng ngay trước nó)."
+    },
+    {
+      "id": "g5-cd02-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Dãy chữ, dãy số lặp lại theo chu kỳ",
+      "description": "Trang bị cho học sinh phương pháp dùng phép chia có dư theo độ dài một chu kỳ để xác định đối tượng ở vị trí thứ n, đếm số lần xuất hiện trong một đoạn dãy và giải ngược tìm vị trí xuất hiện lần thứ k của một ký tự."
+    },
+    {
+      "id": "g5-cd02-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Đánh số trang sách & Đếm chữ số",
+      "description": "Hướng dẫn học sinh phân nhóm các trang sách theo độ dài 1, 2, 3 chữ số để tính tổng chữ số đã dùng, đồng thời thành thạo quy trình giải ngược từ tổng chữ số trừ đi các nhóm trọn trước để tìm chính xác số trang của quyển sách."
+    },
+    {
+      "id": "g5-cd02-05",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Tính tổng phân số có quy luật (Khử liên tiếp)",
+      "description": "Giúp học sinh làm chủ kỹ thuật tách mỗi phân số có mẫu là tích hai số liên tiếp hoặc cách đều thành hiệu hai phân số đơn giản, kiểm tra hệ số nhân thêm và khử liên tiếp các số hạng đối nhau ở giữa để tính nhanh tổng cả dãy."
+    },
+    {
+      "id": "g5-cd02-06",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "So sánh phân số & Biểu thức đặc biệt",
+      "description": "Cung cấp bộ ba công cụ so sánh phân số nhanh không cần quy đồng mẫu lớn: so sánh phần bù đến 1 (đảo chiều so sánh), so sánh phần hơn 1 (giữ nguyên chiều so sánh) và chứng minh vị trí hai phía qua phân số trung gian 1/2."
+    },
+    {
+      "id": "g5-cd03-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Trung bình cộng & Tìm hai số (Tổng – Hiệu – Tỉ)",
+      "description": "Hệ thống hóa mối liên hệ giữa trung bình cộng với tổng, cùng bộ ba dạng toán điển hình Tổng – Hiệu, Tổng – Tỉ và Hiệu – Tỉ bằng sơ đồ đoạn thẳng trực quan, giúp con phân biệt rõ khi nào dùng tổng phần hay hiệu phần."
+    },
+    {
+      "id": "g5-cd03-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Bài toán Hai hiệu số (Thừa – Thiếu)",
+      "description": "Hướng dẫn học sinh giải trọn vẹn cả ba trường hợp của bài toán Hai hiệu số: một thừa – một thiếu (cộng hai lượng lệch), cùng thừa (lấy hiệu hai lượng thừa) và cùng thiếu (lấy hiệu hai lượng thiếu) để tìm số người và tổng đồ vật."
+    },
+    {
+      "id": "g5-cd03-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Đại lượng không đổi: Tổng hoặc Hiệu không đổi",
+      "description": "Rèn luyện tư duy xác định đại lượng bất biến qua biến đổi: chuyển đồ vật giữa hai nơi thì tổng không đổi, còn cùng thêm bớt một lượng hay tăng tuổi theo năm thì hiệu không đổi, từ đó dùng tỉ số trước – sau để tìm giá trị ban đầu."
+    },
+    {
+      "id": "g5-cd03-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Đại lượng không đổi: Một đại lượng giữ nguyên",
+      "description": "Giúp học sinh giải quyết bài toán thay đổi tỉ số khi chỉ một đại lượng tăng hoặc giảm còn đại lượng kia giữ nguyên, bằng cách chọn đại lượng giữ nguyên làm toàn thể chung và tính chênh lệch phân số trên cùng toàn thể đó."
+    },
+    {
+      "id": "g5-cd03-05",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Tỉ số kép & Liên hoàn nhiều đại lượng",
+      "description": "Trang bị hai kỹ thuật xử lý bài toán nhiều đại lượng: quy đồng số phần của đại lượng làm cầu nối trong chuỗi tỉ số kép, và rút về đơn vị chung \"sản phẩm của 1 người trong 1 ngày\" khi thay đổi đồng thời cả số người lẫn số ngày làm việc."
+    },
+    {
+      "id": "g5-cd04-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Giả thiết tạm (2 – 3 đối tượng)",
+      "description": "Hướng dẫn học sinh vận dụng phương pháp giả thiết tạm cho cả bài toán 2 đối tượng (gà và chó) lẫn bài toán 3 đối tượng (3 mệnh giá tiền có điều kiện bổ sung ghép cặp), tính mức chênh lệch mỗi lần đổi để tìm chính xác số lượng từng loại."
+    },
+    {
+      "id": "g5-cd04-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Phương pháp khử",
+      "description": "Giúp học sinh thành thạo kỹ thuật nhân toàn bộ một tình huống để tạo số lượng bằng nhau cho một loại đối tượng, sau đó trừ hai tình huống để khử phần giống nhau và tìm đơn giá hoặc khối lượng của từng loại còn lại."
+    },
+    {
+      "id": "g5-cd04-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Tính ngược từ cuối",
+      "description": "Rèn luyện kỹ năng lập sơ đồ mũi tên từ đầu đến cuối và thực hiện các phép tính ngược lại từ kết quả sau cùng về ban đầu, đặc biệt lưu ý hoàn lại phần bán thêm cố định trước khi khôi phục toàn bộ từ phân số còn lại."
+    },
+    {
+      "id": "g5-cd04-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Cân thăng bằng & Đong nước",
+      "description": "Phát triển tư duy suy luận thực hành qua hai dạng bài: khử các vật giống nhau trên hai đĩa cân thăng bằng để tìm khối lượng vật ẩn, và lập bảng trạng thái từng lần rót đầy – đổ hết giữa hai bình không vạch chia để đong đúng lượng nước yêu cầu."
+    },
+    {
+      "id": "g5-cd05-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Ba bài toán cơ bản về Tỉ số phần trăm",
+      "description": "Hệ thống hóa trọn vẹn ba dạng toán nền tảng về tỉ số phần trăm: tìm tỉ số phần trăm của hai số, tìm giá trị phần trăm của một số cho trước và tìm tổng ban đầu khi biết giá trị của một tỉ lệ phần trăm."
+    },
+    {
+      "id": "g5-cd05-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Tăng – Giảm phần trăm liên tiếp",
+      "description": "Giúp học sinh nắm vững quy luật tính tuần tự khi tăng hoặc giảm phần trăm nhiều lần liên tiếp, luôn xác định giá gốc mới sau mỗi lần thay đổi và biết chia ngược cho (100% - p%) để tìm giá niêm yết ban đầu."
+    },
+    {
+      "id": "g5-cd05-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Bài toán Hạt tươi – Hạt khô & Dung dịch",
+      "description": "Trang bị tư duy bảo toàn thành phần trong bài toán hỗn hợp: phơi hạt mất nước thì khối lượng chất khô không đổi; pha thêm nước lọc thì lượng muối giữ nguyên; còn pha thêm muối nguyên chất thì cả lượng muối lẫn tổng dung dịch đều tăng."
+    },
+    {
+      "id": "g5-cd05-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Lãi suất, Thuế VAT & Chiết khấu thương mại",
+      "description": "Vận dụng kiến thức tỉ số phần trăm giải các bài toán thực tế về tiền gửi tiết kiệm (tính lãi đơn và tổng gốc lãi), tính thuế giá trị gia tăng trên giá trước thuế và tìm giá niêm yết ban đầu từ giá sau khi chiết khấu giảm giá."
+    },
+    {
+      "id": "g5-cd06-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Hai hoặc ba người/vòi cùng làm chung",
+      "description": "Hướng dẫn học sinh quy ước toàn bộ công việc hoặc bể nước là 1 đơn vị, đổi thời gian làm riêng thành năng suất mỗi giờ, cộng năng suất khi làm chung và trừ năng suất khi tìm thời gian làm riêng của người thứ hai."
+    },
+    {
+      "id": "g5-cd06-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Làm chung một thời gian rồi nghỉ / làm thêm",
+      "description": "Rèn luyện kỹ năng chia bài toán công việc chung thành các giai đoạn theo trục thời gian, tính phần việc đã hoàn thành ở giai đoạn đầu rồi lấy 1 trừ đi để tìm phần việc còn lại chia cho năng suất của người tiếp tục làm."
+    },
+    {
+      "id": "g5-cd06-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Vòi chảy vào và vòi chảy ra hoạt động",
+      "description": "Giúp học sinh phân tích lưu lượng tăng ròng (vòi chảy vào trừ vòi tháo ra) hoặc giảm ròng (vòi tháo ra trừ vòi chảy vào) khi mở đồng thời cả hai vòi, đồng thời tính đúng phần bể còn thiếu khi bể đã có sẵn một phần nước."
+    },
+    {
+      "id": "g5-cd07-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Chuyển động ngược chiều & cùng chiều",
+      "description": "Trang bị phương pháp giải bài toán hai động tử chuyển động ngược chiều gặp nhau (chia khoảng cách cho tổng vận tốc) và chuyển động cùng chiều đuổi kịp nhau (chia khoảng cách cho hiệu vận tốc), bao gồm cả trường hợp xuất phát không cùng lúc."
+    },
+    {
+      "id": "g5-cd07-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Chuyển động trên dòng nước",
+      "description": "Hệ thống hóa công thức vận tốc xuôi dòng (thuyền cộng dòng nước) và vận tốc ngược dòng (thuyền trừ dòng nước), giúp con vận dụng tổng – hiệu để tìm vận tốc thuyền khi nước yên lặng và vận tốc dòng nước từ hai lượt đi."
+    },
+    {
+      "id": "g5-cd07-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Vật chuyển động có chiều dài đáng kể",
+      "description": "Hướng dẫn học sinh giải bài toán đoàn tàu chạy qua cột mốc, qua cầu hoặc hai đoàn tàu chạy ngược chiều vượt qua hẳn nhau bằng cách tính tổng chiều dài cần vượt chia cho vận tốc hoặc vận tốc tương đối của hai tàu."
+    },
+    {
+      "id": "g5-cd07-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Chuyển động thay đổi vận tốc & Vận tốc TB",
+      "description": "Giúp học sinh nắm chắc định nghĩa vận tốc trung bình toàn hành trình bằng tổng quãng đường chia tổng thời gian, tránh bẫy lấy trung bình cộng hai vận tốc khi thời gian chạy trên mỗi chặng không bằng nhau."
+    },
+    {
+      "id": "g5-cd07-05",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Gặp nhau nhiều lần & Chuyển động đường tròn",
+      "description": "Nâng cao tư duy chuyển động qua hai tình huống: chia giai đoạn theo mốc quay đầu trên đoạn thẳng để tìm vị trí gặp lần thứ hai, và dùng tổng hoặc hiệu vận tốc chia cho chu vi một vòng tròn để tìm khoảng thời gian giữa hai lần gặp liên tiếp."
+    },
+    {
+      "id": "g5-cd07-06",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Bài toán đồng hồ",
+      "description": "Khám phá quy luật chuyển động của hai kim đồng hồ (kim phút quay 6°/phút, kim giờ quay 0,5°/phút), từ đó tính chính xác góc nhỏ giữa hai kim tại một thời điểm và thời gian để hai kim trùng nhau hoặc thẳng hàng đối diện."
+    },
+    {
+      "id": "g5-cd08-00",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Chu vi, diện tích cơ bản & Tính chất tứ giác",
+      "description": "Hệ thống hóa đặc điểm cạnh, góc, đường chéo và công thức tính chu vi, diện tích của hình chữ nhật, hình vuông, hình bình hành và hình thoi, kết hợp giải ngược kích thước từ nửa chu vi."
+    },
+    {
+      "id": "g5-cd08-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Ba định lý tỉ số diện tích tam giác",
+      "description": "Trang bị cho học sinh ba quy luật so sánh diện tích tam giác: chung chiều cao thì tỉ số diện tích bằng tỉ số đáy; chung đáy thì tỉ số diện tích bằng tỉ số chiều cao; và khi cả đáy lẫn cao thay đổi thì nhân hai tỉ số tương ứng."
+    },
+    {
+      "id": "g5-cd08-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Hình thang & Tính chất tam giác cánh bướm",
+      "description": "Giúp học sinh chứng minh và vận dụng tính chất hai tam giác bên tạo bởi hai đường chéo hình thang có diện tích bằng nhau (tính chất cánh bướm) nhờ bớt đi phần tam giác chung ở đáy từ hai tam giác lớn có cùng đáy và chiều cao."
+    },
+    {
+      "id": "g5-cd08-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Kỹ thuật nối thêm hình & Tính tỉ số đoạn thẳng",
+      "description": "Rèn luyện kỹ năng kẻ đường nối phụ tạo tam giác trung gian có chung chiều cao hoặc chung đáy để chuyển đổi tỉ số diện tích thành tỉ số đoạn thẳng, từ đó tính độ dài các đoạn thẳng bị chia trên cạnh tam giác."
+    },
+    {
+      "id": "g5-cd08-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Phương pháp phần bù diện tích",
+      "description": "Hướng dẫn học sinh giải các bài toán tính diện tích hình có đường biên phức tạp bằng cách lấy diện tích hình bao ngoài quen thuộc (hình chữ nhật, hình vuông) trừ đi tổng diện tích các phần hình học rời nhau bị cắt bỏ."
+    },
+    {
+      "id": "g5-cd08-05",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Nguyên lý diện tích phần chồng lấn",
+      "description": "Giúp học sinh hiểu rõ công thức bù trừ khi hai hình đặt chồng lên nhau: diện tích phần mặt phẳng được che phủ bằng tổng diện tích hai hình trừ đi một lần diện tích vùng giao nhau ở giữa."
+    },
+    {
+      "id": "g5-cd08-06",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Cắt ghép hình & Mở rộng/thu hẹp cạnh",
+      "description": "Phân tích phần diện tích tăng thêm khi mở rộng đồng thời cả hai chiều hình chữ nhật (gồm hai dải cạnh và một hình chữ nhật nhỏ ở góc), đồng thời nắm vững quy luật bảo toàn diện tích nhưng thay đổi chu vi khi cắt ghép hình bình hành thành hình chữ nhật."
+    },
+    {
+      "id": "g5-cd09-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Chu vi, diện tích hình tròn & Hình vành khăn",
+      "description": "Ôn luyện công thức chu vi, diện tích hình tròn và mở rộng sang hình vành khăn nằm giữa hai đường tròn đồng tâm: tính diện tích vành khăn bằng hiệu diện tích hai hình tròn và tính tổng độ dài hàng rào cả hai mép trong – ngoài."
+    },
+    {
+      "id": "g5-cd09-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Hình tròn kết hợp hình vuông / tam giác",
+      "description": "Hướng dẫn học sinh khai thác các đại lượng dùng chung giữa hình tròn và hình vuông (đường kính bằng cạnh hình vuông nội tiếp hoặc bằng đường chéo hình vuông ngoại tiếp) cùng tam giác vuông tạo bởi hai bán kính để tính diện tích phần còn lại."
+    },
+    {
+      "id": "g5-cd09-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Bài toán bánh xe lăn trên đường & đa giác",
+      "description": "Giúp học sinh tính quãng đường bánh xe lăn không trượt trên đường thẳng qua số vòng quay và chu vi bánh, đồng thời tính độ dài quỹ đạo của tâm bánh xe khi lăn quanh bên ngoài vật cản hình chữ nhật (gồm 4 đoạn thẳng và 1 đường tròn ghép từ 4 cung góc)."
+    },
+    {
+      "id": "g5-cd10-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Diện tích, thể tích & Mực nước dâng",
+      "description": "Phân biệt rạch ròi công thức diện tích sáu mặt với thể tích hình hộp chữ nhật, và vận dụng nguyên lý thể tích phần nước dâng lên bằng thể tích vật chìm hoàn toàn để tìm chiều cao mực nước mới trong bể."
+    },
+    {
+      "id": "g5-cd10-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Xếp hình lập phương nhỏ & Sơn mặt",
+      "description": "Trang bị phương pháp phân nhóm theo vị trí (8 góc sơn 3 mặt, các khối giữa cạnh sơn 2 mặt, các khối giữa mặt sơn 1 mặt và khối lõi bên trong không sơn) để đếm chính xác từng loại khối lập phương nhỏ khi sơn vỏ ngoài khối lớn."
+    },
+    {
+      "id": "g5-cd10-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Khoét lỗ, cắt góc & Ghép khối không gian",
+      "description": "Rèn luyện tư duy không gian qua việc theo dõi số mặt ngoài bị mất đi và số mặt trong mới lộ ra khi cắt góc ở đỉnh, khoét hốc ở cạnh, khoét lỗ xuyên tâm hoặc áp kín hai khối lập phương, từ đó tính chính xác diện tích toàn phần mới."
+    },
+    {
+      "id": "g5-cd11-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Đếm hình có quy luật trên lưới",
+      "description": "Cung cấp phương pháp đếm hình có hệ thống trên lưới ô vuông để không bỏ sót hay đếm trùng: chọn hai biên dọc và hai biên ngang để đếm hình chữ nhật, và đếm theo từng cỡ cạnh từ nhỏ đến lớn để đếm hình vuông."
+    },
+    {
+      "id": "g5-cd11-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Quy tắc cộng, quy tắc nhân & Đếm đường đi",
+      "description": "Hướng dẫn học sinh phân biệt khi nào dùng quy tắc nhân (các bước chọn nối tiếp độc lập) hay quy tắc cộng (các trường hợp rời nhau), đồng thời áp dụng kỹ thuật cộng dồn số cách tại từng nút lưới để đếm số đường đi ngắn nhất."
+    },
+    {
+      "id": "g5-cd11-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Nguyên lý Dirichlet (Bài toán bốc bi/bốc tất)",
+      "description": "Rèn luyện tư duy suy luận tình huống bất lợi nhất (Nguyên lý Dirichlet) để tìm số lượng ít nhất cần lấy ra mà không nhìn nhằm bảo đảm có đủ số viên bi cùng màu hoặc đủ tất cả các màu trong hộp, đồng thời biết chứng minh cả hai chiều đủ và ít nhất."
+    },
+    {
+      "id": "g5-cd12-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Suy luận logic bảng đúng/sai",
+      "description": "Phát triển tư duy suy luận chặt chẽ qua hai kỹ thuật: kẻ bảng loại trừ đối với bài toán ghép đôi một–một có dữ kiện phủ định, và giả sử từng trường hợp để kiểm đếm số câu nói đúng – sai trong bài toán xác định người về nhất."
+    },
+    {
+      "id": "g5-cd12-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Nguyên lý bất biến (Chẵn – Lẻ / Tổng / Hiệu)",
+      "description": "Giới thiệu tư duy tìm đại lượng bất biến không đổi sau mỗi bước biến đổi lặp lại (như tổng các số trên bảng giảm đều hay tổng số bi hai hộp giữ nguyên) để chứng minh một trạng thái đích có thể đạt được hay không."
+    },
+    {
+      "id": "g5-cd12-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Tô màu bàn cờ & Lát gạch",
+      "description": "Hướng dẫn học sinh sử dụng kỹ thuật tô hai màu đen – trắng xen kẽ trên bàn cờ để giải thích vì sao không thể lát kín bàn cờ khuyết hai ô cùng màu bằng quân domino 1 × 2 và xác định màu ô đích sau số bước đi lẻ của quân mã."
+    },
+    {
+      "id": "g5-cd12-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Trò chơi chiến thuật thắng",
+      "description": "Giúp học sinh xây dựng chiến thuật chắc thắng trong trò chơi bốc sỏi luân phiên bằng cách phân tích ngược từ đống nhỏ nhất, xác định các mốc số xấu chia hết cho 4 (luật lấy cuối thắng) hoặc chia 4 dư 1 (luật lấy cuối thua) để ép đối thủ."
+    },
+    {
+      "id": "g5-cd13-01",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Đọc và xử lý số liệu Biểu đồ hình quạt tròn",
+      "description": "Nâng cao kỹ năng đọc hiểu biểu đồ hình quạt tròn qua cả hai chiều tính toán: biết tổng số đối tượng tìm số lượng từng nhóm, và ngược lại biết số lượng cùng tỉ lệ phần trăm của một nhóm để tìm tổng toàn thể và chênh lệch giữa hai nhóm."
+    },
+    {
+      "id": "g5-cd13-02",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Đọc bảng thống kê & Biểu đồ cột",
+      "description": "Rèn luyện kỹ năng khai thác bảng thống kê và biểu đồ cột có thang chia nhiều đơn vị để tính tổng, tính trung bình cộng đúng số nhóm tham gia và tính tỉ lệ phần trăm tăng trưởng so với giá trị gốc ban đầu."
+    },
+    {
+      "id": "g5-cd13-03",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Xác suất thực nghiệm của sự kiện",
+      "description": "Giúp học sinh thành thạo cách tính tỉ số thực nghiệm tối giản và phần trăm của một sự kiện đơn lẻ hoặc sự kiện gộp (như ra mặt chẵn khi gieo xúc xắc) trên tổng số lần thử, đồng thời phân biệt dữ liệu đã quan sát với kết quả lượt thử tương lai."
+    },
+    {
+      "id": "g5-cd13-04",
+      "grade": 5,
+      "track": "CDNC",
+      "title": "Đổi đơn vị đo đại lượng hỗn hợp (Gỡ điểm)",
+      "description": "Tổng hợp kỹ năng \"gỡ điểm\" khi quy đổi số đo hỗn hợp của cả bốn loại đại lượng: độ dài (hệ số 10), diện tích (hệ số 100), thể tích (hệ số 1 000) và thời gian (hệ số 60) sang số thập phân mà không bị nhầm lẫn hàng thập phân."
+    }
+  ]
+}

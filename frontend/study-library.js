@@ -41,7 +41,8 @@
     const data=await request('dictionary-videos');if(!valid(token))return;
     const row=(data.videos||[]).find(v=>v.id===id),group=advancedDictionary.groups.find(g=>g.grade===grade&&g.types.some(t=>t.code===row?.dictionaryTypeCode)),type=group?.types.find(t=>t.code===row?.dictionaryTypeCode);
     if(!row||!type){panel.innerHTML='<p role="alert">Bài học chưa có trong danh mục của khối lớp này.</p>';return;}
-    const heading=`<a class="btn outline" href="/chuyen-de/">← Chuyên đề nâng cao</a><header class="section-head"><div><h1>${e(type.title)}</h1><p>Khối ${grade} · ${e(group.title)}</p></div></header>`;
+    const title=row.title||type.title;
+    const heading=`<a class="btn outline" href="/chuyen-de/">← Chuyên đề nâng cao</a><header class="section-head"><div><h1>${e(title)}</h1><p>Khối ${grade} · ${e(group.title)}</p></div></header>`;
     if(row.accessible!==true){panel.innerHTML=heading+'<section class="card card-pad"><p>Bài giảng dành cho gói VIP. Em có thể xem lại thông tin gói học.</p><a class="btn dark" href="/nang-cap/">Xem gói học</a></section>';return;}
     let youtubeRef='';
     if(row.provider==='youtube'){
@@ -49,7 +50,7 @@
       if(result.playback?.provider!=='youtube'||!/^https:\/\/youtu\.be\/[A-Za-z0-9_-]{11}$/.test(result.playback.url))throw Error('Đường dẫn video chưa hợp lệ.');
       youtubeRef=result.playback.url;
     }
-    panel.innerHTML=heading+LessonStudy.render({sgk:true,completed:row.completed,videoTitle:type.title,videoRef:youtubeRef,videoHTML:`<video data-dictionary-player controls playsinline preload="metadata" aria-label="${e(type.title)}"></video>`})+`<article class="card card-pad lesson-reading"><h2>Nội dung bài học</h2><dl class="lesson-sgk-meta"><div><dt>Chuyên đề</dt><dd>${e(group.title)}</dd></div><div><dt>Dạng toán</dt><dd>${e(type.title)}</dd></div></dl><p>Em theo dõi video, ghi lại cách làm và đối chiếu các ví dụ trong bài.</p></article>`;
+    panel.innerHTML=heading+LessonStudy.render({sgk:true,completed:row.completed,videoTitle:title,videoRef:youtubeRef,videoHTML:`<video data-dictionary-player controls playsinline preload="metadata" aria-label="${e(title)}"></video>`})+`<article class="card card-pad lesson-reading"><h2>Nội dung bài học</h2>${row.description?`<p>${e(row.description)}</p>`:''}<dl class="lesson-sgk-meta"><div><dt>Chuyên đề</dt><dd>${e(group.title)}</dd></div><div><dt>Dạng toán</dt><dd>${e(title)}</dd></div></dl>${row.description?'':'<p>Em theo dõi video, ghi lại cách làm và đối chiếu các ví dụ trong bài.</p>'}</article>`;
     let exerciseKey=null;
     stopDictionaryLesson=LessonStudy.mount(panel,{onComplete:async()=>{if(!valid(token))throw new DOMException('Hồ sơ đã đổi','AbortError');await request('dictionary-videos/'+id+'/complete',{});if(!valid(token))throw new DOMException('Hồ sơ đã đổi','AbortError');row.completed=true;return {completed:true};},onExercise:async()=>{
       if(!valid(token))return;
@@ -94,7 +95,7 @@
   }
   function dictionaryTypeMarkup(type,index,next){
     const video=(dictionaryVideos?.videos||[]).find(row=>row.dictionaryTypeCode===type.code),done=video?.completed===true,isNext=type===next;
-    return `<li class="study-subtopic-item"><${video?.status==='ready'?'a href="/bai-giang/?dictionaryVideo='+e(video.id)+'"':'div'} class="study-subtopic ${done?'is-completed':isNext?'is-next':''}" data-dictionary-type="${e(type.code)}">${rowIcon(done,isNext)}<div class="study-row-main"><h3>${e(type.title)}</h3><small>Dạng ${index+1}${type.subjectLabel?' · '+e(type.subjectLabel):''}</small></div><div class="study-row-action">${isNext?'':progressBadge(done)}${video?.status==='ready'?`<span class="${isNext?'btn dark':'study-row-link'}" >${isNext?'Học tiếp '+studyIcon('play'):studyIcon('chevron')}</span>`:'<span class="study-dictionary-status">Đang chuẩn bị</span>'}</div></${video?.status==='ready'?'a':'div'}></li>`;
+    return `<li class="study-subtopic-item"><${video?.status==='ready'?'a href="/bai-giang/?dictionaryVideo='+e(video.id)+'"':'div'} class="study-subtopic ${done?'is-completed':isNext?'is-next':''}" data-dictionary-type="${e(type.code)}">${rowIcon(done,isNext)}<div class="study-row-main"><h3>${e(video?.title||type.title)}</h3><small>Dạng ${index+1}${type.subjectLabel?' · '+e(type.subjectLabel):''}</small></div><div class="study-row-action">${isNext?'':progressBadge(done)}${video?.status==='ready'?`<span class="${isNext?'btn dark':'study-row-link'}" >${isNext?'Học tiếp '+studyIcon('play'):studyIcon('chevron')}</span>`:'<span class="study-dictionary-status">Đang chuẩn bị</span>'}</div></${video?.status==='ready'?'a':'div'}></li>`;
   }
   function dictionaryMarkup(lessons){
     const grade=Number(snapshot().state?.grade),groups=advancedDictionary.groups.filter(group=>group.grade===grade),visible=groups.filter(group=>!filter||group.code===filter);

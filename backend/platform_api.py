@@ -845,6 +845,8 @@ def lesson_payload(row):
         lesson['video'] = lesson['videoPreview']
     lesson['videoRef'] = lesson['videoPreview'].get('href', '') if lesson['videoPreview'] else ''
     lesson['video_ref'] = lesson['videoRef']
+    from .lesson_content import apply_sgk
+    apply_sgk(lesson)
     return lesson
 
 

@@ -53,6 +53,7 @@ BACKEND_MODULES += ('school_read.py',)
 # are imported lazily by the current scorer and process adapters.
 BACKEND_MODULES += ('matrix_scoring.py', 'native_process_metrics.py')
 BACKEND_MODULES += ('youtube_lessons.py',)
+BACKEND_MODULES += ('lesson_content.py',)
 
 
 def vendor_sdk():
@@ -171,6 +172,7 @@ def build(include_sdk=False):
     for name in BACKEND_MODULES:
         shutil.copy2(ROOT / 'backend' / name, backend / name)
     shutil.copy2(ROOT / 'backend/youtube-lesson-catalogue.json', backend / 'youtube-lesson-catalogue.json')
+    shutil.copy2(ROOT / 'backend/lesson-content-v1.json', backend / 'lesson-content-v1.json')
     for name in ('schema-relations.json', 'learning-catalog.json', 'nickname-policy.json', 'trial-content.json', 'learning-skill-catalogue.json', 'cdnc-blueprints.json', 'cdnc-response-variants.json', 'cdnc-rubrics.json', 'cdnc-school-topic-policy.json', 'practice-topic-groups.json', 'sgk-lesson-links-v1.json', 'sgk-lesson-supplement-v1.json','signup-trial-pool.json'):
         if name == 'sgk-lesson-supplement-v1.json' and not (ROOT / 'backend' / name).exists():
             continue  # Private package is required and checked by release QA.

@@ -323,6 +323,7 @@ class Stream:
 
 def request(handler, db, session, method, path, body):
     from . import youtube_lessons
+    from . import lesson_content
     grade, role = _permissions(handler, db, session)
     try:
         root = _root(handler)
@@ -346,7 +347,9 @@ def request(handler, db, session, method, path, body):
                     ready = True
                 except (NotReady, OSError, KeyError, TypeError, ValueError):
                     pass
+            content = lesson_content.get(row['id'], grade, 'CDNC')
             rows.append({'id': row['id'], 'dictionaryTypeCode': row['dictionaryTypeCode'],
+                         **({'title': content['title'], 'description': content['description']} if content else {}),
                          'status': 'ready' if ready else 'preparing',
                          'accessible': ready and role != 'Free', 'durationSeconds': duration,
                          'requiresMembership': 'VIP', 'completed': (row['id'],row.get('sha256')) in completed,
