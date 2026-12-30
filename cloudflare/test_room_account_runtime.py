@@ -43,12 +43,14 @@ def stage_school(*,baseline=False):
     if baseline:
         evidence=PROJECT/'docs/chat/sql-phase-c-rooms-20261230/baseline-published-wip/source'
         changed=subprocess.run(['git','diff','f64421eb9bec2e429ad79dba8465c982fc0448cc','--name-only'],cwd=ROOT,capture_output=True,text=True,check=True).stdout.splitlines()
+        tracked=set(subprocess.run(['git','ls-tree','-r','--name-only','f64421eb9bec2e429ad79dba8465c982fc0448cc'],cwd=ROOT,capture_output=True,text=True,check=True).stdout.splitlines())
         for name in changed:
             if not name.startswith(('backend/','cloudflare/')):continue
             target=runtime/(name[11:] if name.startswith('cloudflare/') else name)
             if not target.is_file():continue
             published=evidence/name
             if published.is_file():target.write_bytes(published.read_bytes())
+            elif name not in tracked:target.unlink()
             else:
                 old=subprocess.run(['git','show','f64421eb9bec2e429ad79dba8465c982fc0448cc:'+name],cwd=ROOT,capture_output=True,check=True)
                 target.write_bytes(old.stdout)
