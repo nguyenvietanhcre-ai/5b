@@ -109,6 +109,21 @@ test('raw array nested next errors counted once',()=>{
   assert.throws(()=>cur.raw().toArray(),error=>error===failure);
   assert.equal(ledger.snapshot().series['http.exam'].consumeErrors,1);
   assert.equal(ledger.snapshot().series['http.exam'].partialCursors,1);
+  assert.equal(ledger.snapshot().series['http.exam'].unknownRows,0);
+});
+
+test('zero column DML is complete without consumption but RETURNING stays lazy',()=>{
+  for(const names of[[],['id']]){
+    let consumed=0;
+    const source={columnNames:names,rowsRead:4,rowsWritten:2,toArray(){consumed++;return[];}};
+    const ledger=createLedger(labels,256,1),bridge=createSqlBridge({exec(){return source;}},ledger);
+    bridge.selectLabel('http.exam');assert.equal(bridge.exec('x'),source);
+    let row=ledger.snapshot().series['http.exam'];
+    assert.equal(consumed,0);assert.equal(row.rowsRead,4);assert.equal(row.rowsWritten,2);
+    assert.equal(row.partialCursors,names.length?1:0);assert.equal(row.unknownRows,0);
+    source.toArray();row=ledger.snapshot().series['http.exam'];
+    assert.equal(consumed,1);assert.equal(row.rowsRead,4);assert.equal(row.rowsWritten,2);assert.equal(row.partialCursors,0);
+  }
 });
 test('sealed cursors preserve rows and report incomplete statistics',()=>{
   for(const seal of[Object.preventExtensions,Object.freeze]){
