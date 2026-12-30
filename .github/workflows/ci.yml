@@ -68,6 +68,8 @@ jobs:
           python -m scripts.check_pages work/ci-github github
   worker:
     runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/5bmath-playwright-browsers
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v5

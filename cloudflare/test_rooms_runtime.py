@@ -112,7 +112,7 @@ def main():
         worker.start()
         resumed = call('read', {'actor': ACTOR})
         assert resumed['revision'] == 1 and resumed['room']['battle']['answer'] == '3', resumed
-        socket_report = PROJECT / 'docs/chat/sql-phase-c-rooms-20261230/ROOM-SOCKET.json'
+        socket_report = Q / 'ROOM-SOCKET.json'
         subprocess.run([os.environ.get('NODE_BIN', 'node'), str(ROOT / 'cloudflare/test_room_socket.cjs'), worker.origin, str(socket_report)], env=worker.environment, check=True)
         second = call('command', {'actor': ACTOR, 'commandId': 'synthetic-command2', 'expectedRevision': 1, 'body': {'action': 'leave'}})
         assert second['room']['settlementPending']
@@ -121,8 +121,11 @@ def main():
                       terminalOutboxRetriedWithoutAuthority=True, hibernation=json.loads(socket_report.read_text()), metrics=stats['metrics'])
     finally:
         worker.stop()
-    destination = PROJECT / 'docs/chat/sql-phase-c-rooms-20261230/ROOM-WORKERD.json'
-    destination.write_text(json.dumps(report, indent=2), encoding='utf-8')
+    (Q/'ROOM-WORKERD.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    evidence = PROJECT / 'docs/chat/sql-phase-c-rooms-20261230'
+    if evidence.is_dir():
+        (evidence/'ROOM-WORKERD.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+        (evidence/'ROOM-SOCKET.json').write_bytes(socket_report.read_bytes())
     print(json.dumps({k: v for k, v in report.items() if k != 'metrics'}))
 
 
