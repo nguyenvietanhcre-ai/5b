@@ -1,0 +1,14 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "5bmath-game-rooms",
+  "main": "runtime/room_worker.py",
+  "compatibility_date": "2026-11-12",
+  "compatibility_flags": ["python_workers"],
+  "workers_dev": false,
+  "find_additional_modules": true,
+  "rules": [{"type": "ESModule", "globs": ["**/cursor_stats.mjs"], "fallthrough": true}, {"type":"Text","globs":["**/*.json"],"fallthrough":false}],
+  "durable_objects": {"bindings": [{"name": "GAME_ROOMS", "class_name": "GameRoom"}, {"name": "ROOM_DIRECTORY", "class_name": "RoomDirectory"}]},
+  "migrations": [{"tag": "room-v1", "new_sqlite_classes": ["GameRoom", "RoomDirectory"]}],
+  "services": [{"binding": "AUTHORITY", "service": "5bmath-api-release-20261129"}],
+  "observability": {"enabled": true}
+}

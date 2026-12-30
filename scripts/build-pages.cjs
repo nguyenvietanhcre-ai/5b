@@ -49,7 +49,7 @@ for (const [id, page] of Object.entries(pages)) {
         const siteName = { '@context': 'https://schema.org', '@type': 'WebSite', name: '5BMath', url: site };
         metadata.push('<script type="application/ld+json">' + JSON.stringify(siteName) + '</script>');
     }
-    const html = id==='entrance' ? fs.readFileSync(path.join(frontend,'admissions.html'),'utf8').replace('data-backend="database"', 'data-backend="' + (live ? 'database' : 'static') + '"').replace('data-grading="server"', 'data-grading="' + (live ? 'server' : 'browser') + '"') : template
+    const html = id==='home' ? fs.readFileSync(path.join(frontend,'landing-home.html'),'utf8').replace('data-backend="database"','data-backend="'+(live?'database':'static')+'"').replace('data-grading="server"','data-grading="'+(live?'server':'browser')+'"') : id==='entrance' ? fs.readFileSync(path.join(frontend,'admissions.html'),'utf8').replace('data-backend="database"', 'data-backend="' + (live ? 'database' : 'static') + '"').replace('data-grading="server"', 'data-grading="' + (live ? 'server' : 'browser') + '"') : template
         .replace(/\s*<meta name="description"[^>]*>/, '')
         .replace(/\s*<link rel="canonical"[^>]*>/, '')
         .replace('data-grading="server"', 'data-grading="' + (live ? 'server' : 'browser') + '" data-backend="' + (live ? 'database' : 'static') + '" data-page="' + id + '"')

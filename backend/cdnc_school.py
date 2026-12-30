@@ -90,6 +90,9 @@ def school_question(db,vid,position,max_points,rule=None):
     q['responseMode']='essay'if m['questionType']=='ESSAY'else'typed'
     q['maxPoints']=str(max_points)
     q['requiresExplanation']=m['questionType']=='ESSAY'and m['webPracticeMode']!='short_answer_proxy'
+    if m.get('nativeChoice')and not m.get('responseVariant'):
+        q.update(responseMode='choice',options=copy.deepcopy(m['nativeChoice']['options']),answer=m['nativeChoice']['expected'],grading={'mode':'option','expected':m['nativeChoice']['expected']},answerInstruction='Chọn một đáp án.')
+        q.pop('answerFields',None);q.pop('nativeGroups',None)
     if m.get('responseVariant'):
         variant=m['responseVariant'];q['questionType']=variant['type'];q['nativeGroups']=copy.deepcopy(m['answerGroups'])
         q['grading']={'mode':'fields','nativeGroups':q['nativeGroups']};q['answerInstruction']=m['responseInstruction']

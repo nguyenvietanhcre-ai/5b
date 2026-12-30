@@ -14,6 +14,7 @@ class Scheduler:
  def __init__(self,storage,*,clock=None,await_sync=None):
   self.storage=storage;self.clock=clock or(lambda:int(time.time()*1000));self.await_sync=await_sync
   self.started=False;self.atomic_depth=0;self.alarm_calls=0
+  self.room_controls=False
  def rows(self,sql,*params):return list(self.storage.sql.exec(sql,*params))
  def value(self,sql,*params):
   cursor=self.storage.sql.exec(sql,*params);rows=list(cursor);names=list(cursor.columnNames)
@@ -27,6 +28,9 @@ class Scheduler:
   now=self.clock();due=self.value('SELECT MIN(next_due_ms) AS due FROM background_due_v1')
   history=self.value('SELECT next_due_ms FROM practice_history_work_v2 WHERE id=1')
   if history is not None:due=history if due is None else min(due,history)
+  if self.room_controls:
+   rooms=self.value('SELECT due_at FROM game_room_control_outbox_v1 WHERE acknowledged=0 ORDER BY due_at,control_id LIMIT 1')
+   if rooms is not None:due=rooms if due is None else min(due,rooms)
   wanted=max(now+1,min(now+WATCHDOG,int(due)))if due is not None else now+WATCHDOG
   current=await self.storage.getAlarm()
   if current is None or int(current)>wanted:
@@ -58,10 +62,14 @@ class Scheduler:
    self.execute("UPDATE background_due_v1 SET state='pending' WHERE job=?",job);return
   state='idle'if due is None else'pending'
   self.execute("UPDATE background_due_v1 SET next_due_ms=?,state=?,revision=revision+1,failures=CASE WHEN ? THEN failures+1 ELSE 0 END,updated_ms=? WHERE job=? AND(next_due_ms IS NOT ? OR state<>? OR failures<>0 OR ?)",due,state,int(failure),now,job,due,state,int(failure))
+ def legacy_boss_pending(self):
+  suffix=" AND NOT EXISTS(SELECT 1 FROM game_room_routes_v1 r WHERE r.game='boss'AND r.room_id=boss_events.id AND r.owner='room-v1')"if self.room_controls else''
+  return self.value("SELECT 1 AS pending FROM boss_events WHERE settled=0"+suffix+" LIMIT 1")
  def source_due(self,job):
   now=self.clock();seconds=now/1000
   if job=='boss':
-   value=self.value("SELECT MIN(CASE WHEN status='defeated' OR closes_at<=? THEN ? ELSE closes_at*1000 END)AS due FROM boss_events WHERE settled=0",seconds,now+10000)
+   suffix=" AND NOT EXISTS(SELECT 1 FROM game_room_routes_v1 r WHERE r.game='boss'AND r.room_id=boss_events.id AND r.owner='room-v1')"if self.room_controls else''
+   value=self.value("SELECT MIN(CASE WHEN status='defeated' OR closes_at<=? THEN ? ELSE closes_at*1000 END)AS due FROM boss_events WHERE settled=0"+suffix,seconds,now+10000)
   elif job=='ai':
    value=self.value("SELECT MIN(CASE WHEN state='queued' THEN ? ELSE CAST(strftime('%s',updated_at)AS INTEGER)*1000+181000 END)AS due FROM practice_ai_jobs j WHERE state='running' OR(state='queued' AND generation=(SELECT max(x.generation)FROM practice_ai_jobs x WHERE x.provider=j.provider AND x.attempt_id=j.attempt_id AND x.position=j.position))",now+1000)
   elif job=='mail':
@@ -110,7 +118,7 @@ class Scheduler:
   if job=='mail'and not result and due is not None:
    row=self.rows('SELECT revision FROM background_due_v1 WHERE job=?',job)[0]
    if row['revision']==revision:
-    interval=1000 if self.value("SELECT 1 AS pending FROM practice_ai_jobs WHERE state IN('queued','running') LIMIT 1")is not None else 10000 if self.value("SELECT 1 AS pending FROM boss_events WHERE settled=0 LIMIT 1")is not None or self.value("SELECT 1 AS pending FROM background_due_v1 WHERE job IN('metadata','journey')AND next_due_ms<=?LIMIT 1",self.clock()+10000)is not None else WATCHDOG
+    interval=1000 if self.value("SELECT 1 AS pending FROM practice_ai_jobs WHERE state IN('queued','running') LIMIT 1")is not None else 10000 if self.legacy_boss_pending()is not None or self.value("SELECT 1 AS pending FROM background_due_v1 WHERE job IN('metadata','journey')AND next_due_ms<=?LIMIT 1",self.clock()+10000)is not None else WATCHDOG
     due=max(due,self.clock()+interval)
   self.put(job,due)
  def due_jobs(self):

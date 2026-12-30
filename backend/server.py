@@ -77,7 +77,14 @@ def website_cutover_frozen():
     try:return json.loads(WEBSITE_CUTOVER_STATE.read_text(encoding='utf-8')).get('frozen') is not False
     except (OSError,ValueError,AttributeError):return True
 
+def home_session_hint(cookie):
+    # Presence is only a hint; identity is still validated by the existing APIs.
+    for name,kind in (('5bmath_family','family'),('5bmath_session','legacy'),('5bmath_staff','staff')):
+        if re.search(r'(?:^|;\s*)'+name+r'=',cookie or ''):return kind
+    return 'none'
+
 def website_html(body):
+    if b'data-landing-home=' in body:return body
     if b'</body>' not in body:return body
     body=re.sub(rb'''\s*<link\b(?=[^>]*\brel=["'](?:shortcut )?icon["'])[^>]*>''',b'',body,flags=re.I)
     body=body.replace(b'</head>',b'<link rel="icon" type="image/png" sizes="192x192" href="/5bmath-app-192.png">\n    <link rel="icon" type="image/svg+xml" href="/5bmath-icon.svg">'+b'</head>',1)
@@ -262,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(200, payload)
         elif route in ASSETS or route in PAGES or route in ('/robots.txt', '/sitemap.xml'):
             page = "home" if route in ("/", "/index.html") else PAGES.get(route)
-            file = FRONTEND / ("admissions.html" if page == "entrance" else "index.html" if page else ASSETS.get(route, 'index.html'))
+            file = FRONTEND / ("landing-home.html" if page == "home" else "admissions.html" if page == "entrance" else "index.html" if page else ASSETS.get(route, 'index.html'))
             if route in ('/robots.txt', '/sitemap.xml'):
                 file = FRONTEND / 'public-pages' / route[1:]
             built = FRONTEND / 'public-pages' / route.strip('/') / 'index.html'
@@ -277,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
                         ".txt":"text/plain", ".xml":"application/xml", ".woff2":"font/woff2"}[file.suffix]
                 stat=file.stat()
                 body,asset_etag=static_bytes(str(file),stat.st_mtime_ns,stat.st_size)
-                if file.suffix == '.html' and page != 'entrance' and not prerendered:
+                if file.suffix == '.html' and page != 'entrance' and not prerendered and b'data-backend=' not in body:
                     body = body.replace(b'<html lang="vi"', b'<html lang="vi" data-backend="database"', 1)
                 if page and page != "entrance" and not prerendered:
                     body = body.replace(b'    <link rel="canonical" href="https://5bmath.vn/">', b'')
@@ -287,9 +294,12 @@ class Handler(BaseHTTPRequestHandler):
                         body = body.replace(b'<html lang="vi"', b'<html lang="vi" data-database="enabled"', 1)
                     if page in PRIVATE_PAGES:
                         body = body.replace(b"</head>", b'    <meta name="robots" content="noindex">\n</head>', 1)
-                if file.suffix == '.html':body=website_html(body)
+                if file.suffix == '.html':
+                    body=website_html(body)
+                    if b'data-landing-home=' in body:
+                        body=body.replace(b'data-home-session="unknown"',('data-home-session="'+home_session_hint(self.headers.get('Cookie',''))+'"').encode(),1)
                 etag = asset_etag if file.suffix!='.html' else '"'+hashlib.sha256(body).hexdigest()+'"'
-                cache = 'no-store' if page in PRIVATE_PAGES else 'public, max-age=0, must-revalidate'
+                cache = 'no-store' if page in PRIVATE_PAGES or page=='home' and self.headers.get('Cookie') else 'public, max-age=0, must-revalidate'
                 if file.suffix=='.woff2' and re.fullmatch(r'/fonts/be-vietnam-pro-[0-9a-f]{16}\.woff2',route):cache='public, max-age=31536000, immutable'
                 if file.suffix in ('.webp','.png') and parse_qs(url.query).get('v')==[etag.strip(chr(34))[:16]]:
                     cache='public, max-age=31536000, immutable'
@@ -553,6 +563,13 @@ def configure_runtime(server,args):
             install_game_sources(server.local_test_games,server.local_pilot.practice.package)
     from .sgk_free_bank import attach_server
     attach_server(server)
+    if os.environ.get('MAM_TOAN_ROOM_ROUTING_V1')=='1':
+        from .room_service import NativeRoomService
+        directory = os.environ.get('MAM_TOAN_ROOM_DIRECTORY')
+        if not directory:raise ValueError('A durable native room directory is required')
+        games = set(os.environ.get('MAM_TOAN_ROOM_NEW_GAMES_V1','').split(','))
+        if games-{'','duel','capture_flag','duel_bot','boss'}:raise ValueError('Unsupported room creation flag')
+        server.room_service = NativeRoomService(server,directory,new_duels='duel' in games,new_groups='capture_flag' in games,new_bots='duel_bot' in games,new_boss='boss' in games,start=True)
     server.daemon_threads = True
     from .practice_export_api import configure_native_export
     configure_native_export(server)
@@ -599,6 +616,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        rooms=getattr(server,'room_service',None)
+        if rooms:rooms.close()
         history_stop.set();history_worker.join(timeout=2)
         journey_stop.set();journey_worker.join(timeout=2)
         metadata_stop.set();metadata_worker.join(timeout=2)

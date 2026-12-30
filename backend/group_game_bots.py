@@ -1,7 +1,7 @@
 """Explicit practice opponents, persisted server schedules, never ranked rewards."""
 import secrets
 from .group_games import GroupGames,request_key,fail,PLAYERS,TARGET,ROUND_MS,BREAK_MS,ACTIVE
-from . import platform_api as api
+from .game_engine_api import api
 
 class BotGroupGames(GroupGames):
     def __init__(self,*args,rng=None,**kwargs):

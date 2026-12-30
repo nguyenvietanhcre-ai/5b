@@ -58,7 +58,7 @@ def load(db, event_id, grade):
     return deck
 
 
-def issue(db, event_id, student_id, now):
+def issue(db, event_id, student_id, now, *, loader=load):
     """Advance missed deadlines from persisted boundaries, never reset on reload."""
     event = db.execute('SELECT * FROM boss_events WHERE id=?', (event_id,)).fetchone()
     if not event or event['status'] != 'open' or not event['opens_at'] <= now < event['closes_at']:
@@ -68,7 +68,7 @@ def issue(db, event_id, student_id, now):
         raise ValueError('Student has not joined')
     if member['current_payload'] and now < member['current_issued'] + 60:
         return json.loads(member['current_payload'])
-    deck = load(db, event_id, member['grade'])
+    deck = loader(db, event_id, member['grade'])
     index = member['resolved']
     start = now
     if member['current_payload']:

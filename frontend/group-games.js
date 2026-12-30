@@ -8,6 +8,15 @@ const rankHref=kind=>'/xep-hang/?'+new URLSearchParams({kind});
 const uuid=()=>global.GameSession?.requestKey?.()||(typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''));
 let host=null,owner=null,generation=0,controller=null,pollTimer=null,tickTimer=null,room=null,catalogue=null,mode=null,boardKind='mascot',busy=false,renderKey='',skew=0,roomDraft={round:0,value:''},answerPending=null,mutationPending=null,boardRows=[],boardTop=[],boardOffset=0,boardTotal=0,boardMore=false,showRest=false,dialogSeen=null;
 let claimBlocked=false,gameVisual=null,activeQuestion=null,finishPaintRoom=null,finishTimer=null;
+let settlementWait=null;
+function clearSettlementWait(){if(settlementWait)clearTimeout(settlementWait.timer);settlementWait=null;}
+function awaitSettlement(){
+ if(!room?.settlementPending){clearSettlementWait();return;}
+ if(settlementWait?.id!==room.id){clearSettlementWait();settlementWait={id:room.id,attempt:0,timer:null};}
+ if(settlementWait.timer||settlementWait.attempt>=6)return;
+ const entry=settlementWait,delay=[1000,2000,4000,8000,15000,30000][entry.attempt++];
+ entry.timer=setTimeout(()=>{entry.timer=null;if(settlementWait===entry&&valid()&&!document.hidden&&room?.id===entry.id&&room.settlementPending)void poll(true);},delay);
+}
 let visuals=[],onSessionUpdated=null,settledSessionRoom=null,lobbyTab='quick',lobbyRooms=[];
 let allowance=null,familyContext=null,csrf=null;
 const handles=route=>route==='rank'||(route==='arena'&&Object.hasOwn(modes,param('game')));
@@ -170,24 +179,24 @@ function rankingsTable(rows){return `<div class="group-table-wrap"><table class=
 function podiumPlayers(){return (room?room.rankings?.slice(0,3)||[]:boardTop).map(p=>({id:p.studentId,name:p.name,mascotId:p.mascot||'sprout',mascotXp:p.mascotXp??p.xp??0,rank:p.rank,bossBadges:p.bossBadges||[],score:Number(room?p.xpAward??p.points:p.points)}));}
 function podiumCanvas(){const options={title:room?'Cùng chúc mừng các bạn!':'Những ngôi sao hôm nay',kind:room?room.mode:boardKind,metricLabel:room?(room.playMode==='bot'?'không tính XP':'kinh nghiệm nhận được'):boardKind==='mascot'?'kinh nghiệm':'điểm '+kinds[boardKind],captureWinner:room?.mode==='capture_flag'&&room?.endReason==='target_reached'};return typeof GamesArt!=='undefined'&&GamesArt.podiumMarkup?GamesArt.podiumMarkup(podiumPlayers(),options):'<p role="status">Đang chuẩn bị bục chúc mừng…</p>';}
 function endHeading(){if(room.endReason==='host_disbanded')return 'Chủ phòng đã giải tán phòng';return room.endReason==='target_reached'?'Chúc mừng những bước tiến của em!':room.endReason==='waiting_expired'?'Phòng chờ đã tự đóng':room.endReason==='source_exhausted'?'Trận đã dừng: hết nguồn câu hỏi':'Trận đã dừng';}
-function finalPanel(){const normal=room.endReason==='target_reached';return `<section class="card card-pad group-finish"><h2>${endHeading()}</h2><p>${room.endReason==='host_disbanded'?'Chủ phòng đã giải tán phòng. Em có thể quay về sảnh để tìm trận khác.':room.endReason==='waiting_expired'?'Đã hết 5 phút chờ. Em không bị tính bỏ trận và có thể tạo phòng mới.':room.playMode==='bot'?'Kết quả luyện với BOT':normal?'Kết quả và kinh nghiệm đã được máy chủ ghi nhận.':'Không có người giành cờ/về đích; trận này không tính thưởng.'}</p>${normal?button(room.playMode==='bot'?'Xem kết quả luyện':'Xem bục trao giải','podium','','outline'):''}${rankingsTable(room.rankings||[])}<a class="btn dark" href="${e(href(mode))}">Về sảnh ${e(modes[mode])}</a><a class="btn outline" href="${e(rankHref(mode))}">Bảng xếp hạng</a></section>${normal?`<dialog id="group-podium-dialog" class="group-podium-dialog" aria-labelledby="group-podium-title"><div class="group-podium-heading"><h2 id="group-podium-title">${e(mode==='capture_flag'?'Cờ đã tìm được chủ nhân!':'Cùng chúc mừng các tay đua!')}</h2>${button('Đóng','close-podium','','outline')}</div>${podiumCanvas()}<p>Mỗi bước tiến đều đáng tự hào. Cùng học và thử lại nhé!</p></dialog>`:''}`;}
+function finalPanel(){if(room.settlementPending)return `<section class="card card-pad group-finish" role="status"><h2>Đang xác nhận kết quả</h2><p>Trận đã dừng. Kết quả và lượt chơi của em vẫn được giữ.</p>${button('Thử lại','settlement-retry')}<a class="btn outline" href="${e(href(mode))}">Về sảnh ${e(modes[mode])}</a></section>`;const normal=room.endReason==='target_reached';return `<section class="card card-pad group-finish"><h2>${endHeading()}</h2><p>${room.endReason==='host_disbanded'?'Chủ phòng đã giải tán phòng. Em có thể quay về sảnh để tìm trận khác.':room.endReason==='waiting_expired'?'Đã hết 5 phút chờ. Em không bị tính bỏ trận và có thể tạo phòng mới.':room.playMode==='bot'?'Kết quả luyện với BOT':normal?'Kết quả và kinh nghiệm đã được máy chủ ghi nhận.':'Không có người giành cờ/về đích; trận này không tính thưởng.'}</p>${normal?button(room.playMode==='bot'?'Xem kết quả luyện':'Xem bục trao giải','podium','','outline'):''}${rankingsTable(room.rankings||[])}<a class="btn dark" href="${e(href(mode))}">Về sảnh ${e(modes[mode])}</a><a class="btn outline" href="${e(rankHref(mode))}">Bảng xếp hạng</a></section>${normal?`<dialog id="group-podium-dialog" class="group-podium-dialog" aria-labelledby="group-podium-title"><div class="group-podium-heading"><h2 id="group-podium-title">${e(mode==='capture_flag'?'Cờ đã tìm được chủ nhân!':'Cùng chúc mừng các tay đua!')}</h2>${button('Đóng','close-podium','','outline')}</div>${podiumCanvas()}<p>Mỗi bước tiến đều đáng tự hào. Cùng học và thử lại nhé!</p></dialog>`:''}`;}
 function drawRoom(){
  const active=['playing','intermission'].includes(room.status),activeShell=q('#group-live-room');
  if(room.status==='finished'&&activeShell&&finishPaintRoom!==room.id){finishPaintRoom=room.id;syncActiveRoom();const id=room.id,g=generation;finishTimer=setTimeout(()=>{if(g===generation&&room?.id===id){renderKey='';drawRoom();}},950);return;}
  if(active&&activeShell?.dataset.roomId===String(room.id)){syncActiveRoom();return;}
- const key=JSON.stringify([room.id,room.status,room.round,room.endReason,room.hostDecision,room.fillAt,room.players.map(p=>[p.studentId,p.steps,p.answered,p.forfeited]),room.rankings]);
+ const key=JSON.stringify([room.id,room.status,room.settlementPending,room.round,room.endReason,room.hostDecision,room.fillAt,room.players.map(p=>[p.studentId,p.steps,p.answered,p.forfeited]),room.rankings]);
  if(renderKey===key){tick();return;}renderKey=key;
  destroyVisuals();if(['finished','cancelled'].includes(room.status)||ownPlayer()?.forfeited)GamesArt?.clearMotion?.('group:'+room.id+':'+mode+':'+room.mapIndex);host.setAttribute('aria-busy','false');
  host.innerHTML=`${pageHeader(modes[mode],room.status==='waiting'?`Đang chờ ${room.players.filter(p=>!p.isBot).length}/5 người`:room.status==='finished'?'Kết quả trận đấu':'')}${room.status==='waiting'?`<div class="group-waiting-actions" aria-label="Thao tác phòng chờ"><a class="btn dark" href="/tai-khoan/">Đi học tiếp</a>${button('Sao chép lời mời','copy','','outline')}${button('Rời phòng','leave','','outline')}</div>`:''}<div class="group-room-code ${room.status==='waiting'?'group-waiting-code':''}"><div><span>${room.playMode==='bot'?'Chế độ':'Mã phòng'}</span><strong>${room.playMode==='bot'?'Luyện với BOT':e(room.code)}</strong></div>${room.status==='waiting'?`<div class="group-waiting-details"><p>${room.public===true?'Tất cả có thể tìm thấy phòng này.':'Bạn bè có mã có thể vào phòng.'}</p><p>Bổ sung bạn máy sau <strong id="group-waiting-countdown" role="timer" aria-label="Thời gian chờ còn lại">…</strong></p><small>Rời phòng chờ không bị tính bỏ trận.</small></div>`:`<div class="actions">${room.playMode==='bot'?'':button('Sao chép lời mời','copy','','outline')}${room.status==='finished'||room.status==='cancelled'?'':button('Rời phòng','leave','','outline')}</div>`}</div>${room.status==='waiting'?`<section class="card card-pad group-joined-list"><h2>Người chơi đã tham gia · ${room.players.filter(p=>!p.isBot).length}/5</h2>${playerList()}${room.hostDecision?`<div class="card card-pad" role="status"><h3>Phòng có ${room.players.filter(p=>!p.isBot).length} bạn học và ${room.players.filter(p=>p.isBot).length} bạn máy</h3>${room.hostId===room.meStudentId?button('Chơi ngay','start')+button('Chờ thêm 30 giây','wait','','outline'):'Đang chờ chủ phòng chọn bắt đầu hoặc chờ thêm.'}</div>`:''}</section>`:room.status==='finished'||room.status==='cancelled'?finalPanel():`<div class="group-play-grid" id="group-live-room" data-room-id="${e(room.id)}"><div>${stage()}<div id="group-question-slot">${question()}</div></div><div>${playerList()}</div></div>`}`;
  bind();mountVisuals();if(active)syncActiveRoom();else tick();
- if(room.status==='finished'&&room.endReason==='target_reached'&&dialogSeen!==room.id){dialogSeen=room.id;showPodium();}
+ if(!room.settlementPending&&room.status==='finished'&&room.endReason==='target_reached'&&dialogSeen!==room.id){dialogSeen=room.id;showPodium();}
 }
 function showPodium(){const dialog=q('#group-podium-dialog');if(dialog&&!dialog.open){dialog.showModal();q('[data-group-action="close-podium"]')?.focus();}}
 function tick(){if(!valid()||document.hidden||!room)return;const now=Date.now()+skew;const time=q('#group-question-time');if(time)time.textContent=Math.max(0,Math.ceil(((room.deadline||now)-now)/1000))+' giây';const next=q('#group-next-count');if(next)next.textContent=Math.max(0,Math.ceil(((room.nextAt||now)-now)/1000));const waiting=q('#group-waiting-countdown');if(waiting){const seconds=Math.max(0,Math.ceil((Number(room.fillAt??room.waitingExpiresAt)-now)/1000));waiting.textContent=Number.isFinite(seconds)?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'…';}}
-function acceptRoom(value){if(room&&room.id!==value.id){clearTimeout(finishTimer);finishPaintRoom=null;activeQuestion=null;}claimBlocked=false;room={...value,rankings:(value.rankings||[]).map(row=>({...value.players.find(p=>p.studentId===row.studentId),...row}))};skew=Number(room.serverTime)-Date.now();if(!Number.isFinite(skew))skew=0;mode=room.mode;if(value.question)activeQuestion=value.question;else if(roomDraft.round!==room.round)activeQuestion=null;drawRoom();window.GameSession?.setRoomView?.(room);if(room.playMode!=='bot'&&room.status==='finished'&&room.endReason==='target_reached'&&settledSessionRoom!==room.id){settledSessionRoom=room.id;refreshRewardSession(room.id);}}
+function acceptRoom(value){if(room&&room.id!==value.id){clearTimeout(finishTimer);finishPaintRoom=null;activeQuestion=null;}claimBlocked=false;room={...value,rankings:(value.rankings||[]).map(row=>({...value.players.find(p=>p.studentId===row.studentId),...row}))};skew=Number(room.serverTime)-Date.now();if(!Number.isFinite(skew))skew=0;mode=room.mode;if(value.question)activeQuestion=value.question;else if(roomDraft.round!==room.round)activeQuestion=null;drawRoom();awaitSettlement();window.GameSession?.setRoomView?.(room);if(!room.settlementPending&&room.playMode!=='bot'&&room.status==='finished'&&room.endReason==='target_reached'&&settledSessionRoom!==room.id){settledSessionRoom=room.id;refreshRewardSession(room.id);}}
 async function refreshRewardSession(id){const g=generation;try{const snapshot=await PlatformAPI.request('session',undefined,{owner,signal:controller.signal});if(g!==generation||!valid()||room?.id!==id)return;onSessionUpdated?.(snapshot);}catch(error){if(g===generation&&valid()&&error.name!=='AbortError')setError('Kết quả trận đã lưu. Chưa tải lại được tổng kinh nghiệm; em có thể tải lại trang.');}}
 async function poll(force=false){
- if(!valid()||document.hidden||claimBlocked||!room||['finished','cancelled'].includes(room.status))return;
+ if(!valid()||document.hidden||claimBlocked||!room||['finished','cancelled'].includes(room.status)&&(!room.settlementPending||!force))return;
  if(busy||groupFlight){groupRefresh=groupRefresh||force;return;}
  if(!force&&global.GameSession?.liveReady?.(room.mode,room.id))return;
  const flight={},epoch=groupEpoch,g=generation,id=room.id;groupFlight=flight;groupRefresh=false;
@@ -262,6 +271,7 @@ function bind(){
   if(busy||control.disabled)return;const action=control.dataset.groupAction;
   try{
    if(action==='start'||action==='wait')await mutate('rooms/'+encodeURIComponent(room.id)+'/'+action,{composition:room.players.map(p=>p.studentId).join(',')});
+   if(action==='settlement-retry'){clearSettlementWait();await poll(true);}
    if(action==='quick')await mutate('quick',{mode});
    if(action==='create'||action==='create-friends')preflight({title:'Sẵn sàng chơi '+modes[mode]+'?',onConfirm:(options,stillOpen)=>mutate('rooms',{mode,playMode:'human',public:options.public},stillOpen)});
    if(action==='create-bot')await mutate('rooms',{mode,playMode:'bot'});
@@ -289,6 +299,23 @@ async function loadMore(){if(!showRest){showRest=true;drawBoard();return;}busy=t
 const bossObserved=new Set();
 let bossFlight=null,bossEpoch=0,bossPollAt=0,bossFailures=0,groupFlight=null,groupEpoch=0,groupRefresh=false,bossSending=false,bossRefresh=false;
 let bossPending=null,bossSignature='',bossLast=null,bossShotTimer=null,bossIdleTimer=null,bossPoseTimer=null,bossSkew=0,bossExpiredKey='',bossFeedback=null,bossResultDialog=null;
+let bossSettlementWait=null;
+const bossSessionResults=new Set();
+async function refreshBossSession(event){
+ if(!event?.participated||event.settlementPending||!['defeated','expired'].includes(event.status)||bossSessionResults.has(event.id))return;
+ bossSessionResults.add(event.id);const g=generation;
+ try{const snapshot=await PlatformAPI.request('session',undefined,{owner,expectedFamilyContext:familyContext,expectedCsrf:csrf,signal:controller.signal});if(g===generation&&valid())onSessionUpdated?.(snapshot);}catch{if(g===generation)bossSessionResults.delete(event.id);}
+}
+function clearBossSettlementWait(){if(bossSettlementWait?.timer)clearTimeout(bossSettlementWait.timer);bossSettlementWait=null;}
+function scheduleBossSettlement(state){
+ const pending=[state?.event,state?.recent].find(item=>item?.settlementPending);
+ if(!pending){clearBossSettlementWait();return;}
+ if(bossSettlementWait?.id!==pending.id){clearBossSettlementWait();bossSettlementWait={id:pending.id,count:0,timer:null,g:generation};}
+ const entry=bossSettlementWait;
+ if(entry.timer||entry.count>=6||document.hidden||!valid())return;
+ const delay=[1000,2000,4000,8000,15000,30000][entry.count++];
+ entry.timer=setTimeout(async()=>{entry.timer=null;if(bossSettlementWait!==entry||entry.g!==generation||!valid()||document.hidden)return;try{await refreshBoss(true,true);}catch{}finally{if(bossSettlementWait===entry)scheduleBossSettlement(bossLast);}},delay);
+}
 const bossAsset='/arena-art/boss-event/';
 const bossPose=(index,pose)=>global.BadgeMascots?.assetUrl?.(`${bossAsset}poses/boss-${index}-${pose}.webp`)||`${bossAsset}poses/boss-${index}-${pose}.webp`;
 const bossMascots=new Set(['cat','rabbit','horse','voi','tiger','lion','gau','sparrow','eagle','cu-meo','butterfly','bee','ca-map','dolphin','octopus','crab','starfish','fox','sprout','dog']);
@@ -333,7 +360,7 @@ function tickBoss(){if(!valid()||document.hidden)return;const event=bossLast?.ev
  if(bossLast?.next&&(!bossLast.current||event&&event.status!=='open')&&now>=bossLast.next.opens_at*1000&&bossPollAt>now-bossSkew){bossPollAt=Date.now()+Math.random()*700;setTimeout(()=>refreshBoss().catch(()=>{}),750);}
  if(bossFeedback){const left=Math.max(0,Math.ceil((bossFeedback.until-now)/1000)),n=q('[data-boss-feedback-count]');if(n)n.textContent=String(left);if(!left){bossFeedback=null;bossSignature='';drawBoss(bossLast,true);refreshBoss().catch(()=>{});}}
  if(event?.question&&event.questionDeadline&&now>=event.questionDeadline&&!bossPending){const key=event.id+':'+event.question.id;if(key!==bossExpiredKey){bossExpiredKey=key;host?.querySelectorAll('#boss-answer input,#boss-answer button').forEach(x=>x.disabled=true);bossApi('advance',{eventId:event.id,claimId:global.GameSession?.current?.claimId}).then(()=>refreshBoss(true)).catch(()=>{bossExpiredKey='';});}}}
-function bossResult(event){if(!event?.participated||!['defeated','expired'].includes(event.status))return '';if(event.status==='expired')return `<div class="boss-result ${event.gradeRank===1?'boss-result--special':''}" role="status"><strong>${event.gradeRank===1?'Chúc mừng đặc biệt!':'Hết giờ rồi!'}</strong><p>${event.gradeRank===1?'Em dẫn đầu sát thương khối '+e(event.grade)+'! ':''}Boss vẫn còn sức mạnh. Cảm ơn em đã cố gắng, cùng các bạn thử lại lần sau nhé!</p><p>Em gây ${e(event.contribution||0)} sát thương · Nhận ${e(event.rewardXp||0)} XP.</p></div>`;const special=event.finalBlow||event.gradeRank===1;return `<div class="boss-result ${special?'boss-result--special':''}" role="status"><strong>${special?'Chúc mừng đặc biệt!':'Chúc mừng chiến thắng!'}</strong><p>${event.finalBlow?'Em đã tung đòn kết thúc Boss! ':''}${event.gradeRank===1?'Em dẫn đầu sát thương khối '+e(event.grade)+'! ':''}Cả đội đã bảo vệ Vườn Toán thành công.</p><p>Em gây ${e(event.contribution||0)} sát thương · Nhận ${e(event.rewardXp||0)} XP.</p></div>`;}
+function bossResult(event){if(event?.settlementPending||!event?.participated||!['defeated','expired'].includes(event.status))return '';if(event.status==='expired')return `<div class="boss-result ${event.gradeRank===1?'boss-result--special':''}" role="status"><strong>${event.gradeRank===1?'Chúc mừng đặc biệt!':'Hết giờ rồi!'}</strong><p>${event.gradeRank===1?'Em dẫn đầu sát thương khối '+e(event.grade)+'! ':''}Boss vẫn còn sức mạnh. Cảm ơn em đã cố gắng, cùng các bạn thử lại lần sau nhé!</p><p>Em gây ${e(event.contribution||0)} sát thương · Nhận ${e(event.rewardXp||0)} XP.</p></div>`;const special=event.finalBlow||event.gradeRank===1;return `<div class="boss-result ${special?'boss-result--special':''}" role="status"><strong>${special?'Chúc mừng đặc biệt!':'Chúc mừng chiến thắng!'}</strong><p>${event.finalBlow?'Em đã tung đòn kết thúc Boss! ':''}${event.gradeRank===1?'Em dẫn đầu sát thương khối '+e(event.grade)+'! ':''}Cả đội đã bảo vệ Vườn Toán thành công.</p><p>Em gây ${e(event.contribution||0)} sát thương · Nhận ${e(event.rewardXp||0)} XP.</p></div>`;}
 function showBossResult(event){if(bossFeedback||bossResultDialog?.open||!bossResult(event))return;const key='5bmath-boss-result:'+owner+':'+event.id;try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1')}catch{}const dialog=document.createElement('dialog');bossResultDialog=dialog;dialog.className='boss-result-dialog';dialog.setAttribute('aria-label','Kết quả Boss '+event.boss);dialog.innerHTML=`${bossResult(event)}<button class="btn dark" type="button" data-close-boss-result>Tiếp tục</button>`;document.body.append(dialog);dialog.querySelector('[data-close-boss-result]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();if(bossResultDialog===dialog)bossResultDialog=null},{once:true});dialog.showModal();}
 function bossBoard(event,previous=false){
  const standings=event?.leaderboard||[],grade=event?.leaderboardGrade||event?.grade||PlatformAPI.snapshot.state?.grade||'';
@@ -345,10 +372,12 @@ function visibleBossBoard(state){const waiting=bossWaiting(state);return bossBoa
 function drawBoss(state,force=false){
  const previous=bossLast;
  bossLast=state;
+ scheduleBossSettlement(state);
+ void refreshBossSession(state.event||state.recent);
  const event=state.event, question=event?.question||(bossFeedback?previous?.event?.question:null), current=state.current;
  if(!bossFeedback&&event?.questionStartsAt>Date.now()+bossSkew)bossFeedback={until:event.questionStartsAt,correct:event.feedbackCorrect};
  global.GameSession?.setRoomView?.({id:bossWaiting(state)?null:event?.id,mode:'boss',status:event?.status==='open'?'playing':event?.status||'waiting'});
- const key=JSON.stringify([current?.id,state.next?.id,state.sourceReady,event?.id,event?.status,event?.joined,question?.id]);
+ const key=JSON.stringify([current?.id,state.next?.id,state.sourceReady,event?.id,event?.status,event?.joined,event?.settlementPending,question?.id]);
  if(!force&&key===bossSignature){
   const meter=q('#boss-health-meter');if(meter&&event){meter.max=event.maxHp;meter.value=event.hp;}
   const friends=q('[data-boss-friends]');if(friends&&event){const markup=bossPlayers(event);if(friends.innerHTML!==markup)friends.innerHTML=markup;}
@@ -358,8 +387,9 @@ function drawBoss(state,force=false){
  }
  bossSignature=key;
  const next=state.next?bossTime(state.next.opens_at):'sắp tới';
- const status=event?.status==='defeated'?`Các bạn đã chiến thắng! Em nhận ${e(event.rewardXp)} XP.`:event?.status==='expired'?`Hết giờ! Em nhận ${e(event.rewardXp)} XP.`:!state.sourceReady?e(state.reason):event?.joined?'Cùng nhau giải toán và bảo vệ khu vườn nhé!':current?'Boss đang chờ các bạn tham gia.':'Boss sẽ trở lại vào khung giờ tiếp theo.';
+ const status=event?.settlementPending?'Đang xác nhận kết quả. Bài làm và phần thưởng của em vẫn được giữ.':event?.status==='defeated'?`Các bạn đã chiến thắng! Em nhận ${e(event.rewardXp)} XP.`:event?.status==='expired'?`Hết giờ! Em nhận ${e(event.rewardXp)} XP.`:!state.sourceReady?e(state.reason):event?.joined?'Cùng nhau giải toán và bảo vệ khu vườn nhé!':current?'Boss đang chờ các bạn tham gia.':'Boss sẽ trở lại vào khung giờ tiếp theo.';
  let form='';
+ if(event?.settlementPending)form='<button class="btn outline" type="button" data-boss-settlement-retry>Thử lại</button>';
  if(question&&(event?.joined||bossFeedback)){
   const choice=question.responseMode==='choice';
   const control=choice?`<input type="hidden" name="answer" value=""><p class="boss-choice-instruction">Chọn đáp án để gửi ngay</p>`+(question.options||[]).map((option,i)=>`<button class="boss-choice" type="button" data-boss-option="${e(option)}"><b>${'ABCD'[i]}.</b><span>${globalThis.SgkMath?SgkMath.text(question.optionDisplay?.[i]??option):e(question.optionDisplay?.[i]??option)}</span></button>`).join(''):`<label>Đáp án <input name="answer" type="text" autocomplete="off" required aria-label="Đáp án"></label>`;
@@ -382,6 +412,7 @@ function drawBoss(state,force=false){
  if(enemy&&current&&(!event||event.status==='open')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){let frame=0;const index=enemy.dataset.bossIndex,sequence=[0,1,0,2,3,7,0];for(const pose of [1,2,3,4,5,6,7]){const im=new Image();im.src=bossPose(index,pose);}bossIdleTimer=setInterval(()=>{if(!enemy.isConnected){clearInterval(bossIdleTimer);return}if(!document.hidden&&!enemy.dataset.reacting){frame=(frame+1)%sequence.length;enemy.src=bossPose(index,sequence[frame])}},1500)}
  host.setAttribute('aria-busy','false');
  tickBoss();
+ q('[data-boss-settlement-retry]')?.addEventListener('click',()=>{clearBossSettlementWait();void refreshBoss(true,true).catch(()=>{});});
  if(event?.status==='open'&&event.participated)bossObserved.add(event.id);
  const ended=[event,state.recent].find(item=>item&&bossObserved.has(item.id)&&item.participated&&['defeated','expired'].includes(item.status));if(ended)showBossResult(ended);
  q('[data-boss-join]')?.addEventListener('click',async ev=>{
@@ -402,12 +433,12 @@ function drawBoss(state,force=false){
   const controls=form.querySelectorAll('input,button');controls.forEach(c=>c.disabled=true);
   try{const result=await bossApi('answer',bossPending);bossPending=null;bossFeedback={correct:result.answer.correct,until:result.event?.questionStartsAt||result.serverTime+3000};bossSignature='';drawBoss({...bossLast,event:result.event},true);if(result.answer.correct&&!result.answer.replayed)bossFlash(true,result.event?.status==='defeated');
    const message=q('[data-boss-message]');if(message)message.textContent=result.answer.correct?'Chính xác! Em đã xuất chiêu.':'Chưa đúng, mình thử câu tiếp theo nhé.';
-   if(result.event?.status!=='open'){const snapshot=await PlatformAPI.request('session',undefined,{owner,signal:controller.signal});if(valid())onSessionUpdated?.(snapshot);}
   }catch(error){if(error.name!=='AbortError'){if(error.status===409){bossPending=null;bossRefresh=true;return;}q('[data-boss-message]').textContent='Chưa gửi được đáp án. Hãy thử lại: '+error.message;const retry=form.querySelector('[data-boss-retry]');if(retry){retry.hidden=false;retry.disabled=false;}else controls.forEach(c=>c.disabled=false);}}finally{if(g===generation){bossSending=false;if(bossRefresh){bossRefresh=false;void refreshBoss(true).catch(()=>{});}}}
  });
 }
-async function refreshBoss(force=false){
+async function refreshBoss(force=false,settlementRetry=false){
  if(!valid()||document.hidden||bossFeedback&&Date.now()+bossSkew<bossFeedback.until)return;
+ if(bossSettlementWait&&!settlementRetry){scheduleBossSettlement(bossLast);return;}
  if(bossSending||bossFlight){bossRefresh=bossRefresh||force;return bossFlight;}
  if(!force&&(Date.now()<bossPollAt||global.GameSession?.liveReady?.('boss',bossLast?.event?.id||bossLast?.current?.id)))return;
  const epoch=bossEpoch,g=generation;
@@ -423,6 +454,9 @@ async function mount(route,sessionUpdated){
  catch(error){if(g===generation&&error.name!=='AbortError'){host.setAttribute('aria-busy','false');host.innerHTML=`${pageHeader(route==='rank'?'Bảng xếp hạng':modes[mode]||'Trò chơi','Chưa thể kết nối lúc này.')}<p class="learning-notice" role="alert">${e(error.message)}</p><a class="btn outline" href="${e(route==='rank'?'/xep-hang/':href(mode))}">Thử lại</a>`;}}
 }
 function unmount(){
+ clearBossSettlementWait();
+ bossSessionResults.clear();
+ clearSettlementWait();
  bossEpoch++;bossFlight=null;bossPollAt=0;bossFailures=0;groupFlight=null;groupEpoch++;groupRefresh=false;bossSending=false;bossRefresh=false;bossObserved.clear();
  preflightDialog?.close();preflightDialog?.remove();preflightDialog=null;
  clearTimeout(bossShotTimer);

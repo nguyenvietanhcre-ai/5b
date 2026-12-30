@@ -1,8 +1,13 @@
 """Room-wide visible fields only; no questions, answers, cookies or raw player IDs."""
 import json,time
 from . import platform_api as api,game_presence
+from .boss_packets import packet
 
 def read(runtime,rid):
+    isolated=getattr(runtime,'room_service',None)
+    key=isolated.tenant+':boss:'+rid if isolated else None
+    if isolated and key in isolated.manager.routes:
+        return isolated.manager.boss_common(key)
     with api.connect(runtime.game_reads) as db:
         row=db.execute('SELECT id,status,hp,max_hp,closes_at FROM boss_events WHERE id=?',(rid,)).fetchone()
         if not row or row['status']!='open':return None
@@ -17,8 +22,3 @@ def read(runtime,rid):
         if len(by_grade.setdefault(g,[]))<50:by_grade[g].append({'sid':p['student_id'],'name':api.safe_nickname(p['full_name']),'damage':p['correct'],'seconds':p['answer_seconds']})
     visible=[{'sid':p['id'],'name':api.safe_nickname(p['full_name']),'mascot':api.mascot_code(p['mascot']),'xp':p['xp']} for p in players]
     return {'base':{'id':rid,'status':row['status'],'hp':row['hp'],'maxHp':row['max_hp'],'closesAt':row['closes_at']*1000,'playersOnline':count},'players':visible,'boards':by_grade,'ranks':ranks,'serverTime':int(time.time()*1000)}
-
-def packet(shared,sid,grade):
-    def visible(row):return {**{k:v for k,v in row.items() if k!='sid'},'mine':row['sid']==sid}
-    common={**{key:shared['base'][key] for key in ('id','status','hp','maxHp','closesAt','playersOnline')},'players':[visible(p) for p in shared['players']],'leaderboard':[visible(p) for p in shared['boards'].get(grade,[])],'leaderboardGrade':grade,'gradeRank':shared['ranks'].get(sid)}
-    return json.dumps({'type':'boss-common','common':common,'serverTime':shared['serverTime']},ensure_ascii=False,separators=(',',':'))

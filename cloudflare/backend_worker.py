@@ -109,6 +109,7 @@ class SchoolBackend(DurableObject):
             if self.scheduler_enabled and self.scheduler is None:
                 from background_scheduler import Scheduler
                 self.scheduler=Scheduler(self.database.storage)
+                self.scheduler.room_controls=getattr(self.env,'GAME_SERVICE',None)is not None
                 self.database.atomic_transaction=self.scheduler.atomic
             from backend.platform_api import initialize_catalog
             self.database.initialize()
@@ -163,9 +164,12 @@ class SchoolBackend(DurableObject):
     async def alarm(self):
         self.database.metrics.prepare_reader()
         with metric_scope(self.database.metrics,"job.alarm"):
+            import cdnc_public_intake as sync
+            intake_origin=sync.alarm_origin(self)
             self.stream_alarm_ready=False
             result=await self._alarm()
             if self.stream_alarm_ready:await self.streams.tick()
+            await sync.background(self,intake_origin)
             return result
 
     async def _alarm(self):
@@ -227,6 +231,9 @@ class SchoolBackend(DurableObject):
     async def durable_alarm(self):
         from backend import platform_api as api
         scheduler=self.scheduler
+        if scheduler.room_controls:
+            from room_account_bridge import reconcile
+            await reconcile(self)
         from backend import history_index
         with metric_scope(self.database.metrics,"job.history"):
             with api.connect(self.database)as db:
@@ -305,7 +312,7 @@ class SchoolBackend(DurableObject):
                     control.open_version=version
                 return Response.json({'version':version},headers={'Cache-Control':'no-store'})
             return Response.json({'error':'Public content is updating.'},status=503,headers={'Cache-Control':'no-store'})
-        reset=invalidates(str(request.method),path)
+        reset=invalidates(str(request.method),path) and path!='/__ops/cdnc-intake'
         response=None
         self.database.metrics.prepare_reader()
         try:
@@ -323,6 +330,15 @@ class SchoolBackend(DurableObject):
         method = str(request.method)
         try:
             configure(self.env)
+            if path=='/__ops/cdnc-intake':
+                transfer.authorize(self.env,request.headers,importing=False)
+                if method!='POST':raise APIError('Content control requires POST.',405)
+                if str(self.ctx.id)!=str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):
+                    raise APIError('Content synchronization tenant mismatch.',409)
+                import cdnc_public_intake as sync
+                payload=sync.dispatch(self.database,json.loads(await bounded_body(request,1024*1024)))
+                if payload.get('nextWake'):await sync.arm(self,int(payload['nextWake']))
+                return Response.json(payload,headers={'Cache-Control':'no-store'})
             if path=='/__ops/content-release':
                 transfer.authorize(self.env,request.headers,importing=False)
                 if method!='POST':raise APIError('Content control requires POST.',405)
@@ -648,8 +664,10 @@ class SchoolBackend(DurableObject):
                 callback = lambda: dispatch(handler, method, path, body)
             from request_policy import known_writer
             declared=getattr(self.env,'MAM_TOAN_SQL_KNOWN_WRITERS_V1','0')=='1'and known_writer(method,path)
-            payload, status = self.database.run(callback,known_writer=declared)
-            if getattr(self.env,'GAME_PUSH_V1','0')=='1':await self.streams.after(method,path,body,payload)
+            from room_account_bridge import dispatch as room_dispatch
+            isolated = await room_dispatch(self,handler,method,path,body)
+            payload, status = isolated if isolated is not None else self.database.run(callback,known_writer=declared)
+            if isolated is None and getattr(self.env,'GAME_PUSH_V1','0')=='1':await self.streams.after(method,path,body,payload)
             from backend.practice_ai import complete_request
             payload,status=complete_request(handler,method,path,payload,status)
             if self.scheduler is None and isinstance(payload,dict)and (payload.get('exam',{}).get('aiAssessment',{}).get('state')=='grading' or payload.get('accepted')):
@@ -694,6 +712,33 @@ class SchoolBackend(DurableObject):
             return Response.json({'error': 'Chưa thể xử lý yêu cầu. Em hãy thử lại.'}, status=503, headers={'Cache-Control': 'no-store'})
 
 
+    async def room_authorize(self,raw):
+        configure(self.env)
+        self.initialize()
+        from room_account_bridge import authorize
+        return await authorize(self,raw)
+
+    async def room_settle(self,raw):
+        configure(self.env)
+        self.initialize()
+        from room_account_bridge import settle
+        return await settle(self,raw)
+
+    async def room_owner(self,raw):
+        configure(self.env)
+        self.initialize()
+        from room_account_bridge import parse
+        from backend.room_protocol import identity, packed
+        value=parse(raw,1024)
+        if value.get('tenant')!=self.env.TENANT_KEY:raise APIError('Invalid room route.',403)
+        key=identity(value['tenant'],value.get('game'),value.get('roomId'))
+        from backend import platform_api as api
+        def read():
+            with api.connect(self.database)as db:
+                return bool(db.execute("SELECT 1 FROM game_room_routes_v1 WHERE room_key=? AND owner='room-v1'",(key,)).fetchone())
+        with metric_scope(self.database.metrics,'rpc.rooms'):
+            return packed({'isolated':self.database.run(read)})
+
     async def webSocketMessage(self,ws,message):
         configure(self.env);self.initialize();self.database.metrics.prepare_reader()
         with metric_scope(self.database.metrics,'api.game-stream'):
@@ -706,8 +751,29 @@ class SchoolBackend(DurableObject):
         ws.close(1011,'Reconnect required')
 
 class Default(WorkerEntrypoint):
+    async def room_authorize(self,raw):
+        stub=self.env.SCHOOLS.getByName(self.env.TENANT_KEY)
+        return str(await stub.room_authorize(raw))
+
+    async def room_settle(self,raw):
+        stub=self.env.SCHOOLS.getByName(self.env.TENANT_KEY)
+        return str(await stub.room_settle(raw))
+
     async def fetch(self, request):
         path = urlsplit(request.url).path
+        if path=='/api/v1/games/live' and getattr(self.env,'ROOM_ROUTING_V1','0')=='1' and getattr(self.env,'GAME_SERVICE',None):
+            from urllib.parse import parse_qs
+            from backend.room_protocol import identity, packed, RoomError
+            query=parse_qs(urlsplit(request.url).query)
+            try:
+                value={'tenant':str(self.env.TENANT_KEY),'game':query.get('game',[''])[0],'roomId':query.get('room',[''])[0]}
+                identity(value['tenant'],value['game'],value['roomId'])
+            except RoomError:
+                return Response.json({'error':'Phòng không hợp lệ.'},status=400,headers={'Cache-Control':'no-store'})
+            stub=self.env.SCHOOLS.getByName(self.env.TENANT_KEY)
+            routed=json.loads(str(await stub.room_owner(packed(value))))
+            if routed.get('isolated'):
+                return await self.env.GAME_SERVICE.fetch(request)
         if path=='/api/v1/games/capabilities':
             if str(request.method) not in ('GET','HEAD'):
                 return Response.json({'error':'Method not allowed'},status=405,headers={'Cache-Control':'no-store'})

@@ -80,7 +80,10 @@ function observe(cursor,ledger,label) {
       unsupported();
     }
   }
-  install(cursor);sample(false);return cursor;
+  // A zero-column statement cannot yield rows: scheduler DML/DDL is already
+  // executed. Mark that observation complete without consuming or replacing
+  // the caller's cursor. SELECT/RETURNING cursors retain normal lazy tracking.
+  install(cursor);sample(cursor.columnNames.length===0);return cursor;
 }
 
 class SqlBridge {

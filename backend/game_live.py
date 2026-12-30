@@ -70,6 +70,8 @@ class RoomHub:
 
     def tick_group(self,key):
         game,rid=key
+        isolated=getattr(self.server,'room_service',None)
+        if isolated and isolated.tenant+':'+game+':'+rid in isolated.manager.routes:return
         if game not in ('capture_flag','animal_race'):return
         with api.connect(self.server.database_path) as db:
             row=db.execute('SELECT payload_json FROM group_game_rooms WHERE id=?',(rid,)).fetchone()
@@ -95,6 +97,15 @@ class RoomHub:
                 if self.frozen:continue
                 with self.condition:keys=tuple(self.subscribers)
                 for key in keys:
+                    isolated=getattr(self.server,'room_service',None)
+                    room_key=isolated.tenant+':'+key[0]+':'+key[1] if isolated else None
+                    if isolated and room_key in isolated.manager.routes:
+                        signature=isolated.manager.versions.get(room_key)
+                        with self.condition:
+                            if key in self.subscribers and self.versions.get(key)!=signature:
+                                self.versions[key]=signature
+                                self.condition.notify_all()
+                        continue
                     self.tick_group(key)
                     with api.connect(getattr(self.server,'game_reads',self.server.database_path)) as db:signature=self.signature(db,key)
                     with self.condition:
@@ -118,15 +129,37 @@ def _capability(handler,game,rid,details=False):
         if not api.same_origin(handler) or not hmac.compare_digest(handler.headers.get('X-CSRF-Token',''),session['csrf_token']):raise api.APIError('Phiên kết nối đã thay đổi.',403)
         from .system_settings import require_feature
         require_feature(db,'arena_open')
-        claim=claims._row(db,session['student_id'])
-        if game!='boss' and (not claim or claim['game']!=game or claim['room_id']!=rid or game=='duel' and claim['play_mode']!='human'):
-            raise api.APIError('Phòng không thuộc phiên chơi của em.',403)
-        if details:
-            member=db.execute('SELECT grade FROM boss_members WHERE event_id=? AND student_id=?',(rid,session['student_id'])).fetchone() if game=='boss' else None
-            grade=member['grade'] if member else api.grade_for_student(db,session['student_id'],session['birth_year'])
-            return session['student_id'],grade
-        return session['student_id']
+        isolated=getattr(handler.server,'room_service',None)
+        if isolated:
+            from .room_authority import authorize
+            principal=authorize(handler,db,game,rid,'POST',{},session=session)
+            if principal is not None:
+                # Keep transport validation in Main, then close its snapshot
+                # before opening the independent room database.
+                actor=principal['actor']
+                grade=(actor['grade'] if 'grade'in actor else api.grade_for_student(db,session['student_id'],session['birth_year'])) if details else None
+                isolated_key=(isolated,actor,grade)
+            else:isolated_key=None
+        else:isolated_key=None
+        if isolated_key is None:
+            return _legacy_capability(db,handler,session,game,rid,details)
+    isolated,actor,grade=isolated_key
+    try:
+        isolated.manager.call('read_room',{'tenant':isolated.tenant,'game':game,'roomId':rid,'actor':actor})
+    except ValueError as error:
+        raise api.APIError(str(error),getattr(error,'status',403)) from error
+    return (session['student_id'],grade) if details else session['student_id']
 
+
+def _legacy_capability(db,handler,session,game,rid,details):
+    claim=claims._row(db,session['student_id'])
+    if game!='boss' and (not claim or claim['game']!=game or claim['room_id']!=rid or game=='duel' and claim['play_mode']!='human'):
+        raise api.APIError('Phòng không thuộc phiên chơi của em.',403)
+    if details:
+        member=db.execute('SELECT grade FROM boss_members WHERE event_id=? AND student_id=?',(rid,session['student_id'])).fetchone() if game=='boss' else None
+        grade=member['grade'] if member else api.grade_for_student(db,session['student_id'],session['birth_year'])
+        return session['student_id'],grade
+    return session['student_id']
 
 def subscription(handler,details=False):
     """Upgrade only same-origin, CSRF/profile-bound student subscriptions."""
@@ -183,7 +216,14 @@ def serve(handler):
                 game_presence.touch(handler.server.database_path,rid,sid);presence=now
             version=hub.version(key)
             if version!=sent:
-                sock.sendall(ws.send(TextMessage(data='{"type":"changed"}')));sent=version
+                message='{"type":"changed"}'
+                if game=='boss':
+                    from .boss_common import read,packet
+                    shared=read(handler.server,rid)
+                    if shared:
+                        _,grade=_capability(handler,game,rid,True)
+                        message=packet(shared,sid,grade)
+                sock.sendall(ws.send(TextMessage(data=message)));sent=version
             if now-heartbeat>=15:
                 sock.sendall(ws.send(Ping(payload=b'5b')));heartbeat=now
             readable,_,_=select.select([sock],[],[],.25)

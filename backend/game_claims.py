@@ -3,13 +3,13 @@
 Callers hold the same SQLite writer transaction as admission/consumption. Room
 state determines human occupancy; BOT checkpoints are explicitly unranked demo.
 """
-import hashlib,hmac,json,re,secrets,time,math
+import hashlib,hmac,json,re,secrets,time
 from copy import deepcopy
 from urllib.parse import urlsplit,parse_qs
 from . import platform_api as api
 
 ACTIVE=('waiting','challenged','preparing','playing','intermission')
-BOT_STATE=frozenset(('index','hp','opponentHp','answer','resolved','correct','feedback','review','readyAt','deadline','botAt','botAnswered','defenseUntil','attacking','damage','draftAnswer','nextAt','roundOutcome','roundReason','lastAttack','botForcedCorrect','forcedReason'))
+from .bot_checkpoint import BOT_STATE
 
 def now(handler):return int(getattr(handler.server,'game_claim_clock',lambda:time.time()*1000)())
 def arena_for(handler):
@@ -34,6 +34,18 @@ def signature(game,action,body,source):
     if isinstance(value.get('code'),str):value['code']=value['code'].upper()
     return hashlib.sha256(api.packed([game,action,source,value]).encode()).hexdigest()
 def _row(db,sid):return db.execute('SELECT * FROM game_claims WHERE student_id=?',(sid,)).fetchone()
+
+def room_owned(row):
+    if row is None:
+        return False
+    try:
+        return row['room_runtime'] in (1, True, 'room-v1')
+    except (KeyError, IndexError, ValueError):
+        pass
+    try:
+        return json.loads(row['payload_json']).get('runtime') == 'room-v1'
+    except (KeyError, IndexError, ValueError):
+        return False  # Pre-sharding narrow headers only describe legacy claims.
 def _close(db,row,status='finished'):
     db.execute('DELETE FROM game_claims WHERE student_id=? AND claim_id=?',(row['student_id'],row['claim_id']))
     db.execute('UPDATE game_claim_requests SET status=? WHERE student_id=? AND claim_id=?',(status,row['student_id'],row['claim_id']))
@@ -46,6 +58,16 @@ def public(handler,db,row,*,summary=False):
         'resumeUrl':value['resumeUrl'],'checkpointRevision':value.get('checkpointRevision',0)}
     if value.get('code'):result['code']=value['code']
     result['serverTime']=now(handler)
+    if value.get('runtime') == 'room-v1':
+        if row['game']=='boss' and value.get('bossDeckHash'):
+            accessible=True
+            result['sourceAvailable']=True
+        result.update(roomRuntime='room-v1', roomStatus=value.get('roomStatus','waiting'),
+                      roomRevision=value.get('roomRevision',0), playersCount=value.get('playersCount',1),
+                      roomReady=value.get('roomReady',False), waitingExpiresAt=value.get('waitingExpiresAt'))
+        if accessible and value.get('credentials'):
+            result['credentials'] = deepcopy(value['credentials'])
+        return result
     if row['game']=='boss':
         event=db.execute('SELECT status,closes_at,deck_mode FROM boss_events WHERE id=?',(row['room_id'],)).fetchone()
         if event and event['deck_mode']:
@@ -86,6 +108,7 @@ def bind(handler,db,session,game,play_mode,room_id,source,payload,expires):
 
 def sync_group(db,room):
     for row in db.execute('SELECT * FROM game_claims WHERE game=? AND room_id=?',(room['mode'],room['id'])).fetchall():
+        if room_owned(row):continue
         player=next((p for p in room['players'] if p['studentId']==row['student_id']),None)
         if room['status'] not in ACTIVE or player is None or player['forfeited']:_close(db,row,'left' if player and player['forfeited'] else 'finished')
 
@@ -93,7 +116,8 @@ def sync_duel(db,arena):
     rows=db.execute("SELECT c.* FROM game_claims c WHERE c.game='duel' AND c.play_mode='human' "
                     "AND NOT EXISTS(SELECT 1 FROM duels d JOIN arena_members m ON m.duel_id=d.id "
                     "WHERE m.room_id=c.room_id AND m.student_id=c.student_id AND d.status IN ('waiting','active'))").fetchall()
-    for row in rows:_close(db,row)
+    for row in rows:
+        if not room_owned(row):_close(db,row)
 
 def _group_service(handler):
     runtime=getattr(handler.server,'local_test_games',None)
@@ -105,6 +129,9 @@ def _group_service(handler):
 
 def current(handler,db,session):
     """Reconcile before admission. Never frees a live human room by lease alone."""
+    routed = _row(db, session['student_id'])
+    if room_owned(routed):
+        return routed
     sid=session['student_id'];arena=arena_for(handler);credentials=None;source=pool(handler,db)
     with arena.lock:
         for r in arena.rooms.values():
@@ -179,6 +206,10 @@ def occupants_available(handler,db,game,room_id,student_ids):
     candidate_claim=getattr(db,'arena_candidate_claim',None)
     for sid in student_ids:
         row=candidate_claim(sid) if callable(candidate_claim) else _row(db,sid)
+        if room_owned(row):
+            if (row['game'], row['room_id']) != (game, room_id):
+                return False
+            continue
         if row and row['game']=='duel' and row['play_mode']=='bot' and now(handler)>=row['expires_at']:_close(db,row,'expired');row=None
         if row and row['game']=='duel' and row['play_mode']=='human':
             duel=db.execute('SELECT d.status FROM duels d JOIN arena_members m ON m.duel_id=d.id WHERE m.room_id=? AND m.student_id=?',(row['room_id'],sid)).fetchone()
@@ -259,57 +290,21 @@ def bot_start(handler,db,session,body,questions,source_metadata=None):
     return remember(handler,db,session,nonce,sig,row,result)
 
 def checkpoint(handler,db,session,body,row):
-    payload=json.loads(row['payload_json']);state=body.get('state')
-    if state is not None:
-        if not isinstance(state,dict) or len(api.packed(state))>100000:raise api.APIError('Bản lưu BOT không hợp lệ.')
-        if type(body.get('expectedRevision')) is not int or body['expectedRevision']!=payload['checkpointRevision']:conflict(handler,db,session,'Bản lưu BOT đã được cập nhật ở phiên khác.',row)
-        clean={k:deepcopy(v) for k,v in state.items() if k in BOT_STATE}
-        for name in ('readyAt','deadline','botAt','defenseUntil','nextAt'):
-            value=clean.get(name)
-            if value is not None and (type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=now(handler)+172800000):raise api.APIError('Thời gian bản lưu BOT không hợp lệ.')
-        for name in ('resolved','botAnswered','attacking','botForcedCorrect'):
-            if name in clean and type(clean[name]) is not bool:raise api.APIError('Trạng thái bản lưu BOT không hợp lệ.')
-        for name in ('feedback','draftAnswer','roundOutcome','roundReason','forcedReason'):
-            value=clean.get(name)
-            if value is not None and (not isinstance(value,str) or len(value)>(2000 if name=='feedback' else 500)):raise api.APIError('Nội dung bản lưu BOT không hợp lệ.')
-        if clean.get('answer') is not None and (not isinstance(clean['answer'],str) or len(clean['answer'])>500):raise api.APIError('Đáp án bản lưu BOT không hợp lệ.')
-        if clean.get('damage') is not None and (type(clean['damage']) is not int or not 0<=clean['damage']<=20):raise api.APIError('Sát thương bản lưu BOT không hợp lệ.')
-        attack=clean.get('lastAttack')
-        if attack is not None:
-            if not isinstance(attack,dict) or set(attack)-{'id','spell','index','attacker','damage','defended'}:raise api.APIError('Hiệu ứng bản lưu BOT không hợp lệ.')
-            if any(name in attack and (not isinstance(attack[name],str) or len(attack[name])>120) for name in ('id','spell','attacker')):raise api.APIError('Hiệu ứng bản lưu BOT không hợp lệ.')
-            if 'attacker' in attack and attack['attacker'] not in ('me','opponent'):raise api.APIError('Người tấn công bản lưu BOT không hợp lệ.')
-            if 'index' in attack and (type(attack['index']) is not int or not 0<=attack['index']<20):raise api.APIError('Câu hiệu ứng BOT không hợp lệ.')
-            if 'damage' in attack and (type(attack['damage']) is not int or not 0<=attack['damage']<=20):raise api.APIError('Sát thương hiệu ứng BOT không hợp lệ.')
-            if 'defended' in attack and type(attack['defended']) is not bool:raise api.APIError('Phòng thủ hiệu ứng BOT không hợp lệ.')
-        if 'review' in clean:
-            if not isinstance(clean['review'],list) or len(clean['review'])>20:raise api.APIError('Lời giải bản lưu BOT không hợp lệ.')
-            from .answers import question_correct
-            reviews=[]
-            for n,item in enumerate(clean['review']):
-                if not isinstance(item,dict) or item.get('myAnswer') is not None and (not isinstance(item['myAnswer'],str) or len(item['myAnswer'])>500):raise api.APIError('Đáp án xem lại BOT không hợp lệ.')
-                question=deepcopy(payload['initial']['questions'][n]);answer=item.get('myAnswer');reviews.append({**question,'myAnswer':answer,'correct':question_correct(question,answer)})
-            clean['review']=reviews
-        index=clean.get('index',payload.get('state',{}).get('index',0));previous=payload.get('state',{}).get('index',0)
-        if type(index) is not int or not 0<=index<len(payload['initial']['questions']) or index<previous:conflict(handler,db,session,'Bản lưu BOT cũ không thể ghi đè tiến độ mới.',row)
-        for k in ('hp','opponentHp','correct'):
-            limit=len(payload['initial']['questions']) if k=='correct' else 100
-            if k in clean and (type(clean[k]) is not int or not 0<=clean[k]<=limit):raise api.APIError('Thông số bản lưu BOT không hợp lệ.')
-        previous_state=payload.get('state',{})
-        if any(k in clean and k in previous_state and clean[k]>previous_state[k] for k in ('hp','opponentHp')) or ('correct' in clean and clean['correct']<previous_state.get('correct',0)):
-            conflict(handler,db,session,'Bản lưu BOT cũ không thể khôi phục máu hoặc ghi lùi kết quả.',row)
-        if index==previous and previous_state.get('resolved') is True and clean.get('resolved') is False:conflict(handler,db,session,'Câu BOT đã chốt không thể mở lại.',row)
-        payload['state']={**payload.get('state',{}),**clean};payload['checkpointRevision']+=1
-    clock=now(handler);expires=min(clock+payload['idleGraceMs'],payload['hardExpiresAt'])
+    from .bot_checkpoint import checkpoint_payload
+    clock=now(handler)
+    try:payload,expires=checkpoint_payload(json.loads(row['payload_json']),body,clock)
+    except api.APIError as error:
+        if error.status==409:conflict(handler,db,session,str(error),row)
+        raise
     db.execute('UPDATE game_claims SET payload_json=?,updated_at=?,expires_at=? WHERE student_id=? AND claim_id=?',
         (api.packed(payload),clock,expires,session['student_id'],row['claim_id']))
 
 def peek_summary(handler,db,session):
     """Banner facts only; game actions retain reconciliation/admission checks."""
     sid=session['student_id']
-    row=db.execute("SELECT student_id,account_id,claim_id,game,play_mode,room_id,source_pool,expires_at,json_object('resumeUrl',json_extract(payload_json,'$.resumeUrl'),'code',json_extract(payload_json,'$.code'),'checkpointRevision',coalesce(json_extract(payload_json,'$.checkpointRevision'),0))payload_json FROM game_claims WHERE student_id=?",(sid,)).fetchone()
+    row=db.execute("SELECT student_id,account_id,claim_id,game,play_mode,room_id,source_pool,expires_at,json_object('resumeUrl',json_extract(payload_json,'$.resumeUrl'),'code',json_extract(payload_json,'$.code'),'checkpointRevision',coalesce(json_extract(payload_json,'$.checkpointRevision'),0),'runtime',json_extract(payload_json,'$.runtime'),'roomStatus',json_extract(payload_json,'$.roomStatus'),'roomRevision',json_extract(payload_json,'$.roomRevision'),'playersCount',json_extract(payload_json,'$.playersCount'),'roomReady',json_extract(payload_json,'$.roomReady'),'waitingExpiresAt',json_extract(payload_json,'$.waitingExpiresAt'),'credentials',json_extract(payload_json,'$.credentials'),'bossDeckHash',json_extract(payload_json,'$.bossDeckHash'))payload_json FROM game_claims WHERE student_id=?",(sid,)).fetchone()
     if row:
-        if row['game']=='duel'and row['play_mode']=='bot'and now(handler)>=row['expires_at']:return False,None
+        if row['game']=='duel'and row['play_mode']=='bot'and not room_owned(row) and now(handler)>=row['expires_at']:return False,None
         value=public(handler,db,row,summary=True)
         return False,None if value.get('roomStatus')in('finished','cancelled','expired','left')else value
     arena=arena_for(handler)
@@ -355,6 +350,10 @@ def dispatch(handler,method,path,body):
             if old:return {'claim':None,'left':True,'alreadyReleased':True},200
         if row is None or body.get('claimId')!=row['claim_id']:conflict(handler,db,session,'Phiên phòng đã thay đổi; thao tác cũ không được áp dụng.',row)
         action=body.get('action')
+        if room_owned(row):
+            # Compatible rollback keeps the claim until its Room owner proves
+            # closure. The legacy handler must never free it by missing RAM.
+            raise api.APIError('Phòng đang được kết nối lại. Em hãy thử lại.',503)
         if action=='leave':
             if row['game']=='duel' and row['play_mode']=='human':
                 with handler.server.arena.lock:

@@ -335,6 +335,8 @@ def run(args):
     try:
         uvicorn.run(app,host=args.host,port=args.port,loop='asyncio',http='h11',ws='wsproto',workers=1,access_log=False,log_level='warning',backlog=2048,timeout_keep_alive=10,ws_ping_interval=15,ws_ping_timeout=15)
     finally:
+        rooms=getattr(runtime,'room_service',None)
+        if rooms:rooms.close()
         for worker,stop in workers:stop.set();worker.join(timeout=2)
         hub=getattr(runtime,'game_live_hub',None)
         if hub:hub.stop.set();hub.worker.join(timeout=2)

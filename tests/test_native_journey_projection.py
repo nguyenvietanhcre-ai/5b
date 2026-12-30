@@ -182,3 +182,15 @@ class NativeJourneyTests(unittest.TestCase):
             raise ValueError('Synthetic schema rollback')
         with self.assertRaises(ValueError):self.main.run(rejected)
         self.assertTrue(exists())
+
+    def test_room_control_identifiers_stay_isolated_from_main_routes(self):
+        rid='a'*32
+        def insert():
+            with api.connect(self.main,True)as db:
+                db.execute('INSERT INTO game_room_routes_v1 VALUES(?,?,?,?,?,?,?,?,?,?,?)',('qa:duel:'+rid,'duel',rid,'ABC123','qa',5,'room-v1','waiting','b'*32,'{}',0))
+        self.main.run(insert)
+        def read():
+            with api.connect(self.native)as db:return db.execute('SELECT count(*) FROM game_room_routes_v1').fetchone()[0]
+        self.assertEqual(self.main.run(read),0)
+        names={row[0]for row in self.storage.db.execute("SELECT name FROM sqlite_master WHERE name LIKE 'native_learning_game_room_%'")}
+        self.assertTrue({'native_learning_game_room_routes_v1','native_learning_game_room_routes_waiting_v1','native_learning_game_room_admissions_v1','native_learning_game_room_control_due_v1'}<=names)

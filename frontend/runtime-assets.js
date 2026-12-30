@@ -123,7 +123,11 @@ const RuntimeAssets = (() => {
         "fonts/be-vietnam-pro-26b241d1d5f489c8.woff2",
         "fonts/be-vietnam-pro-85a2008e6d5f2381.woff2",
         "fonts/be-vietnam-pro-7c5d0871188c0933.woff2",
-        "fonts/BeVietnamPro-OFL.txt"
+        "fonts/BeVietnamPro-OFL.txt",
+        "landing-home.html",
+        "landing-home.css",
+        "landing-home.js",
+        "legacy-login.html"
     ],
     "groups": {
         "learning": {
@@ -663,7 +667,7 @@ const RuntimeAssets = (() => {
         "/ui-review/": "/goc-hoc-tap/"
     }
 }
-/* RUNTIME_MANIFEST_END */;
+    /* RUNTIME_MANIFEST_END */;
     if (typeof document === 'undefined') return {manifest};
     const base = new URL('.',document.currentScript.src);
     const scripts = new Map(), styles = new Map(), active = new Map();

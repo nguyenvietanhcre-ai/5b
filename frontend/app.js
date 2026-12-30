@@ -165,6 +165,7 @@ const learningSteps = [
     ['Tự kiểm tra', 'Thử sức với đề bấm giờ và chọn phần cần ôn tiếp.']
 ];
 function home(){
+    if(!browser)return require('node:fs').readFileSync(require('node:path').join(__dirname,'landing-home.html'),'utf8').match(/<main id="app">([\s\S]*?)<\/main>/)[1];
     return `<div class="wrap">
       <a class="btn outline home-zoom-link" href="dang-ky-kiem-tra-dau-vao/">Đăng ký kiểm tra đầu vào · Học Zoom</a>
       <section class="hero home-anchor" id="home" aria-labelledby="home-heading" tabindex="-1">
@@ -332,8 +333,8 @@ if($('#submit-homework'))$('#submit-homework').onclick=()=>{const file=$('#homew
 const pages = {
     home: {
         path: './',
-        title: 'Ươm mầm tư duy - Khơi nguồn tri thức',
-        description: 'Ôn thi vào trường cấp 2 chất lượng cao. Bồi dưỡng học sinh giỏi Toán. Học Toán đúng cách, hiểu bản chất. Phát triển tư duy cùng giáo viên tận tâm.',
+        title: '5BMath | Học Toán Lớp 1–5 đúng năng lực, luyện chuyên đề & ôn thi CLC',
+        description: 'Học Toán Lớp 1–5 cùng 5BMath: luyện đúng chuyên đề, video phân cấp, đề theo ma trận trường CLC và lời giải từng bước. Thử một câu miễn phí ngay.',
         render: home
     },
     entrance: {

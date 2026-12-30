@@ -230,6 +230,8 @@ class LocalWorker:
                    '--port', str(self.port), '--inspector-port', str(self.port + 500),
                    '--persist-to', str(self.directory / 'do-state'), '--show-interactive-dev-session', 'false',
                    '--log-level', 'warn']
+        for config in getattr(self,'extra_configs',()):
+            command.extend(('--config',str(config)))
         flags = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {'start_new_session': True}
         self.process = subprocess.Popen(command, cwd=ROOT, env=self.environment, stdout=self.log, stderr=subprocess.STDOUT, **flags)
         deadline = time.monotonic() + 120

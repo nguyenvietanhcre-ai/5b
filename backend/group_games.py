@@ -13,7 +13,7 @@ from datetime import datetime, timezone, timedelta
 from copy import deepcopy
 from urllib.parse import parse_qs, urlsplit
 
-from . import platform_api as api
+from .game_engine_api import api
 from .answers import matches, validate_rule, validate_choices, requires_choice, MAX_ANSWER
 from .nickname_policy import safe_nickname
 
@@ -155,6 +155,14 @@ class GroupGames:
     @staticmethod
     def _remember(db, sid, key, signature, rid):
         db.execute('INSERT INTO group_game_requests VALUES (?,?,?,?)', (sid, key, signature, rid))
+
+    def _notify_disbanded(self, db, room, sid):
+        for member in room['players']:
+            if member.get('isBot') or member['studentId'] == sid:
+                continue
+            account = db.execute('SELECT account_id FROM students WHERE id=?', (member['studentId'],)).fetchone()
+            if account:
+                db.execute("INSERT INTO notifications(account_id,kind,title,body,sender_name,sender_role,created_at) VALUES (?,'staff_message','Chủ phòng đã giải tán phòng',?,'5BMath','system',?)", (account[0], MODES[room['mode']] + ' · Phòng ' + room['code'] + ' đã đóng. Em có thể về sảnh để tìm trận khác.', api.stamp()))
 
     def _start_round(self, room, start):
         room['status'] = 'playing'
@@ -347,11 +355,7 @@ class GroupGames:
         if action == 'leave':
             if room['status']=='waiting' and sid==room.get('hostId'):
                 room.update(status='cancelled',endReason='host_disbanded',hostDecision=False)
-                for member in room['players']:
-                    if member.get('isBot') or member['studentId']==sid: continue
-                    account=db.execute('SELECT account_id FROM students WHERE id=?',(member['studentId'],)).fetchone()
-                    if account:
-                        db.execute("INSERT INTO notifications(account_id,kind,title,body,sender_name,sender_role,created_at) VALUES (?,'staff_message','Chủ phòng đã giải tán phòng',?,'5BMath','system',?)",(account[0],MODES[room['mode']]+' · Phòng '+room['code']+' đã đóng. Em có thể về sảnh để tìm trận khác.',api.stamp()))
+                self._notify_disbanded(db, room, sid)
             elif room['status'] == 'waiting':
                 room['players'] = [p for p in room['players'] if p['studentId'] != sid]
                 for seat, p in enumerate(room['players']):

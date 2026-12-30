@@ -21,10 +21,10 @@ def _used(db, student_id, start_ms, end_ms):
     return dict(db.execute('''
         SELECT admission.game, count(DISTINCT admission.room_id)
         FROM game_claim_requests AS admission
-        WHERE admission.student_id=? AND admission.created_at>=? AND admission.created_at<?
+        WHERE admission.student_id=? AND admission.created_at>=? AND admission.created_at<? AND admission.status!='rejected'
           AND NOT EXISTS (
               SELECT 1 FROM game_claim_requests AS earlier
-              WHERE earlier.student_id=admission.student_id AND earlier.game=admission.game
+              WHERE earlier.student_id=admission.student_id AND earlier.game=admission.game AND earlier.status!='rejected'
                 AND earlier.room_id=admission.room_id AND earlier.created_at<?
           )
         GROUP BY admission.game
@@ -65,7 +65,7 @@ def family_view(db, student_ids, clock_ms):
     day, start_ms, end_ms = _day_window(clock_ms)
     student_ids=list(dict.fromkeys(student_ids));selected=api.packed(student_ids)
     limits={(r[0],r[1]):r[2]for r in db.execute('SELECT student_id,game,daily_limit FROM child_game_limits WHERE student_id IN(SELECT value FROM json_each(?))',(selected,))}
-    used={(r[0],r[1]):r[2]for r in db.execute('SELECT admission.student_id,admission.game,count(DISTINCT admission.room_id)FROM game_claim_requests admission WHERE admission.student_id IN(SELECT value FROM json_each(?))AND admission.created_at>=?AND admission.created_at<?AND NOT EXISTS(SELECT 1 FROM game_claim_requests earlier WHERE earlier.student_id=admission.student_id AND earlier.game=admission.game AND earlier.room_id=admission.room_id AND earlier.created_at<?)GROUP BY admission.student_id,admission.game',(selected,start_ms,end_ms,start_ms))}
+    used={(r[0],r[1]):r[2]for r in db.execute("SELECT admission.student_id,admission.game,count(DISTINCT admission.room_id)FROM game_claim_requests admission WHERE admission.student_id IN(SELECT value FROM json_each(?))AND admission.created_at>=?AND admission.created_at<?AND admission.status!='rejected' AND NOT EXISTS(SELECT 1 FROM game_claim_requests earlier WHERE earlier.student_id=admission.student_id AND earlier.game=admission.game AND earlier.status!='rejected' AND earlier.room_id=admission.room_id AND earlier.created_at<?)GROUP BY admission.student_id,admission.game",(selected,start_ms,end_ms,start_ms))}
     children=[]
     for sid in student_ids:
         games=[]
@@ -94,7 +94,7 @@ def require_new_admission(db, student_id, game, room_id, clock_ms):
                       (student_id, game)).fetchone()
     if rule is None or rule[0] is None:
         return
-    known = db.execute('SELECT 1 FROM game_claim_requests WHERE student_id=? AND game=? AND room_id=? LIMIT 1',
+    known = db.execute("SELECT 1 FROM game_claim_requests WHERE student_id=? AND game=? AND room_id=? AND status!='rejected' LIMIT 1",
                        (student_id, game, room_id)).fetchone()
     if known:
         return

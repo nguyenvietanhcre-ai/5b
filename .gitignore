@@ -74,3 +74,5 @@ Thumbs.db
 **/.dev.vars
 /docs/chat/**
 !/docs/chat/README.md
+# Generated task fixtures must never be committed or deployed.
+/tmp_test/

@@ -61,8 +61,8 @@ class HttpTests(unittest.TestCase):
     def test_home_metadata_and_public_entrance_form_without_javascript(self):
         with urlopen(self.base + '/', timeout=5) as response:
             html = response.read().decode()
-            self.assertIn('<title>Ươm mầm tư duy - Khơi nguồn tri thức</title>', html)
-            self.assertIn('Ôn thi vào trường cấp 2 chất lượng cao.', html)
+            self.assertIn('<title>5BMath | Học Toán Lớp 1–5 đúng năng lực, luyện chuyên đề & ôn thi CLC</title>', html)
+            self.assertIn('Học Toán Lớp 1–5 cùng 5BMath:', html)
         with urlopen(self.base + '/dang-ky-kiem-tra-dau-vao/', timeout=5) as response:
             html = response.read().decode()
             self.assertEqual(html.count('data-backend='), 1)

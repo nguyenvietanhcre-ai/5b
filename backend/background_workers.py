@@ -76,15 +76,17 @@ def launch(path, name, job, initial_delay, action, frozen, disabled=False, error
 
 
 def boss_hint(db, now):
+    from .boss_events import legacy_clause
+    plain=legacy_clause(db,'boss_events');joined=legacy_clause(db,'e')
     return bool(db.execute("""SELECT 1 WHERE
         EXISTS(SELECT 1 FROM boss_events WHERE settled=0
-               AND(status='defeated' OR closes_at<=?) LIMIT 1)
+               AND(status='defeated' OR closes_at<=?)"""+plain+""" LIMIT 1)
         OR EXISTS(SELECT 1 FROM boss_members m
                   JOIN boss_events e ON e.id=m.event_id
                   JOIN game_claims g ON g.student_id=m.student_id
                     AND g.game='boss' AND g.room_id=e.id
                   WHERE e.status='open' AND m.current_id IS NOT NULL
-                    AND m.current_issued+60<=? LIMIT 1)""", (now, now)).fetchone())
+                    AND m.current_issued+60<=?"""+joined+""" LIMIT 1)""", (now, now)).fetchone())
 
 
 def start_boss(path, frozen, interval_seconds):

@@ -52,5 +52,60 @@ def compact_rows(db,grade,level=None,topic='',*,lesson=None):
     return result
 
 def install():
+    import cdnc_catalogue_cache
+    cdnc_catalogue_cache.install()
     from backend import sgk_free_bank
     sgk_free_bank._rows=compact_rows
+    from backend import public_metadata
+    global _WARM_ORIGINAL,_LOOKUP_ORIGINAL
+    if public_metadata.lookup is not lookup:
+        _LOOKUP_ORIGINAL=public_metadata.lookup
+        public_metadata.lookup=lookup
+    if public_metadata.warm is not coalesced_warm:
+        _WARM_ORIGINAL=safe_warm
+        public_metadata.warm=coalesced_warm
+
+_WARM_ORIGINAL=None
+_LOOKUP_ORIGINAL=None
+
+def lookup(db,tag):
+    from cdnc_catalogue_cache import expand_payload
+    return expand_payload(_LOOKUP_ORIGINAL(db,tag))
+
+def safe_warm(path,*,grades=range(1,6),limit=None,frozen=lambda:False):
+    """Same logical projections; stream the large school bank into compression."""
+    from backend import platform_api as api
+    from backend.read_memo import ReadMemo
+    from backend.cdnc_school import SOURCE_TAG
+    from backend.practice_options import SCHOOL_TAG
+    from cdnc_catalogue_cache import public_payload
+    from cdnc_paid_finish import projections,revision
+    grades=tuple(grades)
+    if any(type(g)is not int or g not in range(1,6)for g in grades):raise ValueError('Invalid preparation grade')
+    if limit is not None and(type(limit)is not int or limit<1):raise ValueError('Positive preparation limit required')
+    with api.connect(path)as db:
+        db.execute('PRAGMA query_only=ON');db.execute('BEGIN');rev=revision(db);items=projections(ReadMemo(db))
+    made=0
+    for tag,builder in items:
+        # Global school/source projections are prepared whenever grade5 is.
+        grade=None if tag==SCHOOL_TAG else tag if type(tag)is int else tag[1]if isinstance(tag,tuple)and tag[0]in('sgk-rows','lessons','store-stock','legacy-stock','allocation-index','practice-display')else 5
+        if grade is not None and grade not in grades:continue
+        key=api.packed(tag)
+        with api.connect(path)as db:
+            db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
+            if revision(db)!=rev:return made
+            if db.execute("SELECT 1 FROM public_metadata_snapshots_v1 WHERE source_identity=? AND generation=? AND tag=? AND trim(payload_json,char(9)||char(10)||char(13)||' ')<>'null'",(*rev,key)).fetchone():continue
+            values=builder(ReadMemo(db));payload=public_payload(values)if tag==SOURCE_TAG else api.packed(values)
+        with api.connect(path,True)as db:
+            if frozen()or revision(db)!=rev:return made
+            db.execute('INSERT OR REPLACE INTO public_metadata_snapshots_v1 VALUES(?,?,?,?,?)',(*rev,key,payload,api.stamp()));made+=1
+            db.execute('DELETE FROM public_metadata_snapshots_v1 WHERE source_identity<>? OR generation<?',(rev[0],rev[1]-2))
+        if limit is not None and made>=limit:return made
+    return made
+def coalesced_warm(path,*args,**kwargs):
+    import cdnc_public_intake as sync
+    # Acknowledge this scheduler wake only. Source triggers will wake it again
+    # on a new version; the import ledger retains the metadata hold at finish.
+    # Do not poll/rebuild every ten seconds while quota/operator-paused.
+    if sync.metadata_deferred(path):return 0
+    return _WARM_ORIGINAL(path,*args,**kwargs)

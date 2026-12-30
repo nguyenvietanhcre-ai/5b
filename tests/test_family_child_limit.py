@@ -17,8 +17,8 @@ from test_family_referrals_v4 import FamilyClient
 
 class FamilyChildLimitTests(unittest.TestCase):
     def setUp(self):
-        root = Path('/qa/test-databases') if Path('/qa').exists() else Path(__file__).resolve().parents[2] / 'test-databases'
-        root.mkdir(exist_ok=True)
+        root = getattr(self,'test_root',None) or (Path('/qa/test-databases') if Path('/qa').exists() else Path(__file__).resolve().parents[2] / 'test-databases')
+        root.mkdir(parents=True,exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / 'child-limit.sqlite3'

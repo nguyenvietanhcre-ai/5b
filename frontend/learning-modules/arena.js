@@ -2,6 +2,20 @@
 (function(global){'use strict';
 function create(ctx){
 let botAdvancing=false,roomEpoch=0,roomRefresh=false,roomMutations=0;
+let settlementWait=null;
+function clearSettlementWait(){if(settlementWait)clearTimeout(settlementWait.timer);settlementWait=null;}
+function settlementProfile(entry){const api=global.PlatformAPI;return entry.owner===(api?.snapshot?.account?.id||null)&&entry.context===(api?.familyContext||null)&&entry.csrf===(api?.snapshot?.csrf||null);}
+function awaitSettlement(){
+ const key=sessionStorage.getItem('5bmath-room');if(!key)return;
+ if(settlementWait?.key!==key){clearSettlementWait();const api=global.PlatformAPI;settlementWait={key,attempt:0,timer:null,owner:api?.snapshot?.account?.id||null,context:api?.familyContext||null,csrf:api?.snapshot?.csrf||null};}
+ if(!document.querySelector('[data-room-settlement-retry]')){
+  overlay('<section class="challenge-dialog" role="status"><h2>Đang xác nhận kết quả</h2><p>Trận đã dừng. Kết quả và lượt chơi của em vẫn được giữ.</p><div class="actions"><button type="button" class="btn dark" data-room-settlement-retry>Thử lại</button><a class="btn outline" href="/dau-tri/">Về sảnh</a></div></section>');
+  document.querySelector('[data-room-settlement-retry]')?.addEventListener('click',()=>{const entry=settlementWait;clearSettlementWait();if(entry&&settlementProfile(entry))void pollRoom(true);});
+ }
+ if(settlementWait.timer||settlementWait.attempt>=6)return;
+ const entry=settlementWait,delay=[1000,2000,4000,8000,15000,30000][entry.attempt++];
+ entry.timer=setTimeout(()=>{entry.timer=null;if(settlementWait===entry&&!document.hidden&&settlementProfile(entry)&&sessionStorage.getItem('5bmath-room')===key)void pollRoom(true);},delay);
+}
 function liveRank() {
         return `${ctx.intro('Bảng xếp hạng','Cùng học, cùng tiến bộ trên 5BMath.')}<div class="toolbar rank-tools"><div class="tabs">${[['battle','Linh vật'],['activity','Chăm chỉ']].map(([type,title])=>`<button type="button" data-rank="${type}" class="${ctx.rankType===type?'selected':''}" aria-pressed="${ctx.rankType===type}">${title}</button>`).join('')}</div><div class="actions">${ctx.field('Phạm vi','rank-scope',[['all','Tất cả'],['grade','Lớp '+ctx.grade()],...(ctx.isInternal()?[['class','Lớp Zoom']]:[])],ctx.rankScope)}${ctx.field('Thời gian','rank-period',[['all','Tất cả'],['day','Hôm nay'],['week','Tuần này'],['month','Tháng này']],ctx.rankPeriod)}</div></div><div class="card leaderboard" id="live-rank" role="status">Đang tải bảng xếp hạng…</div>`;
     }
@@ -341,6 +355,8 @@ async function nextBot() {
 function challengeOpponent(result){const s=result.opponentStats||{},code=Object.hasOwn(ctx.mascotAvatars,s.mascot)?s.mascot:'sprout',xp=Math.max(0,Number(s.xp)||0);return `<div class="challenge-opponent">${ctx.art(code,ctx.mascotAvatars[code][0],false,xp)}<div><h3>${ctx.escape(ctx.mascotAvatars[code][0])}</h3><p>${ctx.mascotVisuals.rankFor(xp)} · ${ctx.content.format(xp)} XP</p><dl><div><dt>Khối</dt><dd>${Number(result.opponentGrade)||ctx.grade()}</dd></div><div><dt>Máu khi vào trận</dt><dd>100 HP</dd></div><div><dt>Thắng / Thua</dt><dd>${Math.max(0,Number(s.wins)||0)} / ${Math.max(0,Number(s.losses)||0)}</dd></div></dl></div></div>`;}
 
 function finishBattle(result) {
+        if(result.settlementPending===true){awaitSettlement();return;}
+        clearSettlementWait();
         const visualUntil=ctx.browser?ctx.mascotVisuals.pendingUntil():0;if(result.outcome!=='left'&&ctx.currentRoute==='battle'&&Date.now()<visualUntil){if(!ctx.catFinishTimer)ctx.catFinishTimer=setTimeout(()=>{ctx.catFinishTimer=null;if(ctx.currentBattle?.id===result.id)finishBattle(result);},visualUntil-Date.now()+30);return;}
 
         const horsePending=ctx.browser?window.HorseAnimation?.pendingUntil?.()||0:0;
@@ -508,10 +524,13 @@ function roomPopup() {
 if(typeof document!=='undefined')document.addEventListener('5bmath-game-change',event=>{if((event.detail?.resume||event.detail?.game==='duel')&&sessionStorage.getItem('5bmath-room'))pollRoom(true);});
 async function pollRoom(force=true) {
         if(document.hidden||!sessionStorage.getItem('5bmath-room'))return;
+        if(settlementWait&&!force)return;
         if(ctx.polling||roomMutations){roomRefresh=roomRefresh||force;return;}
         if(!force&&window.GameSession?.liveReady?.('duel',window.GameSession?.current?.roomId))return;ctx.polling=true;roomRefresh=false;const epoch=roomEpoch,credentials=sessionStorage.getItem('5bmath-room');
         try{
             const result=await arenaRequest('state');if(credentials!==sessionStorage.getItem('5bmath-room'))return;if(epoch!==roomEpoch){roomRefresh=true;return;}window.GameSession?.setRoomView?.({id:result.id||result.battle?.id||result.result?.id||window.GameSession?.current?.roomId,code:result.code,mode:'duel',status:result.status});ctx.serverOffset=(result.serverNow||Date.now())-Date.now();
+            if(result.settlementPending===true&&['finished','cancelled','expired'].includes(result.status)){awaitSettlement();return;}
+            clearSettlementWait();
             if(result.status==='cancelled'){
                 overlay('');sessionStorage.removeItem('5bmath-room');document.querySelector('#waiting-popup')?.remove();ctx.host.toast('Phòng đã hủy hoặc hết thời gian chờ.');ctx.go('arena');
             }else if(result.status==='finished'){

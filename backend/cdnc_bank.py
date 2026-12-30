@@ -68,10 +68,21 @@ def index_metadata(index,questions):
         for identity in known:result[identity]['active_core']=identity in active
     return result
 
+def source_choice(field):
+    """Keep supplied value/text choices; normalize their display without inventing options."""
+    options=field.get('options',[]);expected=str(field.get('expected_value',''))
+    if not isinstance(options,list)or len(options)!=4 or field.get('input_type')!='select':raise ValueError('Source MCQ requires four distinct supplied choices and a matching answer')
+    if all(isinstance(o,str)and o.strip()for o in options):
+        if len(set(options))==4 and expected in options:return {'options':copy.deepcopy(options),'expected':expected}
+    elif all(isinstance(o,dict)and isinstance(o.get('value'),str)and o['value'].strip()and isinstance(o.get('text'),str)and o['text'].strip()for o in options):
+        values=[o['value']for o in options];texts=[o['text']for o in options]
+        if len(set(values))==4 and len(set(texts))==4 and expected in values:return {'options':texts,'expected':texts[values.index(expected)]}
+    raise ValueError('Source MCQ requires four distinct supplied choices and a matching answer')
+
 def validate_question(q,code):
     required={'question_id','grade','sub_topic_code','question_type','level','thinking_tag','web_practice_mode','stem_markdown','answer_groups','solution_markdown','pdf_layout'}
-    if not isinstance(q,dict)or not required<=set(q)or q['grade']!=5 or q['sub_topic_code']!=code:raise ValueError('Invalid source question identity')
-    if not isinstance(q['question_id'],str)or not q['question_id']or q['level']not in ('0','+1','+2','+3')or q['question_type']not in ('FILL','ESSAY'):raise ValueError('Unsupported static question category')
+    if not isinstance(q,dict)or not required<=set(q)or type(q['grade'])is not int or q['grade']not in range(1,6) or q['sub_topic_code']!=code:raise ValueError('Invalid source question identity')
+    if not isinstance(q['question_id'],str)or not q['question_id']or q['level']not in ('0','+1','+2','+3')or q['question_type']not in ('FILL','ESSAY','MCQ'):raise ValueError('Unsupported static question category')
     if q['thinking_tag']not in (None,'trick')or q['web_practice_mode']not in ('short_answer_proxy','auto_gradable','teacher_review_only'):raise ValueError('Unsupported practice mode')
     if not all(isinstance(q[k],str)and q[k].strip()and '...'!=q[k].strip()for k in ('stem_markdown','solution_markdown')):raise ValueError('Missing source stem/solution')
     groups=q['answer_groups']
@@ -91,6 +102,9 @@ def validate_question(q,code):
             if kind=='select'and not isinstance(field.get('options'),list):raise ValueError('Select choices required')
             if field.get('default_value')is not None:raise ValueError('No preselected student answers permitted')
     if groups and abs(weight-1)>1e-7:raise ValueError('Group weights must sum to one')
+    if q['question_type']=='MCQ':
+        if len(groups)!=1 or len(groups[0]['inputs'])!=1:raise ValueError('Source MCQ requires one choice field')
+        source_choice(groups[0]['inputs'][0])
     layout=q['pdf_layout']
     if not isinstance(layout,dict)or type(layout.get('answer_lines'))is not int or not 0<=layout['answer_lines']<=100:raise ValueError('Invalid PDF answer space')
 
@@ -201,6 +215,9 @@ def prepare_question(q,meta,root,qfile,files):
              'webPracticeMode':q['web_practice_mode'],'eligible':eligible,'activeCore':bool(active),'familyId':family,'sourceApproval':'user_authorized_import','teacherReviewStatus':'independent_teacher_pending',
              'answerGroups':copy.deepcopy(q['answer_groups']),'nativeGroups':copy.deepcopy(q['answer_groups']),'answerFields':flatten_groups(q['answer_groups']),'lesson':lesson,'pdfLayout':copy.deepcopy(q['pdf_layout']),
              'prompt':prompt,'assetRefs':asset_refs,'sourceIndexMetadata':meta,'rawQuestion':q,'normalizerRevision':NORMALIZER_REVISION}
+    if q['question_type']=='MCQ':
+        field=q['answer_groups'][0]['inputs'][0]
+        payload['nativeChoice']=source_choice(field)
     return payload,asset_data
 
 def import_bundle(db,root):
@@ -215,10 +232,13 @@ def import_bundle(db,root):
         qfile=safe_file(root,topic['question_file']);questions=json.loads(qfile.read_text(encoding='utf-8-sig'));index=json.loads(safe_file(root,topic['index_file']).read_text(encoding='utf-8-sig'))
         if not isinstance(questions,list)or len(questions)!=topic['question_count']:raise ValueError('Canonical question count changed')
         metadata=index_metadata(index,questions)
-        t=db.execute('SELECT id,title FROM topics WHERE grade_id=5 AND client_key=?',(topic['code'],)).fetchone()
+        grades={q.get('grade')for q in questions}
+        if len(grades)!=1 or next(iter(grades))not in range(1,6):raise ValueError('A topic bundle must contain exactly one grade')
+        grade=next(iter(grades))
+        t=db.execute('SELECT id,title FROM topics WHERE grade_id=? AND client_key=?',(grade,topic['code'])).fetchone()
         title=topic.get('title')or TOPIC_TITLES.get(topic['code'],topic['code'])
         if not t:
-            tid=db.execute('INSERT INTO topics(grade_id,title,theory_json,client_key)VALUES(5,?,\'[]\',?)',(title,topic['code'])).lastrowid
+            tid=db.execute('INSERT INTO topics(grade_id,title,theory_json,client_key)VALUES(?,?,\'[]\',?)',(grade,title,topic['code'])).lastrowid
         else:
             tid=t['id']
             owned=db.execute('SELECT 1 FROM cdnc_question_versions_v1 c JOIN question_versions v ON v.id=c.version_id JOIN questions q ON q.id=v.question_id WHERE q.topic_id=? LIMIT 1',(tid,)).fetchone()
@@ -233,15 +253,19 @@ def import_bundle(db,root):
             if old:
                 unchanged+=1;eligible_count+=int(json.loads(old['payload_json'])['eligible']);continue
             question_code='CDNC-'+q['question_id'];item=db.execute('SELECT id,grade_id,topic_id FROM questions WHERE question_code=?',(question_code,)).fetchone()
-            if item and (item['grade_id']!=5 or item['topic_id']!=tid):raise ValueError('Immutable source question topic changed')
-            qid=item['id']if item else db.execute('INSERT INTO questions(grade_id,topic_id,question_code)VALUES(5,?,?)',(tid,question_code)).lastrowid
+            if item and (item['grade_id']!=grade or item['topic_id']!=tid):raise ValueError('Immutable source question topic changed')
+            qid=item['id']if item else db.execute('INSERT INTO questions(grade_id,topic_id,question_code)VALUES(?,?,?)',(grade,tid,question_code)).lastrowid
             revision=db.execute('SELECT COALESCE(max(revision),0)+1 FROM question_versions WHERE question_id=?',(qid,)).fetchone()[0]
             payload['lesson']['revision']=revision
             values={f['id']:str(f['expected'])for f in payload['answerFields']};answer=next(iter(values.values()))if len(values)==1 else packed(values)
             rule={'responseType':'typed','nativeGroups':payload['nativeGroups'],'answerFields':payload['answerFields'],'answer':answer,'essay':q['question_type']=='ESSAY','originalQuestionType':q['question_type'],'practiceLevel':payload['practiceLevel'],'webPracticeMode':q['web_practice_mode'],'gradingMode':'native_groups'if payload['eligible']else'manual','contentKey':payload['contentKey']}
+            options=[]
+            if payload.get('nativeChoice'):
+                rule.update(responseType='choice',answer=payload['nativeChoice']['expected']);rule.pop('nativeGroups',None);rule.pop('answerFields',None)
+                options=payload['nativeChoice']['options']
             status='published'if payload['eligible']else'draft'
-            vid=db.execute('INSERT INTO question_versions(question_id,revision,difficulty,curriculum_week,prompt_json,grading_rule_json,solution_steps_json,hints_json,status,options_json)VALUES(?,?,?,NULL,?,?,?,?,?,\'[]\')',
-                           (qid,revision,{'0':1,'+1':2,'+2':3,'+3':4}[q['level']],packed(payload['prompt']),packed(rule),packed(payload['lesson']['sections'][-1]['blocks']),packed(payload['lesson']['sections'][0]['blocks']),status)).lastrowid
+            vid=db.execute('INSERT INTO question_versions(question_id,revision,difficulty,curriculum_week,prompt_json,grading_rule_json,solution_steps_json,hints_json,status,options_json)VALUES(?,?,?,NULL,?,?,?,?,?,?)',
+                           (qid,revision,{'0':1,'+1':2,'+2':3,'+3':4}[q['level']],packed(payload['prompt']),packed(rule),packed(payload['lesson']['sections'][-1]['blocks']),packed(payload['lesson']['sections'][0]['blocks']),status,packed(options))).lastrowid
             content_sha=pin_digest(version(db,vid))
             db.execute('INSERT INTO cdnc_question_versions_v1 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(vid,q['question_id'],source_sha,manifest['batchId'],q['sub_topic_code'],payload['practiceLevel'],q['question_type'],q['web_practice_mode'],int(payload['activeCore']),int(payload['eligible']),payload['familyId'],packed(q),packed(payload),content_sha))
             for identity,data in assets.items():
@@ -280,11 +304,12 @@ def candidate_metadata(db,grade,level=None,topic='',*,all_variants=False):
     from .question_access import PIN_KEYS
     parent_fields=','.join(('cq.'if k in ('grade_id','topic_id')else'cv.')+k+' AS core_'+k for k in PIN_KEYS)
     sql=sql.replace('SELECT v.*,','SELECT '+parent_fields+',cs.content_sha256 AS core_sha,cv.status AS core_status,v.*,').replace(' WHERE q.grade_id=', ' LEFT JOIN question_versions cv ON cv.id=rv.core_version_id LEFT JOIN questions cq ON cq.id=cv.question_id LEFT JOIN cdnc_question_versions_v1 cs ON cs.version_id=cv.id WHERE q.grade_id=')
+    sql=sql.replace('SELECT '+parent_fields+',','SELECT ct.title AS intake_topic_title,'+parent_fields+',').replace('JOIN questions q ON q.id=v.question_id','JOIN questions q ON q.id=v.question_id JOIN topics ct ON ct.id=q.topic_id')
     sql+=" AND NOT EXISTS(SELECT 1 FROM question_withdrawals_v1 w WHERE(w.source_kind='native'AND w.source_key=CAST(v.id AS TEXT))OR(w.source_kind='core'AND w.source_key=CAST(q.id AS TEXT)))"
     if not all_variants:sql+=' AND (d.version_id=c.version_id OR (d.version_id IS NULL AND rv.version_id IS NULL))'
     if level:sql+=' AND c.practice_level=?';args.append(level)
     if topic:sql+=' AND c.sub_topic_code=?';args.append(topic)
-    return [dict(versionId=r['version_id'],coreId=r['source_question_id'],isResponseVariant=r['response_version']is not None,sourceQuestionId=r['source_question_id'],topicKey=r['sub_topic_code'],topicTitle=TOPIC_TITLES.get(r['sub_topic_code'],r['sub_topic_code']),practiceLevel=r['practice_level'],thinkingTag=r['thinking_tag'],questionType=r['question_type'],webPracticeMode=r['web_mode'],familyId=r['family_id'],grade=r['grade_id'],eligible=True,activeCore=True,validPin=True,revision=r['revision'],status=r['status'])for r in db.execute(sql,args)if pin_digest(r)==r['content_sha256']and(r['response_version']is None or r['core_status']=='published'and pin_digest({k:r['core_'+k]for k in PIN_KEYS})==r['core_sha'])]
+    return [dict(versionId=r['version_id'],coreId=r['source_question_id'],isResponseVariant=r['response_version']is not None,sourceQuestionId=r['source_question_id'],topicKey=r['sub_topic_code'],topicTitle=r['intake_topic_title']if r['grade_id']!=5 else TOPIC_TITLES.get(r['sub_topic_code'],r['sub_topic_code']),practiceLevel=r['practice_level'],thinkingTag=r['thinking_tag'],questionType=r['question_type'],webPracticeMode=r['web_mode'],familyId=r['family_id'],grade=r['grade_id'],eligible=True,activeCore=True,validPin=True,revision=r['revision'],status=r['status'])for r in db.execute(sql,args)if pin_digest(r)==r['content_sha256']and(r['response_version']is None or r['core_status']=='published'and pin_digest({k:r['core_'+k]for k in PIN_KEYS})==r['core_sha'])]
 
 def candidate_ids(db,grade,level=None,topic=''):
     return [r['versionId']for r in candidate_metadata(db,grade,level,topic)]
@@ -330,6 +355,9 @@ def annotate(db,vid,question,submitted=False,*,include_diagrams=True,_source=Non
     revision=value.get('responseVariantRevision',row_sha(db,vid))if _source is None else value['responseVariantRevision']if 'responseVariantRevision'in value else _source.revision(vid)
     question.update(coreId=value['sourceQuestionId'],coreVersionId=value.get('coreVersionId',vid),responseVariantId=value.get('responseVariantId','source'),responseVariantRevision=revision)
     variant=value.get('responseVariant')
+    if value.get('nativeChoice')and not variant:
+        question.pop('answerFields',None);question.pop('answerGroups',None)
+        question.update(responseMode='choice',options=copy.deepcopy(value['nativeChoice']['options']),answerInstruction='Chọn một đáp án.')
     if variant:
         question['answerInstruction']=value['responseInstruction']
         if value['questionType']=='MCQ':
@@ -352,7 +380,7 @@ def authoring_bundle(db):
     docs=[];refs=[]
     for row in db.execute('SELECT version_id FROM cdnc_question_versions_v1 ORDER BY version_id'):
         value=info(db,row[0]);lesson=copy.deepcopy(value['lesson'])
-        lesson.setdefault('eyebrow','Toán lớp 5')
+        lesson.setdefault('eyebrow','Toán lớp '+str(value['grade']))
         lesson['source']['runtimeAssets']=copy.deepcopy(value['assetRefs'])
         def portable(blocks):
             return [{'type':'text','text':b['text']}if b.get('type')=='math'and any(tag in b.get('mathml','')for tag in ('<mover>','<munder>'))else b for b in blocks if b.get('type')!='media']

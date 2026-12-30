@@ -7,6 +7,16 @@ from backend.database import execute_sql
 from backend.game_read_pool import GameReadPool
 import test_boss_shared_decks as fixtures
 
+from contextlib import contextmanager
+
+@contextmanager
+def connection(*args,**kwargs):
+ # sqlite3's transaction context does not close the connection on Windows.
+ db=sqlite3.connect(*args,**kwargs)
+ try:
+  with db:yield db
+ finally:db.close()
+
 MIGRATION=Path(events.__file__).parent/'migrations/0106_boss_board_versions.sql'
 THIN='''CREATE TABLE students(id INTEGER PRIMARY KEY,full_name TEXT NOT NULL);
 CREATE TABLE boss_events(id TEXT PRIMARY KEY);
@@ -17,14 +27,14 @@ INSERT INTO boss_members VALUES('event-qa',1,5,1,1,3,'private-question');'''
 class BoardRevisionTests(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.path=Path(self.temp.name)/'board.sqlite3'
-  with sqlite3.connect(self.path)as db:db.execute('PRAGMA journal_mode=WAL');db.executescript(THIN);execute_sql(db,MIGRATION.read_text())
+  with connection(self.path)as db:db.execute('PRAGMA journal_mode=WAL');db.executescript(THIN);execute_sql(db,MIGRATION.read_text())
   self.pool=GameReadPool(self.path);self.addCleanup(self.pool.close);board.clear();self.mode=patch.dict(os.environ,{'MAM_TOAN_BOSS_BOARD_V1':'1'});self.mode.start();self.addCleanup(self.mode.stop)
  def read(self,pool=None,path=None):
   with api.connect(pool or self.pool)as db:return board.read_many(db,path or self.path,[('event-qa',5)])[('event-qa',5)]
  def value(self):
-  with sqlite3.connect(self.path)as db:return db.execute('SELECT version FROM boss_board_versions_v1').fetchone()[0]
+  with connection(self.path)as db:return db.execute('SELECT version FROM boss_board_versions_v1').fetchone()[0]
  def test_derived_migration_keeps_all_original_cells_and_foreign_keys(self):
-  with sqlite3.connect(self.path)as db:
+  with connection(self.path)as db:
    self.assertEqual(db.execute('SELECT *FROM boss_members').fetchall(),[('event-qa',1,5,1,1,3,'private-question')]);self.assertEqual(db.execute('SELECT *FROM students').fetchall(),[(1,'Bạn QA')]);self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
    self.assertEqual(db.execute("SELECT count(*)FROM sqlite_master WHERE type='trigger'AND name LIKE'boss_board_%'").fetchone()[0],4)
  def test_new_relations_use_pinned_schema_without_catalogue_scan(self):
@@ -43,19 +53,19 @@ class BoardRevisionTests(unittest.TestCase):
    self.assertEqual(one[('event-qa',5)],many[('event-qa',5)])
  def test_invalidation_only_watched_fields_and_name_global_token(self):
   initial=self.value()
-  with sqlite3.connect(self.path)as db:db.execute("UPDATE boss_members SET current_payload='new-private-question'")
+  with connection(self.path)as db:db.execute("UPDATE boss_members SET current_payload='new-private-question'")
   self.assertEqual(self.value(),initial)
-  with sqlite3.connect(self.path)as db:db.execute('UPDATE boss_members SET correct=2,answer_seconds=4')
+  with connection(self.path)as db:db.execute('UPDATE boss_members SET correct=2,answer_seconds=4')
   changed=self.value();self.assertNotEqual(changed,initial)
-  with sqlite3.connect(self.path)as db:
+  with connection(self.path)as db:
    before=db.execute('SELECT names_version FROM boss_board_epoch_v1').fetchone()[0];db.execute("UPDATE students SET full_name='Tên mới QA' WHERE id=1");after=db.execute('SELECT names_version FROM boss_board_epoch_v1').fetchone()[0]
   self.assertNotEqual(before,after);self.assertEqual(self.value(),changed);self.assertEqual(self.read()[0]['full_name'],'Tên mới QA')
  def test_grade_insert_delete_invalidate_both_groups(self):
   self.read();before=self.value()
-  with sqlite3.connect(self.path)as db:db.execute('UPDATE boss_members SET grade=4')
+  with connection(self.path)as db:db.execute('UPDATE boss_members SET grade=4')
   with api.connect(self.pool)as db:
    result=board.read_many(db,self.path,[('event-qa',4),('event-qa',5)]);self.assertEqual(len(result[('event-qa',4)]),1);self.assertEqual(result[('event-qa',5)],())
-  with sqlite3.connect(self.path)as db:db.execute('DELETE FROM boss_members')
+  with connection(self.path)as db:db.execute('DELETE FROM boss_members')
   with api.connect(self.pool)as db:self.assertEqual(board.read_many(db,self.path,[('event-qa',4)])[('event-qa',4)],())
  def test_warm_cache_is_immutable_and_contains_no_private_fields(self):
   first=self.read();second=self.read();self.assertIs(first,second);self.assertEqual(board.stats()['entries'],1)
@@ -78,8 +88,8 @@ class BoardRevisionTests(unittest.TestCase):
   self.assertEqual(self.read()[0]['correct'],2)
  def test_distinct_database_identity_prevents_forced_same_revision_collision(self):
   first=self.read();other=Path(self.temp.name)/'other.sqlite3'
-  with sqlite3.connect(self.path)as left,sqlite3.connect(other)as right:left.backup(right)
-  with sqlite3.connect(self.path)as left,sqlite3.connect(other)as right:
+  with connection(self.path)as left,connection(other)as right:left.backup(right)
+  with connection(self.path)as left,connection(other)as right:
    epoch=left.execute('SELECT epoch,names_version FROM boss_board_epoch_v1').fetchone();version=left.execute('SELECT version FROM boss_board_versions_v1').fetchone()[0]
    right.execute("UPDATE students SET full_name='Gia đình khác QA'");right.execute('UPDATE boss_members SET correct=7');right.execute('UPDATE boss_board_epoch_v1 SET epoch=?,names_version=?',epoch);right.execute('UPDATE boss_board_versions_v1 SET version=?',(version,))
   pool=GameReadPool(other);self.addCleanup(pool.close);second=self.read(pool,other)

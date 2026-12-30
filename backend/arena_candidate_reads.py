@@ -88,7 +88,12 @@ class CandidateReads:
         self.sids = set(self.students.values())
         self.account_ids = {sid: aid for aid,sid in self.students.items()}
         self.aids = set(accounts)
-        self.claims = {r['student_id']: r for r in self.load('SELECT student_id,claim_id,game,play_mode,room_id,expires_at FROM game_claims WHERE student_id IN(SELECT value FROM json_each(?))', self.sids)}
+        claim_sql = 'SELECT student_id,claim_id,game,play_mode,room_id,expires_at FROM game_claims WHERE student_id IN(SELECT value FROM json_each(?))'
+        if api.schema_probe(db,'game_room_admissions_v1','table').fetchone():
+            # A generation-index join identifies routed claims without reading
+            # large BOT checkpoints or other room payload JSON.
+            claim_sql = 'SELECT c.student_id,c.claim_id,c.game,c.play_mode,c.room_id,c.expires_at,a.generation IS NOT NULL AS room_runtime FROM game_claims c LEFT JOIN game_room_admissions_v1 a ON a.student_id=c.student_id AND a.generation=c.claim_id WHERE c.student_id IN(SELECT value FROM json_each(?))'
+        self.claims = {r['student_id']: r for r in self.load(claim_sql, self.sids)}
         self.human_pairs = {(r['student_id'],r['room_id']) for r in self.claims.values() if r['game']=='duel' and r['play_mode']=='human'}
         self.duels = {(r['student_id'],r['room_id']):r['status'] for r in self.load("SELECT m.student_id,m.room_id,d.status FROM json_each(?) pair JOIN arena_members m ON m.student_id=json_extract(pair.value,'$[0]') AND m.room_id=json_extract(pair.value,'$[1]') JOIN duels d ON d.id=m.duel_id", self.human_pairs)}
         self.boss_ids = {r['room_id'] for r in self.claims.values() if r['game']=='boss'}

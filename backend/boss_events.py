@@ -63,9 +63,9 @@ def start_cleanup_worker(database_path, *, frozen=lambda: False, interval_second
                     continue
                 now=int(time.time())
                 with api.connect(database_path) as db:
-                    pending=db.execute("SELECT 1 FROM boss_events WHERE settled=0 AND (status='defeated' OR closes_at<=?) LIMIT 1",(now,)).fetchone()
-                    due=db.execute("SELECT 1 FROM boss_members m JOIN boss_events e ON e.id=m.event_id JOIN game_claims g ON g.student_id=m.student_id AND g.game='boss' AND g.room_id=e.id WHERE e.status='open' AND m.current_id IS NOT NULL AND m.current_issued+60<=? LIMIT 1",(now,)).fetchone()
-                if pending or due:
+                    from .background_workers import boss_hint
+                    pending=boss_hint(db,now)
+                if pending:
                     with api.connect(database_path,True) as db:
                         if not frozen():
                             _advance_due(db,now)
@@ -106,7 +106,7 @@ def _bank(db, revision=None, *, limit=100):
 
 
 def _settle_due(db,now):
-    rows=db.execute("SELECT id FROM boss_events WHERE settled=0 AND (status='defeated' OR closes_at<=?)",(now,)).fetchall()
+    rows=db.execute("SELECT id FROM boss_events WHERE settled=0 AND (status='defeated' OR closes_at<=?)"+legacy_clause(db,'boss_events'),(now,)).fetchall()
     for row in rows:
         core.settle(db,row['id'],now,return_rewards=False)
         for claim in db.execute("SELECT * FROM game_claims WHERE game='boss' AND room_id=?",(row['id'],)).fetchall():
@@ -114,10 +114,17 @@ def _settle_due(db,now):
 
 
 def _advance_due(db,now):
-    rows=db.execute("SELECT m.event_id,m.student_id,e.deck_mode,e.bank_revision FROM boss_members m JOIN boss_events e ON e.id=m.event_id JOIN game_claims g ON g.student_id=m.student_id AND g.game='boss' AND g.room_id=e.id WHERE e.status='open' AND e.closes_at>? AND m.current_id IS NOT NULL AND m.current_issued+60<=?",(now,now)).fetchall()
+    rows=db.execute("SELECT m.event_id,m.student_id,e.deck_mode,e.bank_revision FROM boss_members m JOIN boss_events e ON e.id=m.event_id JOIN game_claims g ON g.student_id=m.student_id AND g.game='boss' AND g.room_id=e.id WHERE e.status='open' AND e.closes_at>? AND m.current_id IS NOT NULL AND m.current_issued+60<=?"+legacy_clause(db,'e'),(now,now)).fetchall()
     for row in rows:
         bank=None if row['deck_mode'] else _bank(db,row['bank_revision'])[1]
         core.issue(db,row['event_id'],row['student_id'],bank,now)
+
+
+def legacy_clause(db,alias):
+    from .schema_capabilities import schema_probe
+    if alias not in ('e','boss_events'):raise ValueError('Invalid Boss alias')
+    if not schema_probe(db,'game_room_routes_v1','table').fetchone():return ''
+    return " AND NOT EXISTS(SELECT 1 FROM game_room_routes_v1 route WHERE route.game='boss' AND route.room_id="+alias+".id AND route.owner='room-v1')"
 
 
 def _ready(db,grade):

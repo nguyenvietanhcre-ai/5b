@@ -38,9 +38,9 @@ class Arena:
             memo={id(room['questions']):room['questions'] for room in list(self.rooms.values())+list(self.retired.values())}
             return {'rooms':deepcopy(self.rooms,memo),'retired':deepcopy(self.retired,memo)}
 
-    def handle(self, payload, question_provider=None):
+    def handle(self, payload, question_provider=None, *, now=None):
         with self.lock:
-            now = time.time()
+            now = time.time() if now is None else now
             action = payload.get("action")
             code, token = payload.get("code"), payload.get("token")
             requested_room = self.rooms.get(code) if isinstance(code, str) else None
@@ -78,9 +78,9 @@ class Arena:
                 value=payload.get('emote')
                 if room['status']=='playing' and now>=player['emoteAvailableAt'] and type(value) is int and 0<=value<10:
                     player.update(emote=value,emoteUntil=now+4,emoteAvailableAt=now+5)
-                return self._view(room,token)
+                return self._view(room,token,now)
             if action in ("answer", "next") and payload.get("index") != room["index"]:
-                return self._view(room, token)
+                return self._view(room, token, now)
             if action == "answer":
                 self._answer(room, player, payload, now)
             elif action == "next":
@@ -96,7 +96,7 @@ class Arena:
                                     endReason='forfeit', abandonedTokens=[token])
             elif action not in ("state",'accept'):
                 raise ArenaError("Thao tác phòng không hợp lệ.")
-            return self._view(room, token)
+            return self._view(room, token, now)
 
     @staticmethod
     def _decided(room):
@@ -323,10 +323,16 @@ class Arena:
         self._resolve(room, now, 'correct')
 
     @staticmethod
-    def _view(room, token):
+    def public_questions(questions,index):
+        return [{key:value for key,value in q.items() if key not in ('answer','steps','gradingRule','thinking','solution') and (key!='options' or q.get('responseMode')=='choice')}
+                if number==index else {'id':'round-'+str(number),'difficulty':q['difficulty']}
+                for number,q in enumerate(questions)]
+
+    @staticmethod
+    def _view(room, token, now=None):
         player = room["players"][token]
         opponent = next((p for key, p in room["players"].items() if key != token), None)
-        now = time.time()
+        now = time.time() if now is None else now
         timing={'serverNow':now*1000}
         attack = room['lastAttack']
         last_attack = {**attack, 'attacker':'me' if attack['attacker'] == token else 'opponent'} if attack else None
@@ -365,9 +371,7 @@ class Arena:
                     "players": [safe_nickname(p["name"]) for p in room["players"].values()]}
         # Keep round positions/count for the client, but disclose only the
         # current prompt/options. Future questions and all answers stay server-side.
-        questions = [{key: value for key, value in q.items() if key not in ("answer", "steps", "gradingRule", "thinking", "solution") and (key!="options" or q.get("responseMode")=="choice")}
-                     if index == room['index'] else {'id':'round-' + str(index), 'difficulty':q['difficulty']}
-                     for index, q in enumerate(room["questions"])]
+        questions = Arena.public_questions(room['questions'],room['index'])
         if player['answer'] is not None:
             q = room['questions'][room['index']]
             round_outcome = 'correct' if question_correct(q,player['answer']) else 'wrong'

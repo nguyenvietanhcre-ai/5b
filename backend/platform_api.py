@@ -89,10 +89,7 @@ PUBLIC_LESSONS = (
 )
 
 
-class APIError(ValueError):
-    def __init__(self, message, status=400):
-        super().__init__(message)
-        self.status = status
+from .api_errors import APIError
 
 
 def now():
@@ -1086,7 +1083,7 @@ def _require_arena_available(db, student_id, requester_id=None):
         raise error
 
 
-def _settle_arena_results(db, arena):
+def _settle_arena_results(db, arena, *, recover_orphans=True):
     """Settle every terminal room, including one abandoned without a peer poll.
 
     The caller holds arena.lock and the SQLite write transaction. result_json
@@ -1162,6 +1159,8 @@ def _settle_arena_results(db, arena):
                            penalty=penalty, quotaRefunded=refund)
             db.execute('UPDATE arena_members SET result_json=? WHERE token_hash=?', (packed(trusted), digest))
             changed = True
+    if not recover_orphans:
+        return changed
     # Runtime rooms are deliberately not restored after a server restart. Such
     # cancellation is neither player's fault: return both reserved attempts.
     live_ids = {r['id'] for r in list(arena.rooms.values()) + list(arena.retired.values())}
@@ -1538,6 +1537,14 @@ def read_needs_maintenance(handler, path):
 
 
 def dispatch(handler, method, path, body=None):
+    rooms = getattr(handler.server,'room_service',None)
+    if rooms is not None and (path in ('/api/v1/arena','/api/v1/game-claim','/api/v1/bot/start','/api/v1/bot/adopt') or path.startswith(('/api/v1/group-games/','/api/v1/boss/'))):
+        isolated = rooms.dispatch(handler,method,path,body)
+        if isolated is not None:return isolated
+    return dispatch_legacy(handler,method,path,body)
+
+
+def dispatch_legacy(handler, method, path, body=None):
     if path.endswith('/scratch/beacon'):
         from .draft_beacon import normalize
         path,body=normalize(handler,method,path,body)
