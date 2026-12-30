@@ -21,11 +21,39 @@ import backend.arena as qa_arena
 qa_arena.question_seconds=lambda *args:600
 from backend.room_protocol import packed
 from backend.room_directory import waiting_key,invite_key
+import time
 QA_CALLS={}
+QA_DIRECTORY_TOTALS={}
+QA_DIRECTORY_EPOCH=time.time()
+QA_FIELDS=('rowsRead','rowsWritten','execAttempts','unknownRows','partialCursors','consumeErrors','execErrors')
+def qa_counts(snapshot):return {key:sum(row.get(key,0)for row in snapshot.get('series',{}).values())for key in QA_FIELDS}
 class GameRoom(ProductionRoom):
     async def qa_metrics(self):return packed(self.metrics.snapshot())
 class RoomDirectory(ProductionDirectory):
-    async def qa_metrics(self):return packed(self.metrics.snapshot())
+    async def qa_counted(self,operation,raw):
+        # SQL is sampled around every production directory operation, including
+        # its lazy DDL. Scalar totals live at isolate scope across DO eviction;
+        # an isolate reset still changes the epoch and invalidates the window.
+        self.metrics.prepare_reader()
+        before=self.metrics.snapshot()
+        try:return await operation(raw)
+        finally:
+            after=self.metrics.snapshot()
+            assert before['measurementEpoch']==after['measurementEpoch']
+            assert after['rowAccounting']=='observed-complete'
+            start,end=qa_counts(before),qa_counts(after)
+            totals=QA_DIRECTORY_TOTALS.setdefault(str(self.ctx.id),dict.fromkeys(QA_FIELDS,0))
+            for field in QA_FIELDS:
+                delta=end[field]-start[field]
+                assert delta>=0
+                totals[field]+=delta
+    async def publish_room(self,raw):return await self.qa_counted(super().publish_room,raw)
+    async def list_rooms(self,raw):return await self.qa_counted(super().list_rooms,raw)
+    async def lookup_room(self,raw):return await self.qa_counted(super().lookup_room,raw)
+    async def qa_metrics(self):
+        return packed({'measurementEpoch':{'processStartedAt':QA_DIRECTORY_EPOCH,'generation':1},
+                       'series':{'qa-directory':QA_DIRECTORY_TOTALS.get(str(self.ctx.id),dict.fromkeys(QA_FIELDS,0))},
+                       'rowAccounting':'observed-complete','scope':'QA isolate cumulative per-operation physical cursor deltas'})
 class Default(ProductionDefault):
     async def room_call(self,method,raw):
         if method in ('initialize_room','admit_room','read_room','summary_room','command_room','compat_command_room','revoke_room'):
@@ -61,6 +89,8 @@ def main():
     report={'passed':False,'scope':'Generated-only actual loopback Workerd A/B; unpaced study+room saturation',
             'rooms':ROOMS,'samplesPerActor':SAMPLES,'flags':{flag:'1'for flag in warm.FLAGS},'productionDataUsed':False,
             'mainLegacyAuthFixture':True,'mainSchedulerMeasured':False,'roomAlarmsReal':True,'cpuTimeAvailable':False,
+            'warmReadBeforeEachNonColdWindow':True,
+            'directoryAccounting':'Per-operation physical cursor deltas summed at QA isolate scope; includes lazy DDL, survives DO eviction, rejects isolate reset',
             'source':warm.source_manifest(ROOT),'arms':[],'raw':[]}
     for arm in ('A','B'):
         worker=None;folder=Q/arm;folder.mkdir()
@@ -118,11 +148,20 @@ class Default(Default):
                             values['_epochs'][label]=counters[key]
                 return values
             def window(name,operation,*,fresh_game=False):
+                if not fresh_game:
+                    # Warm every participating object, including rooms idle
+                    # during the previous four-room window. Cold/restart work
+                    # is measured separately, with all of its SQL included.
+                    for room in rooms:
+                        assert room['host'].call('/api/v1/arena',room['body'])['status']=='playing'
                 before=snapshot(fresh_game=fresh_game);started=time.perf_counter();latencies=operation();elapsed=time.perf_counter()-started;after=snapshot()
                 for label,snapshots in before['_epochs'].items():
-                    for old,new in zip(snapshots,after['_epochs'][label]):
+                    for index,(old,new)in enumerate(zip(snapshots,after['_epochs'][label])):
                         if warm.count(old)['execAttempts']==warm.count(new)['execAttempts']==0:continue
-                        assert old['measurementEpoch']==new['measurementEpoch'],'Counter epoch reset during '+name
+                        if old['measurementEpoch']!=new['measurementEpoch']:
+                            diagnostic={'arm':arm,'window':name,'namespace':label,'objectIndex':index,'before':before,'after':after,'source':report['source']['sha256']}
+                            (PROJECT/'docs/chat/sql-phase-c-rooms-20261230/ROOM-MIXED-EPOCH-RESET.json').write_text(json.dumps(diagnostic,indent=2),encoding='utf-8')
+                            raise AssertionError('Counter epoch reset during '+name+':'+label+':'+str(index))
                 namespaces={label:warm.difference(after[label],before[label])for label in after if not label.startswith('_')}
                 total={key:sum(v[key]for v in namespaces.values())for key in namespaces['school']}
                 assert all(value>=0 for value in total.values()),'Counter reset/negative delta'

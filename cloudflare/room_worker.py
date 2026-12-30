@@ -9,7 +9,7 @@ import base64
 from functools import wraps
 from urllib.parse import urlsplit, parse_qs
 from workers import DurableObject, WorkerEntrypoint, Response
-from backend.room_protocol import RoomError, identity, bounded, packed, fingerprint
+from backend.room_protocol import RoomError, identity, bounded, packed, fingerprint, TERMINAL
 from backend.room_store import RoomStore, QuestionCache
 from backend.room_engine import RoomEngine
 from backend.room_directory import RoomDirectoryStore, waiting_key, invite_key
@@ -169,10 +169,12 @@ class GameRoom(DurableObject):
     async def after(self, key):
         now = int(time.time() * 1000)
         due = self.store.delivery_due(key)
+        remote_io = False
         if due is not None and due <= now:
             for event in self.store.pending(key):
                 try:
                     # The account Worker exposes a binding-only RPC method.
+                    remote_io = True
                     receipt = decode(str(await self.env.AUTHORITY.room_settle(packed(event))))
                     if not receipt.get('accepted') or receipt.get('eventId') != event['eventId']:
                         raise RoomError('Invalid account receipt', 503)
@@ -180,8 +182,9 @@ class GameRoom(DurableObject):
                 except Exception:
                     self.store.postpone(key, event['eventId'], now)
         _, state = self.store._load(key)
-        entry, _ = self.store.directory_work(key, now)
+        entry, directory_due = self.store.directory_work(key, now)
         if entry is not None:
+            remote_io = True  # Delivery/retry can mutate due state even before IO.
             try:
                 public = state['room'].get('public', state['game'] != 'duel') is True and state['room'].get('playMode', 'human') == 'human'
                 for target in ('invite', 'waiting'):
@@ -190,6 +193,7 @@ class GameRoom(DurableObject):
                         item['status'] = 'cancelled'
                     shard = (invite_key(self.env.TENANT_KEY, item['game'], item['code']) if target == 'invite'
                              else waiting_key(self.env.TENANT_KEY, item['game'], item['grade'], item['pool'], int(key.split(':')[2][0], 16)))
+                    remote_io = True
                     result = decode(str(await self.env.ROOM_DIRECTORY.getByName(shard).publish_room(packed({'tenant':str(self.env.TENANT_KEY),'index':target,'entry':item}))))
                     if not result.get('accepted') and result.get('reason') != 'stale-or-rebound':
                         raise RoomError('Directory delivery failed', 503)
@@ -198,9 +202,14 @@ class GameRoom(DurableObject):
                 self.store.directory_retry(now)
         # Another command can run while directory/ledger RPCs are pending.
         # Always schedule from the latest committed room, not an old snapshot.
-        _, state = self.store._load(key)
-        _, directory_due = self.store.directory_work(key, now)
-        boundaries = [self.engine.due(state), self.store.delivery_due(key), directory_due,self.store.retain(key,now)]
+        if remote_io:
+            _, state = self.store._load(key)
+            _, directory_due = self.store.directory_work(key, now)
+            due = self.store.delivery_due(key)
+        # With no intervening await, the synchronous reads above still describe
+        # the latest committed state. Active rooms cannot enter retention.
+        retention = self.store.retain(key,now) if state['room']['status'] in TERMINAL else None
+        boundaries = [self.engine.due(state), due, directory_due, retention]
         boundaries = [v for v in boundaries if v is not None]
         if boundaries:
             await self.ctx.storage.setAlarm(max(now + 5, min(boundaries)))
