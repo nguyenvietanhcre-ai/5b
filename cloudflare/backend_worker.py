@@ -330,6 +330,18 @@ class SchoolBackend(DurableObject):
         method = str(request.method)
         try:
             configure(self.env)
+            if path=='/__ops/school-paper-pool':
+                transfer.authorize(self.env,request.headers,importing=False)
+                if method!='POST':raise APIError('Pool preparation requires POST.',405)
+                if str(self.ctx.id)!=str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):raise APIError('Pool tenant mismatch.',409)
+                body=json.loads(await bounded_body(request,128))
+                if not isinstance(body,dict)or set(body)!={'action'}or body['action']not in('step','status'):raise APIError('Invalid pool action.')
+                from backend import school_paper_pool as pool
+                made=self.database.transaction(lambda:pool.warm(self.database,limit=1))['result']if body['action']=='step'else 0
+                def read():
+                    with self.database.connect()as db:
+                        db.execute('PRAGMA query_only=ON');db.execute('BEGIN');return pool.status(db)
+                return Response.json({'made':made,**self.database.run(read)},headers={'Cache-Control':'no-store'})
             if path=='/__ops/export-selection-index':
                 transfer.authorize(self.env,request.headers,importing=False)
                 if method!='POST':raise APIError('Index preparation requires POST.',405)

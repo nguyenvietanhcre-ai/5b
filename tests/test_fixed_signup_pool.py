@@ -25,7 +25,7 @@ class FixedSignupPoolTests(unittest.TestCase):
  def family(self):
   client=FamilyClient(self.server);email=secrets.token_hex(10)+'@example.test'
   f=client.call('register',{'email':email,'password':'Qa-Only-12345!','requestKey':secrets.token_hex(16),'legalConsent':{'accepted':True,'version':VERSION,'name':'QA parent','contact':email,'role':'parent'}})
-  child=client.call('children/add',{'name':'QA child','age':10,'requestKey':secrets.token_hex(16)})['addedChildId'];client.call('select',{'childId':child})
+  child=client.call('children/add',{'name':'QA child','grade':5,'requestKey':secrets.token_hex(16)})['addedChildId'];client.call('select',{'childId':child})
   with api.connect(self.path)as db:session=dict(db.execute('SELECT s.id student_id,s.account_id,a.birth_year FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?',(child,)).fetchone())
   return client,f['family']['id'],session
  def issue(self,session,**more):

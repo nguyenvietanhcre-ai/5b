@@ -144,7 +144,7 @@ class FeedbackTests(unittest.TestCase):
   from datetime import timedelta
   c=FamilyClient(self.server);email=secrets.token_hex(8)+'@example.test'
   with patch.object(api,'ITERATIONS',1000):f=c.call('register',{'email':email,'password':'test-parent-password','requestKey':secrets.token_hex(16),'legalConsent':{'accepted':True,'version':VERSION,'name':'Ba mẹ QA','contact':email,'role':'parent'}})
-  child=c.call('children/add',{'name':'Con ưu đãi','age':10,'requestKey':secrets.token_hex(16)})['addedChildId']
+  child=c.call('children/add',{'name':'Con ưu đãi','grade':5,'requestKey':secrets.token_hex(16)})['addedChildId']
   with api.connect(self.path,True)as db:
    db.execute('UPDATE family_signup_trials_v1 SET allowances_json=?,policy_version=?WHERE family_id=?',(api.packed({'question_advanced':5,'question_thinking':3,'exam_general':1,'exam_school':1}),'family-signup-vip-plus-20261213-v1',f['family']['id']))
    session=dict(db.execute('SELECT s.id student_id,s.account_id,a.birth_year FROM students s JOIN accounts a ON a.id=s.account_id WHERE s.id=?',(child,)).fetchone());vid=practice_exports.pool(db,5,'question_advanced')[0]

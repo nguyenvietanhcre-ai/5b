@@ -48,3 +48,15 @@ class PublicMetadataPreparationTests(unittest.TestCase):
         self.assertEqual(sum(s.startswith('SELECT tag FROM public_metadata_snapshots_v1')for s in sql),1)
         self.assertFalse(any(re.match(r'\s*SELECT\s+payload_json\b',s,re.I)for s in sql))
         self.assertFalse(any(s.lstrip().upper().startswith(('INSERT','UPDATE','DELETE','BEGIN IMMEDIATE'))for s in sql))
+
+    def test_source_revision_pruning_preserves_bounded_school_pool_namespace(self):
+        self.builders()
+        payload=json.dumps({'version':'synthetic-pool','papers':[{'versions':[1,2,3]}]})
+        with closing(sqlite3.connect(self.path))as db,db:
+            db.execute('INSERT INTO public_metadata_snapshots_v1 VALUES(?,?,?,?,?)',('school-pool:test-source',0,'["pool","CG"]',payload,'synthetic-time'))
+            db.execute('INSERT INTO public_metadata_snapshots_v1 VALUES(?,?,?,?,?)',('obsolete-source',1,'["old"]','[]','synthetic-time'))
+            db.execute('UPDATE practice_inventory_revision_v1 SET generation=1000')
+        self.assertEqual(meta.warm(self.path,grades=(5,),limit=1),1)
+        with closing(sqlite3.connect(self.path))as db:
+            self.assertEqual(db.execute('SELECT payload_json FROM public_metadata_snapshots_v1 WHERE source_identity=?',('school-pool:test-source',)).fetchone()[0],payload)
+            self.assertFalse(db.execute('SELECT 1 FROM public_metadata_snapshots_v1 WHERE source_identity=?',('obsolete-source',)).fetchone())

@@ -84,7 +84,7 @@ def warm(path,*,grades=range(1,6),limit=None,frozen=lambda:False):
                 current=tuple(db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone())
                 if current!=revision:return made
                 db.execute('INSERT OR REPLACE INTO public_metadata_snapshots_v1 VALUES(?,?,?,?,?)',(*revision,key,payload,api.stamp()));made+=1;known.add(key)
-                db.execute('DELETE FROM public_metadata_snapshots_v1 WHERE source_identity<>? OR generation<?',(revision[0],revision[1]-2))
+                db.execute("DELETE FROM public_metadata_snapshots_v1 WHERE (source_identity<>? OR generation<?)AND source_identity NOT LIKE 'school-pool:%'",(revision[0],revision[1]-2))
             if limit is not None and made>=limit:return made
     return made
 
@@ -104,6 +104,8 @@ def start_worker(path,*,frozen=lambda:False):
                 from .export_selection_index import warm as selection_warm
                 selection_warm(path,frozen=frozen)
                 warm(path)
+                from .school_paper_pool import warm as pool_warm
+                if pool_warm(path,limit=1,frozen=frozen):continue
                 with api.connect(path)as db:
                     row=db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
                     current=(*row,api.academic()[1])if row else None

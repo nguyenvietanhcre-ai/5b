@@ -124,7 +124,14 @@ def build(db,school,student_id):
         if len(fresh_versions(db,student_id,vids,allow_signup_trial=True))!=len(vids):raise api.APIError('Bộ đề dùng thử đã được cấp trước đó. Em có thể mở lại trong lịch sử.',409)
         if len(vids)!=len(bp['slots']):raise api.APIError('Bộ dùng thử không khớp ma trận trường. Chưa trừ lượt.',409)
         selected={s['pos']:vid for s,vid in zip(bp['slots'],vids)};assembly={'mode':'fixed-signup-trial','revision':signup_trial_pool.revision()}
-    else:selected,assembly=cdnc_assembly.allocate(bp,infos,cdnc_semantics.records(db,grade=5),usage=usage)
+    else:
+        from .school_paper_pool import pick
+        semantic=cdnc_semantics.records(db,grade=5)
+        pooled=pick(db,bp,infos,semantic,usage=usage)
+        if pooled is not None:selected,assembly=pooled
+        else:
+            selected,assembly=cdnc_assembly.allocate(bp,infos,semantic,usage=usage)
+            assembly['mode']='dynamic'
     if selected is None:raise api.APIError('Chưa đủ câu phù hợp để tạo trọn đề của trường này. Chưa trừ lượt; em có thể chọn nội dung luyện tập khác.',409)
     rules={x['rule_id']:x for x in rubric['scoring_rules']};questions=[]
     from .school_read import Sources

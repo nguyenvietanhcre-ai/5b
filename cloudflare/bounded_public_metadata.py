@@ -99,7 +99,7 @@ def safe_warm(path,*,grades=range(1,6),limit=None,frozen=lambda:False):
         with api.connect(path,True)as db:
             if frozen()or revision(db)!=rev:return made
             db.execute('INSERT OR REPLACE INTO public_metadata_snapshots_v1 VALUES(?,?,?,?,?)',(*rev,key,payload,api.stamp()));made+=1
-            db.execute('DELETE FROM public_metadata_snapshots_v1 WHERE source_identity<>? OR generation<?',(rev[0],rev[1]-2))
+            db.execute("DELETE FROM public_metadata_snapshots_v1 WHERE (source_identity<>? OR generation<?)AND source_identity NOT LIKE 'school-pool:%'",(rev[0],rev[1]-2))
         if limit is not None and made>=limit:return made
     return made
 def coalesced_warm(path,*args,**kwargs):
@@ -110,4 +110,6 @@ def coalesced_warm(path,*args,**kwargs):
     if sync.metadata_deferred(path):return 0
     from backend.export_selection_index import warm as selection_warm
     if selection_warm(path,grades=kwargs.get('grades',range(1,6)),limit=1,frozen=kwargs.get('frozen',lambda:False)):return 1
+    from backend.school_paper_pool import warm as pool_warm
+    if 5 in kwargs.get('grades',range(1,6))and pool_warm(path,limit=1,frozen=kwargs.get('frozen',lambda:False)):return 1
     return _WARM_ORIGINAL(path,*args,**kwargs)

@@ -249,6 +249,8 @@ def start_metadata(path, frozen):
             from .export_selection_index import warm as selection_warm
             selection_warm(path,frozen=frozen)
             metadata.warm(path, frozen=frozen)
+            from .school_paper_pool import warm as pool_warm
+            if pool_warm(path,limit=1,frozen=frozen):return 5
             if frozen():
                 prepared = None
             else:
