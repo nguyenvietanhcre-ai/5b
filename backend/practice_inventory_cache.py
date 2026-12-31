@@ -1,6 +1,6 @@
 """Process-local public inventory cache. Never store a student's wallet, answers or clock."""
 from collections import OrderedDict
-import json
+import json,zlib
 from pathlib import Path
 import sqlite3
 from threading import RLock
@@ -8,6 +8,9 @@ from threading import RLock
 _cache=OrderedDict()
 _lock=RLock()
 LIMIT=20
+MAX_BYTES=4*1024*1024
+
+def decode(value):return json.loads(zlib.decompress(value))if isinstance(value,bytes)else json.loads(value)
 
 
 def _key(db,grade,*,allow_writer=False):
@@ -43,7 +46,7 @@ def get(db,grade,build):
     # Writers may reuse only a committed projection for their exact source
     # revision. They must never publish uncommitted content into this cache.
     if not readonly:
-        if encoded is not None:return json.loads(encoded)
+        if encoded is not None:return decode(encoded)
         # A transaction may use its exact persisted source projection without
         # publishing any uncommitted state to the process-wide cache.
         from .public_metadata import lookup
@@ -55,9 +58,10 @@ def get(db,grade,build):
             if encoded is None:
                 from .public_metadata import lookup
                 value=lookup(db,grade)
-                encoded=json.dumps(build() if value is None else value,ensure_ascii=False,separators=(',',':'))
+                encoded=zlib.compress(json.dumps(build() if value is None else value,ensure_ascii=False,separators=(',',':')).encode(),1)
+                del value
                 with _lock:
                     _cache[key]=encoded
-                    while len(_cache)>LIMIT:
+                    while len(_cache)>LIMIT or sum(len(v)for v in _cache.values())>MAX_BYTES:
                         old,_=_cache.popitem(last=False);_build_locks.pop(old,None)
-    return json.loads(encoded)
+    return decode(encoded)

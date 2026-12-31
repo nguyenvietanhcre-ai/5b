@@ -252,7 +252,19 @@ async function loadPurchasedPractice(){
     }
     committing=true;b.textContent='Đang xuất đề…';
     const response=await request(path,pending.body);if(!same())return;practicePending=null;if(path.startsWith('school-exams/'))location.assign('/de-theo-truong/#'+response.exam.attemptId);else openCreatedExam(response.exam);}
-   catch(error){if(same()&&(committing||practicePending?.signature===signature)){if(error.status)practicePending=null;practiceIssueError(error);}}
+   catch(error){
+    const uncertain=error?.code==='REQUEST_TIMEOUT'||error?.name==='TypeError'||error?.status>=500;
+    if(same()&&committing&&uncertain&&practicePending?.signature===signature){
+     b.textContent='Đang tìm đề…';
+     for(let attempt=0;attempt<3&&same();attempt++){
+      if(attempt)await new Promise(resolve=>setTimeout(resolve,1000));
+      if(!same())return;
+      try{const receipt=await request('practice-export-receipt',{target:path,criteria:body,requestKey:practicePending.body.requestKey});if(!same())return;if(receipt.found){practicePending=null;location.assign(receipt.destination);return;}}catch(recovery){if(recovery.status===401||recovery.status===403)return;}
+     }
+     error=new Error('Máy chủ chưa trả kết quả kịp. Lựa chọn của em được giữ. Khi em thử lại, hệ thống sẽ kiểm tra đề đã tạo trước.');error.name='ExportPendingError';
+    }
+    if(same()&&(committing||practicePending?.signature===signature)){if(error.status>=400&&error.status<500)practicePending=null;practiceIssueError(error);}
+   }
    finally{if(same()){practiceBusy=false;b.disabled=false;b.textContent=originalLabel;updatePractice();}}
   }
   for(const type of ['content','official','general','bank-school'])q('practice-create-'+type).onclick=event=>issue(type,event).catch(error=>{if(same()){practiceBusy=false;q('practice-error').textContent=error.message;updatePractice();}});

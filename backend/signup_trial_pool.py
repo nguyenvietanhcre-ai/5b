@@ -94,6 +94,16 @@ def reserved_identities(db):
 def exclude_reserved(db,vids,*,identities=None):
     vids=list(vids)
     if not vids:return []
+    if identities is None:
+        from .export_selection_index import get
+        row=db.execute('SELECT q.grade_id FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id=?',(vids[0],)).fetchone()
+        index=get(db,row[0])if row else None
+        if index is not None:
+            identities=dict(index['identities'])
+            missing=[v for v in vids if v not in identities]
+            if missing:
+                from .learning_identity import keys_many
+                identities.update(keys_many(db,missing))
     if identities is not None:
         blocked=reserved_identities(db)
         return [vid for vid in vids if not identities.get(vid,frozenset())&blocked]

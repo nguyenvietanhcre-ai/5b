@@ -246,6 +246,8 @@ def start_metadata(path, frozen):
         if current is not None and current == prepared:
             return 5
         if not frozen():
+            from .export_selection_index import warm as selection_warm
+            selection_warm(path,frozen=frozen)
             metadata.warm(path, frozen=frozen)
             if frozen():
                 prepared = None

@@ -101,6 +101,8 @@ def start_worker(path,*,frozen=lambda:False):
                     row=db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()
                     token=(*row,api.academic()[1])if row else None
                 if token is not None and token==prepared:continue
+                from .export_selection_index import warm as selection_warm
+                selection_warm(path,frozen=frozen)
                 warm(path)
                 with api.connect(path)as db:
                     row=db.execute('SELECT identity,generation FROM practice_inventory_revision_v1 WHERE id=1').fetchone()

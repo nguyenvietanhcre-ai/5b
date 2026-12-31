@@ -57,6 +57,11 @@ def config():
   if P.get('id')!=sha({k:v for k,v in P.items()if k!='id'})or P.get('authorization')!='user_20261230_paid_finish_bank'or P.get('baseManifestId')!=M['id']or P.get('accountId')!='3b2455eadd2dbfc383376898aceb0603'or P.get('verifiedPlan')!='Workers Paid':raise APIError('Paid delivery budget authorization differs.',409)
   paid=policy()
   if not(0<paid['dailyRowsRead']<=50000000 and 0<paid['dailyRowsWritten']<=1000000 and paid['maxDatabaseBytes']<=2147483648 and 1<=paid['recordsPerTick']<=8):raise APIError('Paid delivery budget is unsafe.',409)
+  recovery=P.get('meterRecovery')
+  if recovery and(recovery.get('authorization')!='provider_informed_loss_reserve_v1'or recovery.get('manifestId')!=M['id']or not re.fullmatch('[a-f0-9]{64}',recovery.get('providerProofSHA',''))or type(recovery.get('readReserve'))is not int or not 1000000<=recovery['readReserve']<=8000000 or type(recovery.get('writeReserve'))is not int or not 500<=recovery['writeReserve']<=10000):raise APIError('Invalid metering recovery reserve.',409)
+  if recovery:
+   expected=recovery.get('expectedState',{})
+   if set(expected)!={'phase','metadataIndex','meterEpoch','read','written'}or expected['phase']!='metadata_running'or expected['metadataIndex']!=26 or not isinstance(expected['meterEpoch'],str)or any(type(expected[k])is not int or expected[k]<0 for k in('read','written')):raise APIError('Metering reconciliation requires one exact saved cursor.',409)
  if V:
   if V.get('authorization')!='user_20261228_process_all_drafts'or V.get('id')!=sha({k:v for k,v in V.items()if k!='id'})or V.get('baseManifestId')!=M['id']:raise APIError('Draft review manifest seal mismatch.',409)
   if len(set(V['sourceQuestionIds']))!=V['recordCount']or sum(p['records']for p in V['parts'])!=V['recordCount']or V.get('preserveOldVersionsAndDefaults')is not True:raise APIError('Unsafe draft review manifest.',409)
@@ -91,8 +96,16 @@ def metered_charge(database,s,before,after):
   # A metadata invocation can read much more than an eight-question chunk.
   # Retain a conservative allowance for work lost with the previous isolate.
   reserve=8000000 if P and s.get('phase')=='metadata_running'else COLD_READ_RESERVE
-  delta=[after[0]-before[0]+COLD_WRITE_RESERVE,after[1]-before[1]+reserve]
- return delta,{'meterEpoch':epoch,'meterLast':list(after[:2])}
+  write_reserve=COLD_WRITE_RESERVE
+  recovery=P.get('meterRecovery')if P else None
+  if recovery and s.get('meterRecoveryApplied')!=recovery['providerProofSHA']and all(s.get(k)==v for k,v in recovery['expectedState'].items()):
+   # One sealed reconciliation: preserve every prior ledger charge and cap.
+   # Account-wide provider counters inform this deliberately larger reserve.
+   reserve=recovery['readReserve'];write_reserve=recovery['writeReserve']
+  delta=[after[0]-before[0]+write_reserve,after[1]-before[1]+reserve]
+ marker={'meterEpoch':epoch,'meterLast':list(after[:2])}
+ if not same and recovery and s.get('meterRecoveryApplied')!=recovery['providerProofSHA']and all(s.get(k)==v for k,v in recovery['expectedState'].items()):marker['meterRecoveryApplied']=recovery['providerProofSHA']
+ return delta,marker
 def bounded(database,action,origin=None):
  observed={}
  origin=usage(database)if origin is None else origin
@@ -158,6 +171,9 @@ class ContentOnly:
    if not m or m[1]not in CONTENT:raise APIError('Content operation may only append approved learning rows.',409)
   return self.db.execute(sql,args)
 def initialize(database):
+ if M and M.get("boundedInitialization"):
+  from cdnc_bootstrap import initialize as start
+  return start(database)
  config();db=Connection(database);old=get(database)
  if old:return public(old)
  if size(database)+M['sourceAssetBytes']+M['sourcePayloadCompressedBytes']>policy()['maxDatabaseBytes']-67108864:raise APIError('Staging would consume the Free storage reserve.',409)
@@ -362,7 +378,7 @@ def control(database,resume):
  if resume and gate_due():raise APIError('Content intake is paused until 07:30 Vietnam time.',423)
  def write():
   before=usage(database);db=Connection(database);s=get(database)
-  if s['phase']in('staging','complete','content_loaded','auditing','metadata_running'):raise APIError('This phase cannot be paused or resumed.',409)
+  if s['phase']in('initializing','staging','complete','content_loaded','auditing','metadata_running'):raise APIError('This phase cannot be paused or resumed.',409)
   s.update(phase='running'if resume else'paused_operator',error=None,nextWake=(int(time.time()*1000)+1000 if available(s)else tomorrow())if resume else None)
   if resume:s['healthConfirmedAt']=now_ms()
   after=usage(database);w,r=allowance(s);s.update(day=day(),written=w+after[0]-before[0]+10,read=r+after[1]-before[1]+10)
@@ -403,6 +419,9 @@ def dispatch(database,body):
   from cdnc_paid_finish import audit_next,metadata_next,final_report
   return {'audit-next':audit_next,'metadata-next':metadata_next,'final-report':final_report}[action](database)
  if action=='initialize'and set(body)=={'action','manifestId'}:return initialize(database)
+ if action=='initialize-next'and M.get('boundedInitialization')and set(body)=={'action','manifestId'}:
+  from cdnc_bootstrap import next_page
+  return next_page(database)
  if action=='status'and set(body)=={'action','manifestId'}:
   if gate_due():return held()
   s=get(database)

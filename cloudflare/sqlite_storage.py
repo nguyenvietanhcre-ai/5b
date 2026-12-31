@@ -38,6 +38,7 @@ class RequestScope:
     transaction: bool = False
     sql_generation: int = 0
     room_journal: object = None
+    allocation_preparations: dict = field(default_factory=dict)
 
 
 REQUEST_SCOPE = contextvars.ContextVar('fivebmath_request_scope', default=None)
@@ -174,6 +175,11 @@ class Connection:
     def public_inventory_committed(self):
         scope=REQUEST_SCOPE.get()
         return not bool(scope and scope.transaction)
+
+    @property
+    def allocation_preparations(self):
+        scope=REQUEST_SCOPE.get()
+        return scope.allocation_preparations if scope else None
 
     def public_metadata_tag(self,tag):
         from bounded_public_metadata import cache_tag

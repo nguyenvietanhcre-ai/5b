@@ -123,7 +123,10 @@ def source(question,skills=()):
 def compatible(spec,topic,features):
  return topic in spec['topics']and set(spec['requiredFeatures'])<=set(features)
 
-def records(db):
+def records(db,*,grade=None):
+ from .export_selection_index import get as selection_index
+ index=selection_index(db,grade)if grade in range(1,6)else None
+ if index is not None:return index['semantic']
  from .practice_inventory_cache import get
  def load():
   result={}

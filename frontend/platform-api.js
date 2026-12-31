@@ -86,14 +86,15 @@ const PlatformAPI = (() => {
     function requestSignal(parent,timeoutMs=20000) {
         if(typeof AbortSignal.timeout === 'function' && (!parent || typeof AbortSignal.any === 'function')) {
             const timeout = AbortSignal.timeout(timeoutMs);
-            return {signal:parent ? AbortSignal.any([parent,timeout]) : timeout,cleanup(){}};
+            return {signal:parent ? AbortSignal.any([parent,timeout]) : timeout,timedOut:()=>timeout.aborted&&!parent?.aborted,cleanup(){}};
         }
         const controller = new AbortController();
         const abort = () => controller.abort(parent.reason);
-        const timer = setTimeout(() => controller.abort(),timeoutMs);
+        let timedOut=false;
+        const timer = setTimeout(() => {timedOut=true;controller.abort();},timeoutMs);
         if(parent?.aborted) abort();
         else parent?.addEventListener('abort',abort,{once:true});
-        return {signal:controller.signal,cleanup(){clearTimeout(timer);parent?.removeEventListener('abort',abort);}};
+        return {signal:controller.signal,timedOut:()=>timedOut&&!parent?.aborted,cleanup(){clearTimeout(timer);parent?.removeEventListener('abort',abort);}};
     }
     async function request(path, body, options = {}) {
         await prepareFamily();
@@ -116,7 +117,7 @@ const PlatformAPI = (() => {
         const sessionCsrf = snapshot.csrf;
         const revision = sessionRevision;
         const authMutation = body !== undefined && ['auth/login','auth/register','auth/logout'].includes(path.split('?')[0]);
-        const pending = requestSignal(options.signal, /^practice-ai\/jobs\/[a-f0-9]{32}\/process$/.test(path)?120000:20000);
+        const pending = requestSignal(options.signal,path==='practice-export-receipt'?5000:/^practice-ai\/jobs\/[a-f0-9]{32}\/process$/.test(path)?120000:20000);
         try {
             const target=body!==undefined&&(/^(?:exams\/\d+\/answers|lessons\/[a-z0-9-]+\/(?:complete|open))$/.test(path))?path+'?view=mutation':body===undefined&&path==='session'?'session?view=study':path;
             const response = await (window.SharedRequests?.fetch||fetch)('/api/v1/' + target, {
@@ -125,7 +126,8 @@ const PlatformAPI = (() => {
                 body:body === undefined ? undefined : JSON.stringify(body),signal:pending.signal,keepalive:Boolean(options.keepalive),
             });
             maintenance(response);
-            let result = await response.json();
+            let result;
+            try{result=await response.json();}catch(_){const error=new Error('Máy chủ chưa trả kết quả hợp lệ. Em hãy thử lại sau ít phút.');error.status=response.ok?502:response.status;throw error;}
             checkBoundContext();
             if(familyKnown&&(response.status===401||result.familyAccessChanged||(Object.hasOwn(result,'authenticated')&&!result.authenticated&&snapshot.authenticated))){invalidateFamily();throw new DOMException('Hồ sơ hoặc quyền vừa thay đổi.','AbortError');}
             // A response sent for the previous login must not restore its profile/theme.
@@ -151,6 +153,9 @@ const PlatformAPI = (() => {
             if(body!==undefined&&path.split('?')[0]==='mascot'&&familyState)await window.FamilyProfiles?.refresh?.();
             if(body!==undefined){const route=path.split('?')[0],changed=/^(?:exams\/\d+\/submit|school-exams\/attempts\/[a-f0-9]{32}\/submit|learning-journey\/attempts\/[a-f0-9]{32}\/submit|practice-ai\/jobs\/[a-f0-9]{32}\/(?:confirm|retry|repair)|boss\/claim)$/.test(route)||(route==='game-claim'&&['release','leave','finish'].includes(body.action))||Boolean(result.room?.status==='finished');if(changed)window.BackgroundWork?.invalidate('journey');}
             return result;
+        } catch(error) {
+            if(pending.timedOut()){const timeout=new Error('Máy chủ chưa phản hồi kịp. Lựa chọn của em vẫn được giữ; em có thể thử lại.');timeout.name='TimeoutError';timeout.code='REQUEST_TIMEOUT';throw timeout;}
+            throw error;
         } finally {
             pending.cleanup();
         }

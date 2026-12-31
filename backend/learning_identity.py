@@ -79,6 +79,14 @@ def fresh_versions(db, student_id, versions, distinct=True, identity_index=None,
     if exists(db, 'learning_event_attempts'):
         for row in db.execute("SELECT DISTINCT json_extract(q.value,'$.sourceKey')FROM learning_event_attempts a JOIN learning_events e ON e.id=a.event_id JOIN json_each(e.snapshot_json,'$.questions')q WHERE a.student_id=?AND json_extract(q.value,'$.sourceKey')GLOB'version:*'",(student_id,)):
             historical.append((int(row[0].split(':')[1]),))
+    if identity_index is None and versions and exists(db,'practice_inventory_revision_v1'):
+        # Persisted public identities avoid parsing every candidate's prompt and
+        # grading JSON on an allocation. Historical IDs outside this grade or
+        # revision still use the exact canonical verifier below.
+        from .export_selection_index import get
+        row=db.execute('SELECT q.grade_id FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id=?',(versions[0],)).fetchone()if versions else None
+        index=get(db,row[0])if row and row[0]in range(1,6)else None
+        identity_index=index['identities']if index is not None else None
     cache=dict(identity_index or{})
     cache.update(keys_many(db,[vid for vid in list(versions)+[r[0]for r in historical]if vid not in cache]))
     for row in historical:seen.update(cache.get(row[0],()))

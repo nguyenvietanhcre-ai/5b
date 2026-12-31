@@ -1653,7 +1653,13 @@ def dispatch_legacy(handler, method, path, body=None):
         from .dictionary_videos import read_request
         return read_request(handler,path)
     if method=='POST' and path=='/api/v1/practice-exports' and not getattr(handler.server,'free_vip_pilot',None):
-        from .practice_preparation import issue
+        from .staged_exports import issue
+        return issue(handler,body)
+    if method=='POST' and path=='/api/v1/practice-export-receipt':
+        from .export_receipt import read
+        return read(handler,body)
+    if method=='POST' and path=='/api/v1/school-exams/bank-start' and not getattr(handler.server,'free_vip_pilot',None):
+        from .school_preparation import issue
         return issue(handler,body)
     if method=='POST' and re.fullmatch(r'/api/v1/exams/\d+/submit',path) and not getattr(handler.server,'free_vip_pilot',None) and not getattr(handler.server,'local_pilot',None):
         from .practice_submission import issue

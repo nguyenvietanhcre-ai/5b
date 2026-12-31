@@ -1,4 +1,5 @@
 import unittest,sqlite3
+from contextlib import closing
 class ReadPoolSafetyTests(unittest.TestCase):
  def test_reused_reader_cannot_write_and_writer_still_enforces_foreign_keys(self):
   import tempfile
@@ -6,7 +7,7 @@ class ReadPoolSafetyTests(unittest.TestCase):
   from backend.game_read_pool import GameReadPool,GameWritePool
   with tempfile.TemporaryDirectory()as tmp:
    p=Path(tmp)/'pool.sqlite3'
-   with sqlite3.connect(p)as db:db.executescript('CREATE TABLE parent(id PRIMARY KEY);CREATE TABLE child(id PRIMARY KEY,parent_id REFERENCES parent(id));')
+   with closing(sqlite3.connect(p))as db,db:db.executescript('CREATE TABLE parent(id PRIMARY KEY);CREATE TABLE child(id PRIMARY KEY,parent_id REFERENCES parent(id));')
    reader=GameReadPool(p);writer=GameWritePool(p)
    try:
     for _ in range(2):

@@ -18,6 +18,10 @@ def prepare(handler,body):
         if not session:raise api.APIError('Em hãy đăng nhập để tiếp tục.',401)
         if not hmac.compare_digest(handler.headers.get('X-CSRF-Token',''),session['csrf_token']):raise api.APIError('Phiên học đã thay đổi.',403)
         owner=identity(row,session);selection=None
+        from .signup_trial_pool import revision as trial_revision
+        memo=getattr(db,'allocation_preparations',None)
+        memo_key=('general',owner,api.packed(body),inputs.revision(db),history_revision(db,session['student_id']),trial_revision())
+        if memo is not None and memo_key in memo:return owner,memo[memo_key]
         from .signup_trials import current
         if isinstance(body,dict) and body.get('kind')!='sgk' and current(db,session['student_id']):return owner,None
         # Invalid criteria retain the existing authoritative validation/error order.
@@ -55,11 +59,12 @@ def prepare(handler,body):
             # Serialize and shuffle them on the read worker, outside the writer.
             selection['items']=[]
             vids=selection['versions']
-            option_rows=dict(db.execute('SELECT id,options_json FROM question_versions WHERE id IN ('+','.join('?' for _ in vids)+')',vids)) if vids else {}
+            option_rows=dict(db.execute('SELECT id,options_json FROM question_versions WHERE id IN(SELECT value FROM json_each(?))',(api.packed(vids),))) if vids else {}
             for vid in selection['versions']:
                 options=json.loads(option_rows[vid])
                 secrets.SystemRandom().shuffle(options)
                 selection['items'].append((vid,api.packed(options)))
+        if memo is not None:memo[memo_key]=selection
     return owner,selection
 
 def commit(handler,body,owner,selection):
@@ -83,3 +88,11 @@ def render(handler,owner,eid):
         row,session=principal(handler,db)
         if not session or identity(row,session)!=owner:raise api.APIError('Hồ sơ vừa thay đổi.',403)
     return result,200
+
+def issue(handler,body):
+    for _ in range(3):
+        owner,selection=prepare(handler,body)
+        try:eid=commit(handler,body,owner,selection)
+        except PreparationChanged:continue
+        return render(handler,owner,eid)
+    raise PreparationChanged()

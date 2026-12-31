@@ -330,6 +330,23 @@ class SchoolBackend(DurableObject):
         method = str(request.method)
         try:
             configure(self.env)
+            if path=='/__ops/export-selection-index':
+                transfer.authorize(self.env,request.headers,importing=False)
+                if method!='POST':raise APIError('Index preparation requires POST.',405)
+                if str(self.ctx.id)!=str(self.env.SCHOOLS.idFromName(self.env.TENANT_KEY)):raise APIError('Index tenant mismatch.',409)
+                body=json.loads(await bounded_body(request,256))
+                if not isinstance(body,dict)or set(body)not in({'grade'},{'grade','prime'})or type(body['grade'])is not int or body['grade']not in range(1,6)or type(body.get('prime',False))is not bool:raise APIError('Invalid index grade.')
+                from backend.export_selection_index import step
+                from sqlite_storage import Connection
+                if body.get('prime'):
+                    def load():
+                        from backend import export_selection_index as ix
+                        with self.database.connect()as db:
+                            db.execute('PRAGMA query_only=ON');db.execute('BEGIN');value=ix.get(db,body['grade'])
+                            return {'ready':value is not None,'grade':body['grade'],'versions':len(value['infos'])if value is not None else 0,'cacheBytes':ix._bytes}
+                    payload=self.database.run(load)
+                else:payload=self.database.transaction(lambda:step(Connection(self.database),body['grade'])).get('result')
+                return Response.json(payload,headers={'Cache-Control':'no-store'})
             if path=='/__ops/cdnc-intake':
                 transfer.authorize(self.env,request.headers,importing=False)
                 if method!='POST':raise APIError('Content control requires POST.',405)

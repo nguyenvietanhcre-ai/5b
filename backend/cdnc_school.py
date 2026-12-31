@@ -45,11 +45,13 @@ def match_slots(candidates,rng=None,*,identities=None):
 
 def candidate_infos(db,student_id=None):
     from .practice_inventory_cache import get
-    infos={m['versionId']:m for m in get(db,SOURCE_TAG,lambda:public_candidates(db))}
+    from .export_selection_index import get as selection_index
+    index=selection_index(db,5)
+    infos=dict(index['infos'])if index is not None else {m['versionId']:m for m in get(db,SOURCE_TAG,lambda:public_candidates(db))}
     ids=list(infos)
     if student_id is not None:
         from .practice_exports import fresh_versions
-        ids=fresh_versions(db,student_id,ids,distinct=False);seen=set();seen_sources=set()
+        ids=fresh_versions(db,student_id,ids,distinct=False,identity_index=index['identities']if index is not None else None);seen=set();seen_sources=set()
         for row in db.execute("SELECT json_extract(j.value,'$.sourceVersionId'),json_extract(j.value,'$.id') FROM school_exam_attempts a,json_each(a.snapshot,'$.questions')j WHERE a.student_id=?AND json_extract(j.value,'$.sourceVersionId')IS NOT NULL",(student_id,)):
             if row[0]:seen.add(row[0]);seen_sources.add(row[1])
         ids=[v for v in ids if v not in seen and infos[v]['sourceQuestionId']not in seen_sources]
@@ -77,15 +79,18 @@ def status(db,student_id):
         item=coverage(db,code,student_id,infos=infos);schools.append({k:item[k]for k in keys})
     return {'schools':project(schools,bank=True),'questionCount':len({m['sourceQuestionId']for m in infos.values()})}
 
-def school_question(db,vid,position,max_points,rule=None):
+def school_question(db,vid,position,max_points,rule=None,*,_source=None):
     from . import cdnc_bank as bank
-    m=bank.info(db,vid);raw=m['rawQuestion'];fields=[];answers=[]
+    m=_source.info(vid)if _source is not None else bank.info(db,vid)
+    if not m or not m['validPin']or m['status']!='published':raise api.APIError('Câu hỏi vừa thay đổi. Chưa trừ lượt; em hãy thử lại.',409)
+    raw=m['rawQuestion'];fields=[];answers=[]
     for group in m.get('answerGroups',[]):
         for f in group.get('inputs',[]):
             fields.append({'id':f['input_id'],'label':f.get('label',group.get('label','Đáp số')),'kind':'select'if f.get('input_type')=='select'else'short','unit':f.get('suffix_unit',''),'auto':True,'expected':str(f.get('expected_value','')),'options':f.get('options',[])})
             answers.append(str(f.get('expected_value',''))+(' '+f['suffix_unit']if f.get('suffix_unit')else''))
     q={'id':m['sourceQuestionId'],'revision':vid,'sourceVersionId':vid,'label':'Câu '+str(position),'originalLabel':'Câu '+str(position),'originalPosition':position,'problem':raw['stem_markdown'],'prompt':m.get('prompt',[{'type':'text','text':raw['stem_markdown']}]),'options':[],'responseMode':'essay'if m['questionType']=='ESSAY'else'typed','questionType':m['questionType'],'answer':'; '.join(answers),'answerFields':fields,'nativeGroups':raw.get('answer_groups',[]),'grading':{'mode':'fields','nativeGroups':raw.get('answer_groups',[])},'method':'Đối chiếu các quan hệ đã cho và chọn cách giải phù hợp.','steps':[raw['solution_markdown']],'difficulty':int(m['practiceLevel'].strip('+')or'0'),'difficultyLabel':m['practiceLevel'],'section':'written'if m['questionType']=='ESSAY'else'answers','requiresExplanation':False,'answerInstruction':'Nhập kết quả vào từng ô.','source':{'kind':'cdnc','review':'user-authorized import; independent teacher review pending'},'status':'solved','isBankQuestion':True,'assessment':{'classification':'essay'if m['questionType']=='ESSAY'else'answer','maxPoints':str(max_points),'version':1}}
-    bank.annotate(db,vid,q,submitted=True)
+    if _source is None:bank.annotate(db,vid,q,submitted=True)
+    else:bank.annotate(db,vid,q,submitted=True,_source=_source)
     q['sourceVersionId']=vid
     q['responseMode']='essay'if m['questionType']=='ESSAY'else'typed'
     q['maxPoints']=str(max_points)
@@ -119,18 +124,20 @@ def build(db,school,student_id):
         if len(fresh_versions(db,student_id,vids,allow_signup_trial=True))!=len(vids):raise api.APIError('Bộ đề dùng thử đã được cấp trước đó. Em có thể mở lại trong lịch sử.',409)
         if len(vids)!=len(bp['slots']):raise api.APIError('Bộ dùng thử không khớp ma trận trường. Chưa trừ lượt.',409)
         selected={s['pos']:vid for s,vid in zip(bp['slots'],vids)};assembly={'mode':'fixed-signup-trial','revision':signup_trial_pool.revision()}
-    else:selected,assembly=cdnc_assembly.allocate(bp,infos,cdnc_semantics.records(db),usage=usage)
+    else:selected,assembly=cdnc_assembly.allocate(bp,infos,cdnc_semantics.records(db,grade=5),usage=usage)
     if selected is None:raise api.APIError('Chưa đủ câu phù hợp để tạo trọn đề của trường này. Chưa trừ lượt; em có thể chọn nội dung luyện tập khác.',409)
     rules={x['rule_id']:x for x in rubric['scoring_rules']};questions=[]
+    from .school_read import Sources
+    source=Sources(db,list(selected.values()),True)if db.in_transaction else None
     for slot in bp['slots']:
         rule=rules.get(slot['rule_id'])
         if not rule or rule['type']!=slot['type']or rule['part_id']!=slot['part_id']:raise api.APIError('Ma trận đề cần được kiểm tra lại. Chưa trừ lượt.',503)
-        q=school_question(db,selected[slot['pos']],slot['pos'],rule['points_per_question'],rule);q.update(slotId=slot['slot_id'],ruleId=rule['rule_id']);questions.append(q)
+        q=school_question(db,selected[slot['pos']],slot['pos'],rule['points_per_question'],rule,_source=source);q.update(slotId=slot['slot_id'],ruleId=rule['rule_id']);questions.append(q)
     name=require(code)[3]
     return {'id':'cdnc-'+code.lower()+'-'+secrets.token_hex(8),'title':'Đề luyện '+name,'kind':'simulation','year':None,'school':SLUGS[code],'schoolName':name,'duration':bp['duration_minutes'],'questions':questions,'pages':[],'review':'','presentation':{'version':'cdnc-response-v1','sourceIds':[q['id']for q in questions]},'cdncBank':True,'practiceWallet':'exam_school','source':{'kind':'assembled-practice','originalQuestionCount':len(questions),'blueprintHash':digest},'blueprint':copy.deepcopy(bp),'rubric':copy.deepcopy(rubric),'maxScore':rubric['max_score'],'assemblyPolicy':assembly}
 
 
-def start(db,session,body):
+def start(db,session,body,*,prepared=None,defer_view=False):
     from .school_exams import owned,visible
     body=dict(body);confirmation=body.pop('walletConfirmation',None)
     if set(body)!={'school','requestKey'}or not isinstance(body['school'],str)or not isinstance(body['requestKey'],str)or not re.fullmatch(r'[\w-]{8,80}',body['requestKey']):raise api.APIError('Yêu cầu tạo đề không hợp lệ.')
@@ -139,7 +146,7 @@ def start(db,session,body):
     if prior:
         p=json.loads(prior['snapshot'])
         if not p.get('cdncBank')or p['school']!=SLUGS[code]:raise api.APIError('Mã yêu cầu đã dùng cho đề khác.',409)
-        return {'exam':visible(prior,db)}
+        return {'attemptId':prior['id']}if defer_view else {'exam':visible(prior,db)}
     from .practice_schools import require
     require(code)
     from .signup_trials import current
@@ -154,7 +161,12 @@ def start(db,session,body):
     if db.execute('SELECT count(*)FROM school_exam_attempts WHERE student_id=?AND created_at>?',(sid,api.stamp(api.now()-timedelta(hours=1)))).fetchone()[0]>=20:raise api.APIError('Em hãy tiếp tục đề đang làm.',429)
     from .practice_wallet_quote import check as check_confirmation
     check_confirmation(db,session,'school-exams/bank-start',body,confirmation)
-    p=build(db,code,sid)
+    if prepared is not None:
+        from .school_preparation import PreparationChanged,revision,history_revision,trial_revision
+        if tuple(prepared['source'])!=revision(db)or prepared['history']!=history_revision(db,sid)or prepared['trial']!=trial_revision():raise PreparationChanged()
+        p=prepared['paper']
+        if p['school']!=SLUGS[code]or p['source']['blueprintHash']!=configuration()[2]:raise PreparationChanged()
+    else:p=build(db,code,sid)
     from .member_exports import debit
     if not trial:debit(db,sid,'exam_school','school:'+key,1)
     identity=secrets.token_hex(16);now=api.now();due=api.stamp(now+timedelta(minutes=p['duration']))
@@ -165,4 +177,4 @@ def start(db,session,body):
     if trial:
         from .signup_trials import issue_school
         issue_school(db,sid,key,identity)
-    return {'exam':visible(owned(db,sid,identity),db)}
+    return {'attemptId':identity}if defer_view else {'exam':visible(owned(db,sid,identity),db)}

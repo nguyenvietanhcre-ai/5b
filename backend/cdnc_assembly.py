@@ -19,7 +19,7 @@ def _semantic(values,m):
 def pools(blueprint,infos,*,fallback=True):
  result={}
  for s in blueprint['slots']:
-  levels=(s['level'],'+3')if s['level']=='+3+'and fallback else(s['level'],)
+  levels=(s['level'],'+3'if s['level']=='+3+'else'+3+')if s['level']in('+3','+3+')and fallback else(s['level'],)
   result[s['pos']]=[v for v,m in infos.items()if m['questionType']==s['type']and m['practiceLevel']in levels and (s.get('thinking_tag')!='trick'or m['practiceLevel']!=s['level']or m.get('thinkingTag')=='trick')]
  return result
 
@@ -104,11 +104,32 @@ def _solve(blueprint,infos,semantic,profile,pool,*,rng):
   flow+=1
  return {p:vid for(p,vid),(a,i)in chosen_edges.items()if graph[a][i][2]==0}
 
+def compact_candidates(blueprint,infos,semantic,rng):
+ """Equivalent cores need at most N representatives for N slots.
+
+ Group by all remaining variant capabilities, topic and semantic features.
+ Each group has identical eligibility/presence costs; retaining N whole cores
+ preserves any feasible exact/fallback assignment, including rare variants.
+ """
+ cores=collections.defaultdict(list)
+ for vid,m in infos.items():cores[m['coreId']].append(vid)
+ groups=collections.defaultdict(list)
+ for core,vids in cores.items():
+  signatures=tuple(sorted((infos[v]['topicKey'],infos[v]['questionType'],infos[v]['practiceLevel'],infos[v].get('thinkingTag')or'',tuple(sorted(_semantic(semantic,infos[v])['features'])))for v in vids))
+  groups[signatures].append(core)
+ keep=set();n=len(blueprint['slots'])
+ for values in groups.values():
+  rng.shuffle(values)
+  keep.update(values[:n])
+ return {v:m for v,m in infos.items()if m['coreId']in keep}
+
 def allocate(blueprint,infos,semantic,*,rng=None,usage=None):
  rng=rng or secrets.SystemRandom();profile={**policy()['schools'].get(blueprint['school_code'],{}),'_history':usage or{}}
+ infos=compact_candidates(blueprint,infos,semantic,rng)
  initial,pool=feasible(blueprint,infos)
  if initial is None:return None,{'ready':False}
- # Exact +3+ first. Expanded graph then minimizes fallback count globally.
+ # Match each slot's exact requested level first. Only an infeasible exact
+ # paper enables symmetric +3/+3+ substitution, minimizing its count globally.
  exact=pools(blueprint,infos,fallback=False)
  if _matching(exact,infos)is not None:pool=exact
  selected=_solve(blueprint,infos,semantic,profile,pool,rng=rng)

@@ -108,4 +108,6 @@ def coalesced_warm(path,*args,**kwargs):
     # on a new version; the import ledger retains the metadata hold at finish.
     # Do not poll/rebuild every ten seconds while quota/operator-paused.
     if sync.metadata_deferred(path):return 0
+    from backend.export_selection_index import warm as selection_warm
+    if selection_warm(path,grades=kwargs.get('grades',range(1,6)),limit=1,frozen=kwargs.get('frozen',lambda:False)):return 1
     return _WARM_ORIGINAL(path,*args,**kwargs)

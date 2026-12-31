@@ -16,6 +16,11 @@ def dictionary_topic(topic):
 
 def pool(db,grade,kind,level=None,topic=''):
     from .signup_trial_pool import exclude_reserved
+    if kind=='exam_general':
+        from .export_selection_index import get
+        index=get(db,grade)
+        if index is not None and index['defaults']:
+            return exclude_reserved(db,index['defaults'],identities=index['identities'])
     return exclude_reserved(db,_pool(db,grade,kind,level,topic))
 
 def _pool(db,grade,kind,level=None,topic=''):
@@ -40,7 +45,10 @@ def _pool(db,grade,kind,level=None,topic=''):
     records=[r for r in records if r[0]not in blocked]
     if not records:return []
     native_pins=dict(db.execute('SELECT c.version_id,c.content_sha256 FROM json_each(?) selected JOIN cdnc_question_versions_v1 c ON c.version_id=selected.value',(json.dumps([r[0]for r in records]),)))if exists(db,'cdnc_question_versions_v1')else {}
-    native_ready={r['versionId']for r in candidate_metadata(db,grade,level=level,topic=native_topic)if matches(grade,topic,r['topicKey'])}
+    from .export_selection_index import get as selection_index
+    public=selection_index(db,grade)
+    candidates=(public['infos'][v]for v in public['defaults'])if public is not None else candidate_metadata(db,grade,level=level,topic=native_topic)
+    native_ready={r['versionId']for r in candidates if(not level or r['practiceLevel']==level)and(not native_topic or r['topicKey']==native_topic)and matches(grade,topic,r['topicKey'])}
     records=[r for r in records if(level is None or r[2]==level)and matches(grade,topic,r[3])and r[1]]
     from .question_access import versions
     fallback=versions(db,(r[0]for r in records if r[0]not in native_pins))if any(r[0]not in native_pins for r in records)else{}

@@ -10,6 +10,11 @@ def revision(db):return tuple(db.execute('SELECT identity,generation FROM practi
 def prepare(db,session,body):
     if body.get('kind') not in ('sgk','exam_general') or body.get('lesson'):return None
     if body.get('kind')=='exam_general':
+        from .export_selection_index import get
+        grade=api.grade_for_student(db,session['student_id'],session['birth_year'])
+        index=get(db,grade)
+        if index is not None and index['defaults']:
+            return (revision(db),grade,{'':index['defaults']},index['identities'])
         from .cdnc_bank import candidate_ids
         grade=api.grade_for_student(db,session['student_id'],session['birth_year'])
         if candidate_ids(db,grade):return None

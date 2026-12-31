@@ -9,6 +9,7 @@ CACHE_ENTRIES=4
 _cache=OrderedDict()
 _bytes=0
 _original=None
+_allocation_original=None
 stats={'calls':0,'hits':0,'pages':0,'rows':0}
 
 def compress_items(values):
@@ -86,9 +87,19 @@ def candidate_metadata(db,grade,level=None,topic='',*,all_variants=False):
      _,old=_cache.popitem(last=False);_bytes-=len(old)
  return [v for v in values if(not level or v['practiceLevel']==level)and(not topic or v['topicKey']==topic)]
 
+def allocation_index(db,grade):
+ # Identity pages contain prompt/rule JSON and are each read once. Keeping
+ # them in ReadMemo retains up to 8 MiB alongside the complete identity map.
+ # The same read-only connection, SQL, pin checks and result remain in use.
+ return _allocation_original(unwrap(db),grade)
+
 def install():
- global _original
+ global _original,_allocation_original
  from backend import cdnc_bank
  if cdnc_bank.candidate_metadata is not candidate_metadata:
   _original=cdnc_bank.candidate_metadata
   cdnc_bank.candidate_metadata=candidate_metadata
+ from backend import public_metadata
+ if public_metadata.allocation_index is not allocation_index:
+  _allocation_original=public_metadata.allocation_index
+  public_metadata.allocation_index=allocation_index
